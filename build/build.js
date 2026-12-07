@@ -5,6 +5,7 @@ import { dirname, join, relative, basename } from 'node:path';
 import { Hono } from 'hono';
 import { toSSG } from 'hono/ssg';
 import { prepareInputs } from './prepare-inputs.js';
+import { projectManifest } from './shared/manifest.js';
 import { ROOT } from './shared/preview.js';
 import { siteInputs, sitemapFiles } from './shared/public-assets.js';
 import { staticRoutes } from '../shared/routes.js';
@@ -85,8 +86,13 @@ const staticHeaders = [
 	'  Cache-Control: public, max-age=0, must-revalidate',
 	'',
 ].join('\n');
+const rootManifest = /** @type {import('custom-elements-manifest/schema').Package} */ (
+	JSON.parse(await fs.readFile(join(ROOT, 'custom-elements.json'), 'utf8'))
+);
+const publicManifest = `${JSON.stringify(projectManifest(rootManifest, 'client'), null, '\t')}\n`;
 await Promise.all([
 	publish('_headers', staticHeaders),
+	publish('custom-elements.json', publicManifest),
 	publish('atproto/snapshot.json', JSON.stringify(social)),
 	publish('components/catalog.json', JSON.stringify({ components: componentCatalog, kits: kitCatalog })),
 	publish('sitemap.xml', sitemap.xml), publish('robots.txt', sitemap.robots),

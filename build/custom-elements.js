@@ -1,11 +1,12 @@
 import { existsSync, globSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, normalize, relative } from 'node:path';
+import { join, posix, relative } from 'node:path';
 // The analyzer ships plugin types but omits its programmatic exports from them.
 // @ts-expect-error The package exports create and ts at runtime.
 import { create, ts } from '@custom-elements-manifest/analyzer';
 import Ajv from 'ajv';
 import { parse } from 'comment-parser';
 import schema from 'custom-elements-manifest/schema.json' with { type: 'json' };
+import { projectManifest } from './shared/manifest.js';
 
 /** @typedef {import('custom-elements-manifest/schema').Package} Manifest */
 /** @typedef {import('custom-elements-manifest/schema').CustomElement & import('custom-elements-manifest/schema').ClassDeclaration} ElementDeclaration */
@@ -16,7 +17,9 @@ import schema from 'custom-elements-manifest/schema.json' with { type: 'json' };
 
 const validate = new Ajv({ strict: false, allErrors: true }).compile(schema);
 const check = process.argv.includes('--check');
-const browserModules = globSync('client/**/*.js', { exclude: ['**/sw.js'] }).sort();
+const browserModules = globSync('client/**/*.js', { exclude: ['**/sw.js'] })
+	.map((file) => { return file.replaceAll('\\', '/'); })
+	.sort();
 const componentDirectories = new Set(
 	browserModules
 		.filter((file) => {
@@ -75,7 +78,7 @@ function analyze(directory, files) {
 	const registered = new Set();
 	const modules = files.map((file) => {
 		const source = ts.createSourceFile(
-			relative(directory, file),
+			relative(directory, file).replaceAll('\\', '/'),
 			readFileSync(file, 'utf8'),
 			ts.ScriptTarget.Latest,
 			true,
@@ -119,7 +122,7 @@ function analyze(directory, files) {
 			}
 			// The analyzer emits both import-relative and slash-prefixed package paths.
 			const path = reference.module.startsWith('.')
-				? normalize(join(dirname(module.path), reference.module))
+				? posix.normalize(posix.join(posix.dirname(module.path), reference.module))
 				: reference.module.replace(/^\//, '');
 			if (paths.has(path)) {
 				reference.module = path;
@@ -209,25 +212,29 @@ function analyze(directory, files) {
 	return manifest;
 }
 
-const targets = new Map([
-	['.', browserModules],
-	['client', browserModules],
+// Analyze browser modules once at the repository root, then project each
+// portable component package manifest from that single result.
+// The public /custom-elements.json is projected into dist/client/ during build.
+const rootManifest = analyze('.', browserModules);
+/** @type {Array<[string, Manifest]>} */
+const outputs = [
+	['.', rootManifest],
 	...[...componentDirectories].map((directory) => {
-		return /** @type {[string, string[]]} */ ([
-			directory,
-			browserModules.filter((file) => {
-				return file.startsWith(`${directory}/`);
-			}),
-		]);
+		const readme = existsSync(join(directory, 'README.md')) ? 'README.md' : '';
+		const projected = projectManifest(rootManifest, directory, readme);
+		if (!validate(projected)) {
+			throw new Error(`${directory}: ${JSON.stringify(validate.errors, null, '\t')}`);
+		}
+		return /** @type {[string, Manifest]} */ ([directory, projected]);
 	}),
-]);
+];
 
-for (const [directory, files] of targets) {
+for (const [directory, manifest] of outputs) {
 	const output = join(directory, 'custom-elements.json');
-	const contents = `${JSON.stringify(analyze(directory, files), null, '\t')}\n`;
+	const contents = `${JSON.stringify(manifest, null, '\t')}\n`;
 	if (!check) {
 		writeFileSync(output, contents);
-	} else if (!existsSync(output) || readFileSync(output, 'utf8') !== contents) {
+	} else if (!existsSync(output) || readFileSync(output, 'utf8').replaceAll('\r\n', '\n') !== contents) {
 		console.error(`${output} is stale. Run npm run cem:generate.`);
 		process.exitCode = 1;
 	}
