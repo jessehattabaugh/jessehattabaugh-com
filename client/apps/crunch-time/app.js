@@ -25,7 +25,7 @@ const cheer = /** @type {HTMLElement} */ (document.querySelector('[data-cheer]')
 /** @type {Profile | null} */ let profile = null;
 /** @type {Recognition | null} */ let recognition = null;
 /** @type {WakeLockSentinel | null} */ let wake = null;
-let count = 0, generation = 0, lastSample = 0, lastCue = '', lastSpoken = 0;
+let count = 0, generation = 0, lastSample = 0, lastCue = '', lastSpoken = 0, watchdog = 0;
 const DRAFT = 'crunch-time-draft-v1';
 
 /** @param {string} key @returns {unknown} */
@@ -69,19 +69,33 @@ function controls() {
 	const submit = /** @type {HTMLButtonElement} */ (form.querySelector('[type="submit"]'));
 	submit.disabled = running;
 }
+function stopWatchdog() {
+	if (watchdog) { window.clearInterval(watchdog); watchdog = 0; }
+}
 function end() {
 	generation += 1;
 	state = 'idle'; // The hoisted event handler is the same function registered by begin().
+	stopWatchdog();
 	// eslint-disable-next-line no-use-before-define
 	window.removeEventListener('devicemotion', sample);
 	detector = null; controls();
 	if (wake) { void wake.release().catch(() => {}); wake = null; }
 }
+function startWatchdog() {
+	if (watchdog) { return; }
+	watchdog = window.setInterval(() => {
+		if ((state === 'working' || state === 'calibrating') && performance.now() - lastSample > 5000) {
+			end(); cue('No motion data arrived. Sensors may be unavailable or blocked; use manual logging or try again.');
+		}
+	}, 1000);
+}
 function finish() { end(); cue(count ? `Great work! ${count} situps. Review your count and save your workout.` : 'Workout finished. You can enter a manual count below.'); }
 function pause() {
 	if (state === 'working' || state === 'calibrating') {
-		resumeState = state; state = 'paused'; detector?.reset(); controls(); cue('Paused. Recline before you resume.');
-	} else if (state === 'paused') { state = resumeState; detector?.reset(); controls(); cue('Recline and hold still for 3 seconds to resume.'); }
+		resumeState = state; state = 'paused'; stopWatchdog(); detector?.reset(); controls(); cue('Paused. Recline before you resume.');
+	} else if (state === 'paused') {
+		state = resumeState; lastSample = performance.now(); startWatchdog(); detector?.reset(); controls(); cue('Recline and hold still for 3 seconds to resume.');
+	}
 }
 /** @param {DeviceMotionEvent} event */
 function sample(event) {
@@ -118,6 +132,7 @@ async function begin(calibrating) {
 			cue('I learned your rhythm! These examples are practice. Start a workout to earn points.');
 		} });
 		window.addEventListener('devicemotion', sample);
+		startWatchdog();
 		cue('Recline and hold still for 3 seconds.');
 		if ('wakeLock' in navigator) {
 			try { const lock = await navigator.wakeLock.request('screen'); if (token === generation) { wake = lock; } else { await lock.release(); } } catch { /* Manual screen settings remain available. */ }
@@ -168,9 +183,6 @@ listenButton.addEventListener('click', () => {
 		listener.start(); listenButton.textContent = 'Disable voice commands'; voiceStatus.textContent = 'Listening for “pause”, “resume”, or “finish”.';
 	} catch { recognition = null; voiceStatus.textContent = 'Microphone unavailable. Use the workout buttons.'; }
 });
-const watchdog = window.setInterval(() => {
-	if ((state === 'working' || state === 'calibrating') && performance.now() - lastSample > 5000) { end(); cue('No motion data arrived. Sensors may be unavailable or blocked; use manual logging or try again.'); }
-}, 1000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (state !== 'idle') { finish(); } recognition?.abort(); } });
-window.addEventListener('pagehide', () => { end(); window.clearInterval(watchdog); recognition?.abort(); if ('speechSynthesis' in window) { speechSynthesis.cancel(); } });
+window.addEventListener('pagehide', () => { end(); recognition?.abort(); if ('speechSynthesis' in window) { speechSynthesis.cancel(); } });
 if (workerUrl && 'serviceWorker' in navigator) { void navigator.serviceWorker.register(workerUrl, { scope: './', type: 'module' }).catch(() => {}); }

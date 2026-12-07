@@ -21,7 +21,9 @@ function initialize() {
 	const sine = Math.sin(Number(values.get('lat')) * Math.PI / 180);
 	const initial = { x: (Number(values.get('lon')) + 180) / 360 * world, y: (.5 - Math.log((1 + sine) / (1 - sine)) / (4 * Math.PI)) * world };
 	let { x, y } = initial;
-	let width = 768, height = 512, timer = 0, moved = false;
+	let width = 768, height = 512, timer = 0, raf = 0, moved = false;
+	let rect = svg.getBoundingClientRect();
+	let rectDirty = false;
 	let request = new AbortController();
 	const lifetime = new AbortController(), options = { signal: lifetime.signal };
 	/** @type {Map<number, {x: number, y: number}>} */
@@ -31,6 +33,7 @@ function initialize() {
 	tiles.replaceChildren();
 	svg.dataset.slippy = 'true';
 	function draw() {
+		if (raf) { cancelAnimationFrame(raf); raf = 0; }
 		const size = 256 * 2 ** zoom;
 		x = ((x % size) + size) % size;
 		y = Math.max(.00164 * size, Math.min(.99836 * size, y));
@@ -58,8 +61,24 @@ function initialize() {
 		const offset = Math.round((x - initial.x * scaleFromInitial) / size) * size;
 		features.setAttribute('transform', `translate(${width / 2 - x + (initial.x - 384) * scaleFromInitial + offset} ${height / 2 - y + (initial.y - 256) * scaleFromInitial}) scale(${scaleFromInitial})`);
 	}
+	function scheduleDraw() {
+		if (raf) { return; }
+		raf = requestAnimationFrame(() => {
+			raf = 0;
+			draw();
+		});
+	}
+	function getBounds() {
+		if (rectDirty) {
+			rect = svg.getBoundingClientRect();
+			rectDirty = false;
+		}
+		return rect;
+	}
 	function resize() {
-		const bounds = svg.getBoundingClientRect(); ({ width, height } = bounds);
+		rect = svg.getBoundingClientRect();
+		rectDirty = false;
+		({ width, height } = rect);
 		svg.setAttribute('viewBox', `0 0 ${width} ${height}`); draw();
 	}
 	function cancelPending() { clearTimeout(timer); request.abort(); request = new AbortController(); }
@@ -96,17 +115,19 @@ function initialize() {
 		clearTimeout(timer);
 		timer = window.setTimeout(() => { void refresh(); }, 350);
 	}
-	/** @param {number} next @param {number} [anchorX] @param {number} [anchorY] */
-	function magnify(next, anchorX = width / 2, anchorY = height / 2) {
+	/** @param {number} next @param {number} [anchorX] @param {number} [anchorY] @param {boolean} [defer] */
+	function magnify(next, anchorX = width / 2, anchorY = height / 2, defer = false) {
 		const bounded = Math.max(3, Math.min(16, next)), scale = 2 ** (bounded - zoom);
 		x = (x + anchorX - width / 2) * scale - anchorX + width / 2;
 		y = (y + anchorY - height / 2) * scale - anchorY + height / 2;
-		zoom = bounded; draw();
+		zoom = bounded;
+		if (defer) { scheduleDraw(); } else { draw(); }
 	}
 	/** @param {PointerEvent} event */
 	function down(event) {
 		if (event.button !== 0) { return; }
-		cancelPending(); if (!pointers.size) { moved = false; }
+		cancelPending();
+		if (!pointers.size) { moved = false; rect = svg.getBoundingClientRect(); rectDirty = false; }
 		pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
 	}
 	svg.addEventListener('pointerdown', down, options);
@@ -118,11 +139,11 @@ function initialize() {
 		const other = [...pointers.entries()].find(([id]) => { return id !== event.pointerId; })?.[1];
 		if (other) {
 			const before = Math.hypot(previous.x - other.x, previous.y - other.y), after = Math.hypot(event.clientX - other.x, event.clientY - other.y);
-			const bounds = svg.getBoundingClientRect();
-			if (before > 0 && after > 0) { magnify(zoom + Math.log2(after / before), (previous.x + other.x) / 2 - bounds.left, (previous.y + other.y) / 2 - bounds.top); }
+			const bounds = getBounds();
+			if (before > 0 && after > 0) { magnify(zoom + Math.log2(after / before), (previous.x + other.x) / 2 - bounds.left, (previous.y + other.y) / 2 - bounds.top, true); }
 		}
 		x -= dx / (other ? 2 : 1); y -= dy / (other ? 2 : 1);
-		pointers.set(event.pointerId, { x: event.clientX, y: event.clientY }); draw();
+		pointers.set(event.pointerId, { x: event.clientX, y: event.clientY }); scheduleDraw();
 	}, options);
 	/** @param {PointerEvent} event */
 	function up(event) {
@@ -132,14 +153,15 @@ function initialize() {
 	}
 	window.addEventListener('pointerup', up, options);
 	window.addEventListener('pointercancel', up, options);
+	window.addEventListener('scroll', () => { rectDirty = true; }, { ...options, passive: true });
 	svg.addEventListener('click', (event) => { if (moved) { event.preventDefault(); event.stopPropagation(); } }, { ...options, capture: true });
 	svg.addEventListener('wheel', (event) => {
 		event.preventDefault(); cancelPending();
-		const bounds = svg.getBoundingClientRect(); magnify(zoom - Math.sign(event.deltaY), event.clientX - bounds.left, event.clientY - bounds.top); settle();
+		const bounds = getBounds(); magnify(zoom - Math.sign(event.deltaY), event.clientX - bounds.left, event.clientY - bounds.top); settle();
 	}, { ...options, passive: false });
 	svg.addEventListener('dblclick', (event) => {
 		if (event.target instanceof Element && event.target.closest('a')) { return; }
-		event.preventDefault(); cancelPending(); const bounds = svg.getBoundingClientRect(); magnify(zoom + 1, event.clientX - bounds.left, event.clientY - bounds.top); settle();
+		event.preventDefault(); cancelPending(); const bounds = getBounds(); magnify(zoom + 1, event.clientX - bounds.left, event.clientY - bounds.top); settle();
 	}, options);
 	svg.addEventListener('keydown', (event) => {
 		if (event.target !== svg || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '+', '=', '-'].includes(event.key)) { return; }
@@ -155,6 +177,6 @@ function initialize() {
 		settle();
 	}, options);
 	const observer = new ResizeObserver(resize); observer.observe(svg); resize();
-	dispose = () => { lifetime.abort(); request.abort(); clearTimeout(timer); observer.disconnect(); };
+	dispose = () => { lifetime.abort(); request.abort(); clearTimeout(timer); cancelAnimationFrame(raf); raf = 0; observer.disconnect(); };
 }
 initialize(); document.addEventListener('fragment-loaded', initialize);

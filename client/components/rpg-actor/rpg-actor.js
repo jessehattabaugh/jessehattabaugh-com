@@ -47,6 +47,17 @@ export class RpgActor extends HTMLElement {
 	#button = this.#root.querySelector('button') ?? document.createElement('button');
 	#styled = false;
 	#active = false;
+	#visible = true;
+	/** @type {IntersectionObserver | null} */
+	#observer = null;
+	/** @type {HTMLImageElement | null} */
+	#lastImage = null;
+	#lastWidth = '';
+	#lastHeight = '';
+	#lastTransform = '';
+	#lastAspect = '';
+	#lastLabel = '';
+	#lastButtonLabel = '';
 	/** @type {AbortController | undefined} */
 	#lookup;
 	/** @type {Awaited<ReturnType<typeof loadSprite>>} */
@@ -102,6 +113,16 @@ export class RpgActor extends HTMLElement {
 		this.#resolve();
 		this.#motion.addEventListener('change', this.#refresh);
 		document.addEventListener('visibilitychange', this.#refresh);
+		if ('IntersectionObserver' in window) {
+			this.#observer = new IntersectionObserver((entries) => {
+				const visible = entries.some((entry) => { return entry.isIntersecting; });
+				if (visible === this.#visible) { return; }
+				this.#visible = visible;
+				if (visible) { this.#draw(); }
+				this.#schedule();
+			});
+			this.#observer.observe(this);
+		}
 		this.#parseEmotes();
 		this.#refresh();
 	}
@@ -111,6 +132,9 @@ export class RpgActor extends HTMLElement {
 		this.#active = false;
 		this.#lookup?.abort();
 		clearInterval(this.#timer);
+		this.#timer = 0;
+		this.#observer?.disconnect();
+		this.#observer = null;
 		this.#motion.removeEventListener('change', this.#refresh);
 		document.removeEventListener('visibilitychange', this.#refresh);
 	}
@@ -184,10 +208,15 @@ export class RpgActor extends HTMLElement {
 
 	#schedule() {
 		clearInterval(this.#timer);
+		this.#timer = 0;
 		const state = this.#state();
-		this.#button.setAttribute('aria-label', state.paused ? 'Resume animation' : 'Pause animation');
+		const buttonLabel = state.paused ? 'Resume animation' : 'Pause animation';
+		if (this.#lastButtonLabel !== buttonLabel) {
+			this.#button.setAttribute('aria-label', buttonLabel);
+			this.#lastButtonLabel = buttonLabel;
+		}
 		this.#button.hidden = this.#viewport.hidden || this.#motion.matches || !(state.animation === 'walk' || state.talking || this.hasAttribute('showcase'));
-		if (!this.isConnected || this.#viewport.hidden || document.hidden || this.#motion.matches || state.paused) { return; }
+		if (!this.isConnected || this.#viewport.hidden || !this.#visible || document.hidden || this.#motion.matches || state.paused) { return; }
 		const interval = Math.max(50, integer(this.getAttribute('interval'), 150, 2000));
 		if (state.animation !== 'walk' && !state.talking && !this.hasAttribute('showcase')) { return; }
 		this.#timer = window.setInterval(() => {
@@ -272,17 +301,31 @@ export class RpgActor extends HTMLElement {
 		const standardGrid = emote || image.src === generic;
 		const columns = standardGrid ? 3 : Math.max(1, integer(this.getAttribute('columns'), this.#record?.columns ?? 3, 16));
 		const rows = standardGrid ? 4 : Math.max(1, integer(this.getAttribute('rows'), this.#record?.rows ?? 4, 16));
-		const sequence = [...Array(columns).keys(), ...Array.from({ length: Math.max(0, columns - 2) }, (_, index) => { return columns - 2 - index; })];
 		const idle = Math.min(1, columns - 1);
 		let frame = idle;
 		if (this.hasAttribute('frame')) { frame = integer(this.getAttribute('frame'), idle, columns - 1); }
-		else if (state.animation === 'walk' && !this.#motion.matches) { frame = sequence[this.#step % sequence.length]; }
+		else if (state.animation === 'walk' && !this.#motion.matches) {
+			const span = columns > 1 ? (columns - 1) * 2 : 1;
+			const position = this.#step % span;
+			frame = position < columns ? position : span - position;
+		}
 		const row = Math.min(directions.indexOf(state.direction), rows - 1);
-		image.style.width = `${columns * 100}%`;
-		image.style.height = `${rows * 100}%`;
-		image.style.transform = `translate(${(-frame * 100) / columns}%, ${(-row * 100) / rows}%)`;
-		this.#viewport.style.aspectRatio = `${image.naturalWidth / columns} / ${image.naturalHeight / rows}`;
-		this.#viewport.setAttribute('aria-label', this.getAttribute('label') || 'RPG character');
+		if (this.#lastImage !== image) {
+			this.#lastImage = image;
+			this.#lastWidth = '';
+			this.#lastHeight = '';
+			this.#lastTransform = '';
+		}
+		const width = `${columns * 100}%`;
+		if (this.#lastWidth !== width) { image.style.width = width; this.#lastWidth = width; }
+		const height = `${rows * 100}%`;
+		if (this.#lastHeight !== height) { image.style.height = height; this.#lastHeight = height; }
+		const transform = `translate(${(-frame * 100) / columns}%, ${(-row * 100) / rows}%)`;
+		if (this.#lastTransform !== transform) { image.style.transform = transform; this.#lastTransform = transform; }
+		const aspect = `${image.naturalWidth / columns} / ${image.naturalHeight / rows}`;
+		if (this.#lastAspect !== aspect) { this.#viewport.style.aspectRatio = aspect; this.#lastAspect = aspect; }
+		const label = this.getAttribute('label') || 'RPG character';
+		if (this.#lastLabel !== label) { this.#viewport.setAttribute('aria-label', label); this.#lastLabel = label; }
 		if (this.#viewport.firstChild !== image) { this.#viewport.replaceChildren(image); }
 		this.#viewport.hidden = false; this.#slot.hidden = true;
 	}

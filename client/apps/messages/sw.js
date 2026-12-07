@@ -50,28 +50,37 @@ sw.addEventListener(
 	},
 );
 
-// ── Fetch: network-first for API, cache-first for assets ─────────────────────
+// ── Fetch: pass-through for dynamic/HTML, stale-while-revalidate for shell assets ──
 
 sw.addEventListener(
 	'fetch',
 	/** @param {any} event */ (event) => {
 		const url = new URL(event.request.url);
 
-		// Documents, fragments and mutations always reach the server. Only the
-		// explicitly precached static files below can be served from a cache.
+		// Documents, fragments and mutations bypass the service worker completely.
 		if (event.request.method !== 'GET' || event.request.mode === 'navigate' || event.request.headers.get('X-Fragment')) {
-			event.respondWith(fetch(event.request));
 			return;
 		}
 
-		// App shell and static assets: cache-first, fall back to network
+		// App shell and unhashed shared CSS: serve cached copy immediately and revalidate in the background.
 		if (
 			url.origin === sw.location.origin &&
 			PRECACHE.includes(url.href)
 		) {
 			event.respondWith(
-				caches.match(event.request).then((cached) => {
-					return cached ?? fetch(event.request);
+				caches.open(CACHE).then(async (cache) => {
+					const cached = await cache.match(event.request);
+					const refreshed = fetch(event.request)
+						.then((response) => {
+							if (response.ok) { void cache.put(event.request, response.clone()); }
+							return response;
+						})
+						.catch(() => { return cached; });
+					if (cached) {
+						event.waitUntil(refreshed);
+						return cached;
+					}
+					return refreshed.then((response) => { return response ?? Response.error(); });
 				}),
 			);
 		}

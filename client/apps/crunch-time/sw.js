@@ -14,6 +14,21 @@ service.addEventListener('fetch', /** @param {any} event */ (event) => {
 	if (event.request.mode === 'navigate' && url.pathname.startsWith('/apps/crunch-time/')) {
 		event.respondWith(fetch(event.request).catch(async () => { const cached = await caches.match(offline); return cached ? new Response(cached.body, { headers: cached.headers }) : Response.error(); }));
 	} else if (assets.includes(url.href)) {
-		event.respondWith(caches.match(event.request).then((cached) => { return cached ?? fetch(event.request); }));
+		event.respondWith(
+			caches.open(CACHE).then(async (cache) => {
+				const cached = await cache.match(event.request);
+				const refreshed = fetch(event.request)
+					.then((response) => {
+						if (response.ok) { void cache.put(event.request, response.clone()); }
+						return response;
+					})
+					.catch(() => { return cached; });
+				if (cached) {
+					event.waitUntil(refreshed);
+					return cached;
+				}
+				return refreshed.then((response) => { return response ?? Response.error(); });
+			}),
+		);
 	}
 });

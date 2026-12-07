@@ -16,8 +16,15 @@ export class GameInput extends HTMLElement {
 	#pad = -1;
 	#pauseDown = false;
 	#startDown = false;
-	#last = '';
+	#hasLast = false;
+	#lastX = 0;
+	#lastY = 0;
+	#lastFire = false;
+	#lastSource = '';
 	#source = 'Keyboard / touch';
+	#visible = true;
+	/** @type {IntersectionObserver | null} */
+	#observer = null;
 
 	/** @internal */
 	connectedCallback() {
@@ -32,14 +39,24 @@ export class GameInput extends HTMLElement {
 		window.addEventListener('blur', this.#clear);
 		window.addEventListener('gamepadconnected', this.#poll);
 		window.addEventListener('gamepaddisconnected', this.#poll);
-		// Discovery also runs at rest so the controller can launch a game.
-		this.#timer = window.setInterval(this.#poll, 50);
+		document.addEventListener('visibilitychange', this.#onVisibility);
+		if ('IntersectionObserver' in window) {
+			this.#observer = new IntersectionObserver((entries) => {
+				this.#visible = entries.some((entry) => { return entry.isIntersecting; });
+				this.#syncPolling();
+				if (this.#visible && this.#pad !== -1) { this.#poll(); }
+			});
+			this.#observer.observe(this);
+		}
 		this.#poll();
 	}
 
 	/** @internal */
 	disconnectedCallback() {
 		clearInterval(this.#timer);
+		this.#timer = 0;
+		this.#observer?.disconnect();
+		this.#observer = null;
 		this.removeEventListener('keydown', this.#key);
 		this.removeEventListener('keyup', this.#key);
 		this.removeEventListener('pointerdown', this.#pointerDown);
@@ -51,10 +68,11 @@ export class GameInput extends HTMLElement {
 		window.removeEventListener('blur', this.#clear);
 		window.removeEventListener('gamepadconnected', this.#poll);
 		window.removeEventListener('gamepaddisconnected', this.#poll);
+		document.removeEventListener('visibilitychange', this.#onVisibility);
 		this.#keys.clear();
 		this.#pointers.clear();
 		this.#pad = -1;
-		this.#last = '';
+		this.#hasLast = false;
 	}
 
 	/** @param {KeyboardEvent} event */
@@ -156,8 +174,26 @@ export class GameInput extends HTMLElement {
 		this.#poll();
 	};
 
+	#syncPolling() {
+		const shouldPoll = this.isConnected && this.#visible && !document.hidden && this.#pad !== -1;
+		if (shouldPoll && !this.#timer) {
+			this.#timer = window.setInterval(this.#poll, 50);
+		} else if (!shouldPoll && this.#timer) {
+			clearInterval(this.#timer);
+			this.#timer = 0;
+		}
+	}
+
+	#onVisibility = () => {
+		this.#syncPolling();
+		if (!document.hidden && this.#visible && this.#pad !== -1) {
+			this.#poll();
+		}
+	};
+
 	#poll = () => {
-		if (document.hidden) {
+		if (document.hidden || !this.#visible) {
+			this.#syncPolling();
 			return;
 		}
 		/** @type {(Gamepad | null)[]} */
@@ -185,6 +221,7 @@ export class GameInput extends HTMLElement {
 				mapping: pad?.mapping ?? '',
 			});
 		}
+		this.#syncPolling();
 		if (pad) {
 			const start = pad.buttons[9]?.pressed ?? false;
 			const launch = pad.buttons[0]?.pressed ?? false;
@@ -238,12 +275,23 @@ export class GameInput extends HTMLElement {
 			);
 			source = `Gamepad · ${pad.id}`;
 		}
-		const detail = { x: clamp(x, -1, 1), y: clamp(y, -1, 1), fire, source, command };
-		const signature = JSON.stringify(detail);
-		if (signature === this.#last && !command) {
+		const clampedX = clamp(x, -1, 1);
+		const clampedY = clamp(y, -1, 1);
+		if (
+			!command &&
+			this.#hasLast &&
+			clampedX === this.#lastX &&
+			clampedY === this.#lastY &&
+			fire === this.#lastFire &&
+			source === this.#lastSource
+		) {
 			return;
 		}
-		this.#last = signature;
-		report(this, 'game-input', detail);
+		this.#hasLast = true;
+		this.#lastX = clampedX;
+		this.#lastY = clampedY;
+		this.#lastFire = fire;
+		this.#lastSource = source;
+		report(this, 'game-input', { x: clampedX, y: clampedY, fire, source, command });
 	}
 }

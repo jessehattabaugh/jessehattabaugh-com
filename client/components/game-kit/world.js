@@ -153,13 +153,10 @@ export class GameWorld extends HTMLElement {
 		}
 	}
 
-	#reset() {
-		const world = this.#world;
-		if (!world) { return; }
-		const player = world.playerElement;
+	/** @param {HTMLElement} player */
+	#readPlayerConfig(player) {
 		const minX = value(player, 'min-x', -2.7, -10, 10);
 		const minY = value(player, 'min-y', 0.3, -2, 10);
-		const maxHealth = Math.floor(value(player, 'max-health', 5, 1, 99));
 		this.#playerConfig = {
 			speed: value(player, 'speed', 3.2, 0.1, 12),
 			minX,
@@ -170,42 +167,22 @@ export class GameWorld extends HTMLElement {
 			fireRate: value(player, 'fire-rate', 0.16, 0.06, 2),
 			shotSpeed: value(player, 'shot-speed', 70, 20, 180),
 			recovery: value(player, 'recovery', 1.2, 0.1, 5),
-			maxHealth,
+			maxHealth: Math.floor(value(player, 'max-health', 5, 1, 99)),
 		};
-		world.player = { x: value(player, 'start-x', 0), y: value(player, 'start-y', 1.1),
-			health: maxHealth, immune: 0 };
-		this.#move(world.player.x, world.player.y);
-		world.camera = { x: world.player.x * 0.32, y: 2.4 + world.player.y * 0.15 };
-		world.time = 0;
-		world.score = 0;
-		this.#cooldown = 0;
-		this.#accumulator = 0;
-		this.#setStage(0);
-		this.#hud();
 	}
 
-	/** @param {number} index */
-	#setStage(index) {
-		const world = this.#world;
-		if (!world) { return; }
-		this.#stageIndex = index;
-		world.stage = this.#stages[index];
-		world.distance = 0;
-		world.enemies = [];
-		world.shots = [];
-		world.bullets = [];
-		world.explosions = [];
-		for (const instance of this.querySelectorAll('game-sprite[data-instance]')) { instance.remove(); }
-		this.#renderer?.resetStage();
-		const stageSpeed = value(world.stage, 'speed', 18, 1, 60);
-		const stageName = world.stage.getAttribute('name') ?? world.stage.id;
+	/** @param {HTMLElement} stage @param {boolean} [preserveSpawned] */
+	#readStageConfig(stage, preserveSpawned = false) {
+		const stageSpeed = value(stage, 'speed', 18, 1, 60);
+		const stageName = stage.getAttribute('name') ?? stage.id;
+		const previous = preserveSpawned ? new Map(this.#stageConfig.waves.map((wave) => { return [wave.element, wave.spawned]; })) : null;
 		const waves = [];
-		for (const wave of world.stage.querySelectorAll(':scope > game-sprite[actor="enemy"]:not([data-instance])')) {
+		for (const wave of stage.querySelectorAll(':scope > game-sprite[actor="enemy"]:not([data-instance])')) {
 			if (!(wave instanceof HTMLElement)) { continue; }
 			const behavior = wave.getAttribute('behavior');
 			waves.push({
 				element: wave,
-				spawned: 0,
+				spawned: previous?.get(wave) ?? 0,
 				total: Math.floor(value(wave, 'count', 1, 0, 50)),
 				at: value(wave, 'at', 30, 0, 10000),
 				interval: value(wave, 'interval', 35, 1, 1000),
@@ -230,14 +207,47 @@ export class GameWorld extends HTMLElement {
 		}
 		this.#stageConfig = {
 			speed: stageSpeed,
-			length: value(world.stage, 'length', 480, 10, 10000),
+			length: value(stage, 'length', 480, 10, 10000),
 			name: stageName,
 			waves,
 		};
+	}
+
+	#reset() {
+		const world = this.#world;
+		if (!world) { return; }
+		const player = world.playerElement;
+		this.#readPlayerConfig(player);
+		world.player = { x: value(player, 'start-x', 0), y: value(player, 'start-y', 1.1),
+			health: this.#playerConfig.maxHealth, immune: 0 };
+		this.#move(world.player.x, world.player.y);
+		world.camera = { x: world.player.x * 0.32, y: 2.4 + world.player.y * 0.15 };
+		world.time = 0;
+		world.score = 0;
+		this.#cooldown = 0;
+		this.#accumulator = 0;
+		this.#setStage(0);
+		this.#hud();
+	}
+
+	/** @param {number} index */
+	#setStage(index) {
+		const world = this.#world;
+		if (!world) { return; }
+		this.#stageIndex = index;
+		world.stage = this.#stages[index];
+		world.distance = 0;
+		world.enemies = [];
+		world.shots = [];
+		world.bullets = [];
+		world.explosions = [];
+		for (const instance of this.querySelectorAll('game-sprite[data-instance]')) { instance.remove(); }
+		this.#renderer?.resetStage();
+		this.#readStageConfig(world.stage);
 		for (const stage of this.#stages) { stage.toggleAttribute('active', stage === world.stage); }
 		this.setAttribute('stage', world.stage.id);
-		report(world.stage, 'game-stage-change', { stage: world.stage.id, index, name: stageName });
-		this.#status(stageName);
+		report(world.stage, 'game-stage-change', { stage: world.stage.id, index, name: this.#stageConfig.name });
+		this.#status(this.#stageConfig.name);
 		this.#hud();
 	}
 
@@ -273,9 +283,15 @@ export class GameWorld extends HTMLElement {
 
 	#launch() {
 		if (!this.#world || !this.#renderer || !['ready', 'paused', 'won', 'lost'].includes(this.#state)) { return; }
-		if (this.#state === 'won' || this.#state === 'lost') { this.#reset(); }
+		if (this.#state === 'won' || this.#state === 'lost') {
+			this.#reset();
+		} else {
+			// Pick up any live attribute edits made while idle/paused before starting the loop.
+			this.#readPlayerConfig(this.#world.playerElement);
+			this.#readStageConfig(this.#world.stage, this.#state === 'paused');
+		}
 		this.#lastFrame = 0;
-		this.#setState('playing', this.#world.stage.getAttribute('name') ?? 'Flying');
+		this.#setState('playing', this.#stageConfig.name || 'Flying');
 		const viewport = this.querySelector('[data-world-viewport]');
 		if (viewport instanceof HTMLElement) { viewport.focus({ preventScroll: true }); }
 		cancelAnimationFrame(this.#frame);

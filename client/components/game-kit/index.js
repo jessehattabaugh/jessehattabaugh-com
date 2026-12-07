@@ -78,6 +78,15 @@ export class GameLayer extends HTMLElement {
 		'factor', 'scale', 'angle', 'amplitude', 'phase'];
 	#canvas = document.createElement('canvas');
 	#frame = 0;
+	/** @type {CanvasRenderingContext2D | null} */
+	#context = null;
+	/** @type {CanvasPattern | null} */
+	#pattern = null;
+	/** @type {HTMLImageElement | null} */
+	#patternImage = null;
+	#patternSrc = '';
+	#patternRepeat = '';
+	#matrix = new DOMMatrix();
 	#children = new MutationObserver(() => { this.#queue(); });
 
 	constructor() {
@@ -121,16 +130,29 @@ export class GameLayer extends HTMLElement {
 			this.#canvas.hidden = true;
 			return;
 		}
-		const context = this.#canvas.getContext('2d');
+		this.#context ??= this.#canvas.getContext('2d');
+		const context = this.#context;
 		if (!context) { this.#canvas.hidden = true; return; }
 		const mode = this.getAttribute('mode');
-		const pattern = context.createPattern(image, mode === 'road' ? 'repeat-y' : 'repeat');
+		const repeat = mode === 'road' ? 'repeat-y' : 'repeat';
+		const src = image.currentSrc || image.src;
+		if (!this.#pattern || this.#patternImage !== image || this.#patternSrc !== src || this.#patternRepeat !== repeat) {
+			this.#pattern = context.createPattern(image, repeat);
+			this.#patternImage = image;
+			this.#patternSrc = src;
+			this.#patternRepeat = repeat;
+		}
+		const pattern = this.#pattern;
 		if (!pattern) { this.#canvas.hidden = true; return; }
 
 		const width = Math.round(Math.min(512, Math.max(1, number(this, 'width', 128))));
 		const height = Math.round(Math.min(512, Math.max(1, number(this, 'height', 96))));
-		this.#canvas.width = width;
-		this.#canvas.height = height;
+		if (this.#canvas.width !== width || this.#canvas.height !== height) {
+			this.#canvas.width = width;
+			this.#canvas.height = height;
+		} else {
+			context.clearRect(0, 0, width, height);
+		}
 		context.imageSmoothingEnabled = false;
 		context.fillStyle = pattern;
 
@@ -140,29 +162,51 @@ export class GameLayer extends HTMLElement {
 		const scale = Math.min(16, Math.max(0.125, number(this, 'scale', 1)));
 		const phase = number(this, 'phase', 0) * Math.PI / 180;
 		const amplitude = number(this, 'amplitude', 0);
+		const matrix = this.#matrix;
 
 		// Offset one strip at a time. The road also changes texture scale with depth.
 		if (mode === 'scanlines' || mode === 'road') {
 			const horizon = mode === 'road' ? Math.floor(height / 3) : 0;
+			matrix.b = 0;
+			matrix.c = 0;
 			for (let row = horizon; row < height; row++) {
 				const depth = (row - horizon + 1) / (height - horizon);
 				const zoom = mode === 'road' ? scale * depth * 1.6 : scale;
 				const bend = amplitude * Math.sin(depth * 2 * Math.PI + phase);
 				const origin = mode === 'road' ? (width - image.naturalWidth * zoom) / 2 : 0;
 				const textureY = mode === 'road' ? row - (y + 12 / depth) * zoom : -y;
-				pattern.setTransform(new DOMMatrix([zoom, 0, 0, zoom, origin + bend - x, textureY]));
+				matrix.a = zoom;
+				matrix.d = zoom;
+				matrix.e = origin + bend - x;
+				matrix.f = textureY;
+				pattern.setTransform(matrix);
 				context.fillRect(0, row, width, 1);
 			}
 		} else if (mode === 'columns') {
+			matrix.a = scale;
+			matrix.b = 0;
+			matrix.c = 0;
+			matrix.d = scale;
+			matrix.e = -x;
 			for (let column = 0; column < width; column++) {
 				const offset = amplitude * Math.sin(column / width * 2 * Math.PI + phase);
-				pattern.setTransform(new DOMMatrix([scale, 0, 0, scale, -x, offset - y]));
+				matrix.f = offset - y;
+				pattern.setTransform(matrix);
 				context.fillRect(column, 0, 1, height);
 			}
 		} else {
 			const angle = mode === 'affine' ? number(this, 'angle', 0) : 0;
-			pattern.setTransform(new DOMMatrix().translate(width / 2 - x, height / 2 - y)
-				.rotate(angle).scale(scale).translate(-width / 2, -height / 2));
+			matrix.a = 1;
+			matrix.b = 0;
+			matrix.c = 0;
+			matrix.d = 1;
+			matrix.e = 0;
+			matrix.f = 0;
+			matrix.translateSelf(width / 2 - x, height / 2 - y)
+				.rotateSelf(angle)
+				.scaleSelf(scale)
+				.translateSelf(-width / 2, -height / 2);
+			pattern.setTransform(matrix);
 			context.fillRect(0, 0, width, height);
 		}
 		if (this.#canvas.parentElement !== this) { this.append(this.#canvas); }

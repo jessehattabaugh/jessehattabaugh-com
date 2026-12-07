@@ -59,6 +59,17 @@ function initialize() {
 initialize();
 document.addEventListener('fragment-loaded', initialize);
 document.addEventListener('input', readout);
-setInterval(() => {
+
+let timer = 0;
+function syncTimer() {
+	if (document.hidden) {
+		if (timer) { clearInterval(timer); timer = 0; }
+	} else if (!timer) {
+		timer = window.setInterval(readout, 60000);
+	}
+}
+document.addEventListener('visibilitychange', () => {
+	syncTimer();
 	if (!document.hidden) { readout(); }
-}, 60000);
+});
+syncTimer();
