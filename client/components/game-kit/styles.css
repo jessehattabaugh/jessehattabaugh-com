@@ -1,3 +1,6 @@
+@property --object-z { syntax: "<number>"; inherits: false; initial-value: 60; }
+@property --grid-color { syntax: "<color>"; inherits: true; initial-value: #a7debd; }
+
 @layer game-kit {
 	game-screen, game-layer, game-sprite, game-tilemap, game-flow, game-scene, game-menu, game-modal {
 		display: block;
@@ -118,12 +121,7 @@
 	game-scene {
 		scroll-margin-block-start: 1rem;
 	}
-}
 
-@property --object-z { syntax: "<number>"; inherits: false; initial-value: 60; }
-@property --grid-color { syntax: "<color>"; inherits: true; initial-value: #a7debd; }
-
-@layer game-kit {
 	game-world, game-input { display: block; }
 	game-world game-layer, game-world game-sprite[actor="scenery"], game-world game-sprite[actor="player"] { pointer-events: none; }
 	game-tileset, game-palette { display: none; }

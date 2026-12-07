@@ -26,7 +26,7 @@
 
 @layer base {
 	/* Explicit layout applies before Custom Elements upgrade and with JS off. */
-	disclosure-panel { display: block; }
+	disclosure-panel, site-account, account-settings, email-sign-in { display: block; }
 
 	body > footer {
 		display: flex;
@@ -223,8 +223,4 @@
 			}
 		}
 	}
-}
-
-@layer base {
-	site-account, account-settings, email-sign-in { display: block; }
 }

@@ -10,7 +10,6 @@
 	}
 }
 @layer crunch {
-	body { background: var(--color-bg); color: var(--color-text); }
 	body > main { max-width: 1100px; }
 	article > header {
 		margin-bottom: 2rem;
@@ -30,7 +29,7 @@
 	dl { display: flex; justify-content: space-around; gap: .5rem; margin: 1.5rem 0; dt { font-size: .7rem; } dd { margin: .3rem 0; font-size: 1.65rem; font-weight: 700; } }
 	form { display: grid; gap: .7rem; }
 	label { font-weight: 600; display: block; font-size: .9rem; }
-	input, select, button { font: inherit; border-radius: .8rem; padding: .8rem 1rem; min-height: 48px; }
+	input, select, button { border-radius: .8rem; padding: .8rem 1rem; min-height: 48px; }
 	input, select { width: 100%; border: 1px solid var(--color-border); background: #fffdf7; color: var(--color-text); }
 	input[type='checkbox'] { width: auto; min-height: auto; accent-color: var(--color-accent); }
 	button { border: 1px solid var(--color-accent); background: var(--color-accent); color: #fff9ee; font-weight: 600; cursor: pointer; }

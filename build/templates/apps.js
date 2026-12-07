@@ -2,6 +2,33 @@ import { html } from '../../shared/html.js';
 import { paths } from '../../shared/routes.js';
 import { layout } from '../../shared/templates/layout.js';
 
+const gallery = [
+	{
+		href: paths.crunch,
+		name: 'Crunch Time',
+		description: 'A situp-powered pocket pet',
+		tags: ['Motion sensing', 'Voice coach', 'Virtual pet'],
+	},
+	{
+		href: paths.lightsfinder,
+		name: 'Lightsfinder',
+		description: 'Discover holiday lights and take the scenic route',
+		tags: ['Photo sightings', 'Season awards', 'Driving loops'],
+	},
+	{
+		href: paths.messages,
+		name: 'Jessages',
+		description: 'Messages to Jesse',
+		tags: ['WebAuthn', 'FIDO2', 'Push API', 'Service Workers', 'Cloudflare D1', 'Custom Elements'],
+	},
+	{
+		href: paths.rainbow,
+		name: 'Rainbow Hour',
+		description: 'Know when rainbows are due',
+		tags: ['Geolocation API', 'Web Push', 'Service Workers', 'Notifications API'],
+	},
+];
+
 /** @param {import('../../shared/routes.js').PageContext} [context] @returns {import('../../shared/html.js').Raw} */
 export const apps = ({ social } = {}) => {
 	return layout({
@@ -10,42 +37,24 @@ export const apps = ({ social } = {}) => {
 		path: paths.apps,
 		description: 'Standalone progressive web apps by Jesse Hattabaugh.',
 		body: html`
-			<article>
+			<article data-apps>
 				<h1>Apps</h1>
 				<p>Standalone progressive web apps &mdash; install any of these on your device.</p>
-				<ul class="apps-grid">
-					<li><a href="${paths.crunch}" class="app-card"><div class="app-card__icon" aria-hidden="true"><img src="${paths.crunch}icon.svg" alt="" width="64" height="64" /></div><span class="app-card__name">Crunch Time</span><span class="app-card__desc">A situp-powered pocket pet</span><div class="app-card__tags"><span class="app-tag">Motion sensing</span><span class="app-tag">Voice coach</span><span class="app-tag">Virtual pet</span></div></a></li>
-					<li><a href="${paths.lightsfinder}" class="app-card"><div class="app-card__icon" aria-hidden="true"><img src="${paths.lightsfinder}icon.svg" alt="" width="64" height="64" /></div><span class="app-card__name">Lightsfinder</span><span class="app-card__desc">Discover holiday lights and take the scenic route</span><div class="app-card__tags"><span class="app-tag">Photo sightings</span><span class="app-tag">Season awards</span><span class="app-tag">Driving loops</span></div></a></li>
-					<li>
-						<a href="${paths.messages}" class="app-card">
-							<div class="app-card__icon" aria-hidden="true"><img src="${paths.messages}icon.svg" alt="" width="64" height="64" /></div>
-							<span class="app-card__name">Jessages</span>
-							<span class="app-card__desc">Messages to Jesse</span>
-							<div class="app-card__tags">
-								<span class="app-tag">WebAuthn</span>
-								<span class="app-tag">FIDO2</span>
-								<span class="app-tag">Push API</span>
-								<span class="app-tag">Service Workers</span>
-								<span class="app-tag">Cloudflare D1</span>
-								<span class="app-tag">Custom Elements</span>
-						</div>
-					</a>
-				</li>
-				<li>
-					<a href="${paths.rainbow}" class="app-card">
-						<div class="app-card__icon" aria-hidden="true"><img src="${paths.rainbow}icon.svg" alt="" width="64" height="64" /></div>
-						<span class="app-card__name">Rainbow Hour</span>
-						<span class="app-card__desc">Know when rainbows are due</span>
-						<div class="app-card__tags">
-							<span class="app-tag">Geolocation API</span>
-							<span class="app-tag">Web Push</span>
-							<span class="app-tag">Service Workers</span>
-							<span class="app-tag">Notifications API</span>
-						</div>
-					</a>
-				</li>
-			</ul>
-		</article>
-	`,
+				<ul>
+					${gallery.map((item) => {
+						return html`
+							<li>
+								<a href="${item.href}">
+									<img src="${item.href}icon.svg" alt="" width="64" height="64" />
+									<strong>${item.name}</strong>
+									<span>${item.description}</span>
+									<div>${item.tags.map((tag) => { return html` <span>${tag}</span>`; })}</div>
+								</a>
+							</li>
+						`;
+					})}
+				</ul>
+			</article>
+		`,
 	});
 };
