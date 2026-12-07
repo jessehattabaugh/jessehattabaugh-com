@@ -1,4 +1,5 @@
 import { rpgActor, rpgActorFragment } from '../../shared/templates/pages/rpg-actor.js';
+import { loadLanguages } from '../../shared/code-highlight.js';
 import { loadSocial, emptySocial, readBoundedBytes } from '../../shared/data/atproto.js';
 import { paths } from '../../shared/routes.js';
 import { render } from '../../shared/html.js';
@@ -117,7 +118,10 @@ export async function handleAtproto(request, env, ctx) {
 		}
 		return image(request, await socialData(request, env, ctx, saved), ctx);
 	}
+	if (url.pathname === paths.rpgActor) {
+		const [data] = await Promise.all([socialData(request, env, ctx), loadLanguages(['html', 'javascript'])]);
+		return pageResponse(fragment ? rpgActorFragment(data, url.searchParams) : rpgActor({ social: data, query: url.searchParams, origin: url.origin }));
+	}
 	const data = await socialData(request, env, ctx);
-	if (url.pathname === paths.rpgActor) { return pageResponse(fragment ? rpgActorFragment(data, url.searchParams) : rpgActor({ social: data, query: url.searchParams, origin: url.origin })); }
 	return pageResponse(fragment ? aboutFragment(data) : about({ social: data }));
 }

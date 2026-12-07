@@ -1,4 +1,4 @@
-import { highlightCode } from '../../../shared/code-highlight.js';
+import { highlightCodeAsync } from '../../../shared/code-highlight.js';
 
 /**
  * Highlights the source text in a native pre and code pair. Place source in a direct pre containing a code element before connection. Changing language recolors the current source.
@@ -10,20 +10,21 @@ import { highlightCode } from '../../../shared/code-highlight.js';
 export class CodeBlock extends HTMLElement {
 	/** @internal */
 	static observedAttributes = ['language'];
+	#renderId = 0;
 
 	/** @internal */
 	connectedCallback() {
-		this.#render();
+		void this.#render();
 	}
 
 	/** @internal */
 	attributeChangedCallback() {
 		if (this.isConnected) {
-			this.#render();
+			void this.#render();
 		}
 	}
 
-	#render() {
+	async #render() {
 		const language = this.getAttribute('language') ?? 'html';
 		if (this.dataset.highlighted === language) {
 			return;
@@ -32,8 +33,12 @@ export class CodeBlock extends HTMLElement {
 		if (!code) {
 			return;
 		}
+		const renderId = ++this.#renderId;
 		const source = code.textContent ?? '';
-		const highlighted = highlightCode(source, language);
+		const highlighted = await highlightCodeAsync(source, language);
+		if (renderId !== this.#renderId || !this.isConnected) {
+			return;
+		}
 		if (highlighted === undefined) {
 			code.textContent = source;
 		} else {

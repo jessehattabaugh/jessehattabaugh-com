@@ -9,6 +9,7 @@ import { ROOT } from './shared/preview.js';
 import { siteInputs, sitemapFiles } from './shared/public-assets.js';
 import { staticRoutes } from '../shared/routes.js';
 import { render } from '../shared/html.js';
+import { loadLanguages } from '../shared/code-highlight.js';
 import { SECURITY_HEADERS } from '../shared/security-headers.js';
 import { componentCatalog, kitCatalog } from './component-catalog.js';
 
@@ -54,6 +55,7 @@ await Promise.all(globSync('dist/inputs/images/**/*', { cwd: ROOT }).map(async (
 
 const site = new Hono();
 const seen = new Set();
+await loadLanguages(['html', 'css', 'javascript', 'bash']);
 await Promise.all(staticRoutes.map(async (route) => {
 	if (seen.has(route.path)) { throw new Error(`Duplicate static route: ${route.path}`); }
 	seen.add(route.path);
