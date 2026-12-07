@@ -24,18 +24,40 @@ function numeric(source, name, fallback) {
 function validDate(value) {
 	return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 }
-/** @param {Request} request @param {import('../../types.js').Env} env */
+/** @param {string} origin @param {string} id */
+function photoCacheKey(origin, id) {
+	return new Request(new URL(`/_cache/lightsfinder/photo/${encodeURIComponent(id)}`, origin));
+}
+/** @param {Request} request @param {import('../../types.js').Env} env @param {ExecutionContext} ctx */
 /* eslint-disable require-atomic-updates -- All mutated form/render data is local to this request. */
-export async function handleLightsfinder(request, env) {
+export async function handleLightsfinder(request, env, ctx) {
 	const url = new URL(request.url), q = url.searchParams, today = new Date().toISOString().slice(0, 10);
+	if (q.has('photo') && request.method === 'GET') {
+		const photoId = q.get('photo') ?? '';
+		const key = photoId ? photoCacheKey(url.origin, photoId) : null;
+		if (key) {
+			const cached = await caches.default.match(key);
+			if (cached) { return cached; }
+		}
+		const session = await getSessionUser(request, env.SESSION_SECRET);
+		const account = session ? await getUserById(env.DB, session) : null;
+		const user = account?.email_verified ? account : null;
+		const photo = await getPhoto(env.DB, photoId, user?.id ?? null, !!user?.is_owner);
+		if (!photo) { return new Response(render(html`<p>Photo not found.</p>`), { status: 404, headers: { 'Content-Type': 'text/html;charset=utf-8' } }); }
+		const bytes = photo.image instanceof ArrayBuffer ? photo.image : new Uint8Array(photo.image);
+		if (photo.is_public) {
+			const headers = { 'Content-Type': photo.mime, 'Content-Disposition': 'inline', 'Cache-Control': 'public, max-age=3600' };
+			if (key) {
+				ctx.waitUntil(caches.default.put(key, new Response(bytes, { headers })).catch((error) => { return console.error('Lightsfinder photo cache write failed', error); }));
+			}
+			return new Response(bytes, { headers });
+		}
+		return new Response(bytes, { headers: { 'Content-Type': photo.mime, 'Content-Disposition': 'inline', 'Cache-Control': 'private, no-store' } });
+	}
 	const upcoming = upcomingHoliday();
 	const session = await getSessionUser(request, env.SESSION_SECRET);
 	const account = session ? await getUserById(env.DB, session) : null;
 	const user = account?.email_verified ? account : null;
-	if (q.has('photo') && request.method === 'GET') {
-		const photo = await getPhoto(env.DB, q.get('photo') ?? '', user?.id ?? null, !!user?.is_owner);
-		return photo ? new Response(photo.image instanceof ArrayBuffer ? photo.image : new Uint8Array(photo.image), { headers: { 'Content-Type': photo.mime, 'Content-Disposition': 'inline', 'Cache-Control': 'no-store' } }) : new Response(render(html`<p>Photo not found.</p>`), { status: 404, headers: { 'Content-Type': 'text/html;charset=utf-8' } });
-	}
 	const scope = q.get('scope');
 	/** @type {import('./templates.js').Filters} */
 	const filters = {
@@ -102,12 +124,14 @@ export async function handleLightsfinder(request, env) {
 		if (v.action === 'report') {
 			if (v.reason !== 'spam' && v.reason !== 'gone') { data.error = 'Choose a report reason.'; return page(request, data, 422); }
 			await reportLight(env.DB, post.id, user.id, v.reason);
+			if (v.reason === 'spam') { ctx.waitUntil(caches.default.delete(photoCacheKey(url.origin, post.photo_id)).catch(() => { return undefined; })); }
 			return redirect(lightsHref(filters, { post: post.id, notice: 'reported' }));
 		}
 		if (v.action === 'moderate') {
 			if (!user.is_owner) { data.error = 'Only the site owner can moderate reports.'; return page(request, data, 403); }
 			if (!['active', 'gone', 'hidden'].includes(v.status)) { data.error = 'Choose a moderation decision.'; return page(request, data, 422); }
 			await moderateLight(env.DB, post.id, /** @type {'active'|'gone'|'hidden'} */ (v.status));
+			if (v.status === 'hidden') { ctx.waitUntil(caches.default.delete(photoCacheKey(url.origin, post.photo_id)).catch(() => { return undefined; })); }
 			return redirect(lightsHref(filters, { view: 'moderation', notice: 'resolved' }));
 		}
 		data.error = 'Choose a supported action.'; return page(request, data, 400);

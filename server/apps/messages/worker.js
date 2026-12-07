@@ -19,9 +19,9 @@ function page(request, data, status = 200) {
 	});
 }
 
-/** @param {Request} request @param {import('../../types.js').Env} env @param {import('./templates.js').MessagesData} [extra] @param {number} [status] */
-async function renderMessagesPage(request, env, extra = {}, status = 200) {
-	const user = await sessionUser(request, env);
+/** @param {Request} request @param {import('../../types.js').Env} env @param {import('./templates.js').MessagesData} [extra] @param {number} [status] @param {Awaited<ReturnType<typeof sessionUser>>} [resolvedUser] */
+async function renderMessagesPage(request, env, extra = {}, status = 200, resolvedUser = undefined) {
+	const user = resolvedUser === undefined ? await sessionUser(request, env) : resolvedUser;
 	const url = new URL(request.url);
 	if (!user && url.searchParams.has('conversationId')) {
 		return redirect(paths.login, {}, 302);
@@ -40,12 +40,16 @@ async function renderMessagesPage(request, env, extra = {}, status = 200) {
 		data.vapidPublicKey = env.VAPID_PRIVATE_KEY ? env.VAPID_PUBLIC_KEY : undefined;
 		let conversationId = extra.conversationId ?? url.searchParams.get('conversationId') ?? undefined;
 		if (user.is_owner) {
-			data.conversations = (await getAllConversations(env.DB)).map((conversation) => {
+			const all = await getAllConversations(env.DB);
+			data.conversations = all.map((conversation) => {
 				return {
 					id: conversation.id, 'display_name': conversation.display_name,
 					href: `${paths.messages}?conversationId=${encodeURIComponent(conversation.id)}`,
 				};
 			});
+			if (conversationId && !all.some((conversation) => { return conversation.id === conversationId; })) {
+				return page(request, { user, error: 'Conversation not found.' }, 404);
+			}
 		} else {
 			const own = await getUserConversation(env.DB, user.id);
 			if (conversationId && conversationId !== own?.id) {
@@ -54,10 +58,6 @@ async function renderMessagesPage(request, env, extra = {}, status = 200) {
 			conversationId = own?.id;
 		}
 		if (conversationId) {
-			const conversation = await getConversation(env.DB, conversationId);
-			if (!conversation || (!user.is_owner && conversation.visitor_user_id !== user.id)) {
-				return page(request, { user, error: 'Conversation not found.' }, 404);
-			}
 			data.conversationId = conversationId;
 			data.refreshHref = `${paths.messages}?conversationId=${encodeURIComponent(conversationId)}`;
 			data.messages = (await getMessages(env.DB, conversationId)).map((message) => {
@@ -82,10 +82,10 @@ async function submitMessage(request, env, ctx) {
 	let conversationId = String(form.get('conversationId') ?? '');
 	const draft = { values, conversationId: conversationId || undefined };
 	if (!message || message.length > 10000) {
-		return renderMessagesPage(request, env, { ...draft, error: 'Enter a message of at most 10,000 characters.' }, 422);
+		return renderMessagesPage(request, env, { ...draft, error: 'Enter a message of at most 10,000 characters.' }, 422, user);
 	}
 	if (!user && (!name || name.length > 100 || !validEmail(email))) {
-		return renderMessagesPage(request, env, { ...draft, error: 'Enter your name and a valid email address.' }, 422);
+		return renderMessagesPage(request, env, { ...draft, error: 'Enter your name and a valid email address.' }, 422, user);
 	}
 	if (!user || (user.email_verified !== 1 && user.email)) {
 		const senderEmail = user?.email ?? email;
@@ -107,10 +107,8 @@ async function submitMessage(request, env, ctx) {
 			return page(request, { user, error: 'Conversation not found.' }, 404);
 		}
 		conversationId = own.id;
-	}
-	const conversation = await getConversation(env.DB, conversationId);
-	if (!conversation) {
-		return renderMessagesPage(request, env, { error: 'Select a conversation before sending a reply.', values }, 422);
+	} else if (!conversationId || !(await getConversation(env.DB, conversationId))) {
+		return renderMessagesPage(request, env, { error: 'Select a conversation before sending a reply.', values }, 422, user);
 	}
 	await createMessage(env.DB, { id: crypto.randomUUID(), conversationId, senderUserId: user.id, content: message, verified: user.email_verified === 1 });
 	if (user.email_verified === 1) {
@@ -134,10 +132,10 @@ export async function handleMessagesApi(request, env, ctx) {
 		if (!user) { return redirect(paths.login, {}, 302); }
 		const token = String((await readForm(request)).get('setupToken') ?? '');
 		if (!env.OWNER_SETUP_TOKEN || !(await timingSafeEqualStrings(token, env.OWNER_SETUP_TOKEN))) {
-			return renderMessagesPage(request, env, { error: 'The owner setup token is invalid.' }, 422);
+			return renderMessagesPage(request, env, { error: 'The owner setup token is invalid.' }, 422, user);
 		}
 		if (!(await claimOwner(env.DB, user.id))) {
-			return renderMessagesPage(request, env, { error: 'A site owner has already been configured.' }, 409);
+			return renderMessagesPage(request, env, { error: 'A site owner has already been configured.' }, 409, user);
 		}
 		return redirect(paths.messages);
 	}
@@ -146,7 +144,7 @@ export async function handleMessagesApi(request, env, ctx) {
 		const form = await readForm(request);
 		const endpoint = String(form.get('endpoint') ?? '');
 		if (!validPushEndpoint(endpoint, [url.origin, env.SITE_ORIGIN])) {
-			return renderMessagesPage(request, env, { error: 'A valid push subscription is required.' }, 422);
+			return renderMessagesPage(request, env, { error: 'A valid push subscription is required.' }, 422, user);
 		}
 		if (form.get('operation') === 'status') {
 			return json({ enabled: await hasUserPushSubscription(env.DB, endpoint, user.id) });
@@ -156,7 +154,7 @@ export async function handleMessagesApi(request, env, ctx) {
 		} else {
 			const p256dh = String(form.get('p256dh') ?? '');
 			const auth = String(form.get('auth') ?? '');
-			if (!validPushKeys(p256dh, auth)) { return renderMessagesPage(request, env, { error: 'Subscription keys are required.' }, 422); }
+			if (!validPushKeys(p256dh, auth)) { return renderMessagesPage(request, env, { error: 'Subscription keys are required.' }, 422, user); }
 			await savePushSubscription(env.DB, { id: crypto.randomUUID(), userId: user.id, endpoint, p256dh, auth });
 		}
 		return redirect(paths.messages);

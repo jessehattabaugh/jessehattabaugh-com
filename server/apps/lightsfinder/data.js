@@ -50,10 +50,16 @@ export async function savePhoto(db, user, mime, image) {
 }
 /** @param {DB} db @param {string} id @param {string | null} user @param {boolean} [moderator] */
 export function getPhoto(db, id, user, moderator = false) {
-	return db.prepare(`SELECT mime, image FROM light_photos WHERE id = ? AND (
-		EXISTS (SELECT 1 FROM light_posts WHERE photo_id = ? AND (status != 'hidden' OR ? = 1)) OR
-		(user_id = ? AND NOT EXISTS (SELECT 1 FROM light_posts WHERE photo_id = ?)))`)
-		.bind(id, id, moderator ? 1 : 0, user, id).first().then((row) => { return /** @type {{mime: string, image: number[] | ArrayBuffer} | null} */ (row); });
+	return db.prepare(`SELECT ph.mime, ph.image,
+		(p.id IS NOT NULL AND p.status != 'hidden') AS is_public
+		FROM light_photos ph
+		LEFT JOIN light_posts p ON p.photo_id = ph.id
+		WHERE ph.id = ? AND (
+			(p.id IS NOT NULL AND (p.status != 'hidden' OR ? = 1)) OR
+			(p.id IS NULL AND ph.user_id = ?)
+		)`)
+		.bind(id, moderator ? 1 : 0, user).first()
+		.then((row) => { return /** @type {{mime: string, image: number[] | ArrayBuffer, is_public: number} | null} */ (row); });
 }
 /** @param {DB} db @param {Omit<LightPost, 'created_at' | 'average' | 'votes' | 'status'>} post */
 export async function publishLight(db, post) {

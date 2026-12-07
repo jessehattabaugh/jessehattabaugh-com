@@ -1,12 +1,20 @@
 /** @typedef {{ id: string, reps: number, style: string, created_at: string }} Workout */
 /** @param {import('@cloudflare/workers-types').D1Database} db @param {string} owner */
 export async function crunchHistory(db, owner) {
-	const totals = await db.prepare(`SELECT
-		COALESCE((SELECT SUM(reps) FROM crunch_workouts WHERE owner = ?), 0) AS reps,
-		(SELECT COUNT(*) FROM crunch_meals WHERE owner = ?) AS meals,
-		(SELECT MAX(created_at) FROM crunch_meals WHERE owner = ?) AS fed`).bind(owner, owner, owner).first();
-	const history = await db.prepare('SELECT id, reps, style, created_at FROM crunch_workouts WHERE owner = ? ORDER BY created_at DESC, rowid DESC LIMIT 20').bind(owner).all();
-	return { reps: Number(totals?.reps ?? 0), meals: Number(totals?.meals ?? 0), fed: String(totals?.fed ?? ''), history: /** @type {Workout[]} */ (history.results) };
+	const [totalsResult, historyResult] = await db.batch([
+		db.prepare(`SELECT
+			COALESCE((SELECT SUM(reps) FROM crunch_workouts WHERE owner = ?), 0) AS reps,
+			(SELECT COUNT(*) FROM crunch_meals WHERE owner = ?) AS meals,
+			(SELECT MAX(created_at) FROM crunch_meals WHERE owner = ?) AS fed`).bind(owner, owner, owner),
+		db.prepare('SELECT id, reps, style, created_at FROM crunch_workouts WHERE owner = ? ORDER BY created_at DESC, rowid DESC LIMIT 20').bind(owner),
+	]);
+	const [totals] = /** @type {Array<{ reps?: number, meals?: number, fed?: string | null }>} */ (totalsResult.results);
+	return {
+		reps: Number(totals?.reps ?? 0),
+		meals: Number(totals?.meals ?? 0),
+		fed: String(totals?.fed ?? ''),
+		history: /** @type {Workout[]} */ (historyResult.results),
+	};
 }
 /** @param {import('@cloudflare/workers-types').D1Database} db @param {string} owner @param {string} id @param {number} reps @param {string} style */
 export async function saveCrunchWorkout(db, owner, id, reps, style) {

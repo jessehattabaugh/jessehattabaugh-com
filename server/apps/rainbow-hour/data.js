@@ -51,15 +51,19 @@ export async function hasRainbowSubscription(db, endpoint) {
 }
 
 /**
- * All subscriptions, for the wake cron to filter by sun position.
+ * Subscriptions eligible for a wake check (never notified, or last notified
+ * at or before `notifiedBeforeMs`), for the wake cron to filter by sun position.
  * @param {D1Database} db
+ * @param {number} [notifiedBeforeMs]
  * @returns {Promise<RainbowSubscription[]>}
  */
-export function listRainbowSubscriptions(db) {
-	return db
-		.prepare(
-			'SELECT id, endpoint, p256dh, auth, latitude, longitude, timezone, last_notified_at FROM rainbow_subscriptions',
-		)
+export function listRainbowSubscriptions(db, notifiedBeforeMs) {
+	const statement = notifiedBeforeMs === undefined
+		? db.prepare('SELECT id, endpoint, p256dh, auth, latitude, longitude, timezone, last_notified_at FROM rainbow_subscriptions')
+		: db.prepare(
+			'SELECT id, endpoint, p256dh, auth, latitude, longitude, timezone, last_notified_at FROM rainbow_subscriptions WHERE last_notified_at IS NULL OR last_notified_at <= ?',
+		).bind(notifiedBeforeMs);
+	return statement
 		.all()
 		.then((result) => {
 			return /** @type {RainbowSubscription[]} */ (/** @type {unknown} */ (result.results ?? []));

@@ -6,16 +6,13 @@
  * @returns {Promise<{ id: string, visitor_user_id: string, created_at: string }>}
  */
 export async function getOrCreateConversation(db, visitorUserId) {
-	await db
+	const row = await db
 		.prepare(
-			'INSERT INTO conversations (id, visitor_user_id) VALUES (?, ?) ON CONFLICT(visitor_user_id) DO NOTHING',
+			`INSERT INTO conversations (id, visitor_user_id) VALUES (?, ?)
+			 ON CONFLICT(visitor_user_id) DO UPDATE SET visitor_user_id = excluded.visitor_user_id
+			 RETURNING id, visitor_user_id, created_at`,
 		)
 		.bind(crypto.randomUUID(), visitorUserId)
-		.run();
-
-	const row = await db
-		.prepare('SELECT * FROM conversations WHERE visitor_user_id = ?')
-		.bind(visitorUserId)
 		.first();
 	if (!row) {
 		throw new Error('Failed to get or create conversation');
@@ -30,12 +27,18 @@ export async function getOrCreateConversation(db, visitorUserId) {
 export async function getAllConversations(db) {
 	const { results } = await db
 		.prepare(
-			`SELECT c.id, c.visitor_user_id, u.display_name,
-        (SELECT content FROM messages WHERE conversation_id = c.id ORDER BY created_at DESC LIMIT 1) as last_message,
-        (SELECT created_at FROM messages WHERE conversation_id = c.id ORDER BY created_at DESC LIMIT 1) as last_at
+			`WITH latest AS (
+        SELECT conversation_id, content, created_at,
+          ROW_NUMBER() OVER (PARTITION BY conversation_id ORDER BY created_at DESC, rowid DESC) AS rn
+        FROM messages
+      )
+      SELECT c.id, c.visitor_user_id, u.display_name,
+        l.content AS last_message,
+        l.created_at AS last_at
       FROM conversations c
       JOIN users u ON c.visitor_user_id = u.id
-      ORDER BY last_at DESC`,
+      LEFT JOIN latest l ON l.conversation_id = c.id AND l.rn = 1
+      ORDER BY l.created_at DESC`,
 		)
 		.all();
 	return /** @type {Array<{ id: string, visitor_user_id: string, display_name: string, last_message: string | null, last_at: string | null }>} */ (

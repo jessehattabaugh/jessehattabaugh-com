@@ -35,15 +35,11 @@ export async function rainbowWakeCron(env) {
 		return;
 	}
 
-	const subs = await listRainbowSubscriptions(DB);
 	const now = Date.now();
+	const subs = await listRainbowSubscriptions(DB, now - WAKE_MIN_INTERVAL_MS);
 	const eligible = subs.filter((sub) => {
 		const { altitudeDeg } = sunPosition(now, sub.latitude, sub.longitude);
-		const sunInBand =
-			altitudeDeg >= RAINBOW_SUN_ALT_MIN_DEG && altitudeDeg <= RAINBOW_SUN_ALT_MAX_DEG;
-		const notRecentlyWoken =
-			sub.last_notified_at === null || now - sub.last_notified_at >= WAKE_MIN_INTERVAL_MS;
-		return sunInBand && notRecentlyWoken;
+		return altitudeDeg >= RAINBOW_SUN_ALT_MIN_DEG && altitudeDeg <= RAINBOW_SUN_ALT_MAX_DEG;
 	});
 
 	if (eligible.length === 0) {

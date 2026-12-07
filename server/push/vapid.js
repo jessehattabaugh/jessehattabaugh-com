@@ -133,27 +133,42 @@ export function vapidConfig(env) {
 	};
 }
 
+const JWT_TTL_SEC = 43200;
+const JWT_REUSE_MARGIN_SEC = 3600;
+const MAX_CACHED_JWTS = 64;
+/** @type {Map<string, CryptoKey>} */
+const cachedVapidKeys = new Map();
+/** @type {Map<string, { jwt: string, exp: number }>} */
+const cachedVapidJwts = new Map();
+
 /** @param {string} privateKeyB64 */
-function importVapidKey(privateKeyB64) {
-	return crypto.subtle.importKey(
+async function importVapidKey(privateKeyB64) {
+	const cached = cachedVapidKeys.get(privateKeyB64);
+	if (cached) {
+		return cached;
+	}
+	const key = await crypto.subtle.importKey(
 		'pkcs8',
 		fromBase64url(privateKeyB64),
 		{ name: 'ECDSA', namedCurve: 'P-256' },
 		false,
 		['sign'],
 	);
+	if (cachedVapidKeys.size >= 4) { cachedVapidKeys.clear(); }
+	cachedVapidKeys.set(privateKeyB64, key);
+	return key;
 }
 
 /**
  * Sign a VAPID JWT with an already-imported P-256 ECDSA signing key.
  * @param {{ audience: string, subject: string, privateKey: CryptoKey }} opts
- * @returns {Promise<string>}  JWT string
+ * @returns {Promise<{ jwt: string, exp: number }>}
  */
 async function signVapidJwtWithKey({ audience, subject, privateKey }) {
 	const header = toBase64url(encoder.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
-	const now = Math.floor(Date.now() / 1000);
+	const exp = Math.floor(Date.now() / 1000) + JWT_TTL_SEC;
 	const payload = toBase64url(
-		encoder.encode(JSON.stringify({ aud: audience, exp: now + 43200, sub: subject })),
+		encoder.encode(JSON.stringify({ aud: audience, exp, sub: subject })),
 	);
 	const signingInput = `${header}.${payload}`;
 
@@ -167,7 +182,7 @@ async function signVapidJwtWithKey({ audience, subject, privateKey }) {
 	// Web Crypto ECDSA returns 64-byte IEEE P1363 (r || s) for P-256, matching
 	// ES256 JWS (RFC 7518 §3.4); fall back to DER conversion only if non-64-byte.
 	const rawSig = sig.length === 64 ? sig : ecdsaDerToRaw(sig);
-	return `${signingInput}.${toBase64url(rawSig)}`;
+	return { jwt: `${signingInput}.${toBase64url(rawSig)}`, exp };
 }
 
 /**
@@ -177,7 +192,8 @@ async function signVapidJwtWithKey({ audience, subject, privateKey }) {
  */
 export async function signVapidJwt({ audience, subject, privateKeyB64 }) {
 	const privateKey = await importVapidKey(privateKeyB64);
-	return signVapidJwtWithKey({ audience, subject, privateKey });
+	const { jwt } = await signVapidJwtWithKey({ audience, subject, privateKey });
+	return jwt;
 }
 
 // ── RFC 8291 payload encryption helpers ─────────────────────────────────────
@@ -355,18 +371,31 @@ export async function notifyAll(subscriptions, vapid, onGone, payload) {
 	}
 
 	const privateKey = await importVapidKey(vapid.vapidPrivateKey);
+	const nowSec = Math.floor(Date.now() / 1000);
 	/** @type {Map<string, Promise<string>>} */
-	const jwts = new Map();
+	const inFlightJwts = new Map();
 	/** @param {string} origin */
 	const jwtForOrigin = (origin) => {
-		let promise = jwts.get(origin);
+		const cacheKey = `${vapid.vapidPublicKey}\0${vapid.vapidContact}\0${origin}`;
+		const cached = cachedVapidJwts.get(cacheKey);
+		if (cached && cached.exp - nowSec > JWT_REUSE_MARGIN_SEC) {
+			return Promise.resolve(cached.jwt);
+		}
+		let promise = inFlightJwts.get(origin);
 		if (!promise) {
 			promise = signVapidJwtWithKey({
 				audience: origin,
 				subject: vapid.vapidContact,
 				privateKey,
+			}).then(({ jwt, exp }) => {
+				if (cachedVapidJwts.size >= MAX_CACHED_JWTS) {
+					const oldest = cachedVapidJwts.keys().next().value;
+					if (oldest !== undefined) { cachedVapidJwts.delete(oldest); }
+				}
+				cachedVapidJwts.set(cacheKey, { jwt, exp });
+				return jwt;
 			});
-			jwts.set(origin, promise);
+			inFlightJwts.set(origin, promise);
 		}
 		return promise;
 	};

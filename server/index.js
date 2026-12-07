@@ -28,7 +28,7 @@ const headRequests = new WeakSet();
  * @param {{ head?: boolean, actorDemo?: boolean, noStore?: boolean }} [options] */
 function finalize(response, env, { head = false, actorDemo = false, noStore = false } = {}) {
 	const headers = new Headers(response.headers);
-	if (noStore) { headers.set('Cache-Control', 'no-store'); }
+	if (noStore && !headers.has('Cache-Control')) { headers.set('Cache-Control', 'no-store'); }
 	if (env.PREVIEW_BRANCH && env.PREVIEW_DB_NAME) {
 		headers.set('X-Preview-Branch', env.PREVIEW_BRANCH);
 		headers.set('X-Preview-Database', env.PREVIEW_DB_NAME);
