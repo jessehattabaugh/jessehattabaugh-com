@@ -7,7 +7,7 @@ import { toSSG } from 'hono/ssg';
 import { prepareInputs } from './prepare-inputs.js';
 import { projectManifest } from './shared/manifest.js';
 import { ROOT } from './shared/preview.js';
-import { siteInputs, sitemapFiles } from './shared/public-assets.js';
+import { sitemapFiles } from './shared/public-assets.js';
 import { staticRoutes } from '../shared/routes.js';
 import { render } from '../shared/html.js';
 import { loadLanguages } from '../shared/code-highlight.js';
@@ -17,8 +17,7 @@ import { componentCatalog, kitCatalog } from './component-catalog.js';
 const out = join(ROOT, 'dist', 'client');
 await fs.rm(out, { recursive: true, force: true });
 await fs.mkdir(out, { recursive: true });
-await prepareInputs(ROOT);
-const { social, origin } = siteInputs(ROOT);
+const { social, origin, icon } = await prepareInputs(ROOT);
 
 /** Fail on output collisions rather than silently overwriting an authored file.
  * @param {string} path @param {string | Uint8Array} content */
@@ -28,31 +27,49 @@ async function publish(path, content) {
 	await fs.writeFile(target, content, { flag: 'wx' });
 }
 
+/** Copy a static file directly without loading it into heap buffers, failing on collisions.
+ * @param {string} source @param {string} path */
+async function copyAsset(source, path) {
+	const target = join(out, path);
+	await fs.mkdir(dirname(target), { recursive: true });
+	await fs.copyFile(source, target, fs.constants.COPYFILE_EXCL);
+}
+
 // Client paths ARE public paths. No dependency discovery, rewriting, bundling,
 // transpilation or minification: imports and URLs are resolved by the browser.
-await Promise.all(globSync('client/**/*', { cwd: ROOT, exclude: ['**/AGENTS.md', '**/tsconfig*.json'] }).map(async (path) => {
-	const source = join(ROOT, path);
-	if (!(await fs.stat(source)).isFile()) { return; }
-	await publish(relative('client', path), await fs.readFile(source));
-}));
-// These pure Rainbow Hour modules are shared with the server. Publish only this
-// explicitly public feature, never the root shared directory (templates/data).
-await Promise.all(globSync('shared/rainbow-hour/*.js', { cwd: ROOT }).map(async (path) => {
-	await publish(path, await fs.readFile(join(ROOT, path)));
-}));
-// Self-host only the upstream ES modules the browser renderer imports.
+const clientRoot = join(ROOT, 'client');
+const generatedImagesRoot = join(ROOT, 'dist', 'inputs', 'images');
 await Promise.all([
-	'core.min.js', 'languages/xml.min.js', 'languages/css.min.js',
-	'languages/javascript.min.js', 'languages/bash.min.js',
-].map(async (path) => {
-	await publish(`vendor/highlightjs/${path}`, await fs.readFile(join(ROOT, 'node_modules/@highlightjs/cdn-assets/es', path)));
-}));
-await publish('vendor/highlightjs/LICENSE', await fs.readFile(join(ROOT, 'node_modules/@highlightjs/cdn-assets/LICENSE')));
-await publish('shared/code-highlight.js', await fs.readFile(join(ROOT, 'shared/code-highlight.js')));
-await Promise.all(globSync('dist/inputs/images/**/*', { cwd: ROOT }).map(async (path) => {
-	const source = join(ROOT, path);
-	if ((await fs.stat(source)).isFile()) { await publish(relative('dist/inputs/images', path), await fs.readFile(source)); }
-}));
+	...globSync('client/**/*', { cwd: ROOT, exclude: ['**/AGENTS.md', '**/tsconfig*.json'], withFileTypes: true })
+		.filter((entry) => { return entry.isFile(); })
+		.map((entry) => {
+			const source = join(entry.parentPath, entry.name);
+			return copyAsset(source, relative(clientRoot, source));
+		}),
+	// These pure Rainbow Hour modules are shared with the server. Publish only this
+	// explicitly public feature, never the root shared directory (templates/data).
+	...globSync('shared/rainbow-hour/*.js', { cwd: ROOT, withFileTypes: true })
+		.filter((entry) => { return entry.isFile(); })
+		.map((entry) => {
+			const source = join(entry.parentPath, entry.name);
+			return copyAsset(source, relative(ROOT, source));
+		}),
+	// Self-host only the upstream ES modules the browser renderer imports.
+	...[
+		'core.min.js', 'languages/xml.min.js', 'languages/css.min.js',
+		'languages/javascript.min.js', 'languages/bash.min.js',
+	].map((path) => {
+		return copyAsset(join(ROOT, 'node_modules/@highlightjs/cdn-assets/es', path), `vendor/highlightjs/${path}`);
+	}),
+	copyAsset(join(ROOT, 'node_modules/@highlightjs/cdn-assets/LICENSE'), 'vendor/highlightjs/LICENSE'),
+	copyAsset(join(ROOT, 'shared/code-highlight.js'), 'shared/code-highlight.js'),
+	...globSync('dist/inputs/images/**/*', { cwd: ROOT, withFileTypes: true })
+		.filter((entry) => { return entry.isFile(); })
+		.map((entry) => {
+			const source = join(entry.parentPath, entry.name);
+			return copyAsset(source, relative(generatedImagesRoot, source));
+		}),
+]);
 
 const site = new Hono();
 const seen = new Set();
@@ -70,7 +87,7 @@ await Promise.all(staticRoutes.map(async (route) => {
 const generated = await toSSG(site, fs, { dir: out });
 if (!generated.success) { throw generated.error ?? new Error('Static rendering failed'); }
 // The asset binding requests this filename when a route is missing.
-await publish('404.html', await fs.readFile(join(out, '404/index.html')));
+await copyAsset(join(out, '404/index.html'), '404.html');
 const sitemap = sitemapFiles(origin);
 const staticHeaders = [
 	'/*',
@@ -96,6 +113,6 @@ await Promise.all([
 	publish('atproto/snapshot.json', JSON.stringify(social)),
 	publish('components/catalog.json', JSON.stringify({ components: componentCatalog, kits: kitCatalog })),
 	publish('sitemap.xml', sitemap.xml), publish('robots.txt', sitemap.robots),
-	publish('branding/icon.svg', await fs.readFile(join(ROOT, 'dist/inputs/icon.svg'))),
+	publish('branding/icon.svg', icon),
 ]);
 console.log(`Published ${generated.files.length} pages and native browser assets to ${basename(out)}.`);
