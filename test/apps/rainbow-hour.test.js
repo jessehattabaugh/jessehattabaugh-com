@@ -45,8 +45,8 @@ test('zero latitude and longitude are valid coordinates', async ({ page }) => {
 	await expect(page.getByRole('region', { name: 'Rainbow windows' })).toBeVisible();
 });
 
-test('geolocation denial leaves the coordinate form available', async ({ page, context }, testInfo) => {
-	test.skip(testInfo.project.use.javaScriptEnabled === false, 'Geolocation is a browser JavaScript API; manual coordinates are covered in all projects.');
+test('geolocation denial leaves the coordinate form available', async ({ page, context, javaScriptEnabled }) => {
+	test.skip(!javaScriptEnabled, 'Geolocation is a browser JavaScript API; manual coordinates are covered in all projects.');
 	await context.clearPermissions();
 	await page.goto('/apps/rainbow-hour/');
 	await page.getByRole('button', { name: 'Use my location', exact: true }).click();
@@ -54,8 +54,8 @@ test('geolocation denial leaves the coordinate form available', async ({ page, c
 	await expect(page.getByLabel('Latitude', { exact: true })).toBeEditable();
 });
 
-test('enhanced requests fall back to native navigation when the network returns', async ({ page, context }, testInfo) => {
-	test.skip(testInfo.project.use.javaScriptEnabled === false, 'Exercises fetch fallback; native forms are covered in all projects.');
+test('enhanced requests fall back to native navigation when the network returns', async ({ page, context, javaScriptEnabled }) => {
+	test.skip(!javaScriptEnabled, 'Exercises fetch fallback; native forms are covered in all projects.');
 	await page.goto('/apps/rainbow-hour/');
 	await page.getByLabel('Latitude', { exact: true }).fill('0');
 	await page.getByLabel('Longitude', { exact: true }).fill('0');

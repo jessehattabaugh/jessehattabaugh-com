@@ -1,42 +1,47 @@
-import { test, expect } from '@playwright/test';
+import { test as base, expect } from '@playwright/test';
 import { paths } from '../../shared/routes.js';
 import { previewDatabase } from '../shared/database.js';
 
 // Each browser context gets its own device cookie. Cleanup targets only the
 // owner of this test's unique saved workout, never shared record counts.
-/** @type {string[]} */
-let savedIds = [];
-test.beforeEach(() => { savedIds = []; });
-test.afterEach(async () => {
-	if (!savedIds.length) { return; }
-	const db = await previewDatabase();
-	// Foreign-key-related cleanup must be sequential for each test owner.
-	/* eslint-disable no-await-in-loop */
-	for (const id of savedIds) {
-		const row = await db.prepare('SELECT owner FROM crunch_workouts WHERE id = ?').bind(id).first();
-		if (row) {
-			await db.prepare('DELETE FROM crunch_meals WHERE owner = ?').bind(row.owner).run();
-			await db.prepare('DELETE FROM crunch_workouts WHERE owner = ?').bind(row.owner).run();
+const test = base.extend({
+	saveWorkout: async ({ page }, use) => {
+		/** @type {string[]} */
+		const savedIds = [];
+		try {
+			await use(async (reps, style = 'Standard situps') => {
+				await page.getByLabel('Workout style', { exact: true }).selectOption({ label: style });
+				await page.getByLabel('Situps completed', { exact: true }).fill(String(reps));
+				await page.getByRole('button', { name: 'Save workout & earn points', exact: true }).click();
+				await expect(page).toHaveURL(/\?saved=/);
+				const id = new URL(page.url()).searchParams.get('saved');
+				if (!id) { throw new Error('Expected saved workout id'); }
+				savedIds.push(id);
+				await expect(page.getByText('Workout saved. Every situp earns one snack point!', { exact: true })).toBeVisible();
+				return id;
+			});
+		} finally {
+			if (savedIds.length) {
+				const db = await previewDatabase();
+				// Foreign-key-related cleanup must be sequential for each test owner.
+				/* eslint-disable no-await-in-loop */
+				for (const id of savedIds) {
+					const row = await db.prepare('SELECT owner FROM crunch_workouts WHERE id = ?').bind(id).first();
+					if (row) {
+						await db.prepare('DELETE FROM crunch_meals WHERE owner = ?').bind(row.owner).run();
+						await db.prepare('DELETE FROM crunch_workouts WHERE owner = ?').bind(row.owner).run();
+					}
+				}
+				/* eslint-enable no-await-in-loop */
+			}
 		}
-	}
-	/* eslint-enable no-await-in-loop */
+	},
 });
-/** @param {import('@playwright/test').Page} page @param {number} reps @param {string} [style] */
-async function save(page, reps, style = 'Standard situps') {
-	await page.getByLabel('Workout style', { exact: true }).selectOption({ label: style });
-	await page.getByLabel('Situps completed', { exact: true }).fill(String(reps));
-	await page.getByRole('button', { name: 'Save workout & earn points', exact: true }).click();
-	await expect(page).toHaveURL(/\?saved=/);
-	const id = new URL(page.url()).searchParams.get('saved');
-	savedIds.push(id);
-	await expect(page.getByText('Workout saved. Every situp earns one snack point!', { exact: true })).toBeVisible();
-	return id;
-}
 
-test('manual workouts feed Mochi, survive reload, and retries do not award duplicate points', async ({ page, context, baseURL }) => {
+test('manual workouts feed Mochi, survive reload, and retries do not award duplicate points', async ({ page, context, baseURL, saveWorkout }) => {
 	const { origin } = new URL(baseURL ?? '');
 	await page.goto(paths.crunch);
-	const id = await save(page, 12, 'Situps with a twist');
+	const id = await saveWorkout(12, 'Situps with a twist');
 	await expect(page.getByText('12 situps', { exact: true })).toBeVisible();
 	await expect(page.getByText('With a twist', { exact: true })).toBeVisible();
 	const replay = await context.request.post(paths.crunch, { headers: { Origin: origin }, form: { action: 'workout', id, reps: '12', style: 'twist' } });
@@ -56,9 +61,9 @@ test('manual workouts feed Mochi, survive reload, and retries do not award dupli
 	await expect(page.getByRole('button', { name: 'Feed Mochi · 10 points', exact: true })).toHaveCount(0);
 });
 
-test('a small workout earns points and the server omits unaffordable snacks', async ({ page, context, baseURL }) => {
+test('a small workout earns points and the server omits unaffordable snacks', async ({ page, context, baseURL, saveWorkout }) => {
 	await page.goto(paths.crunch);
-	await save(page, 4);
+	await saveWorkout(4);
 	await expect(page.getByText('Save 6 more situps to feed Mochi a snack.', { exact: true })).toBeVisible();
 	const response = await context.request.post(paths.crunch, { headers: { Origin: new URL(baseURL ?? '').origin }, form: { action: 'feed', id: crypto.randomUUID() } });
 	expect(response.status()).toBe(422);
@@ -75,9 +80,9 @@ test('server validation retains submitted count and style without saving or redi
 	expect(body).toContain('value="twist" selected');
 });
 
-test('workout records belong to the device and another device cannot view them', async ({ page, browser, baseURL }) => {
+test('workout records belong to the device and another device cannot view them', async ({ page, browser, baseURL, saveWorkout }) => {
 	await page.goto(paths.crunch);
-	await save(page, 7);
+	await saveWorkout(7);
 	const other = await browser.newContext({ baseURL, javaScriptEnabled: false });
 	try {
 		const tab = await other.newPage(); await tab.goto(paths.crunch);
@@ -86,17 +91,17 @@ test('workout records belong to the device and another device cannot view them',
 	} finally { await other.close(); }
 });
 
-test('calibration is required before automatic workouts, with manual logging still available', async ({ page }, testInfo) => {
-	test.skip(testInfo.project.use.javaScriptEnabled === false, 'Motion controls are optional JavaScript capabilities.');
+test('calibration is required before automatic workouts, with manual logging still available', async ({ page, javaScriptEnabled, saveWorkout }) => {
+	test.skip(!javaScriptEnabled, 'Motion controls are optional JavaScript capabilities.');
 	await page.goto(paths.crunch);
 	await page.getByRole('button', { name: 'Start workout', exact: true }).click();
 	await expect(page.getByText('Teach Mochi 3 example situps first.', { exact: true })).toBeVisible();
-	await save(page, 3);
+	await saveWorkout(3);
 	await expect(page.getByText('3 situps', { exact: true })).toBeVisible();
 });
 
-test('calibration can be paused, resumed, and finished without blocking manual logging', async ({ page, context }, testInfo) => {
-	test.skip(testInfo.project.use.javaScriptEnabled === false, 'Motion controls use optional JavaScript APIs.');
+test('calibration can be paused, resumed, and finished without blocking manual logging', async ({ page, context, javaScriptEnabled, saveWorkout }) => {
+	test.skip(!javaScriptEnabled, 'Motion controls use optional JavaScript APIs.');
 	await context.grantPermissions(['accelerometer', 'gyroscope']);
 	await page.goto(paths.crunch);
 	await page.getByRole('button', { name: 'Teach Mochi my situp', exact: true }).click();
@@ -105,18 +110,18 @@ test('calibration can be paused, resumed, and finished without blocking manual l
 	await page.getByRole('button', { name: 'Resume workout', exact: true }).click();
 	await page.getByRole('button', { name: 'Finish workout', exact: true }).click();
 	await expect(page.getByText('Workout finished. You can enter a manual count below.', { exact: true })).toBeVisible();
-	await save(page, 2);
+	await saveWorkout(2);
 	await expect(page.getByText('2 situps', { exact: true })).toBeVisible();
 });
 
-test('an unfinished manual count is recovered after reload before saving', async ({ page }, testInfo) => {
-	test.skip(testInfo.project.use.javaScriptEnabled === false, 'Draft recovery uses optional device storage.');
+test('an unfinished manual count is recovered after reload before saving', async ({ page, javaScriptEnabled, saveWorkout }) => {
+	test.skip(!javaScriptEnabled, 'Draft recovery uses optional device storage.');
 	await page.goto(paths.crunch);
 	await page.getByLabel('Situps completed', { exact: true }).fill('9');
 	await page.reload();
 	await expect(page.getByLabel('Situps completed', { exact: true })).toHaveValue('9');
 	await expect(page.getByText('Your unfinished workout was restored. Review and save it before starting another.', { exact: true })).toBeVisible();
-	await save(page, 9);
+	await saveWorkout(9);
 	await expect(page.getByLabel('Situps completed', { exact: true })).toHaveValue('');
 });
 
@@ -143,8 +148,8 @@ test('cookie-less submissions retain the workout count and explain how to recove
 	expect(body).toContain('value="6"');
 });
 
-test('installation assets are available and offline navigation explains connectivity needs', async ({ page, context }, testInfo) => {
-	test.skip(testInfo.project.use.javaScriptEnabled === false, 'Service workers require JavaScript.');
+test('installation assets are available and offline navigation explains connectivity needs', async ({ page, context, javaScriptEnabled }) => {
+	test.skip(!javaScriptEnabled, 'Service workers require JavaScript.');
 	await page.goto(paths.crunch);
 	await page.evaluate(async () => { await navigator.serviceWorker.ready; });
 	await page.reload();
@@ -159,12 +164,12 @@ test('installation assets are available and offline navigation explains connecti
 });
 
 
-test('blocked or missing motion data explains manual logging and still accepts a workout', async ({ page }, testInfo) => {
-	test.skip(testInfo.project.use.javaScriptEnabled === false, 'Motion permission is an optional JavaScript capability.');
+test('blocked or missing motion data explains manual logging and still accepts a workout', async ({ page, javaScriptEnabled, saveWorkout }) => {
+	test.skip(!javaScriptEnabled, 'Motion permission is an optional JavaScript capability.');
 	// Unlike the control test, this fresh context has no sensor permission grant.
 	await page.goto(paths.crunch);
 	await page.getByRole('button', { name: 'Teach Mochi my situp', exact: true }).click();
 	await expect(page.getByText(/Motion access was denied or unavailable|No motion data arrived|Motion sensing is unavailable/)).toBeVisible({ timeout: 10000 });
-	await save(page, 1);
+	await saveWorkout(1);
 	await expect(page.getByText('1 situps', { exact: true })).toBeVisible();
 });

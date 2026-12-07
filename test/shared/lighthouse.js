@@ -1,5 +1,7 @@
-import { chromium } from '@playwright/test';
+import { chromium, expect } from '@playwright/test';
 import net from 'net';
+
+const CATEGORIES = ['performance', 'accessibility', 'best-practices', 'seo'];
 
 /** @type {Promise<{ browser: import('@playwright/test').Browser, port: number }> | null} */
 let sharedBrowser = null;
@@ -63,7 +65,7 @@ export async function lighthouseAudit(url, cookies) {
 			disableStorageReset: Boolean(cookies?.length),
 			output: 'json',
 			logLevel: 'error',
-			onlyCategories: ['performance', 'accessibility', 'best-practices', 'seo'],
+			onlyCategories: CATEGORIES,
 			// Cloudflare appends `X-Robots-Tag: noindex` to every *.workers.dev
 			// subdomain (preview URLs) at the edge, which is unoverridable by the
 			// Worker. Production (custom domain) is unaffected, so skip this
@@ -77,5 +79,18 @@ export async function lighthouseAudit(url, cookies) {
 			await connection.contexts()[0]?.clearCookies().catch(() => { return undefined; });
 			await connection.close().catch(() => { return undefined; });
 		}
+	}
+}
+
+/**
+ * Run a Lighthouse audit and assert every category meets the minimum score.
+ * @param {string} url
+ * @param {import('@playwright/test').Cookie[]} [cookies]
+ * @param {number} [minimum]
+ */
+export async function expectLighthouseScores(url, cookies, minimum = 0.9) {
+	const categories = await lighthouseAudit(url, cookies);
+	for (const name of CATEGORIES) {
+		expect(categories[name]?.score ?? 0, name).toBeGreaterThanOrEqual(minimum);
 	}
 }

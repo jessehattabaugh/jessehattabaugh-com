@@ -1,7 +1,7 @@
 import { test as base, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { previewDatabase } from './database.js';
-import { pendingVerification, deleteFixtureUser } from './fixtures.js';
+import { pendingVerification, deleteFixtureUser, failFixtureMessage } from './fixtures.js';
 import { createUser, getUserByEmailAny, markEmailVerified } from '../../server/data/accounts.js';
 import { getOrCreateConversation, createMessage } from '../../server/apps/messages/data.js';
 import { createEmailVerification } from '../../server/data/email-verification.js';
@@ -119,4 +119,85 @@ export async function pendingMessage(page, identity, message) {
 	const link = new URL('/verify', process.env.PREVIEW_URL);
 	link.searchParams.set('token', token);
 	return link.toString();
+}
+
+/**
+ * Submit an unauthenticated guest message through the real form and wait for
+ * its D1 confirmation token. Used by the opt-in real-email suite.
+ * @param {import('@playwright/test').Page} page
+ * @param {{ name: string, email: string }} identity
+ * @param {string} message
+ */
+export async function submitPendingMessage(page, identity, message) {
+	await page.goto('/apps/messages/');
+	await page.getByLabel('Name', { exact: true }).fill(identity.name);
+	await page.getByLabel('Email', { exact: true }).fill(identity.email);
+	await page.getByLabel('Message', { exact: true }).fill(message);
+	await page.getByRole('button', { name: 'Send', exact: true }).click();
+	await expect(page.getByRole('status').filter({ hasText: 'Your message has been submitted unverified' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Message history', exact: true })).toHaveCount(0);
+	return confirmationLink(page, identity.email);
+}
+
+/**
+ * Verify that the owner sees a pending message as unverified, then verified
+ * once the visitor confirms their email link.
+ * @param {{
+ *   page: import('@playwright/test').Page,
+ *   browser: import('@playwright/test').Browser,
+ *   projectUse: import('@playwright/test').BrowserContextOptions,
+ *   visitor: { name: string, email: string },
+ *   owner: { name: string, email: string },
+ *   message: string,
+ *   link: string,
+ * }} options
+ */
+export async function verifyOwnerMessageFlow({ page, browser, projectUse, visitor, owner, message, link }) {
+	const ownerContext = await browser.newContext({ ...projectUse });
+	try {
+		const ownerPage = await ownerContext.newPage();
+		await signIn(ownerPage, owner);
+		await ownerPage.getByRole('navigation', { name: 'Conversations' }).getByRole('link', { name: visitor.name, exact: true }).click();
+		const bubble = ownerPage.getByRole('listitem').filter({ hasText: message });
+		await expect(bubble.getByText('Unverified', { exact: true })).toBeVisible();
+		await page.goto(link);
+		await expect(page.getByRole('navigation', { name: 'Main navigation', exact: true })).toBeVisible();
+		await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
+		await expect(page.getByRole('heading', { name: 'Message history', exact: true })).toBeVisible();
+		await expect(page.getByText(message, { exact: true })).toBeVisible();
+		await ownerPage.getByRole('link', { name: 'Refresh messages', exact: true }).click();
+		await expect(bubble.getByText('Verified', { exact: true })).toBeVisible();
+		await expect(ownerPage.getByText(message, { exact: true })).toHaveCount(1);
+	} finally { await ownerContext.close(); }
+}
+
+/**
+ * Verify that a D1 failure during confirmation returns 500 without losing the
+ * pending message, and retrying the same confirmation link succeeds.
+ * @param {{
+ *   page: import('@playwright/test').Page,
+ *   identity: { name: string, email: string },
+ *   message: string,
+ *   link: string,
+ * }} options
+ */
+export async function verifyRetryableMessageFailure({ page, identity, message, link }) {
+	const db = await previewDatabase();
+	try {
+		await failFixtureMessage(db, message, true);
+		await page.goto(link);
+		const failed = page.waitForResponse((response) => {
+			return (
+				response.request().method() === 'POST' &&
+				new URL(response.url()).pathname === '/verify'
+			);
+		});
+		await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
+		expect((await failed).status()).toBe(500);
+		await expect(page.getByRole('heading', { level: 1, name: 'Something went wrong', exact: true })).toBeVisible();
+	} finally { await failFixtureMessage(db, message, false); }
+	await page.goto(link);
+	await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
+	await expect(page.getByText(`Signed in as ${identity.name}.`, { exact: true })).toBeVisible();
+	await expect(page.getByRole('list', { name: 'Messages', exact: true }).getByText(message, { exact: true })).toHaveCount(1);
 }

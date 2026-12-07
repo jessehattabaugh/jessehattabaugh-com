@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { paths } from '../../shared/routes.js';
-import { test, expect, signIn, emailSignIn, confirmationLink } from '../shared/messages.js';
+import { test, expect, signIn, emailSignIn, confirmationLink, submitPendingMessage, verifyOwnerMessageFlow, verifyRetryableMessageFailure } from '../shared/messages.js';
 import { previewDatabase } from '../shared/database.js';
-import { expireVerification, failFixtureMessage } from '../shared/fixtures.js';
+import { expireVerification } from '../shared/fixtures.js';
 
 test.describe('real email delivery and verification', () => {
 	test.skip(process.env.E2E_EMAIL_FLOW !== '1', 'Opt in with E2E_EMAIL_FLOW=1 and a controlled E2E_EMAIL_DOMAIN; this suite sends real email.');
@@ -11,30 +11,8 @@ test.describe('real email delivery and verification', () => {
 		const visitor = identities.create();
 		const owner = await identities.owner();
 		const message = `Pending message ${randomUUID()}`;
-		const ownerContext = await browser.newContext({ ...testInfo.project.use });
-		try {
-			await page.goto('/apps/messages/');
-			await page.getByLabel('Name', { exact: true }).fill(visitor.name);
-			await page.getByLabel('Email', { exact: true }).fill(visitor.email);
-			await page.getByLabel('Message', { exact: true }).fill(message);
-			await page.getByRole('button', { name: 'Send', exact: true }).click();
-			await expect(page.getByRole('status').filter({ hasText: 'Your message has been submitted unverified' })).toBeVisible();
-			await expect(page.getByRole('heading', { name: 'Message history', exact: true })).toHaveCount(0);
-			const link = await confirmationLink(page, visitor.email);
-			const ownerPage = await ownerContext.newPage();
-			await signIn(ownerPage, owner);
-			await ownerPage.getByRole('navigation', { name: 'Conversations' }).getByRole('link', { name: visitor.name, exact: true }).click();
-			const bubble = ownerPage.getByRole('listitem').filter({ hasText: message });
-			await expect(bubble.getByText('Unverified', { exact: true })).toBeVisible();
-			await page.goto(link);
-			await expect(page.getByRole('navigation', { name: 'Main navigation', exact: true })).toBeVisible();
-			await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
-			await expect(page.getByRole('heading', { name: 'Message history', exact: true })).toBeVisible();
-			await expect(page.getByText(message, { exact: true })).toBeVisible();
-			await ownerPage.getByRole('link', { name: 'Refresh messages', exact: true }).click();
-			await expect(bubble.getByText('Verified', { exact: true })).toBeVisible();
-			await expect(ownerPage.getByText(message, { exact: true })).toHaveCount(1);
-		} finally { await ownerContext.close(); }
+		const link = await submitPendingMessage(page, visitor, message);
+		await verifyOwnerMessageFlow({ page, browser, projectUse: testInfo.project.use, visitor, owner, message, link });
 	});
 
 	test('anonymous use of a verified email never signs in or automatically verifies the message', async ({ page, browser, identities }, testInfo) => {
@@ -75,43 +53,14 @@ test.describe('real email delivery and verification', () => {
 	test('an unverified message survives a verification failure and its confirmation can be retried', async ({ page, identities }) => {
 		const identity = identities.create();
 		const message = randomUUID();
-		await page.goto('/apps/messages/');
-		await page.getByLabel('Name', { exact: true }).fill(identity.name);
-		await page.getByLabel('Email', { exact: true }).fill(identity.email);
-		await page.getByLabel('Message', { exact: true }).fill(message);
-		await page.getByRole('button', { name: 'Send', exact: true }).click();
-		await expect(page.getByRole('status').filter({ hasText: 'Your message has been submitted unverified' })).toBeVisible();
-		const link = await confirmationLink(page, identity.email);
-		const db = await previewDatabase();
-		try {
-			await failFixtureMessage(db, message, true);
-			await page.goto(link);
-			const failed = page.waitForResponse((response) => {
-				return (
-					response.request().method() === 'POST' &&
-					new URL(response.url()).pathname === '/verify'
-				);
-			});
-			await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
-			expect((await failed).status()).toBe(500);
-			await expect(page.getByRole('heading', { level: 1, name: 'Something went wrong', exact: true })).toBeVisible();
-		} finally { await failFixtureMessage(db, message, false); }
-		await page.goto(link);
-		await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
-		await expect(page.getByText(`Signed in as ${identity.name}.`, { exact: true })).toBeVisible();
-		await expect(page.getByRole('list', { name: 'Messages', exact: true }).getByText(message, { exact: true })).toHaveCount(1);
+		const link = await submitPendingMessage(page, identity, message);
+		await verifyRetryableMessageFailure({ page, identity, message, link });
 	});
 
 	test('a guest confirms their email, reads history, sends another message, and signs out', async ({ page, identities }) => {
 		const identity = identities.create();
 		const first = `First message ${randomUUID()} <script>alert(1)</script>`;
-		await page.goto('/apps/messages/');
-		await page.getByLabel('Name', { exact: true }).fill(identity.name);
-		await page.getByLabel('Email', { exact: true }).fill(identity.email);
-		await page.getByLabel('Message', { exact: true }).fill(first);
-		await page.getByRole('button', { name: 'Send', exact: true }).click();
-		await expect(page.getByRole('status').filter({ hasText: 'Your message has been submitted unverified' })).toBeVisible();
-		const confirmation = await confirmationLink(page, identity.email);
+		const confirmation = await submitPendingMessage(page, identity, first);
 		await page.goto(confirmation);
 		// Loading an email link does not consume it (mail scanners can visit safely).
 		await page.reload();
@@ -146,13 +95,7 @@ test.describe('real email delivery and verification', () => {
 
 	test('an expired confirmation link cannot sign in or verify a submitted message', async ({ page, identities }) => {
 		const identity = identities.create();
-		await page.goto('/apps/messages/');
-		await page.getByLabel('Name', { exact: true }).fill(identity.name);
-		await page.getByLabel('Email', { exact: true }).fill(identity.email);
-		await page.getByLabel('Message', { exact: true }).fill(`Expired draft ${randomUUID()}`);
-		await page.getByRole('button', { name: 'Send', exact: true }).click();
-		await expect(page.getByRole('status').filter({ hasText: 'Your message has been submitted unverified' })).toBeVisible();
-		const link = await confirmationLink(page, identity.email);
+		const link = await submitPendingMessage(page, identity, `Expired draft ${randomUUID()}`);
 		await expireVerification(await previewDatabase(), new URL(link).searchParams.get('token'));
 		// A new email request performs expired-proof maintenance. A submitted
 		// message still cannot be verified after that cleanup, in JS/no-JS browsers.

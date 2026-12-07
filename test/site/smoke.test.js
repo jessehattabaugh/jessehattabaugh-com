@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { closeLighthouseBrowser, lighthouseAudit } from '../shared/lighthouse.js';
+import { closeLighthouseBrowser, expectLighthouseScores } from '../shared/lighthouse.js';
 import { navigationRoutes, routeCatalog, paths } from '../../shared/routes.js';
 
 const pages = routeCatalog.filter((route) => { return route.heading; });
@@ -58,10 +58,7 @@ for (const { path, heading } of pages) {
 	test(`${path} scores at least 90 in every Lighthouse category`, async ({ baseURL }, testInfo) => {
 		test.skip(testInfo.project.name !== 'Lighthouse', 'Lighthouse runs in the dedicated Lighthouse project.');
 		test.setTimeout(90000);
-		const categories = await lighthouseAudit(new URL(path, baseURL).href);
-		for (const name of ['performance', 'accessibility', 'best-practices', 'seo']) {
-			expect(categories[name]?.score ?? 0, name).toBeGreaterThanOrEqual(0.9);
-		}
+		await expectLighthouseScores(new URL(path, baseURL).href);
 	});
 }
 

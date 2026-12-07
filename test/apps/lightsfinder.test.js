@@ -1,6 +1,6 @@
 import { test, expect, signIn } from '../shared/messages.js';
 import { paths } from '../../shared/routes.js';
-import { closeLighthouseBrowser, lighthouseAudit } from '../shared/lighthouse.js';
+import { closeLighthouseBrowser, expectLighthouseScores } from '../shared/lighthouse.js';
 
 /** Each fixture has its own real account, holiday, and address; cleanup cascades
  * from the identities fixture's users to posts, drafts, votes, and reports. */
@@ -167,8 +167,8 @@ test('the owner can resolve spam reports; ordinary viewers cannot see moderation
 	await expect(page.getByRole('alert')).toContainText('no longer available');
 });
 
-test('Lightsfinder is installable and offers a truthful offline shell', async ({ page, context }, info) => {
-	test.skip(info.project.name.includes('no JS'), 'Installation/service workers are optional browser capabilities.');
+test('Lightsfinder is installable and offers a truthful offline shell', async ({ page, context, javaScriptEnabled }) => {
+	test.skip(!javaScriptEnabled, 'Installation/service workers are optional browser capabilities.');
 	await page.goto(paths.lightsfinder);
 	await page.evaluate(async () => { await navigator.serviceWorker.ready; });
 	await page.reload();
@@ -187,17 +187,16 @@ for (const view of ['explore', 'share', 'route', 'awards']) {
 	test(`Lightsfinder ${view} scores at least 90 in Lighthouse`, async ({ baseURL }, info) => {
 		test.skip(info.project.name !== 'Lighthouse', 'Lighthouse runs in the dedicated Lighthouse project.');
 		test.setTimeout(90000);
-		const scores = await lighthouseAudit(new URL(`${paths.lightsfinder}?view=${view}`, baseURL).href);
-		for (const name of ['performance','accessibility','best-practices','seo']) { expect(scores[name]?.score ?? 0, name).toBeGreaterThanOrEqual(.9); }
+		await expectLighthouseScores(new URL(`${paths.lightsfinder}?view=${view}`, baseURL).href);
 	});
 }
 
-test('location is the first discovery action and coordinates are never editable', async ({ page }, info) => {
+test('location is the first discovery action and coordinates are never editable', async ({ page, javaScriptEnabled }) => {
 	await page.goto(paths.lightsfinder);
 	await expect(page.getByRole('heading', { name: 'Find holiday decorations near you.' })).toBeVisible();
 	await expect(page.getByLabel(/latitude|longitude/i)).toHaveCount(0);
 	const location = page.getByRole('form', { name: 'Find decorations near you' });
-	if (info.project.name.includes('no JS')) {
+	if (!javaScriptEnabled) {
 		await expect(location.getByText(/Browser location needs JavaScript/)).toBeVisible();
 	} else { await expect(location.getByRole('button', { name: 'Use my location' })).toBeVisible(); }
 	await page.getByRole('link', { name: 'Pan east', exact: true }).click();
@@ -206,8 +205,8 @@ test('location is the first discovery action and coordinates are never editable'
 	await expect(page).toHaveURL(/zoom=4/);
 });
 
-test('browser location immediately searches the area and preserves holiday filters', async ({ page, context }, info) => {
-	test.skip(info.project.name.includes('no JS'), 'Browser geolocation requires JavaScript; map navigation remains the baseline.');
+test('browser location immediately searches the area and preserves holiday filters', async ({ page, context, javaScriptEnabled }) => {
+	test.skip(!javaScriptEnabled, 'Browser geolocation requires JavaScript; map navigation remains the baseline.');
 	await context.setGeolocation({ latitude: 51.5074, longitude: -.1278 });
 	await context.grantPermissions(['geolocation']);
 	await page.goto(`${paths.lightsfinder}?holiday=christmas&radius=5`);
@@ -219,8 +218,8 @@ test('browser location immediately searches the area and preserves holiday filte
 	await expect(page.getByRole('region', { name: 'Lights map' })).toBeVisible();
 });
 
-test('denied location permission leaves map navigation available and allows retry', async ({ page, context }, info) => {
-	test.skip(info.project.name.includes('no JS'), 'Browser permission is an enhancement.');
+test('denied location permission leaves map navigation available and allows retry', async ({ page, context, javaScriptEnabled }) => {
+	test.skip(!javaScriptEnabled, 'Browser permission is an enhancement.');
 	const session = await context.newCDPSession(page);
 	await page.goto(paths.lightsfinder);
 	await session.send('Browser.setPermission', { permission: { name: 'geolocation' }, setting: 'denied', origin: new URL(page.url()).origin });
@@ -232,8 +231,8 @@ test('denied location permission leaves map navigation available and allows retr
 	await expect(page.getByRole('region', { name: 'Lights map' })).toBeVisible();
 });
 
-test('dragging the map searches its new center, wheel zooms, and back restores the area', async ({ page }, info) => {
-	test.skip(info.project.name.includes('no JS'), 'Pointer gestures enhance native map links.');
+test('dragging the map searches its new center, wheel zooms, and back restores the area', async ({ page, javaScriptEnabled }) => {
+	test.skip(!javaScriptEnabled, 'Pointer gestures enhance native map links.');
 	await page.goto(`${paths.lightsfinder}?lat=51.5&lon=0&zoom=12`);
 	const map = page.getByRole('img', { name: 'Street map with holiday light sightings' });
 	await map.scrollIntoViewIfNeeded();
@@ -251,8 +250,8 @@ test('dragging the map searches its new center, wheel zooms, and back restores t
 	await expect(map).toBeVisible();
 });
 
-test('touch dragging and pinch zoom search the selected area', async ({ page, context }, info) => {
-	test.skip(info.project.name.includes('no JS') || !info.project.name.includes('Mobile'), 'Touch gestures run on the mobile JavaScript browser.');
+test('touch dragging and pinch zoom search the selected area', async ({ page, context, javaScriptEnabled, hasTouch }) => {
+	test.skip(!javaScriptEnabled || !hasTouch, 'Touch gestures run on the mobile JavaScript browser.');
 	await page.goto(`${paths.lightsfinder}?lat=51.5&lon=0&zoom=12`);
 	const map = page.getByRole('img', { name: 'Street map with holiday light sightings' });
 	await map.scrollIntoViewIfNeeded();
@@ -266,8 +265,8 @@ test('touch dragging and pinch zoom search the selected area', async ({ page, co
 	await expect(map).toBeVisible();
 });
 
-test('pen dragging and repeated keyboard navigation keep the map usable', async ({ page, context }, info) => {
-	test.skip(info.project.name.includes('no JS'), 'Pointer and keyboard shortcuts enhance native map links.');
+test('pen dragging and repeated keyboard navigation keep the map usable', async ({ page, context, javaScriptEnabled }) => {
+	test.skip(!javaScriptEnabled, 'Pointer and keyboard shortcuts enhance native map links.');
 	await page.goto(`${paths.lightsfinder}?lat=51.5&lon=0&zoom=12`);
 	const map = page.getByRole('img', { name: 'Street map with holiday light sightings' });
 	await map.scrollIntoViewIfNeeded();
@@ -285,8 +284,8 @@ test('pen dragging and repeated keyboard navigation keep the map usable', async 
 	await expect(page).toHaveURL(/zoom=13/);
 });
 
-test('locating the browser reveals nearby published decorations on the map', async ({ page, context, identities }, info) => {
-	test.skip(info.project.name.includes('no JS'), 'Browser GPS enhances the same server-side area search.');
+test('locating the browser reveals nearby published decorations on the map', async ({ page, context, identities, javaScriptEnabled }) => {
+	test.skip(!javaScriptEnabled, 'Browser GPS enhances the same server-side area search.');
 	await signIn(page, identities.create());
 	const fixture = sighting(); await publish(page, fixture);
 	const holiday = encodeURIComponent(`custom:${fixture.holiday.toLowerCase()}`);

@@ -6,8 +6,8 @@ import { deleteRainbowSubscription } from '../../server/apps/rainbow-hour/data.j
 // Real PushManager and real push service. No forged subscriptions or API mocks.
 // Browsers expose these capabilities only with JavaScript; all core messaging
 // and sky-check flows are tested with JavaScript disabled in the other suites.
-test('confirming a pending message notifies the admin once with its verification status', async ({ page, context, browser, identities }, testInfo) => {
-	test.skip(testInfo.project.use.javaScriptEnabled === false, 'Web Push is a browser JavaScript API.');
+test('confirming a pending message notifies the admin once with its verification status', async ({ page, context, browser, identities, javaScriptEnabled }, testInfo) => {
+	test.skip(!javaScriptEnabled, 'Web Push is a browser JavaScript API.');
 	test.setTimeout(90000);
 	const owner = await identities.owner();
 	const visitor = identities.create();
@@ -47,8 +47,8 @@ test('confirming a pending message notifies the admin once with its verification
 	}
 });
 
-test('a long Unicode reply delivers a notification preview and preserves the full message', async ({ page, context, browser, identities }, testInfo) => {
-	test.skip(testInfo.project.use.javaScriptEnabled === false, 'Web Push is a browser JavaScript API.');
+test('a long Unicode reply delivers a notification preview and preserves the full message', async ({ page, context, browser, identities, javaScriptEnabled }, testInfo) => {
+	test.skip(!javaScriptEnabled, 'Web Push is a browser JavaScript API.');
 	test.setTimeout(120000);
 	const visitor = identities.create();
 	const owner = await identities.owner();
@@ -86,8 +86,8 @@ test('a long Unicode reply delivers a notification preview and preserves the ful
 	}
 });
 
-test('message notifications can be enabled, disabled, and enabled again', async ({ page, context, identities }, testInfo) => {
-	test.skip(testInfo.project.use.javaScriptEnabled === false, 'Web Push is a browser JavaScript API.');
+test('message notifications can be enabled, disabled, and enabled again', async ({ page, context, identities, javaScriptEnabled }) => {
+	test.skip(!javaScriptEnabled, 'Web Push is a browser JavaScript API.');
 	test.setTimeout(90000);
 	await context.grantPermissions(['notifications']);
 	await signIn(page, identities.create());
@@ -121,8 +121,8 @@ test('message notifications can be enabled, disabled, and enabled again', async 
 	}
 });
 
-test('rainbow alerts require a location and unsubscribe cleanly', async ({ page, context }, testInfo) => {
-	test.skip(testInfo.project.use.javaScriptEnabled === false, 'Web Push is a browser JavaScript API.');
+test('rainbow alerts require a location and unsubscribe cleanly', async ({ page, context, javaScriptEnabled }) => {
+	test.skip(!javaScriptEnabled, 'Web Push is a browser JavaScript API.');
 	test.setTimeout(90000);
 	await context.grantPermissions(['notifications']);
 	await page.goto('/apps/rainbow-hour/');

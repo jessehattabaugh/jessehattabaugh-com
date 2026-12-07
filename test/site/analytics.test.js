@@ -1,6 +1,6 @@
 import { expect, signIn, test } from '../shared/messages.js';
 import { paths } from '../../shared/routes.js';
-import { closeLighthouseBrowser, lighthouseAudit } from '../shared/lighthouse.js';
+import { closeLighthouseBrowser, expectLighthouseScores } from '../shared/lighthouse.js';
 
 test('branch previews display a blank counter without the production beacon', async ({ page }) => {
 	const response = await page.goto(paths.colophon);
@@ -88,8 +88,5 @@ test('the owner dashboard scores at least 90 in every Lighthouse category', asyn
 	test.setTimeout(90000);
 	await signIn(page, await identities.owner());
 	const url = new URL(paths.analytics, baseURL).href;
-	const categories = await lighthouseAudit(url, await context.cookies(url));
-	for (const name of ['performance', 'accessibility', 'best-practices', 'seo']) {
-		expect(categories[name]?.score ?? 0, name).toBeGreaterThanOrEqual(0.9);
-	}
+	await expectLighthouseScores(url, await context.cookies(url));
 });

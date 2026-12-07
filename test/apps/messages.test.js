@@ -1,7 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { test, expect, signIn, pendingMessage } from '../shared/messages.js';
-import { previewDatabase } from '../shared/database.js';
-import { failFixtureMessage } from '../shared/fixtures.js';
+import { test, expect, signIn, pendingMessage, verifyOwnerMessageFlow, verifyRetryableMessageFailure } from '../shared/messages.js';
 
 test('an owner selects a conversation and replies; the visitor reads it', async ({ page, browser, identities }, testInfo) => {
 	const visitor = identities.create();
@@ -78,8 +76,8 @@ test('invalid confirmation links offer a fresh sign-in', async ({ page }) => {
 	await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
 });
 
-test('passkeys provide an optional alternative to email sign-in', async ({ page, context, identities }, testInfo) => {
-	test.skip(testInfo.project.use.javaScriptEnabled === false, 'WebAuthn is a browser JavaScript API; email sign-in is covered in all projects.');
+test('passkeys provide an optional alternative to email sign-in', async ({ page, context, identities, javaScriptEnabled }) => {
+	test.skip(!javaScriptEnabled, 'WebAuthn is a browser JavaScript API; email sign-in is covered in all projects.');
 	const cdp = await context.newCDPSession(page);
 	await cdp.send('WebAuthn.enable');
 	await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true } });
@@ -118,45 +116,13 @@ test('the owner sees a submitted message as unverified, then verified after emai
 	const visitor = identities.create();
 	const owner = await identities.owner();
 	const message = `Pending message ${randomUUID()}`;
-	const ownerContext = await browser.newContext({ ...testInfo.project.use });
-	try {
-		const link = await pendingMessage(page, visitor, message);
-		const ownerPage = await ownerContext.newPage();
-		await signIn(ownerPage, owner);
-		await ownerPage.getByRole('navigation', { name: 'Conversations' }).getByRole('link', { name: visitor.name, exact: true }).click();
-		const bubble = ownerPage.getByRole('listitem').filter({ hasText: message });
-		await expect(bubble.getByText('Unverified', { exact: true })).toBeVisible();
-		await page.goto(link);
-		await expect(page.getByRole('navigation', { name: 'Main navigation', exact: true })).toBeVisible();
-		await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
-		await expect(page.getByRole('heading', { name: 'Message history', exact: true })).toBeVisible();
-		await expect(page.getByText(message, { exact: true })).toBeVisible();
-		await ownerPage.getByRole('link', { name: 'Refresh messages', exact: true }).click();
-		await expect(bubble.getByText('Verified', { exact: true })).toBeVisible();
-		await expect(ownerPage.getByText(message, { exact: true })).toHaveCount(1);
-	} finally { await ownerContext.close(); }
+	const link = await pendingMessage(page, visitor, message);
+	await verifyOwnerMessageFlow({ page, browser, projectUse: testInfo.project.use, visitor, owner, message, link });
 });
 
 test('an unverified message survives a verification failure and its confirmation can be retried', async ({ page, identities }) => {
 	const identity = identities.create();
 	const message = randomUUID();
 	const link = await pendingMessage(page, identity, message);
-	const db = await previewDatabase();
-	try {
-		await failFixtureMessage(db, message, true);
-		await page.goto(link);
-		const failed = page.waitForResponse((response) => {
-			return (
-				response.request().method() === 'POST' &&
-				new URL(response.url()).pathname === '/verify'
-			);
-		});
-		await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
-		expect((await failed).status()).toBe(500);
-		await expect(page.getByRole('heading', { level: 1, name: 'Something went wrong', exact: true })).toBeVisible();
-	} finally { await failFixtureMessage(db, message, false); }
-	await page.goto(link);
-	await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
-	await expect(page.getByText(`Signed in as ${identity.name}.`, { exact: true })).toBeVisible();
-	await expect(page.getByRole('list', { name: 'Messages', exact: true }).getByText(message, { exact: true })).toHaveCount(1);
+	await verifyRetryableMessageFailure({ page, identity, message, link });
 });
