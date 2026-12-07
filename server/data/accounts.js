@@ -1,5 +1,7 @@
 /** @import { D1Database } from '@cloudflare/workers-types' */
 
+/** @typedef {{ id: string, display_name: string, is_owner: number, email: string | null, email_verified: number, created_at: string }} User */
+
 /**
  * @param {D1Database} db
  * @param {{ id: string, displayName: string, isOwner?: boolean, email?: string | null }} opts
@@ -14,7 +16,7 @@ export async function createUser(db, { id, displayName, isOwner = false, email =
 /**
  * @param {D1Database} db
  * @param {string} id
- * @returns {Promise<{ id: string, display_name: string, is_owner: number, email: string | null, email_verified: number, created_at: string } | null>}
+ * @returns {Promise<User | null>}
  */
 export function getUserById(db, id) {
 	return db.prepare('SELECT * FROM users WHERE id = ?').bind(id).first();
@@ -30,23 +32,10 @@ export function normalizeEmail(email) {
 }
 
 /**
- * Look up the verified user for an email, if any.
- * @param {D1Database} db
- * @param {string} email
- * @returns {Promise<{ id: string, display_name: string, is_owner: number, email: string | null, email_verified: number, created_at: string } | null>}
- */
-export function getUserByEmail(db, email) {
-	return db
-		.prepare('SELECT * FROM users WHERE email = ? AND email_verified = 1 LIMIT 1')
-		.bind(normalizeEmail(email))
-		.first();
-}
-
-/**
  * Look up any user with this email, including unverified rows.
  * @param {D1Database} db
  * @param {string} email
- * @returns {Promise<{ id: string, display_name: string, is_owner: number, email: string | null, email_verified: number, created_at: string } | null>}
+ * @returns {Promise<User | null>}
  */
 export function getUserByEmailAny(db, email) {
 	return db
@@ -56,22 +45,26 @@ export function getUserByEmailAny(db, email) {
 }
 
 /**
- * Update a user's profile in place — used when a pre-auth guest (identified by
- * a no-JS session cookie) later registers a passkey, so their existing id and
- * message history carry over instead of forking into a second user.
+ * Atomically return the existing user for this email or create an unverified account.
+ * Matches the partial unique index idx_users_email(email) WHERE email IS NOT NULL.
  * @param {D1Database} db
- * @param {{ id: string, displayName: string, isOwner: boolean, email?: string | null }} opts
+ * @param {{ displayName: string, email: string }} opts
+ * @returns {Promise<User>}
  */
-export async function updateUserProfile(db, { id, displayName, isOwner, email = null }) {
-	const current = await getUserById(db, id);
-	const normalizedEmail = email ? normalizeEmail(email) : current?.email || null;
-	const nextVerified = current?.email === normalizedEmail ? current.email_verified : 0;
-	await db
+export async function getOrCreateUserByEmail(db, { displayName, email }) {
+	const normalized = normalizeEmail(email);
+	const row = await db
 		.prepare(
-			'UPDATE users SET display_name = ?, is_owner = ?, email = ?, email_verified = ? WHERE id = ?',
+			`INSERT INTO users (id, display_name, is_owner, email) VALUES (?, ?, 0, ?)
+			 ON CONFLICT(email) WHERE email IS NOT NULL DO UPDATE SET email = excluded.email
+			 RETURNING id, display_name, is_owner, email, email_verified, created_at`,
 		)
-		.bind(displayName, isOwner ? 1 : 0, normalizedEmail, nextVerified, id)
-		.run();
+		.bind(crypto.randomUUID(), displayName, normalized)
+		.first();
+	if (!row) {
+		throw new Error('Failed to get or create account');
+	}
+	return /** @type {User} */ (row);
 }
 
 /**

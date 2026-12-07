@@ -1,15 +1,12 @@
 import { rpgActor, rpgActorFragment } from '../../shared/templates/pages/rpg-actor.js';
 import { loadLanguages } from '../../shared/code-highlight.js';
 import { loadSocial, emptySocial, readBoundedBytes } from '../../shared/data/atproto.js';
-import { render } from '../../shared/html.js';
 import { home, homeFragment } from '../../shared/templates/pages/home.js';
 import { about, aboutFragment } from '../../shared/templates/pages/about.js';
+import { htmlResponse } from '../http/responses.js';
 /** @import { Social } from '../../shared/data/atproto.js' */
 
-/** @param {import('../../shared/html.js').Raw} page */
-function pageResponse(page) {
-	return new Response(render(page), { headers: { 'Content-Type': 'text/html;charset=utf-8', Vary: 'X-Fragment', 'Cache-Control': 'public, max-age=60' } });
-}
+const publicPageOptions = { headers: { 'Cache-Control': 'public, max-age=60' } };
 
 /** @param {URL} url @param {import('../types.js').Env} env @param {ExecutionContext} ctx @param {Social} [preloadedSnapshot] */
 async function socialData(url, env, ctx, preloadedSnapshot) {
@@ -108,23 +105,25 @@ async function proxyImage(url, avatar, env, ctx) {
 export const socialHandlers = {
 	/** @param {RouteContext} context */
 	async home({ request, env, url }) {
-		const fragment = request.headers.get('X-Fragment') === 'true';
 		// Use the build snapshot for the home sprite without adding upstream latency.
 		const snapshot = await env.ASSETS.fetch(new URL('/atproto/snapshot.json', url));
 		const saved = snapshot.ok ? /** @type {Social} */ (await snapshot.json()) : undefined;
-		return pageResponse(fragment ? homeFragment(saved) : home({ social: saved }));
+		return htmlResponse(request, () => { return home({ social: saved }); }, () => { return homeFragment(saved); }, publicPageOptions);
 	},
 	/** @param {RouteContext} context */
 	async about({ request, env, ctx, url }) {
-		const fragment = request.headers.get('X-Fragment') === 'true';
 		const data = await socialData(url, env, ctx);
-		return pageResponse(fragment ? aboutFragment(data) : about({ social: data }));
+		return htmlResponse(request, () => { return about({ social: data }); }, () => { return aboutFragment(data); }, publicPageOptions);
 	},
 	/** @param {RouteContext} context */
 	async rpgActor({ request, env, ctx, url }) {
-		const fragment = request.headers.get('X-Fragment') === 'true';
 		const [data] = await Promise.all([socialData(url, env, ctx), loadLanguages(['html', 'javascript'])]);
-		return pageResponse(fragment ? rpgActorFragment(data, url.searchParams) : rpgActor({ social: data, query: url.searchParams, origin: url.origin }));
+		return htmlResponse(
+			request,
+			() => { return rpgActor({ social: data, query: url.searchParams, origin: url.origin }); },
+			() => { return rpgActorFragment(data, url.searchParams); },
+			publicPageOptions,
+		);
 	},
 	/** @param {RouteContext} context */
 	async bluesky({ env }) {

@@ -1,9 +1,8 @@
-import { createUser, getUserById, getUserByEmailAny, getOwner, claimOwner, normalizeEmail } from '../../data/accounts.js';
+import { getOrCreateUserByEmail, getOwner, claimOwner, normalizeEmail } from '../../data/accounts.js';
 import { getOrCreateConversation, getConversation, getUserConversation, getAllConversations, getMessages, createMessage, savePushSubscription, deleteUserPushSubscription, hasUserPushSubscription } from './data.js';
 import { sessionUser, emailVerification, validEmail } from '../../auth/service.js';
 import { notifyNewMessage } from './notifications.js';
-import { json, redirect } from '../../http/responses.js';
-import { render } from '../../../shared/html.js';
+import { htmlResponse, json, redirect } from '../../http/responses.js';
 import { messagesPage, messagesFragment } from './templates.js';
 import { paths } from '../../../shared/routes.js';
 import { readForm } from '../../http/request.js';
@@ -12,11 +11,7 @@ import { validPushEndpoint, validPushKeys } from '../../push/vapid.js';
 
 /** @param {Request} request @param {import('./templates.js').MessagesData} data @param {number} [status] */
 function page(request, data, status = 200) {
-	const fragment = request.headers.get('X-Fragment') === 'true';
-	return new Response(render(fragment ? messagesFragment(data) : messagesPage(data)), {
-		status,
-		headers: { 'Content-Type': 'text/html;charset=utf-8', Vary: 'X-Fragment', 'Cache-Control': 'no-store' },
-	});
+	return htmlResponse(request, () => { return messagesPage(data); }, () => { return messagesFragment(data); }, { status });
 }
 
 /** @param {Request} request @param {import('../../types.js').Env} env @param {URL} url @param {import('./templates.js').MessagesData} [extra] @param {number} [status] @param {Awaited<ReturnType<typeof sessionUser>>} [resolvedUser] */
@@ -88,14 +83,8 @@ async function submitMessage(request, env, ctx, url) {
 	}
 	if (!user || (user.email_verified !== 1 && user.email)) {
 		const senderEmail = user?.email ?? email;
-		let guest = await getUserByEmailAny(env.DB, senderEmail);
-		if (!guest) {
-			const id = crypto.randomUUID();
-			await createUser(env.DB, { id, displayName: name, email });
-			guest = await getUserById(env.DB, id);
-		}
-		if (!guest) { throw new Error('Guest account missing'); }
 		// An existing email is never sufficient to acquire its session or modify it.
+		const guest = await getOrCreateUserByEmail(env.DB, { displayName: user?.display_name ?? name, email: senderEmail });
 		const conversation = await getOrCreateConversation(env.DB, guest.id);
 		await emailVerification(env, request, { userId: guest.id, email: senderEmail, name: user?.display_name ?? name, message, conversationId: conversation.id, purpose: 'guest-message' });
 		return redirect(`${paths.messages}?checkEmail=1`);

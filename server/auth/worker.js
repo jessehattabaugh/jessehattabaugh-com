@@ -1,4 +1,4 @@
-import { createUser, getUserById, getUserByEmailAny, normalizeEmail } from '../data/accounts.js';
+import { getOrCreateUserByEmail, getUserById, getUserByEmailAny, normalizeEmail } from '../data/accounts.js';
 import { createPasskey, getPasskeyById, updatePasskeyCounter, createChallenge, consumeChallenge } from '../data/passkeys.js';
 import { getOrCreateConversation } from '../apps/messages/data.js';
 import { getEmailVerification, completeEmailVerification } from '../data/email-verification.js';
@@ -6,17 +6,14 @@ import { verifyRegistration, verifyAuthentication, createRegistrationOptions, cr
 import { createSession, sessionCookieHeader } from './session.js';
 import { sessionUser, emailVerification, validEmail, returnTarget } from './service.js';
 import { notifyNewMessage } from '../apps/messages/notifications.js';
-import { render } from '../../shared/html.js';
 import { authPage, authFragment } from '../templates/auth.js';
 import { paths } from '../../shared/routes.js';
 import { readForm, readJson } from '../http/request.js';
-import { json, redirect } from '../http/responses.js';
+import { htmlResponse, json, redirect } from '../http/responses.js';
 
 /** @param {Request} request @param {import('../templates/auth.js').AuthData} data @param {number} [status] */
 function authResponse(request, data, status = 200) {
-	return new Response(render(request.headers.get('X-Fragment') === 'true' ? authFragment(data) : authPage(data)), {
-		status, headers: { 'Content-Type': 'text/html;charset=utf-8', Vary: 'X-Fragment', 'Cache-Control': 'no-store' },
-	});
+	return htmlResponse(request, () => { return authPage(data); }, () => { return authFragment(data); }, { status });
 }
 
 /** @param {Request} request @param {URL} url @param {NonNullable<Awaited<ReturnType<typeof sessionUser>>>} user @param {import('../templates/auth.js').AuthData} [extra] @param {number} [status] */
@@ -86,13 +83,7 @@ export const authHandlers = {
 		if (!name || name.length > 100 || !validEmail(email)) {
 			return authResponse(request, { user: await sessionUser(request, env), screen: 'login', returnTo, error: 'Enter your name and a valid email address.', values: { name, email } }, 422);
 		}
-		let user = await getUserByEmailAny(env.DB, email);
-		if (!user) {
-			const id = crypto.randomUUID();
-			await createUser(env.DB, { id, displayName: name, email });
-			user = await getUserById(env.DB, id);
-		}
-		if (!user) { throw new Error('Account missing'); }
+		const user = await getOrCreateUserByEmail(env.DB, { displayName: name, email });
 		await emailVerification(env, request, { userId: user.id, email, name, returnTo, purpose: 'login' });
 		return redirect(`${paths.login}?checkEmail=1&returnTo=${encodeURIComponent(returnTo)}`);
 	},

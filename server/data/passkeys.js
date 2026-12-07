@@ -27,16 +27,6 @@ export function getPasskeyById(db, id) {
 
 /**
  * @param {D1Database} db
- * @param {string} userId
- * @returns {Promise<boolean>}
- */
-export async function hasPasskey(db, userId) {
-	const row = await db.prepare('SELECT 1 FROM passkeys WHERE user_id = ? LIMIT 1').bind(userId).first();
-	return !!row;
-}
-
-/**
- * @param {D1Database} db
  * @param {{ id: string, counter: number, backedUp?: boolean }} opts
  */
 export async function updatePasskeyCounter(db, { id, counter, backedUp }) {

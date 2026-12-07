@@ -74,8 +74,15 @@ async function readBoundedBody(request, maxBytes) {
 	return bytes;
 }
 
-/** @param {Request} request @param {number} [maxBytes] */
-export async function readForm(request, maxBytes = DEFAULT_MAX_FORM_BYTES) {
+/** @param {number | { maxBytes?: number } | undefined} limit @param {number} fallback */
+function resolveLimit(limit, fallback) {
+	if (typeof limit === 'number') { return limit; }
+	return limit?.maxBytes ?? fallback;
+}
+
+/** @param {Request} request @param {number | { maxBytes?: number }} [options] */
+export async function readForm(request, options) {
+	const maxBytes = resolveLimit(options, DEFAULT_MAX_FORM_BYTES);
 	const contentType = request.headers.get('Content-Type') ?? '';
 	const type = contentType.split(';')[0].trim().toLowerCase();
 	if (type !== 'application/x-www-form-urlencoded' && type !== 'multipart/form-data') {
@@ -94,8 +101,9 @@ export async function readForm(request, maxBytes = DEFAULT_MAX_FORM_BYTES) {
 	}
 }
 
-/** @param {Request} request @param {number} [maxBytes] */
-export async function readJson(request, maxBytes = DEFAULT_MAX_JSON_BYTES) {
+/** @param {Request} request @param {number | { maxBytes?: number }} [options] */
+export async function readJson(request, options) {
+	const maxBytes = resolveLimit(options, DEFAULT_MAX_JSON_BYTES);
 	const type = request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
 	if (type !== 'application/json') {
 		await request.body?.cancel();

@@ -1,8 +1,8 @@
 import { html, render } from '../../../shared/html.js';
 import { paths } from '../../../shared/routes.js';
-import { getSessionUser } from '../../auth/session.js';
-import { getUserById } from '../../data/accounts.js';
+import { sessionUser } from '../../auth/service.js';
 import { readForm, RequestBodyError } from '../../http/request.js';
+import { htmlResponse, redirect } from '../../http/responses.js';
 import { listLights, getLight, draftPhoto, savePhoto, getPhoto, publishLight, rateLight, reportLight, moderateLight, moderationQueue, awardStandings } from './data.js';
 import { lightsfinder, lightsfinderFragment, lightsHref } from './templates.js';
 import { upcomingHoliday, distance, normalize, holidayKey, validHoliday } from './model.js';
@@ -11,10 +11,8 @@ import { planCircuit } from './routing.js';
 
 /** @param {Request} request @param {import('./templates.js').LightsData} data @param {number} [status] */
 function page(request, data, status = 200) {
-	return new Response(render(request.headers.get('X-Fragment') === 'true' ? lightsfinderFragment(data) : lightsfinder(data)), { status, headers: { 'Content-Type': 'text/html;charset=utf-8', Vary: 'X-Fragment' } });
+	return htmlResponse(request, () => { return lightsfinder(data); }, () => { return lightsfinderFragment(data); }, { status });
 }
-/** @param {string} href */
-const redirect = (href) => { return new Response(null, { status: 303, headers: { Location: href } }); };
 /** @param {URLSearchParams | Record<string,string>} source @param {string} name @param {number} fallback */
 function numeric(source, name, fallback) {
 	const raw = source instanceof URLSearchParams ? source.get(name) : source[name];
@@ -39,8 +37,7 @@ export async function handleLightsfinder({ request, env, ctx, url }) {
 			const cached = await caches.default.match(key);
 			if (cached) { return cached; }
 		}
-		const session = await getSessionUser(request, env.SESSION_SECRET);
-		const account = session ? await getUserById(env.DB, session) : null;
+		const account = await sessionUser(request, env);
 		const user = account?.email_verified ? account : null;
 		const photo = await getPhoto(env.DB, photoId, user?.id ?? null, !!user?.is_owner);
 		if (!photo) { return new Response(render(html`<p>Photo not found.</p>`), { status: 404, headers: { 'Content-Type': 'text/html;charset=utf-8' } }); }
@@ -55,8 +52,7 @@ export async function handleLightsfinder({ request, env, ctx, url }) {
 		return new Response(bytes, { headers: { 'Content-Type': photo.mime, 'Content-Disposition': 'inline', 'Cache-Control': 'private, no-store' } });
 	}
 	const upcoming = upcomingHoliday();
-	const session = await getSessionUser(request, env.SESSION_SECRET);
-	const account = session ? await getUserById(env.DB, session) : null;
+	const account = await sessionUser(request, env);
 	const user = account?.email_verified ? account : null;
 	const scope = q.get('scope');
 	/** @type {import('./templates.js').Filters} */
@@ -78,7 +74,7 @@ export async function handleLightsfinder({ request, env, ctx, url }) {
 	if (request.method === 'POST') {
 		if (!user) { return new Response(null, { status: 302, headers: { Location: `${paths.login}?returnTo=lightsfinder` } }); }
 		let form;
-		try { form = await readForm(request, 850_000); }
+		try { form = await readForm(request, { maxBytes: 850_000 }); }
 		catch (error) {
 			if (!(error instanceof RequestBodyError)) { throw error; }
 			filters.view = 'share'; data.error = 'The upload was too large or unreadable. Choose a supported photo up to 750 KB.';

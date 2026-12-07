@@ -3,7 +3,7 @@ import { webCounter } from '../../shared/templates/web-counter.js';
 import { paths } from '../../shared/routes.js';
 import { error } from '../../shared/templates/error.js';
 import { sessionUser } from '../auth/service.js';
-import { redirect } from '../http/responses.js';
+import { htmlResponse, redirect } from '../http/responses.js';
 import { analyticsFragment, analyticsPage } from '../templates/analytics.js';
 import { analyticsConfigured, readAnalytics, viewCount } from './data.js';
 
@@ -61,22 +61,27 @@ export function addAnalytics(request, response, env, ctx, url) {
 
 /** @param {{ request: Request, env: import('../types.js').Env, url: URL }} context */
 export async function handleAnalytics({ request, env, url }) {
-	const headers = { 'Content-Type': 'text/html;charset=utf-8', 'X-Robots-Tag': 'noindex', Vary: 'X-Fragment' };
-	const template = request.headers.get('X-Fragment') === 'true' ? analyticsFragment : analyticsPage;
+	const headers = { 'X-Robots-Tag': 'noindex' };
 	const user = await sessionUser(request, env);
 	if (!user) { return redirect(`${paths.login}?returnTo=${encodeURIComponent(paths.analytics)}`, headers, 302); }
 	if (!user.is_owner) {
-		return new Response(render(error({ message: 'Only the site owner can view visitor analytics.' })), { status: 403, headers });
+		return new Response(render(error({ message: 'Only the site owner can view visitor analytics.' })), {
+			status: 403,
+			headers: { 'Content-Type': 'text/html;charset=utf-8', Vary: 'X-Fragment', ...headers },
+		});
 	}
 	const days = url.searchParams.get('days') === '7' ? 7 : windowDays;
 	if (!analyticsConfigured(env)) {
-		return new Response(render(template({ days, notice: 'Cloudflare Web Analytics is unavailable in this environment.' })), { headers });
+		const data = { days, notice: 'Cloudflare Web Analytics is unavailable in this environment.' };
+		return htmlResponse(request, () => { return analyticsPage(data); }, () => { return analyticsFragment(data); }, { headers });
 	}
 	try {
 		const report = await readAnalytics(env, days, true);
-		return new Response(render(template({ days, report, views: viewCount(report) })), { headers });
-	} catch (error) {
-		console.error('Owner Web Analytics unavailable', error);
-		return new Response(render(template({ days, notice: 'Cloudflare Web Analytics could not be loaded. Try again shortly.' })), { status: 503, headers });
+		const data = { days, report, views: viewCount(report) };
+		return htmlResponse(request, () => { return analyticsPage(data); }, () => { return analyticsFragment(data); }, { headers });
+	} catch (err) {
+		console.error('Owner Web Analytics unavailable', err);
+		const data = { days, notice: 'Cloudflare Web Analytics could not be loaded. Try again shortly.' };
+		return htmlResponse(request, () => { return analyticsPage(data); }, () => { return analyticsFragment(data); }, { status: 503, headers });
 	}
 }

@@ -51,23 +51,6 @@ export function getEmailVerification(db, id) {
 }
 
 /**
- * Atomically mark a verification record as consumed (single-use). The row is
- * kept (not deleted) so register/begin can require a freshly-completed
- * verification before attaching a passkey to an existing user.
- * @param {D1Database} db
- * @param {string} id
- * @returns {Promise<EmailVerification | null>}
- */
-export function consumeEmailVerification(db, id) {
-	return db
-		.prepare(
-			'UPDATE email_verifications SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL AND expires_at >= ? RETURNING id, user_id, email, purpose, payload, expires_at, consumed_at',
-		)
-		.bind(Date.now(), id, Date.now())
-		.first();
-}
-
-/**
  * Commit email proof and message verification together. Every write
  * checks the same pending token; competing submissions become no-ops. D1 batch
  * rolls back all writes on failure, keeping the original link retryable.
@@ -103,25 +86,6 @@ export async function completeEmailVerification(db, verification, content = null
 	if (!results.at(-1)?.results.length) { return null; }
 	const message = /** @type {{conversation_id: string, content?: string} | undefined} */ (results[messageIndex].results[0] ?? (content === null ? undefined : results[2].results[0]));
 	return { conversationId: message?.conversation_id ?? null, content: message?.content ?? content };
-}
-
-/**
- * Find the most recent verification for a user+email completed after a cutoff.
- * Used to prove a caller just verified ownership of an existing account.
- * @param {D1Database} db
- * @param {{ userId: string, email: string, purpose: string, consumedAfter: number }} opts
- * @returns {Promise<EmailVerification | null>}
- */
-export function getRecentEmailVerification(db, { userId, email, purpose, consumedAfter }) {
-	return db
-		.prepare(
-			`SELECT id, user_id, email, purpose, payload, expires_at, consumed_at
-       FROM email_verifications
-       WHERE user_id = ? AND email = ? AND purpose = ? AND consumed_at IS NOT NULL AND consumed_at >= ?
-       ORDER BY consumed_at DESC LIMIT 1`,
-		)
-		.bind(userId, normalizeEmail(email), purpose, consumedAfter)
-		.first();
 }
 
 /**

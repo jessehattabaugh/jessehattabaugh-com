@@ -99,23 +99,6 @@ export async function createMessage(db, { id, conversationId, senderUserId, cont
 
 /**
  * @param {D1Database} db
- * @param {string} conversationId
- * @returns {Promise<{ sender_display_name: string, content: string } | null>}
- */
-export function getLatestMessage(db, conversationId) {
-	return db
-		.prepare(
-			`SELECT u.display_name as sender_display_name, m.content
-       FROM messages m JOIN users u ON m.sender_user_id = u.id
-       WHERE m.conversation_id = ?
-       ORDER BY m.created_at DESC LIMIT 1`,
-		)
-		.bind(conversationId)
-		.first();
-}
-
-/**
- * @param {D1Database} db
  * @param {{ id: string, userId: string, endpoint: string, p256dh: string, auth: string }} opts
  */
 export async function savePushSubscription(db, { id, userId, endpoint, p256dh, auth }) {
