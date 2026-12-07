@@ -70,7 +70,7 @@
 		},
 		{
 			"kind": "javascript-module",
-			"path": "index.js",
+			"path": "game-layer.js",
 			"declarations": [
 				{
 					"kind": "class",
@@ -724,7 +724,47 @@
 					},
 					"tagName": "game-tilemap",
 					"customElement": true
+				}
+			],
+			"exports": [
+				{
+					"kind": "js",
+					"name": "GameScreen",
+					"declaration": {
+						"name": "GameScreen",
+						"module": "game-layer.js"
+					}
 				},
+				{
+					"kind": "js",
+					"name": "GameLayer",
+					"declaration": {
+						"name": "GameLayer",
+						"module": "game-layer.js"
+					}
+				},
+				{
+					"kind": "js",
+					"name": "GameSprite",
+					"declaration": {
+						"name": "GameSprite",
+						"module": "game-layer.js"
+					}
+				},
+				{
+					"kind": "js",
+					"name": "GameTilemap",
+					"declaration": {
+						"name": "GameTilemap",
+						"module": "game-layer.js"
+					}
+				}
+			]
+		},
+		{
+			"kind": "javascript-module",
+			"path": "game-navigation.js",
+			"declarations": [
 				{
 					"kind": "class",
 					"description": "A scene contains ordinary light DOM. Within a game, use a document-unique id and tabindex=\"-1\" for focus after navigation. Outside a game it renders normally.",
@@ -850,52 +890,43 @@
 			"exports": [
 				{
 					"kind": "js",
-					"name": "GameWorld",
+					"name": "GameScene",
 					"declaration": {
-						"name": "GameWorld",
-						"module": "index.js"
+						"name": "GameScene",
+						"module": "game-navigation.js"
 					}
 				},
 				{
 					"kind": "js",
-					"name": "GameStage",
+					"name": "GameFlow",
 					"declaration": {
-						"name": "GameStage",
-						"module": "index.js"
+						"name": "GameFlow",
+						"module": "game-navigation.js"
 					}
 				},
 				{
 					"kind": "js",
-					"name": "GamePalette",
+					"name": "GameMenu",
 					"declaration": {
-						"name": "GamePalette",
-						"module": "index.js"
+						"name": "GameMenu",
+						"module": "game-navigation.js"
 					}
 				},
 				{
 					"kind": "js",
-					"name": "GameTileset",
+					"name": "GameModal",
 					"declaration": {
-						"name": "GameTileset",
-						"module": "index.js"
+						"name": "GameModal",
+						"module": "game-navigation.js"
 					}
-				},
-				{
-					"kind": "js",
-					"name": "GameTile",
-					"declaration": {
-						"name": "GameTile",
-						"module": "index.js"
-					}
-				},
-				{
-					"kind": "js",
-					"name": "GameInput",
-					"declaration": {
-						"name": "GameInput",
-						"module": "index.js"
-					}
-				},
+				}
+			]
+		},
+		{
+			"kind": "javascript-module",
+			"path": "index.js",
+			"declarations": [],
+			"exports": [
 				{
 					"kind": "js",
 					"name": "GameScreen",
@@ -961,11 +992,59 @@
 					}
 				},
 				{
+					"kind": "js",
+					"name": "GameWorld",
+					"declaration": {
+						"name": "GameWorld",
+						"module": "index.js"
+					}
+				},
+				{
+					"kind": "js",
+					"name": "GameStage",
+					"declaration": {
+						"name": "GameStage",
+						"module": "index.js"
+					}
+				},
+				{
+					"kind": "js",
+					"name": "GamePalette",
+					"declaration": {
+						"name": "GamePalette",
+						"module": "index.js"
+					}
+				},
+				{
+					"kind": "js",
+					"name": "GameTileset",
+					"declaration": {
+						"name": "GameTileset",
+						"module": "index.js"
+					}
+				},
+				{
+					"kind": "js",
+					"name": "GameTile",
+					"declaration": {
+						"name": "GameTile",
+						"module": "index.js"
+					}
+				},
+				{
+					"kind": "js",
+					"name": "GameInput",
+					"declaration": {
+						"name": "GameInput",
+						"module": "index.js"
+					}
+				},
+				{
 					"kind": "custom-element-definition",
 					"name": "game-screen",
 					"declaration": {
 						"name": "GameScreen",
-						"module": "index.js"
+						"module": "game-layer.js"
 					}
 				},
 				{
@@ -973,7 +1052,7 @@
 					"name": "game-layer",
 					"declaration": {
 						"name": "GameLayer",
-						"module": "index.js"
+						"module": "game-layer.js"
 					}
 				},
 				{
@@ -981,7 +1060,7 @@
 					"name": "game-sprite",
 					"declaration": {
 						"name": "GameSprite",
-						"module": "index.js"
+						"module": "game-layer.js"
 					}
 				},
 				{
@@ -989,7 +1068,7 @@
 					"name": "game-tilemap",
 					"declaration": {
 						"name": "GameTilemap",
-						"module": "index.js"
+						"module": "game-layer.js"
 					}
 				},
 				{
@@ -1045,7 +1124,7 @@
 					"name": "game-flow",
 					"declaration": {
 						"name": "GameFlow",
-						"module": "index.js"
+						"module": "game-navigation.js"
 					}
 				},
 				{
@@ -1053,7 +1132,7 @@
 					"name": "game-scene",
 					"declaration": {
 						"name": "GameScene",
-						"module": "index.js"
+						"module": "game-navigation.js"
 					}
 				},
 				{
@@ -1061,7 +1140,7 @@
 					"name": "game-menu",
 					"declaration": {
 						"name": "GameMenu",
-						"module": "index.js"
+						"module": "game-navigation.js"
 					}
 				},
 				{
@@ -1069,7 +1148,7 @@
 					"name": "game-modal",
 					"declaration": {
 						"name": "GameModal",
-						"module": "index.js"
+						"module": "game-navigation.js"
 					}
 				}
 			]

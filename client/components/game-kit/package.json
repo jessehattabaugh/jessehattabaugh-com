@@ -20,7 +20,10 @@
 		"custom-elements.json",
 		"README.md",
 		"LICENSE",
+		"game-layer.js",
+		"game-navigation.js",
 		"world.js",
+		"world-simulation.js",
 		"game-input.js",
 		"world-renderer.js",
 		"world-data.js"

@@ -222,7 +222,7 @@
 		},
 		{
 			"kind": "javascript-module",
-			"path": "client/components/game-kit/index.js",
+			"path": "client/components/game-kit/game-layer.js",
 			"declarations": [
 				{
 					"kind": "class",
@@ -876,7 +876,47 @@
 					},
 					"tagName": "game-tilemap",
 					"customElement": true
+				}
+			],
+			"exports": [
+				{
+					"kind": "js",
+					"name": "GameScreen",
+					"declaration": {
+						"name": "GameScreen",
+						"module": "client/components/game-kit/game-layer.js"
+					}
 				},
+				{
+					"kind": "js",
+					"name": "GameLayer",
+					"declaration": {
+						"name": "GameLayer",
+						"module": "client/components/game-kit/game-layer.js"
+					}
+				},
+				{
+					"kind": "js",
+					"name": "GameSprite",
+					"declaration": {
+						"name": "GameSprite",
+						"module": "client/components/game-kit/game-layer.js"
+					}
+				},
+				{
+					"kind": "js",
+					"name": "GameTilemap",
+					"declaration": {
+						"name": "GameTilemap",
+						"module": "client/components/game-kit/game-layer.js"
+					}
+				}
+			]
+		},
+		{
+			"kind": "javascript-module",
+			"path": "client/components/game-kit/game-navigation.js",
+			"declarations": [
 				{
 					"kind": "class",
 					"description": "A scene contains ordinary light DOM. Within a game, use a document-unique id and tabindex=\"-1\" for focus after navigation. Outside a game it renders normally.",
@@ -1002,52 +1042,43 @@
 			"exports": [
 				{
 					"kind": "js",
-					"name": "GameWorld",
+					"name": "GameScene",
 					"declaration": {
-						"name": "GameWorld",
-						"module": "client/components/game-kit/index.js"
+						"name": "GameScene",
+						"module": "client/components/game-kit/game-navigation.js"
 					}
 				},
 				{
 					"kind": "js",
-					"name": "GameStage",
+					"name": "GameFlow",
 					"declaration": {
-						"name": "GameStage",
-						"module": "client/components/game-kit/index.js"
+						"name": "GameFlow",
+						"module": "client/components/game-kit/game-navigation.js"
 					}
 				},
 				{
 					"kind": "js",
-					"name": "GamePalette",
+					"name": "GameMenu",
 					"declaration": {
-						"name": "GamePalette",
-						"module": "client/components/game-kit/index.js"
+						"name": "GameMenu",
+						"module": "client/components/game-kit/game-navigation.js"
 					}
 				},
 				{
 					"kind": "js",
-					"name": "GameTileset",
+					"name": "GameModal",
 					"declaration": {
-						"name": "GameTileset",
-						"module": "client/components/game-kit/index.js"
+						"name": "GameModal",
+						"module": "client/components/game-kit/game-navigation.js"
 					}
-				},
-				{
-					"kind": "js",
-					"name": "GameTile",
-					"declaration": {
-						"name": "GameTile",
-						"module": "client/components/game-kit/index.js"
-					}
-				},
-				{
-					"kind": "js",
-					"name": "GameInput",
-					"declaration": {
-						"name": "GameInput",
-						"module": "client/components/game-kit/index.js"
-					}
-				},
+				}
+			]
+		},
+		{
+			"kind": "javascript-module",
+			"path": "client/components/game-kit/index.js",
+			"declarations": [],
+			"exports": [
 				{
 					"kind": "js",
 					"name": "GameScreen",
@@ -1113,11 +1144,59 @@
 					}
 				},
 				{
+					"kind": "js",
+					"name": "GameWorld",
+					"declaration": {
+						"name": "GameWorld",
+						"module": "client/components/game-kit/index.js"
+					}
+				},
+				{
+					"kind": "js",
+					"name": "GameStage",
+					"declaration": {
+						"name": "GameStage",
+						"module": "client/components/game-kit/index.js"
+					}
+				},
+				{
+					"kind": "js",
+					"name": "GamePalette",
+					"declaration": {
+						"name": "GamePalette",
+						"module": "client/components/game-kit/index.js"
+					}
+				},
+				{
+					"kind": "js",
+					"name": "GameTileset",
+					"declaration": {
+						"name": "GameTileset",
+						"module": "client/components/game-kit/index.js"
+					}
+				},
+				{
+					"kind": "js",
+					"name": "GameTile",
+					"declaration": {
+						"name": "GameTile",
+						"module": "client/components/game-kit/index.js"
+					}
+				},
+				{
+					"kind": "js",
+					"name": "GameInput",
+					"declaration": {
+						"name": "GameInput",
+						"module": "client/components/game-kit/index.js"
+					}
+				},
+				{
 					"kind": "custom-element-definition",
 					"name": "game-screen",
 					"declaration": {
 						"name": "GameScreen",
-						"module": "client/components/game-kit/index.js"
+						"module": "client/components/game-kit/game-layer.js"
 					}
 				},
 				{
@@ -1125,7 +1204,7 @@
 					"name": "game-layer",
 					"declaration": {
 						"name": "GameLayer",
-						"module": "client/components/game-kit/index.js"
+						"module": "client/components/game-kit/game-layer.js"
 					}
 				},
 				{
@@ -1133,7 +1212,7 @@
 					"name": "game-sprite",
 					"declaration": {
 						"name": "GameSprite",
-						"module": "client/components/game-kit/index.js"
+						"module": "client/components/game-kit/game-layer.js"
 					}
 				},
 				{
@@ -1141,7 +1220,7 @@
 					"name": "game-tilemap",
 					"declaration": {
 						"name": "GameTilemap",
-						"module": "client/components/game-kit/index.js"
+						"module": "client/components/game-kit/game-layer.js"
 					}
 				},
 				{
@@ -1197,7 +1276,7 @@
 					"name": "game-flow",
 					"declaration": {
 						"name": "GameFlow",
-						"module": "client/components/game-kit/index.js"
+						"module": "client/components/game-kit/game-navigation.js"
 					}
 				},
 				{
@@ -1205,7 +1284,7 @@
 					"name": "game-scene",
 					"declaration": {
 						"name": "GameScene",
-						"module": "client/components/game-kit/index.js"
+						"module": "client/components/game-kit/game-navigation.js"
 					}
 				},
 				{
@@ -1213,7 +1292,7 @@
 					"name": "game-menu",
 					"declaration": {
 						"name": "GameMenu",
-						"module": "client/components/game-kit/index.js"
+						"module": "client/components/game-kit/game-navigation.js"
 					}
 				},
 				{
@@ -1221,7 +1300,7 @@
 					"name": "game-modal",
 					"declaration": {
 						"name": "GameModal",
-						"module": "client/components/game-kit/index.js"
+						"module": "client/components/game-kit/game-navigation.js"
 					}
 				}
 			]
