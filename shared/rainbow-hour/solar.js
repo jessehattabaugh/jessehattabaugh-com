@@ -143,8 +143,10 @@ export function rainbowWindows(dateMs, latitudeDeg, longitudeDeg, opts = {}) {
 	const maxAlt = opts.maxAltitudeDeg ?? 42;
 
 	// Local solar midnight ≈ UTC midnight shifted by longitude (15° per hour).
-	const utcMidnight = Math.floor(dateMs / 86400000) * 86400000;
-	const dayStart = utcMidnight - (longitudeDeg / 15) * 3600000;
+	// Shift into local solar time before flooring so dayStart <= dateMs < dayEnd
+	// across UTC midnight for both western and eastern longitudes.
+	const solarOffsetMs = (longitudeDeg / 15) * 3600000;
+	const dayStart = Math.floor((dateMs + solarOffsetMs) / 86400000) * 86400000 - solarOffsetMs;
 	const dayEnd = dayStart + 86400000;
 
 	const STEP_MS = 10 * 60 * 1000; // coarse 10-minute samples, refined below

@@ -35,18 +35,21 @@ export async function fetchRainbowWeather(latitude, longitude) {
 
 	const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
 	if (!res.ok) {
+		await res.body?.cancel();
 		throw new Error(`Weather service error (${res.status})`);
 	}
-	const data = /** @type {any} */ (await res.json());
+	const data = /** @type {{ current?: { time?: number, precipitation?: number, cloud_cover?: number, weather_code?: number }, hourly?: { time?: number[], precipitation?: number[] } }} */ (
+		await res.json()
+	);
 
 	const nowSec = Number(data.current?.time) || Math.floor(Date.now() / 1000);
-	const times = /** @type {number[]} */ (data.hourly?.time ?? []);
-	const precip = /** @type {number[]} */ (data.hourly?.precipitation ?? []);
+	const times = data.hourly?.time ?? [];
+	const precip = data.hourly?.precipitation ?? [];
 
 	let recentRainMm = 0;
 	for (let i = 0; i < times.length; i++) {
 		const t = times[i];
-		if (t > nowSec - RECENT_WINDOW_SEC && t <= nowSec + RECENT_WINDOW_SEC) {
+		if (t > nowSec - RECENT_WINDOW_SEC && t <= nowSec) {
 			recentRainMm += precip[i] ?? 0;
 		}
 	}

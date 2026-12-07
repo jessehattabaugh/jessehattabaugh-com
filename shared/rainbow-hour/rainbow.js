@@ -40,7 +40,7 @@ const OCTANTS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-we
  * @returns {string}  octant name, e.g. "west"
  */
 export function antiSolarDirection(sunAzimuthDeg) {
-	const antiSolar = (sunAzimuthDeg + 180) % 360;
+	const antiSolar = (((sunAzimuthDeg + 180) % 360) + 360) % 360;
 	const index = Math.round(antiSolar / 45) % 8;
 	return OCTANTS[index] ?? 'up';
 }
