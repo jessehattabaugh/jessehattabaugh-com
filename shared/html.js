@@ -6,17 +6,31 @@ export class Raw {
 	}
 }
 
+/** @type {Record<string, string>} */
+const HTML_ESCAPES = {
+	'&': '&amp;',
+	'<': '&lt;',
+	'>': '&gt;',
+	'"': '&quot;',
+	"'": '&#39;',
+};
+
+const HTML_ESCAPE_RE = /[&<>"']/g;
+
+/** @param {string} char */
+function replaceHtmlChar(char) {
+	return HTML_ESCAPES[char] ?? char;
+}
+
 /** @param {string} s */
 function escapeHtml(s) {
-	return s.replace(/[&<>"']/g, (c) => {
-		return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] ?? c;
-	});
+	return s.replace(HTML_ESCAPE_RE, replaceHtmlChar);
 }
 
 /**
  * Auto-escaping HTML tagged template. Returns a Raw so templates can nest.
  * @param {TemplateStringsArray} strings
- * @param {...(string | number | Raw | Array<string | Raw>)} values
+ * @param {...(string | number | Raw | Array<string | number | Raw>)} values
  * @returns {Raw}
  */
 export function html(strings, ...values) {
@@ -24,12 +38,16 @@ export function html(strings, ...values) {
 	let out = firstChunk;
 	for (let i = 0; i < values.length; i++) {
 		const v = values[i];
-		const arr = Array.isArray(v) ? v : [v];
-		out += arr
-			.map((x) => {
-				return x instanceof Raw ? x.value : escapeHtml(String(x));
-			})
-			.join('');
+		if (v instanceof Raw) {
+			out += v.value;
+		} else if (Array.isArray(v)) {
+			for (let j = 0; j < v.length; j++) {
+				const item = v[j];
+				out += item instanceof Raw ? item.value : escapeHtml(String(item));
+			}
+		} else {
+			out += escapeHtml(String(v));
+		}
 		out += strings[i + 1];
 	}
 	return new Raw(out);
