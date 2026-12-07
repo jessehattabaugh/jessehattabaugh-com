@@ -9,6 +9,7 @@ import { paths } from '../../../shared/routes.js';
 import { SECURITY_HEADERS } from '../../http/security-headers.js';
 import { readForm } from '../../http/request.js';
 import { timingSafeEqualStrings } from '../../crypto/timing-safe.js';
+import { validPushEndpoint, validPushKeys } from '../../push/vapid.js';
 
 /** @param {Request} request @param {import('./templates.js').MessagesData} data @param {number} [status] */
 function page(request, data, status = 200) {
@@ -143,7 +144,7 @@ export async function handleMessagesApi(request, env) {
 		if (!user) { return redirect(paths.login, {}, 302); }
 		const form = await readForm(request);
 		const endpoint = String(form.get('endpoint') ?? '');
-		if (!endpoint.startsWith('https://')) {
+		if (!validPushEndpoint(endpoint, [url.origin, env.SITE_ORIGIN])) {
 			return renderMessagesPage(request, env, { error: 'A valid push subscription is required.' }, 422);
 		}
 		if (form.get('operation') === 'status') {
@@ -154,7 +155,7 @@ export async function handleMessagesApi(request, env) {
 		} else {
 			const p256dh = String(form.get('p256dh') ?? '');
 			const auth = String(form.get('auth') ?? '');
-			if (!p256dh || !auth) { return renderMessagesPage(request, env, { error: 'Subscription keys are required.' }, 422); }
+			if (!validPushKeys(p256dh, auth)) { return renderMessagesPage(request, env, { error: 'Subscription keys are required.' }, 422); }
 			await savePushSubscription(env.DB, { id: crypto.randomUUID(), userId: user.id, endpoint, p256dh, auth });
 		}
 		return redirect(paths.messages);

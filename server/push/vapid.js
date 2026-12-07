@@ -3,10 +3,123 @@ import { ecdsaDerToRaw, fromBase64url, toBase64url } from '../crypto/encoding.js
 const encoder = new TextEncoder();
 const DEFAULT_VAPID_CONTACT = 'mailto:notifications@jessehattabaugh.com';
 const PUSH_TIMEOUT_MS = 8000;
+const MAX_PUSH_ENDPOINT_LENGTH = 2048;
+const BLOCKED_PUSH_HOST_SUFFIXES = [
+	'.localhost',
+	'.local',
+	'.internal',
+	'.arpa',
+	'.lan',
+	'.example',
+	'.invalid',
+	'.test',
+	'.workers.dev',
+];
+
+/** @param {string} value */
+function hasWhitespaceOrControl(value) {
+	if (/\s/.test(value)) {
+		return true;
+	}
+	for (let i = 0; i < value.length; i++) {
+		const code = value.charCodeAt(i);
+		if (code <= 0x20 || code === 0x7f) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * Validate a Web Push subscription endpoint against SSRF targets.
+ * Requires a clean public HTTPS URL on port 443 with no embedded credentials,
+ * IP literals, loopback/internal hostnames, fragments, or site self-origins.
+ * @param {string} endpoint
+ * @param {Array<string | undefined>} [blockedOrigins]
+ * @returns {boolean}
+ */
+export function validPushEndpoint(endpoint, blockedOrigins = []) {
+	if (
+		typeof endpoint !== 'string' ||
+		endpoint.length === 0 ||
+		endpoint.length > MAX_PUSH_ENDPOINT_LENGTH ||
+		hasWhitespaceOrControl(endpoint)
+	) {
+		return false;
+	}
+	let url;
+	try {
+		url = new URL(endpoint);
+	} catch {
+		return false;
+	}
+	if (url.protocol !== 'https:' || url.port !== '' || url.username || url.password || url.hash) {
+		return false;
+	}
+	const host = url.hostname.toLowerCase();
+	if (
+		!host ||
+		!host.includes('.') ||
+		host.endsWith('.') ||
+		host.startsWith('[') ||
+		host.includes(':') ||
+		/^\d+(?:\.\d+)*$/.test(host) ||
+		BLOCKED_PUSH_HOST_SUFFIXES.some((suffix) => {
+			return host.endsWith(suffix);
+		})
+	) {
+		return false;
+	}
+	for (const blocked of blockedOrigins) {
+		if (!blocked) {
+			continue;
+		}
+		try {
+			const blockedUrl = new URL(blocked);
+			const blockedHost = blockedUrl.hostname.toLowerCase();
+			if (
+				url.origin === blockedUrl.origin ||
+				host === blockedHost ||
+				host.endsWith(`.${blockedHost}`)
+			) {
+				return false;
+			}
+		} catch {
+			// Ignore malformed configured origins.
+		}
+	}
+	return true;
+}
+
+/**
+ * Validate base64url-encoded Web Push subscription keys per RFC 8291:
+ * p256dh must decode to a 65-byte uncompressed P-256 point (0x04 || x || y),
+ * and auth must decode to a 16-byte secret.
+ * @param {string} p256dh
+ * @param {string} auth
+ * @returns {boolean}
+ */
+export function validPushKeys(p256dh, auth) {
+	if (
+		p256dh.length > 128 ||
+		auth.length > 64 ||
+		!/^[A-Za-z0-9_-]+={0,2}$/.test(p256dh) ||
+		!/^[A-Za-z0-9_-]+={0,2}$/.test(auth)
+	) {
+		return false;
+	}
+	try {
+		const keyBytes = fromBase64url(p256dh.replace(/=+$/, ''));
+		const authBytes = fromBase64url(auth.replace(/=+$/, ''));
+		return keyBytes.length === 65 && keyBytes[0] === 0x04 && authBytes.length === 16;
+	} catch {
+		return false;
+	}
+}
 
 /**
  * Extract VAPID configuration from Worker environment bindings, or null if unset.
- * @param {{ VAPID_PUBLIC_KEY?: string, VAPID_PRIVATE_KEY?: string, VAPID_CONTACT?: string }} env
+ * @param {{ VAPID_PUBLIC_KEY?: string, VAPID_PRIVATE_KEY?: string, VAPID_CONTACT?: string, SITE_ORIGIN?: string }} env
  */
 export function vapidConfig(env) {
 	if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) {
@@ -16,6 +129,7 @@ export function vapidConfig(env) {
 		vapidPublicKey: env.VAPID_PUBLIC_KEY,
 		vapidPrivateKey: env.VAPID_PRIVATE_KEY,
 		vapidContact: env.VAPID_CONTACT || DEFAULT_VAPID_CONTACT,
+		blockedOrigins: env.SITE_ORIGIN ? [env.SITE_ORIGIN] : [],
 	};
 }
 
@@ -213,6 +327,7 @@ export async function encryptPayload(plaintext, uaPublicKeyB64, authSecretB64) {
 async function sendPush({ endpoint, jwt, vapidPublicKey, encryptedBody, ttl = 86400 }) {
 	return fetch(endpoint, {
 		method: 'POST',
+		redirect: 'manual',
 		headers: {
 			Authorization: `vapid t=${jwt}, k=${vapidPublicKey}`,
 			'Content-Encoding': 'aes128gcm',
@@ -229,7 +344,7 @@ async function sendPush({ endpoint, jwt, vapidPublicKey, encryptedBody, ttl = 86
  * Send push notifications to all subscriptions, dropping expired ones and
  * logging delivery failures instead of swallowing rejections silently.
  * @param {Array<{ endpoint: string, p256dh: string, auth: string }>} subscriptions
- * @param {{ vapidPublicKey: string, vapidPrivateKey: string, vapidContact: string }} vapid
+ * @param {{ vapidPublicKey: string, vapidPrivateKey: string, vapidContact: string, blockedOrigins?: string[] }} vapid
  * @param {(endpoint: string) => Promise<unknown>} onGone  called when subscription is gone (410/404)
  * @param {string} payload  plaintext payload to encrypt and send (JSON string)
  * @returns {Promise<{ delivered: string[], gone: string[], failed: number }>}
@@ -258,6 +373,10 @@ export async function notifyAll(subscriptions, vapid, onGone, payload) {
 
 	const results = await Promise.allSettled(
 		subscriptions.map(async (sub) => {
+			if (!validPushEndpoint(sub.endpoint, vapid.blockedOrigins)) {
+				console.error('Web Push delivery blocked invalid endpoint');
+				return { status: /** @type {const} */ ('failed'), endpoint: sub.endpoint };
+			}
 			const { origin } = new URL(sub.endpoint);
 			const [jwt, encryptedBody] = await Promise.all([
 				jwtForOrigin(origin),

@@ -6,6 +6,7 @@ import { fetchRainbowWeather } from '../../../shared/rainbow-hour/weather.js';
 import { saveRainbowSubscription, deleteRainbowSubscription, hasRainbowSubscription } from './data.js';
 import { paths } from '../../../shared/routes.js';
 import { readForm } from '../../http/request.js';
+import { validPushEndpoint, validPushKeys } from '../../push/vapid.js';
 import { getSessionUser } from '../../auth/session.js';
 import { getUserById } from '../../data/accounts.js';
 
@@ -48,7 +49,7 @@ export async function handleRainbowApi(request, env) {
 	if (url.pathname === paths.rainbowPush) {
 		const form = await readForm(request);
 		const endpoint = String(form.get('endpoint') ?? '');
-		if (!endpoint.startsWith('https://')) { return page(request, { user, error: 'A valid push subscription is required.' }, 422); }
+		if (!validPushEndpoint(endpoint, [url.origin, env.SITE_ORIGIN])) { return page(request, { user, error: 'A valid push subscription is required.' }, 422); }
 		if (form.get('operation') === 'status') {
 			return Response.json({ enabled: await hasRainbowSubscription(env.DB, endpoint) });
 		}
@@ -60,7 +61,7 @@ export async function handleRainbowApi(request, env) {
 			const timezone = String(form.get('timezone') ?? '');
 			const p256dh = String(form.get('p256dh') ?? '');
 			const auth = String(form.get('auth') ?? '');
-			if (!form.get('latitude') || !form.get('longitude') || !Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180 || !timezone || timezone.length > 100 || !p256dh || !auth) {
+			if (!form.get('latitude') || !form.get('longitude') || !Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180 || !timezone || timezone.length > 100 || !validPushKeys(p256dh, auth)) {
 				return page(request, { user, error: 'Valid coordinates, timezone, and subscription keys are required.' }, 422);
 			}
 			await saveRainbowSubscription(env.DB, { id: crypto.randomUUID(), endpoint, p256dh, auth, latitude: Math.round(latitude * 100) / 100, longitude: Math.round(longitude * 100) / 100, timezone });
