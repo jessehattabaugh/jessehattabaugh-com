@@ -27,8 +27,8 @@ async function renderAccountPage(request, env, extra = {}, status = 200) {
 	return authResponse(request, { user, screen: 'profile', returnTo: returnTarget(url.searchParams.get('returnTo')), notice: url.searchParams.has('checkEmail') ? 'Check your email to confirm your request.' : undefined, ...extra, values: { email: user.email ?? '', ...extra.values } }, status);
 }
 
-/** @param {Request} request @param {import('../types.js').Env} env */
-export async function handleAuthApi(request, env) {
+/** @param {Request} request @param {import('../types.js').Env} env @param {ExecutionContext} ctx */
+export async function handleAuthApi(request, env, ctx) {
 	const url = new URL(request.url);
 	const path = url.pathname;
 	if (path === paths.login) {
@@ -86,11 +86,12 @@ export async function handleAuthApi(request, env) {
 			return authResponse(request, { user: await sessionUser(request, env), screen: 'verify', error: 'That verification link has already been used or is no longer valid.' }, 400);
 		}
 		if (completed.content && completed.conversationId) {
-			// Push is best effort after commit; delivery failures must not prevent
-			// the sender receiving their session and successful POST redirect.
-			try {
-				await notifyNewMessage(env, { conversationId: completed.conversationId, senderIsOwner: !!user.is_owner, senderName: user.display_name, content: completed.content, verified: true });
-			} catch (error) { console.error('Message notification failed', error); }
+			// Push is best effort after commit; run off the critical path so external
+			// push-service latency or failures never delay the sender's session redirect.
+			ctx.waitUntil(
+				notifyNewMessage(env, { conversationId: completed.conversationId, senderIsOwner: !!user.is_owner, senderName: user.display_name, content: completed.content, verified: true })
+					.catch((error) => { console.error('Message notification failed', error); }),
+			);
 		}
 		const destination = verification.purpose === 'guest-message' ? paths.messages : returnTarget(JSON.parse(verification.payload ?? '{}').returnTo);
 		const response = redirect(destination + (completed.content ? '?verified=1' : ''), { 'Set-Cookie': cookie });

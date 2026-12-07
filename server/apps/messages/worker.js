@@ -68,8 +68,8 @@ async function renderMessagesPage(request, env, extra = {}, status = 200) {
 	return page(request, { ...data, ...extra, values: { ...data.values, ...extra.values } }, status);
 }
 
-/** @param {Request} request @param {import('../../types.js').Env} env */
-async function submitMessage(request, env) {
+/** @param {Request} request @param {import('../../types.js').Env} env @param {ExecutionContext} ctx */
+async function submitMessage(request, env, ctx) {
 	const form = await readForm(request);
 	const user = await sessionUser(request, env);
 	const shared = ['title', 'text', 'url'].map((name) => {
@@ -114,18 +114,20 @@ async function submitMessage(request, env) {
 	}
 	await createMessage(env.DB, { id: crypto.randomUUID(), conversationId, senderUserId: user.id, content: message, verified: user.email_verified === 1 });
 	if (user.email_verified === 1) {
-		try { await notifyNewMessage(env, { conversationId, senderIsOwner: !!user.is_owner, senderName: user.display_name, content: message }); }
-		catch (error) { console.error('Message notification failed', error); }
+		ctx.waitUntil(
+			notifyNewMessage(env, { conversationId, senderIsOwner: !!user.is_owner, senderName: user.display_name, content: message })
+				.catch((error) => { console.error('Message notification failed', error); }),
+		);
 	}
 	return redirect(`${paths.messages}?conversationId=${encodeURIComponent(conversationId)}&sent=1`);
 }
 
-/** @param {Request} request @param {import('../../types.js').Env} env */
-export async function handleMessagesApi(request, env) {
+/** @param {Request} request @param {import('../../types.js').Env} env @param {ExecutionContext} ctx */
+export async function handleMessagesApi(request, env, ctx) {
 	const url = new URL(request.url);
 	const path = url.pathname;
 	if (path === paths.messages) {
-		return request.method === 'GET' ? renderMessagesPage(request, env) : submitMessage(request, env);
+		return request.method === 'GET' ? renderMessagesPage(request, env) : submitMessage(request, env, ctx);
 	}
 	const user = await sessionUser(request, env);
 	if (path === paths.setup) {
