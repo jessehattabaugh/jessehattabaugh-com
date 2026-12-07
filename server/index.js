@@ -13,27 +13,43 @@ import { isSameOriginRequest, RequestBodyError, ServiceError } from './http/requ
 import { handleAtproto } from './pages/worker.js';
 import { addAnalytics, handleAnalytics } from './analytics/worker.js';
 
-/** Apply security, preview, and HEAD semantics once to every Worker response.
- * @param {Response} response @param {import('./types.js').Env} env @param {boolean} [head] @param {boolean} [actorDemo] */
-function finalize(response, env, head = false, actorDemo = false) {
+const securityHeaderEntries = Object.entries(SECURITY_HEADERS);
+// Only the handle demo needs to read public records from Bluesky-hosted PDSs.
+const actorDemoCsp = SECURITY_HEADERS['Content-Security-Policy']
+	.replace('https://tile.openstreetmap.org;', 'https://tile.openstreetmap.org https://*.host.bsky.network;')
+	.replace('https://api.open-meteo.com;', 'https://api.open-meteo.com https://public.api.bsky.app https://plc.directory https://*.host.bsky.network;');
+
+/** Requests normalized from HEAD to GET before dispatch so middleware can strip bodies and skip analytics.
+ * @type {WeakSet<Request>} */
+const headRequests = new WeakSet();
+
+/** Apply cache, preview, security, and HEAD semantics once to every Worker response.
+ * @param {Response} response @param {import('./types.js').Env} env
+ * @param {{ head?: boolean, actorDemo?: boolean, noStore?: boolean }} [options] */
+function finalize(response, env, { head = false, actorDemo = false, noStore = false } = {}) {
 	const headers = new Headers(response.headers);
+	if (noStore) { headers.set('Cache-Control', 'no-store'); }
 	if (env.PREVIEW_BRANCH && env.PREVIEW_DB_NAME) {
 		headers.set('X-Preview-Branch', env.PREVIEW_BRANCH);
 		headers.set('X-Preview-Database', env.PREVIEW_DB_NAME);
 	}
-	for (const [name, value] of Object.entries(SECURITY_HEADERS)) { headers.set(name, value); }
-	// Only the handle demo needs to read public records from Bluesky-hosted PDSs.
-	if (actorDemo) {
-		headers.set('Content-Security-Policy', SECURITY_HEADERS['Content-Security-Policy']
-			.replace('https://tile.openstreetmap.org;', 'https://tile.openstreetmap.org https://*.host.bsky.network;')
-			.replace('https://api.open-meteo.com;', 'https://api.open-meteo.com https://public.api.bsky.app https://plc.directory https://*.host.bsky.network;'));
-	}
+	for (const [name, value] of securityHeaderEntries) { headers.set(name, value); }
+	if (actorDemo) { headers.set('Content-Security-Policy', actorDemoCsp); }
+	if (head && response.body) { response.body.cancel().catch(() => { return undefined; }); }
 	return new Response(head ? null : response.body, { status: response.status, headers });
 }
 
 /** @param {number} status @param {Record<string, string>} [headers] */
 function failure(status, headers = {}) {
 	return new Response(render(errorPage()), { status, headers: { 'Content-Type': 'text/html;charset=utf-8', ...headers } });
+}
+
+/** @param {unknown} error @param {import('./types.js').Env} env */
+function errorResponse(error, env) {
+	console.error(error);
+	/** @type {Record<string, string>} */
+	const diagnostics = env.PREVIEW_BRANCH && error instanceof ServiceError ? { 'X-Preview-Service-Error': error.code } : {};
+	return failure(error instanceof RequestBodyError ? error.status : 500, diagnostics);
 }
 
 /** Bind each feature once. New URLs for that feature belong only in the catalog.
@@ -44,27 +60,46 @@ const handlers = {
 	rainbow: handleRainbowApi,
 };
 
-/** @param {Request} request @param {import('./types.js').Env} env */
-async function assets(request, env) {
+/** @param {Request} request @param {import('./types.js').Env} env @param {URL} url */
+async function assets(request, env, url) {
 	const response = await env.ASSETS.fetch(request);
 	if (response.status !== 404) { return response; }
-	const fallback = await env.ASSETS.fetch(new URL('/404.html', request.url));
+	if (response.body) { response.body.cancel().catch(() => { return undefined; }); }
+	const fallback = await env.ASSETS.fetch(new URL('/404.html', url));
 	return new Response(fallback.body, { status: 404, headers: fallback.headers });
 }
 
-/** @type {Hono<{ Bindings: import('./types.js').Env; Variables: { execution: ExecutionContext } }>} */
+/** Clear first so Hono stores the response directly instead of cloning it and re-copying stripped headers.
+ * @param {import('hono').Context} context @param {Response} response */
+function replaceResponse(context, response) {
+	context.res = undefined;
+	context.res = response;
+}
+
+/** @type {Hono<{ Bindings: import('./types.js').Env; Variables: { execution: ExecutionContext; url: URL; noStore?: boolean } }>} */
 const router = new Hono();
 router.use('*', async (context, next) => {
-	context.set('execution', /** @type {ExecutionContext} */ (context.executionCtx));
-	await next();
+	const request = context.req.raw;
+	const head = headRequests.has(request);
+	const url = new URL(request.url);
+	const execution = /** @type {ExecutionContext} */ (context.executionCtx);
+	context.set('execution', execution);
+	context.set('url', url);
+	try {
+		await next();
+	} catch (error) {
+		replaceResponse(context, errorResponse(error, context.env));
+	}
+	const current = context.res;
+	const decorated = head ? current : addAnalytics(request, current, context.env, execution, url);
+	replaceResponse(context, finalize(decorated, context.env, {
+		head,
+		actorDemo: url.pathname === paths.rpgActor,
+		noStore: context.get('noStore') === true,
+	}));
 });
 // Keep the existing standard error page even for exceptions caught inside Hono.
-router.onError((error, context) => {
-	console.error(error);
-	/** @type {Record<string, string>} */
-	const diagnostics = context.env.PREVIEW_BRANCH && error instanceof ServiceError ? { 'X-Preview-Service-Error': error.code } : {};
-	return failure(error instanceof RequestBodyError ? error.status : 500, diagnostics);
-});
+router.onError((error, context) => { return errorResponse(error, context.env); });
 
 for (const route of dynamicRoutes) {
 	const methods = route.methods ?? ['GET'];
@@ -72,7 +107,7 @@ for (const route of dynamicRoutes) {
 	if (route.handler && !handle) { throw new Error(`Missing handler: ${route.handler}`); }
 	router.all(route.path, async (context) => {
 		const request = context.req.raw;
-		const url = new URL(request.url);
+		const url = context.get('url');
 		const { method } = request;
 		if (!methods.includes(method)) {
 			const allowed = methods.includes('GET') ? [...methods, 'HEAD'] : methods;
@@ -87,35 +122,33 @@ for (const route of dynamicRoutes) {
 			return new Response(null, { status: 301, headers: { Location: destination } });
 		}
 		const response = await handle?.(request, context.env, context.get('execution'));
-		if (!response) { return assets(request, context.env); }
-		const headers = new Headers(response.headers);
-		if (route.handler !== 'social') { headers.set('Cache-Control', 'no-store'); }
-		return new Response(response.body, { status: response.status, headers });
+		if (!response) { return assets(request, context.env, url); }
+		if (route.handler !== 'social') { context.set('noStore', true); }
+		return response;
 	});
 	if (route.path !== '/' && route.path.endsWith('/')) {
 		router.all(route.path.slice(0, -1), (context) => {
-			const url = new URL(context.req.url);
-			url.pathname = route.path;
-			return new Response(null, { status: 308, headers: { Location: url.href } });
+			const url = context.get('url');
+			return new Response(null, { status: 308, headers: { Location: `${url.origin}${route.path}${url.search}` } });
 		});
 	}
 }
-router.notFound((context) => { return assets(context.req.raw, context.env); });
+router.notFound((context) => { return assets(context.req.raw, context.env, context.get('url')); });
 
 /** @type {ExportedHandler<import('./types.js').Env>} */
 export default {
 	async fetch(request, env, ctx) {
 		const head = request.method === 'HEAD';
-		const { pathname } = new URL(request.url);
 		try {
 			// Hono executes GET routes for HEAD; normalize before dispatch so every
-			// feature sees the same method, then remove the response body once.
+			// feature sees the same method, then remove the response body once in middleware.
 			const routeRequest = head ? new Request(request, { method: 'GET' }) : request;
+			if (head) { headRequests.add(routeRequest); }
 			const response = await router.fetch(routeRequest, env, ctx);
-			return finalize(addAnalytics(request, response, env, ctx), env, head, pathname === paths.rpgActor);
+			return response;
 		} catch (error) {
 			console.error(error);
-			return finalize(failure(500), env, head);
+			return finalize(failure(500), env, { head });
 		}
 	},
 	async scheduled(controller, env, ctx) {
