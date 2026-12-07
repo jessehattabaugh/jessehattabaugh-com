@@ -67,14 +67,21 @@ export function listRainbowSubscriptions(db) {
 }
 
 /**
- * Record that a wake push was sent, for per-device rate limiting.
+ * Record that wake pushes were delivered, for per-device rate limiting.
  * @param {D1Database} db
- * @param {string} endpoint
+ * @param {string[]} endpoints
  * @param {number} atMs  Unix epoch milliseconds
  */
-export async function markRainbowNotified(db, endpoint, atMs) {
-	await db
-		.prepare('UPDATE rainbow_subscriptions SET last_notified_at = ? WHERE endpoint = ?')
-		.bind(atMs, endpoint)
-		.run();
+export async function markRainbowNotified(db, endpoints, atMs) {
+	if (endpoints.length === 0) {
+		return;
+	}
+	const statement = db.prepare(
+		'UPDATE rainbow_subscriptions SET last_notified_at = ? WHERE endpoint = ?',
+	);
+	await db.batch(
+		endpoints.map((endpoint) => {
+			return statement.bind(atMs, endpoint);
+		}),
+	);
 }

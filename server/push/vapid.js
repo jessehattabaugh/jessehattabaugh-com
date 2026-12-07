@@ -1,35 +1,69 @@
 import { ecdsaDerToRaw, fromBase64url, toBase64url } from '../crypto/encoding.js';
 
-/**
- * Sign a VAPID JWT for push service authorization.
- * @param {{ audience: string, subject: string, privateKeyB64: string }} opts
- * @returns {Promise<string>}  JWT string
- */
-export async function signVapidJwt({ audience, subject, privateKeyB64 }) {
-	/** @param {string} s */
-	const encode = (s) => {
-		return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
-	};
-	const header = encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' }));
-	const now = Math.floor(Date.now() / 1000);
-	const payload = encode(JSON.stringify({ aud: audience, exp: now + 43200, sub: subject }));
-	const signingInput = `${header}.${payload}`;
+const encoder = new TextEncoder();
+const DEFAULT_VAPID_CONTACT = 'mailto:notifications@jessehattabaugh.com';
+const PUSH_TIMEOUT_MS = 8000;
 
-	const key = await crypto.subtle.importKey(
+/**
+ * Extract VAPID configuration from Worker environment bindings, or null if unset.
+ * @param {{ VAPID_PUBLIC_KEY?: string, VAPID_PRIVATE_KEY?: string, VAPID_CONTACT?: string }} env
+ */
+export function vapidConfig(env) {
+	if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) {
+		return null;
+	}
+	return {
+		vapidPublicKey: env.VAPID_PUBLIC_KEY,
+		vapidPrivateKey: env.VAPID_PRIVATE_KEY,
+		vapidContact: env.VAPID_CONTACT || DEFAULT_VAPID_CONTACT,
+	};
+}
+
+/** @param {string} privateKeyB64 */
+function importVapidKey(privateKeyB64) {
+	return crypto.subtle.importKey(
 		'pkcs8',
 		fromBase64url(privateKeyB64),
 		{ name: 'ECDSA', namedCurve: 'P-256' },
 		false,
 		['sign'],
 	);
+}
+
+/**
+ * Sign a VAPID JWT with an already-imported P-256 ECDSA signing key.
+ * @param {{ audience: string, subject: string, privateKey: CryptoKey }} opts
+ * @returns {Promise<string>}  JWT string
+ */
+async function signVapidJwtWithKey({ audience, subject, privateKey }) {
+	const header = toBase64url(encoder.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
+	const now = Math.floor(Date.now() / 1000);
+	const payload = toBase64url(
+		encoder.encode(JSON.stringify({ aud: audience, exp: now + 43200, sub: subject })),
+	);
+	const signingInput = `${header}.${payload}`;
+
 	const sig = new Uint8Array(
 		await crypto.subtle.sign(
 			{ name: 'ECDSA', hash: 'SHA-256' },
-			key,
-			new TextEncoder().encode(signingInput),
+			privateKey,
+			encoder.encode(signingInput),
 		),
 	);
-	return `${signingInput}.${toBase64url(ecdsaDerToRaw(sig))}`;
+	// Web Crypto ECDSA returns 64-byte IEEE P1363 (r || s) for P-256, matching
+	// ES256 JWS (RFC 7518 §3.4); fall back to DER conversion only if non-64-byte.
+	const rawSig = sig.length === 64 ? sig : ecdsaDerToRaw(sig);
+	return `${signingInput}.${toBase64url(rawSig)}`;
+}
+
+/**
+ * Sign a VAPID JWT for push service authorization.
+ * @param {{ audience: string, subject: string, privateKeyB64: string }} opts
+ * @returns {Promise<string>}  JWT string
+ */
+export async function signVapidJwt({ audience, subject, privateKeyB64 }) {
+	const privateKey = await importVapidKey(privateKeyB64);
+	return signVapidJwtWithKey({ audience, subject, privateKey });
 }
 
 // ── RFC 8291 payload encryption helpers ─────────────────────────────────────
@@ -120,7 +154,7 @@ export async function encryptPayload(plaintext, uaPublicKeyB64, authSecretB64) {
 
 	// IKM = HMAC-SHA-256(PRK_key, "WebPush: info" || 0x00 || ua_public || as_public || 0x01)
 	const keyInfo = concat(
-		new TextEncoder().encode('WebPush: info'),
+		encoder.encode('WebPush: info'),
 		new Uint8Array([0]),
 		uaPublic,
 		asPublic,
@@ -134,14 +168,14 @@ export async function encryptPayload(plaintext, uaPublicKeyB64, authSecretB64) {
 
 	// CEK = HMAC-SHA-256(PRK, "Content-Encoding: aes128gcm" || 0x00 || 0x01)[0..15]
 	const cekInfo = concat(
-		new TextEncoder().encode('Content-Encoding: aes128gcm'),
+		encoder.encode('Content-Encoding: aes128gcm'),
 		new Uint8Array([0]),
 	);
 	const cek = (await hmac(prk, concat(cekInfo, new Uint8Array([1])))).slice(0, 16);
 
 	// NONCE = HMAC-SHA-256(PRK, "Content-Encoding: nonce" || 0x00 || 0x01)[0..11]
 	const nonceInfo = concat(
-		new TextEncoder().encode('Content-Encoding: nonce'),
+		encoder.encode('Content-Encoding: nonce'),
 		new Uint8Array([0]),
 	);
 	const nonce = (await hmac(prk, concat(nonceInfo, new Uint8Array([1])))).slice(0, 12);
@@ -150,7 +184,7 @@ export async function encryptPayload(plaintext, uaPublicKeyB64, authSecretB64) {
 	const header = concat(salt, recordSizeBytes(4096), new Uint8Array([asPublic.length]), asPublic);
 
 	// Plaintext = content || 0x02 (padding delimiter)
-	const plaintextBytes = concat(new TextEncoder().encode(plaintext), new Uint8Array([2]));
+	const plaintextBytes = concat(encoder.encode(plaintext), new Uint8Array([2]));
 
 	const aesKey = await crypto.subtle.importKey('raw', cek, { name: 'AES-GCM' }, false, [
 		'encrypt',
@@ -187,35 +221,92 @@ async function sendPush({ endpoint, jwt, vapidPublicKey, encryptedBody, ttl = 86
 			Urgency: 'normal',
 		},
 		body: encryptedBody,
+		signal: AbortSignal.timeout(PUSH_TIMEOUT_MS),
 	});
 }
 
 /**
- * Send push notifications to all subscriptions, silently dropping expired ones.
+ * Send push notifications to all subscriptions, dropping expired ones and
+ * logging delivery failures instead of swallowing rejections silently.
  * @param {Array<{ endpoint: string, p256dh: string, auth: string }>} subscriptions
  * @param {{ vapidPublicKey: string, vapidPrivateKey: string, vapidContact: string }} vapid
  * @param {(endpoint: string) => Promise<unknown>} onGone  called when subscription is gone (410/404)
  * @param {string} payload  plaintext payload to encrypt and send (JSON string)
+ * @returns {Promise<{ delivered: string[], gone: string[], failed: number }>}
  */
 export async function notifyAll(subscriptions, vapid, onGone, payload) {
-	await Promise.allSettled(
-		subscriptions.map(async (sub) => {
-			const { origin } = new URL(sub.endpoint);
-			const jwt = await signVapidJwt({
+	if (subscriptions.length === 0) {
+		return { delivered: [], gone: [], failed: 0 };
+	}
+
+	const privateKey = await importVapidKey(vapid.vapidPrivateKey);
+	/** @type {Map<string, Promise<string>>} */
+	const jwts = new Map();
+	/** @param {string} origin */
+	const jwtForOrigin = (origin) => {
+		let promise = jwts.get(origin);
+		if (!promise) {
+			promise = signVapidJwtWithKey({
 				audience: origin,
 				subject: vapid.vapidContact,
-				privateKeyB64: vapid.vapidPrivateKey,
+				privateKey,
 			});
-			const encryptedBody = await encryptPayload(payload, sub.p256dh, sub.auth);
+			jwts.set(origin, promise);
+		}
+		return promise;
+	};
+
+	const results = await Promise.allSettled(
+		subscriptions.map(async (sub) => {
+			const { origin } = new URL(sub.endpoint);
+			const [jwt, encryptedBody] = await Promise.all([
+				jwtForOrigin(origin),
+				encryptPayload(payload, sub.p256dh, sub.auth),
+			]);
 			const res = await sendPush({
 				endpoint: sub.endpoint,
 				jwt,
 				vapidPublicKey: vapid.vapidPublicKey,
 				encryptedBody,
 			});
+			await res.body?.cancel();
 			if (res.status === 410 || res.status === 404) {
 				await onGone(sub.endpoint);
+				return { status: /** @type {const} */ ('gone'), endpoint: sub.endpoint };
 			}
+			if (!res.ok) {
+				console.error('Web Push delivery rejected', { origin, status: res.status });
+				return { status: /** @type {const} */ ('failed'), endpoint: sub.endpoint };
+			}
+			return { status: /** @type {const} */ ('delivered'), endpoint: sub.endpoint };
 		}),
 	);
+
+	/** @type {string[]} */
+	const delivered = [];
+	/** @type {string[]} */
+	const gone = [];
+	let failed = 0;
+
+	for (let i = 0; i < results.length; i++) {
+		const result = results[i];
+		if (result.status === 'rejected') {
+			failed++;
+			let origin = 'invalid-endpoint';
+			try {
+				({ origin } = new URL(subscriptions[i].endpoint));
+			} catch {
+				// Keep fallback origin for malformed endpoints.
+			}
+			console.error('Web Push delivery failed', { origin, error: result.reason });
+		} else if (result.value.status === 'delivered') {
+			delivered.push(result.value.endpoint);
+		} else if (result.value.status === 'gone') {
+			gone.push(result.value.endpoint);
+		} else {
+			failed++;
+		}
+	}
+
+	return { delivered, gone, failed };
 }
