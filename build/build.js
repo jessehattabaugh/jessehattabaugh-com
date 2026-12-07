@@ -9,6 +9,7 @@ import { ROOT } from './shared/preview.js';
 import { siteInputs, sitemapFiles } from './shared/public-assets.js';
 import { staticRoutes } from '../shared/routes.js';
 import { render } from '../shared/html.js';
+import { SECURITY_HEADERS } from '../shared/security-headers.js';
 import { componentCatalog, kitCatalog } from './component-catalog.js';
 
 const out = join(ROOT, 'dist', 'client');
@@ -68,7 +69,22 @@ if (!generated.success) { throw generated.error ?? new Error('Static rendering f
 // The asset binding requests this filename when a route is missing.
 await publish('404.html', await fs.readFile(join(out, '404/index.html')));
 const sitemap = sitemapFiles(origin);
+const staticHeaders = [
+	'/*',
+	...Object.entries(SECURITY_HEADERS).map(([name, value]) => { return `  ${name}: ${value}`; }),
+	'  Cache-Control: public, max-age=300, stale-while-revalidate=86400',
+	'',
+	'/vendor/highlightjs/*',
+	'  ! Cache-Control',
+	'  Cache-Control: public, max-age=86400, stale-while-revalidate=604800',
+	'',
+	'/apps/*/sw.js',
+	'  ! Cache-Control',
+	'  Cache-Control: public, max-age=0, must-revalidate',
+	'',
+].join('\n');
 await Promise.all([
+	publish('_headers', staticHeaders),
 	publish('atproto/snapshot.json', JSON.stringify(social)),
 	publish('components/catalog.json', JSON.stringify({ components: componentCatalog, kits: kitCatalog })),
 	publish('sitemap.xml', sitemap.xml), publish('robots.txt', sitemap.robots),

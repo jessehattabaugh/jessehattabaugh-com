@@ -1,5 +1,24 @@
 {
-	"assets": { "binding": "ASSETS", "directory": "./dist/client/", "run_worker_first": true },
+	"assets": {
+		"binding": "ASSETS",
+		"directory": "./dist/client/",
+		"not_found_handling": "404-page",
+		"run_worker_first": [
+			"/*",
+			"!/styles/*",
+			"!/enhance/*",
+			"!/vendor/*",
+			"!/branding/*",
+			"!/*.js",
+			"!/*.css",
+			"!/*.png",
+			"!/*.svg",
+			"!/*.json",
+			"!/*.webmanifest",
+			"!/*.md",
+			"!/*/LICENSE"
+		]
+	},
 	"compatibility_date": "2026-05-01",
 	"d1_databases": [
 		{

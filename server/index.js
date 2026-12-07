@@ -8,15 +8,19 @@ import { handleMessagesApi } from './apps/messages/worker.js';
 import { handleRainbowApi } from './apps/rainbow-hour/worker.js';
 import { handleLightsfinder } from './apps/lightsfinder/worker.js';
 import { rainbowWakeCron } from './apps/rainbow-hour/cron.js';
-import { SECURITY_HEADERS } from './http/security-headers.js';
+import { SECURITY_HEADERS } from '../shared/security-headers.js';
 import { isSameOriginRequest, RequestBodyError, ServiceError } from './http/request.js';
 import { handleAtproto } from './pages/worker.js';
 import { addAnalytics, handleAnalytics } from './analytics/worker.js';
 
-/** Apply security headers to every representation, including assets and redirects. */
-/** @param {Response} response @param {boolean} [head] @param {boolean} [actorDemo] */
-function secure(response, head = false, actorDemo = false) {
+/** Apply security, preview, and HEAD semantics once to every Worker response.
+ * @param {Response} response @param {import('./types.js').Env} env @param {boolean} [head] @param {boolean} [actorDemo] */
+function finalize(response, env, head = false, actorDemo = false) {
 	const headers = new Headers(response.headers);
+	if (env.PREVIEW_BRANCH && env.PREVIEW_DB_NAME) {
+		headers.set('X-Preview-Branch', env.PREVIEW_BRANCH);
+		headers.set('X-Preview-Database', env.PREVIEW_DB_NAME);
+	}
 	for (const [name, value] of Object.entries(SECURITY_HEADERS)) { headers.set(name, value); }
 	// Only the handle demo needs to read public records from Bluesky-hosted PDSs.
 	if (actorDemo) {
@@ -102,21 +106,16 @@ router.notFound((context) => { return assets(context.req.raw, context.env); });
 export default {
 	async fetch(request, env, ctx) {
 		const head = request.method === 'HEAD';
+		const { pathname } = new URL(request.url);
 		try {
 			// Hono executes GET routes for HEAD; normalize before dispatch so every
 			// feature sees the same method, then remove the response body once.
 			const routeRequest = head ? new Request(request, { method: 'GET' }) : request;
 			const response = await router.fetch(routeRequest, env, ctx);
-			const headers = new Headers(response.headers);
-			if (env.PREVIEW_BRANCH && env.PREVIEW_DB_NAME) {
-				headers.set('X-Preview-Branch', env.PREVIEW_BRANCH);
-				headers.set('X-Preview-Database', env.PREVIEW_DB_NAME);
-			}
-			const document = new Response(response.body, { status: response.status, headers });
-			return secure(addAnalytics(request, document, env, ctx), head, new URL(request.url).pathname === paths.rpgActor);
+			return finalize(addAnalytics(request, response, env, ctx), env, head, pathname === paths.rpgActor);
 		} catch (error) {
 			console.error(error);
-			return secure(failure(500), head);
+			return finalize(failure(500), env, head);
 		}
 	},
 	async scheduled(controller, env, ctx) {

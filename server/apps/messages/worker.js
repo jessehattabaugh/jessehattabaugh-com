@@ -6,7 +6,6 @@ import { json, redirect } from '../../http/responses.js';
 import { render } from '../../../shared/html.js';
 import { messagesPage, messagesFragment } from './templates.js';
 import { paths } from '../../../shared/routes.js';
-import { SECURITY_HEADERS } from '../../http/security-headers.js';
 import { readForm } from '../../http/request.js';
 import { timingSafeEqualStrings } from '../../crypto/timing-safe.js';
 import { validPushEndpoint, validPushKeys } from '../../push/vapid.js';
@@ -16,7 +15,7 @@ function page(request, data, status = 200) {
 	const fragment = request.headers.get('X-Fragment') === 'true';
 	return new Response(render(fragment ? messagesFragment(data) : messagesPage(data)), {
 		status,
-		headers: { 'Content-Type': 'text/html;charset=utf-8', Vary: 'X-Fragment', 'Cache-Control': 'no-store', ...SECURITY_HEADERS },
+		headers: { 'Content-Type': 'text/html;charset=utf-8', Vary: 'X-Fragment', 'Cache-Control': 'no-store' },
 	});
 }
 

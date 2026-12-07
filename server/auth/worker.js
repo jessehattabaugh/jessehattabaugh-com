@@ -9,14 +9,13 @@ import { notifyNewMessage } from '../apps/messages/notifications.js';
 import { render } from '../../shared/html.js';
 import { authPage, authFragment } from '../templates/auth.js';
 import { paths } from '../../shared/routes.js';
-import { SECURITY_HEADERS } from '../http/security-headers.js';
 import { readForm, readJson } from '../http/request.js';
 import { json, redirect } from '../http/responses.js';
 
 /** @param {Request} request @param {import('../templates/auth.js').AuthData} data @param {number} [status] */
 function authResponse(request, data, status = 200) {
 	return new Response(render(request.headers.get('X-Fragment') === 'true' ? authFragment(data) : authPage(data)), {
-		status, headers: { 'Content-Type': 'text/html;charset=utf-8', Vary: 'X-Fragment', 'Cache-Control': 'no-store', ...SECURITY_HEADERS },
+		status, headers: { 'Content-Type': 'text/html;charset=utf-8', Vary: 'X-Fragment', 'Cache-Control': 'no-store' },
 	});
 }
 
