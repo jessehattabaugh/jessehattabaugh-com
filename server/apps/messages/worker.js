@@ -8,6 +8,7 @@ import { messagesPage, messagesFragment } from './templates.js';
 import { paths } from '../../../shared/routes.js';
 import { SECURITY_HEADERS } from '../../http/security-headers.js';
 import { readForm } from '../../http/request.js';
+import { timingSafeEqualStrings } from '../../crypto/timing-safe.js';
 
 /** @param {Request} request @param {import('./templates.js').MessagesData} data @param {number} [status] */
 function page(request, data, status = 200) {
@@ -130,7 +131,7 @@ export async function handleMessagesApi(request, env) {
 	if (path === paths.setup) {
 		if (!user) { return redirect(paths.login, {}, 302); }
 		const token = String((await readForm(request)).get('setupToken') ?? '');
-		if (!env.OWNER_SETUP_TOKEN || token !== env.OWNER_SETUP_TOKEN) {
+		if (!env.OWNER_SETUP_TOKEN || !(await timingSafeEqualStrings(token, env.OWNER_SETUP_TOKEN))) {
 			return renderMessagesPage(request, env, { error: 'The owner setup token is invalid.' }, 422);
 		}
 		if (!(await claimOwner(env.DB, user.id))) {

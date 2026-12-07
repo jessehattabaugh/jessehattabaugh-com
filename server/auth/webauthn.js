@@ -1,22 +1,8 @@
 import { decodeCbor } from './cbor.js';
 import { ecdsaDerToRaw, toBase64url, fromBase64url } from '../crypto/encoding.js';
+import { timingSafeEqualBytes, timingSafeEqualStrings } from '../crypto/timing-safe.js';
 
 export { toBase64url, fromBase64url };
-
-/**
- * Compare byte arrays without early return on first mismatch.
- * @param {Uint8Array} a
- * @param {Uint8Array} b
- * @returns {boolean}
- */
-function bytesEqualConstantTime(a, b) {
-	let diff = a.length ^ b.length;
-	const maxLength = Math.max(a.length, b.length);
-	for (let i = 0; i < maxLength; i += 1) {
-		diff |= (a[i] ?? 0) ^ (b[i] ?? 0);
-	}
-	return diff === 0;
-}
 
 /**
  * Parse the binary authenticator data block.
@@ -145,7 +131,10 @@ export async function verifyRegistration({
 	if (clientData.origin !== expectedOrigin) {
 		throw new Error('Origin mismatch');
 	}
-	if (clientData.challenge !== expectedChallenge) {
+	if (
+		typeof clientData.challenge !== 'string' ||
+		!(await timingSafeEqualStrings(clientData.challenge, expectedChallenge))
+	) {
 		throw new Error('Challenge mismatch');
 	}
 
@@ -172,7 +161,7 @@ export async function verifyRegistration({
 	const expectedHash = new Uint8Array(
 		await crypto.subtle.digest('SHA-256', new TextEncoder().encode(expectedRPID)),
 	);
-	if (!bytesEqualConstantTime(expectedHash, rpIdHash)) {
+	if (!timingSafeEqualBytes(expectedHash, rpIdHash)) {
 		throw new Error('RP ID hash mismatch');
 	}
 
@@ -212,7 +201,10 @@ export async function verifyAuthentication({
 	if (clientData.origin !== expectedOrigin) {
 		throw new Error('Origin mismatch');
 	}
-	if (clientData.challenge !== expectedChallenge) {
+	if (
+		typeof clientData.challenge !== 'string' ||
+		!(await timingSafeEqualStrings(clientData.challenge, expectedChallenge))
+	) {
 		throw new Error('Challenge mismatch');
 	}
 
@@ -226,7 +218,7 @@ export async function verifyAuthentication({
 	const expectedHash = new Uint8Array(
 		await crypto.subtle.digest('SHA-256', new TextEncoder().encode(expectedRPID)),
 	);
-	if (!bytesEqualConstantTime(expectedHash, rpIdHash)) {
+	if (!timingSafeEqualBytes(expectedHash, rpIdHash)) {
 		throw new Error('RP ID hash mismatch');
 	}
 
