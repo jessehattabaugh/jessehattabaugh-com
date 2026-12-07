@@ -1,19 +1,32 @@
-import '../components/rpg-actor/index.js';
-import '../components/web-counter/index.js';
 /** Optional navigation acceleration. The markup owns URLs, methods and targets. */
 import './install.js';
-import './auth.js';
-// Showcase pages install their event listener before registering the element.
-// Other pages only need the portable registration entry for installation help.
-if (document.getElementById('demo-panel')) {
-	await import('../components/disclosure-panel/docs/demo.js');
-} else {
-	await import('../components/disclosure-panel/index.js');
+
+/** Load custom-element definitions only when matching markup is in the document. */
+function upgradeElements() {
+	if (document.querySelector('rpg-actor')) {
+		import('../components/rpg-actor/index.js').catch((error) => { console.error('RPG Actor unavailable', error); });
+	}
+	if (document.querySelector('web-counter')) {
+		import('../components/web-counter/index.js').catch((error) => { console.error('Web Counter unavailable', error); });
+	}
+	if (document.querySelector('site-account, account-settings, email-sign-in')) {
+		import('./auth.js').catch((error) => { console.error('Account enhancement unavailable', error); });
+	}
+	// Showcase pages install their event listener before registering the element.
+	// Other pages only need the portable registration entry for installation help.
+	if (document.getElementById('demo-panel')) {
+		import('../components/disclosure-panel/docs/demo.js').catch((error) => { console.error('Disclosure panel demo unavailable', error); });
+	} else if (document.querySelector('disclosure-panel')) {
+		import('../components/disclosure-panel/index.js').catch((error) => { console.error('Disclosure panel unavailable', error); });
+	}
+	// Server-rendered examples already have their syntax colors.
+	if (document.querySelector('code-block:not([data-highlighted])')) {
+		import('../components/code-block/index.js').catch((error) => { console.error('Syntax highlighting unavailable', error); });
+	}
 }
-// Server-rendered examples already have their syntax colors.
-if (document.querySelector('code-block:not([data-highlighted])')) {
-	import('../components/code-block/index.js').catch((error) => { console.error('Syntax highlighting unavailable', error); });
-}
+
+upgradeElements();
+document.addEventListener('fragment-loaded', upgradeElements);
 if ('startViewTransition' in document && 'fetch' in window && 'FormData' in window) {
 	/** @param {HTMLFormElement | HTMLAnchorElement} control @param {FormData} [body] */
 	async function follow(control, body) {

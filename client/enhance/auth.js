@@ -1,21 +1,27 @@
-import { parseRegistrationOptions, parseAuthenticationOptions, serializeRegistrationCredential, serializeAuthenticationCredential } from './webauthn.js';
-
 /** @param {HTMLFormElement} form */
 async function passkey(form) {
 	const registering = form.dataset.passkey === 'register';
-	const response = await fetch(form.action, { method: form.method, headers: { Accept: 'application/json' }, body: new FormData(form) });
+	const [webauthn, response] = await Promise.all([
+		import('./webauthn.js'),
+		fetch(form.action, { method: form.method, headers: { Accept: 'application/json' }, body: new FormData(form) }),
+	]);
 	if (response.redirected) { location.assign(response.url); return; }
 	if (!response.ok) { throw new Error('Could not start the passkey request. Use email sign-in instead.'); }
 	const { options, challengeId, returnTo } = await response.json();
 	const credential = registering
-		? await navigator.credentials.create({ publicKey: parseRegistrationOptions(options) })
-		: await navigator.credentials.get({ publicKey: parseAuthenticationOptions(options) });
+		? await navigator.credentials.create({ publicKey: webauthn.parseRegistrationOptions(options) })
+		: await navigator.credentials.get({ publicKey: webauthn.parseAuthenticationOptions(options) });
 	if (!(credential instanceof window.PublicKeyCredential)) { throw new Error('No passkey was selected.'); }
 	const complete = form.getAttribute('data-complete');
 	if (!complete) { throw new Error('Missing credential control'); }
 	const result = await fetch(complete, {
 		method: form.method, headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-		body: JSON.stringify({ challengeId, returnTo, credential: registering ? serializeRegistrationCredential(credential) : serializeAuthenticationCredential(credential) }),
+		body: JSON.stringify({
+			challengeId, returnTo,
+			credential: registering
+				? webauthn.serializeRegistrationCredential(credential)
+				: webauthn.serializeAuthenticationCredential(credential),
+		}),
 	});
 	if (result.redirected) { location.assign(result.url); return; }
 	if (!result.ok || !result.headers.get('Content-Type')?.includes('application/json')) {
