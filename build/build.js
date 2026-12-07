@@ -77,7 +77,7 @@ await loadLanguages(['html', 'css', 'javascript', 'bash']);
 await Promise.all(staticRoutes.map(async (route) => {
 	if (seen.has(route.path)) { throw new Error(`Duplicate static route: ${route.path}`); }
 	seen.add(route.path);
-	const [module, name] = /** @type {[string, string]} */ (route.template);
+	const [module, name] = route.template;
 	const template = (await import(new URL(`../${module}`, import.meta.url).href))[name];
 	if (typeof template !== 'function') { throw new Error(`Missing template ${module}#${name}`); }
 	site.get(route.path, (context) => {

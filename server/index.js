@@ -109,7 +109,7 @@ for (const route of dynamicRoutes) {
 	const methods = route.methods ?? ['GET'];
 	const allowed = methods.includes('GET') ? [...methods, 'HEAD'] : methods;
 	if (route.redirect) {
-		const destination = paths[/** @type {keyof typeof paths} */ (route.redirect)];
+		const destination = paths[route.redirect];
 		if (!destination) { throw new Error(`Unknown redirect: ${route.redirect}`); }
 		router.on(methods, route.path, () => {
 			return new Response(null, { status: 301, headers: { Location: destination } });

@@ -1,4 +1,5 @@
 import { html } from '../../shared/html.js';
+import { paths } from '../../shared/routes.js';
 import { layout } from '../../shared/templates/layout.js';
 
 /**
@@ -9,7 +10,7 @@ export const colophon = ({ social } = {}) => {
 	return layout({
 		social,
 		title: 'Colophon',
-		path: '/colophon',
+		path: paths.colophon,
 		description: 'How jessehattabaugh.com is built.',
 		body: html`
 			<article>

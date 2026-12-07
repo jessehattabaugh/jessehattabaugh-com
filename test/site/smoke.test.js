@@ -1,8 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { closeLighthouseBrowser, lighthouseAudit } from '../shared/lighthouse.js';
-import { routeCatalog, paths } from '../../shared/routes.js';
+import { navigationRoutes, routeCatalog, paths } from '../../shared/routes.js';
 
 const pages = routeCatalog.filter((route) => { return route.heading; });
+const navigationLabels = navigationRoutes.map((route) => { return route.navigation; });
 const privateSourcePaths = [
 	'/server/index.js', '/shared/data/atproto.js', '/build/assets.js',
 	'/tsconfig.json', '/tsconfig.service-workers.json', '/components/AGENTS.md',
@@ -42,10 +43,10 @@ for (const { path, heading } of pages) {
 			return;
 		}
 		const nav = page.getByRole('navigation', { name: 'Main navigation' });
-		await Promise.all(['About', 'Apps', 'Games', 'Contact', 'Components'].map((name) => {
+		await Promise.all(navigationLabels.map((name) => {
 			return expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
 		}));
-		await expect(nav.getByRole('listitem').getByRole('link')).toHaveText(['About', 'Apps', 'Games', 'Contact', 'Components']);
+		await expect(nav.getByRole('listitem').getByRole('link')).toHaveText(navigationLabels);
 		if (path === paths.home) {
 			const main = page.getByRole('main');
 			await expect(main.getByRole('link', { name: 'Explore the apps', exact: true })).toBeVisible();

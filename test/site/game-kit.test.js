@@ -5,10 +5,10 @@ import { expectHighlightedCode } from '../shared/code-highlighting.js';
 const docs = paths.gameKit;
 
 test('Kits links to a tutorial with highlighted HTML and live results', async ({ page }) => {
-	await page.goto('/components/');
+	await page.goto(paths.components);
 	const kits = page.getByRole('region', { name: 'Kits', exact: true });
 	await kits.getByRole('link', { name: 'Game Kit', exact: true }).click();
-	await expect(page).toHaveURL('/components/game-kit/');
+	await expect(page).toHaveURL(docs);
 	await expect(page.getByRole('heading', { name: 'Game Kit', level: 1 })).toBeVisible();
 	await expect(page.getByRole('navigation', { name: 'Tutorial steps' }).getByRole('link')).toHaveCount(gameKitElements.length);
 	const viewport = page.getByRole('region', { name: 'Set the flight viewport' });
@@ -231,7 +231,7 @@ test('the portable package publishes a manifest declaration and definition for e
 	const response = await request.get(kit.manifest);
 	expect(response.ok()).toBe(true);
 	const manifest = await response.json();
-	const tags = ['game-screen', 'game-layer', 'game-sprite', 'game-tilemap', 'game-flow', 'game-scene', 'game-menu', 'game-modal', 'game-world', 'game-stage', 'game-palette', 'game-tileset', 'game-tile', 'game-input'];
+	const tags = [...gameKitElements].sort();
 	expect(manifest.schemaVersion).toBe('1.0.0');
 	expect(
 		manifest.modules
@@ -241,10 +241,10 @@ test('the portable package publishes a manifest declaration and definition for e
 				});
 			})
 			.sort(),
-	).toEqual([...tags].sort());
+	).toEqual(tags);
 	expect(manifest.modules.flatMap((module) => {
 		return module.exports.filter((entry) => { return entry.kind === 'custom-element-definition'; }).map(({ name }) => { return name; });
-	})).toEqual(tags);
+	}).sort()).toEqual(tags);
 	await Promise.all(['index.js', 'styles.css', 'package.json', 'README.md', 'LICENSE'].map(async (file) => {
 		expect((await request.get(docs + file)).ok(), file).toBe(true);
 	}));

@@ -2,23 +2,18 @@
  * Template module paths are relative to the repository root. Only the Node build
  * loads them; browsers and Workers never import build-only template modules.
  * A new page needs its template plus one entry here, not a second renderer map.
- * @typedef {object} Route
+ * @typedef {'GET' | 'POST'} HttpMethod
+ * @typedef {'social' | 'lightsfinder' | 'crunch' | 'analytics' | 'auth' | 'messages' | 'rainbow'} HandlerName
+ * @typedef {object} RouteDefinition
  * @property {string} path
- * @property {string[]} [methods] Defaults to GET (and HEAD).
- * @property {string} [handler] Server feature handler, bound once in server/index.js.
+ * @property {HttpMethod[]} [methods] Defaults to GET (and HEAD).
+ * @property {HandlerName} [handler] Server feature handler, bound once in server/index.js.
  * @property {[string, string]} [template] Module and named template export.
  * @property {string} [heading] Public heading used by the deployed browser suite.
  * @property {boolean} [sitemap] Include this canonical page in the sitemap.
  * @property {string} [navigation] Label in the site's primary navigation.
  * @property {number} [navigationOrder] Primary navigation order.
  * @property {string} [redirect] Named destination route for a permanent redirect.
- *
- * @typedef {object} PageContext
- * @property {import('./data/atproto.js').Social} [social]
- * @property {URLSearchParams} [query]
- * @property {string} [origin]
- * @property {Route & { name: string }} [route]
- * @property {string} [message]
  */
 
 export const gameKitElements = /** @type {const} */ ([
@@ -38,7 +33,7 @@ export const gameKitElements = /** @type {const} */ ([
 	'game-flow',
 ]);
 
-/** @satisfies {Record<string, Route>} */
+/** @satisfies {Record<string, RouteDefinition>} */
 export const routes = {
 	// Main site.
 	home: {
@@ -95,6 +90,7 @@ export const routes = {
 		path: '/apps/lightsfinder/',
 		handler: 'lightsfinder',
 		methods: ['GET', 'POST'],
+		heading: 'Lightsfinder',
 		sitemap: true,
 	},
 	crunch: {
@@ -185,8 +181,19 @@ export const routes = {
 	contact: { path: '/contact', redirect: 'messages' },
 };
 
+/** @typedef {keyof typeof routes} RouteName */
+/** @typedef {Omit<RouteDefinition, 'redirect'> & { redirect?: RouteName }} Route */
+/**
+ * @typedef {object} PageContext
+ * @property {import('./data/atproto.js').Social} [social]
+ * @property {URLSearchParams} [query]
+ * @property {string} [origin]
+ * @property {Route & { name: string }} [route]
+ * @property {string} [message]
+ */
+
 /** Derived compatibility vocabulary for templates; never maintain URLs twice. */
-export const paths = /** @type {{ [K in keyof typeof routes]: string }} */ (
+export const paths = /** @type {{ [K in RouteName]: string }} */ (
 	Object.fromEntries(
 		Object.entries(routes).map(([name, route]) => {
 			return [name, route.path];
@@ -202,7 +209,7 @@ export function gameKitReference(tag) {
 /** @type {Array<Route & { name: string }>} */
 export const routeCatalog = [
 	...Object.entries(routes).map(([name, route]) => {
-		return { name, ...route };
+		return /** @type {Route & { name: string }} */ ({ name, ...route });
 	}),
 	...gameKitElements.map((tag) => {
 		return {
@@ -218,9 +225,10 @@ export const routeCatalog = [
 	}),
 ];
 
-export const staticRoutes = routeCatalog.filter((route) => {
-	return route.template;
-});
+export const staticRoutes = routeCatalog.filter(
+	/** @returns {route is Route & { name: string, template: [string, string] }} */
+	(route) => { return Boolean(route.template); },
+);
 export const dynamicRoutes = routeCatalog.filter((route) => {
 	return route.handler || route.redirect;
 });

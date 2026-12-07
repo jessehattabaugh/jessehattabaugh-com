@@ -5,18 +5,18 @@ import { paths } from '../shared/routes.js';
 /** Catalog metadata. Add a component here, its page/route, and its browser tests. */
 export const componentCatalog = [{
 	tag: 'disclosure-panel',
-	path: '/components/disclosure-panel/',
-	module: '/components/disclosure-panel/index.js',
-	manifest: '/components/disclosure-panel/custom-elements.json',
-	package: '/components/disclosure-panel/package.json',
+	path: paths.disclosurePanel,
+	module: `${paths.disclosurePanel}index.js`,
+	manifest: `${paths.disclosurePanel}custom-elements.json`,
+	package: `${paths.disclosurePanel}package.json`,
 	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/disclosure-panel',
 	description: 'Native disclosure, coordinated with attributes and events. Useful for help, installation instructions, and expandable documentation.',
 }, {
 	tag: 'rpg-actor',
-	path: '/components/rpg-actor/',
-	module: '/components/rpg-actor/index.js',
-	manifest: '/components/rpg-actor/custom-elements.json',
-	package: '/components/rpg-actor/package.json',
+	path: paths.rpgActor,
+	module: `${paths.rpgActor}index.js`,
+	manifest: `${paths.rpgActor}custom-elements.json`,
+	package: `${paths.rpgActor}package.json`,
 	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/rpg-actor',
 	description: 'A portable pixel character. Four directions, nine expressions, talking, and attribute-driven playback with an HTML fallback.',
 }, {
