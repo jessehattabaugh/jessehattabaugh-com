@@ -3,6 +3,38 @@
 /** @type {WeakMap<Element, AbortController>} */
 const inflight = new WeakMap();
 
+/** @typedef {Element & { setHTMLUnsafe?: (html: string) => void }} DeclarativeElement */
+/** @typedef {typeof Document & { parseHTMLUnsafe?: (html: string) => Document }} DeclarativeDocument */
+
+/**
+ * Replace an element's markup while preserving Declarative Shadow DOM templates.
+ * Falls back to `innerHTML` on browsers without `setHTMLUnsafe`.
+ * @param {Element} target
+ * @param {string} markup
+ */
+export function setHTML(target, markup) {
+	const element = /** @type {DeclarativeElement} */ (target);
+	if (typeof element.setHTMLUnsafe === 'function') {
+		element.setHTMLUnsafe(markup);
+		return;
+	}
+	target.innerHTML = markup;
+}
+
+/**
+ * Parse an HTML string while preserving Declarative Shadow DOM templates.
+ * Falls back to `DOMParser.parseFromString` on browsers without `Document.parseHTMLUnsafe`.
+ * @param {string} markup
+ * @returns {Document}
+ */
+export function parseHTML(markup) {
+	const ctor = /** @type {DeclarativeDocument} */ (Document);
+	if (typeof ctor.parseHTMLUnsafe === 'function') {
+		return ctor.parseHTMLUnsafe(markup);
+	}
+	return new DOMParser().parseFromString(markup, 'text/html');
+}
+
 /**
  * @typedef {object} SwapFragmentOptions
  * @property {Element} target
@@ -85,7 +117,7 @@ export async function swapFragment(url, options) {
 		let swapped = false;
 		await document.startViewTransition(() => {
 			if (controller.signal.aborted || (canSwap && !canSwap())) { return; }
-			target.innerHTML = markup;
+			setHTML(target, markup);
 			if (shouldPush) { history.pushState(null, '', requestUrl); }
 			document.dispatchEvent(new Event('fragment-loaded'));
 			swapped = true;

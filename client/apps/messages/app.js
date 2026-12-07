@@ -1,4 +1,5 @@
 /** Enhance server-rendered Jessages; never remove the baseline. */
+import { parseHTML } from '../../enhance/fragments.js';
 import { setupPushForm } from '../../enhance/push.js';
 import { registerAppWorker } from '../../enhance/worker.js';
 
@@ -20,7 +21,7 @@ async function refreshMessages() {
 	try {
 		const response = await fetch(link.href, { headers: { 'X-Fragment': 'true' } });
 		if (!response.ok || response.redirected) { return; }
-		const parsed = new DOMParser().parseFromString(await response.text(), 'text/html');
+		const parsed = parseHTML(await response.text());
 		const next = parsed.querySelector('ol[aria-label="Messages"]');
 		const current = document.querySelector('ol[aria-label="Messages"]');
 		if (!next || !current || next.innerHTML === current.innerHTML || document.querySelector('a[data-poll]')?.getAttribute('href') !== link.getAttribute('href')) { return; }
