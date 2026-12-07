@@ -5,7 +5,7 @@ import {
 	markRainbowNotified,
 	deleteRainbowSubscription,
 } from './data.js';
-import { notifyAll } from '../../push/vapid.js';
+import { notifyAll, vapidConfig } from '../../push/vapid.js';
 
 /**
  * Minimum spacing between wake pushes per device. The browser may show a
@@ -29,8 +29,9 @@ const WAKE_MIN_INTERVAL_MS = 55 * 60 * 1000;
  * @param {import('../../types.js').Env} env
  */
 export async function rainbowWakeCron(env) {
-	const { DB, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_CONTACT } = env;
-	if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) {
+	const { DB } = env;
+	const vapid = vapidConfig(env);
+	if (!vapid) {
 		return;
 	}
 
@@ -49,18 +50,16 @@ export async function rainbowWakeCron(env) {
 		return;
 	}
 
-	const vapid = {
-		vapidPublicKey: VAPID_PUBLIC_KEY,
-		vapidPrivateKey: VAPID_PRIVATE_KEY,
-		vapidContact: VAPID_CONTACT ?? 'mailto:claude_ai@jessehattabaugh.com',
-	};
 	const onGone = (/** @type {string} */ endpoint) => {
 		return deleteRainbowSubscription(DB, endpoint);
 	};
 
 	// Same notifyAll (VAPID JWT + RFC 8291 encryption) the Messages app uses.
-	await notifyAll(eligible, vapid, onGone, JSON.stringify({ type: 'rainbow-check' }));
-	await Promise.all(eligible.map((sub) => {
-		return markRainbowNotified(DB, sub.endpoint, now);
-	}));
+	const { delivered } = await notifyAll(
+		eligible,
+		vapid,
+		onGone,
+		JSON.stringify({ type: 'rainbow-check' }),
+	);
+	await markRainbowNotified(DB, delivered, now);
 }

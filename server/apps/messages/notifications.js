@@ -1,19 +1,17 @@
 import { getConversation, getPushSubscriptionsByUser, getOwnerPushSubscriptions, deletePushSubscription } from './data.js';
-import { notifyAll } from '../../push/vapid.js';
+import { notifyAll, vapidConfig } from '../../push/vapid.js';
 import { paths } from '../../../shared/routes.js';
 
 /** @param {import('../../types.js').Env} env @param {{ conversationId: string, senderIsOwner: boolean, senderName: string, content: string, verified?: boolean }} data */
 export async function notifyNewMessage(env, data) {
-	if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) { return; }
+	const vapid = vapidConfig(env);
+	if (!vapid) { return; }
 	const conversation = await getConversation(env.DB, data.conversationId);
 	if (!conversation) { return; }
 	const subscriptions = data.senderIsOwner
 		? await getPushSubscriptionsByUser(env.DB, String(conversation.visitor_user_id))
 		: await getOwnerPushSubscriptions(env.DB);
-	await notifyAll(subscriptions, {
-		vapidPublicKey: env.VAPID_PUBLIC_KEY, vapidPrivateKey: env.VAPID_PRIVATE_KEY,
-		vapidContact: env.VAPID_CONTACT ?? 'mailto:jesse@jessehattabaugh.com',
-	}, (endpoint) => { return deletePushSubscription(env.DB, endpoint); }, JSON.stringify({
+	await notifyAll(subscriptions, vapid, (endpoint) => { return deletePushSubscription(env.DB, endpoint); }, JSON.stringify({
 		// Push carries a preview, not the full stored message. Bound both text
 		// fields (including legacy display names), preserving Unicode code points
 		// so JSON + UTF-8 + encryption overhead fit the single Web Push record.
