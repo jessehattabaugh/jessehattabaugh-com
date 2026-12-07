@@ -1,3 +1,6 @@
+const decoder = new TextDecoder();
+const MAX_CBOR_DEPTH = 16;
+
 /**
  * Minimal CBOR decoder for WebAuthn attestation objects and COSE keys.
  * Handles: uint, negint, bstr, tstr, array, map, tag (value skipped).
@@ -33,6 +36,9 @@ export function decodeCbor(bytes) {
 		let value = 0;
 		for (let i = 0; i < len; i++) {
 			value = value * 256 + bytes[offset + i];
+			if (!Number.isSafeInteger(value)) {
+				throw new Error('CBOR integer exceeds safe range');
+			}
 		}
 		offset += len;
 		return value;
@@ -58,15 +64,18 @@ export function decodeCbor(bytes) {
 		throw new Error(`Unsupported CBOR additional info: ${info}`);
 	}
 
-	/** @returns {unknown} */
-	function read() {
+	/** @param {number} depth @returns {unknown} */
+	function read(depth = 0) {
+		if (depth > MAX_CBOR_DEPTH) {
+			throw new Error('CBOR nesting exceeds maximum depth');
+		}
 		const byte = readByte();
 		const major = byte >> 5;
 		const info = byte & 0x1f;
 
 		if (major === 6) {
 			readLength(info); // consume tag number bytes
-			return read();
+			return read(depth + 1);
 		} // tag — skip to tagged value
 		const length = readLength(info);
 
@@ -78,12 +87,12 @@ export function decodeCbor(bytes) {
 			case 2:
 				return readByteSpan(length); // byte string
 			case 3:
-				return new TextDecoder().decode(readByteSpan(length)); // text string
+				return decoder.decode(readByteSpan(length)); // text string
 			case 4: {
 				// array
 				const arr = [];
 				for (let i = 0; i < length; i++) {
-					arr.push(read());
+					arr.push(read(depth + 1));
 				}
 				return arr;
 			}
@@ -91,8 +100,8 @@ export function decodeCbor(bytes) {
 				// map
 				const map = new Map();
 				for (let i = 0; i < length; i++) {
-					const k = read();
-					const v = read();
+					const k = read(depth + 1);
+					const v = read(depth + 1);
 					map.set(k, v);
 				}
 				return map;
@@ -102,5 +111,5 @@ export function decodeCbor(bytes) {
 		}
 	}
 
-	return read();
+	return read(0);
 }

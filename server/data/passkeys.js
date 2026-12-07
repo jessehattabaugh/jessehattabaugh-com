@@ -39,11 +39,15 @@ export async function hasPasskey(db, userId) {
  * @param {D1Database} db
  * @param {{ id: string, counter: number, backedUp?: boolean }} opts
  */
-export async function updatePasskeyCounter(db, { id, counter, backedUp = false }) {
-	await db
-		.prepare('UPDATE passkeys SET counter = ?, backed_up = ? WHERE id = ?')
-		.bind(counter, backedUp ? 1 : 0, id)
-		.run();
+export async function updatePasskeyCounter(db, { id, counter, backedUp }) {
+	if (typeof backedUp === 'boolean') {
+		await db
+			.prepare('UPDATE passkeys SET counter = ?, backed_up = ? WHERE id = ?')
+			.bind(counter, backedUp ? 1 : 0, id)
+			.run();
+		return;
+	}
+	await db.prepare('UPDATE passkeys SET counter = ? WHERE id = ?').bind(counter, id).run();
 }
 
 /** Remove stale challenges to keep the table small. @param {D1Database} db */

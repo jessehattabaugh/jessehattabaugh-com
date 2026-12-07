@@ -4,6 +4,9 @@ import { toBase64url, fromBase64url } from '../crypto/encoding.js';
 // otherwise survive sign-out after moving email sign-in to /login.
 const SESSION_COOKIE = '__Host-msgsession';
 const SESSION_DAYS = 30;
+const SESSION_COOKIE_RE = new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([^;]+)`);
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
 
 /** @param {string} secretB64 */
 async function importKey(secretB64) {
@@ -23,10 +26,10 @@ async function importKey(secretB64) {
  */
 export async function createSession(sessionSecret, userId) {
 	const exp = Math.floor(Date.now() / 1000) + SESSION_DAYS * 86400;
-	const payload = toBase64url(new TextEncoder().encode(JSON.stringify({ userId, exp })));
+	const payload = toBase64url(encoder.encode(JSON.stringify({ userId, exp })));
 	const key = await importKey(sessionSecret);
 	const sig = new Uint8Array(
-		await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payload)),
+		await crypto.subtle.sign('HMAC', key, encoder.encode(payload)),
 	);
 	return `${payload}.${toBase64url(sig)}`;
 }
@@ -50,16 +53,24 @@ export async function verifySession(sessionSecret, cookie) {
 			'HMAC',
 			key,
 			fromBase64url(sig),
-			new TextEncoder().encode(payload),
+			encoder.encode(payload),
 		);
 		if (!valid) {
 			return null;
 		}
-		const data = JSON.parse(new TextDecoder().decode(fromBase64url(payload)));
-		if (data.exp < Math.floor(Date.now() / 1000)) {
+		const data = JSON.parse(decoder.decode(fromBase64url(payload)));
+		if (
+			!data ||
+			typeof data !== 'object' ||
+			typeof data.exp !== 'number' ||
+			!Number.isFinite(data.exp) ||
+			data.exp < Math.floor(Date.now() / 1000) ||
+			typeof data.userId !== 'string' ||
+			!data.userId
+		) {
 			return null;
 		}
-		return data.userId ?? null;
+		return data.userId;
 	} catch {
 		return null;
 	}
@@ -76,7 +87,7 @@ export async function getSessionUser(request, sessionSecret) {
 		return null;
 	}
 	const header = request.headers.get('Cookie') ?? '';
-	const match = header.match(new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([^;]+)`));
+	const match = header.match(SESSION_COOKIE_RE);
 	if (!match) {
 		return null;
 	}

@@ -130,7 +130,11 @@ export async function handleAuthApi(request, env) {
 		return json({ challengeId, options, returnTo: returnTarget((await readForm(request)).get('returnTo')) });
 	}
 	if (path === paths.registerComplete || path === paths.loginComplete) {
-		const body = /** @type {any} */ (await readJson(request));
+		const rawBody = await readJson(request);
+		if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
+			return json({ error: 'Invalid credential payload.' }, 400);
+		}
+		const body = /** @type {Record<string, unknown>} */ (rawBody);
 		const stored = await consumeChallenge(env.DB, String(body.challengeId ?? ''));
 		const registration = path === paths.registerComplete;
 		if (!stored || stored.expires_at < Date.now() || stored.type !== (registration ? 'register' : 'login')) {
@@ -146,9 +150,10 @@ export async function handleAuthApi(request, env) {
 				console.error(error);
 				return json({ error: 'The passkey could not be verified.' }, 422);
 			}
-			await createPasskey(env.DB, { id: info.credentialId, userId: user.id, publicKey: info.publicKey, counter: info.counter, transports: info.transports });
+			await createPasskey(env.DB, { id: info.credentialId, userId: user.id, publicKey: info.publicKey, counter: info.counter, transports: info.transports, backedUp: info.backedUp });
 		} else {
-			const passkey = await getPasskeyById(env.DB, String(body.credential?.id ?? ''));
+			const credentialId = body.credential && typeof body.credential === 'object' && 'id' in body.credential ? String(body.credential.id ?? '') : '';
+			const passkey = await getPasskeyById(env.DB, credentialId);
 			if (!passkey) { return json({ error: 'The passkey could not be verified.' }, 422); }
 			let info;
 			try {
@@ -157,7 +162,7 @@ export async function handleAuthApi(request, env) {
 				console.error(error);
 				return json({ error: 'The passkey could not be verified.' }, 422);
 			}
-			await updatePasskeyCounter(env.DB, { id: passkey.id, counter: info.newCounter });
+			await updatePasskeyCounter(env.DB, { id: passkey.id, counter: info.newCounter, backedUp: info.backedUp });
 			authenticatedUser = await getUserById(env.DB, passkey.user_id);
 		}
 		if (!authenticatedUser) {
