@@ -1,6 +1,11 @@
 import { chromium } from '@playwright/test';
 import net from 'net';
 
+/** @type {Promise<{ browser: import('@playwright/test').Browser, port: number }> | null} */
+let sharedBrowser = null;
+/** @type {Promise<typeof import('lighthouse')> | null} */
+let lighthouseModule = null;
+
 /**
  * Returns a free TCP port by binding to :0 momentarily.
  * @returns {Promise<number>}
@@ -17,20 +22,40 @@ export function freePort() {
 	});
 }
 
+/** Launch one Chromium debugging instance per worker and reuse it across audits. */
+function ensureBrowser() {
+	sharedBrowser ??= (async () => {
+		const port = await freePort();
+		const browser = await chromium.launch({ args: [`--remote-debugging-port=${port}`] });
+		return { browser, port };
+	})();
+	return sharedBrowser;
+}
+
+/** Close the shared Lighthouse Chromium instance when a suite finishes. */
+export async function closeLighthouseBrowser() {
+	if (!sharedBrowser) { return; }
+	const pending = sharedBrowser;
+	sharedBrowser = null;
+	const { browser } = await pending;
+	await browser.close();
+}
+
 /**
- * Runs a Lighthouse audit against a URL using a fresh Chromium instance.
+ * Runs a Lighthouse audit against a URL using a shared Chromium debugging instance.
  * Returns category scores as 0–1 values (multiply by 100 for the familiar scale).
  * @param {string} url
  * @param {import('@playwright/test').Cookie[]} [cookies] Host-scoped cookies for a protected page.
  * @returns {Promise<Record<string, { score: number | null }>>}
  */
 export async function lighthouseAudit(url, cookies) {
-	const { default: lighthouse } = await import('lighthouse');
-	const port = await freePort();
-	const browser = await chromium.launch({ args: [`--remote-debugging-port=${port}`] });
+	lighthouseModule ??= import('lighthouse');
+	const [{ default: lighthouse }, { port }] = await Promise.all([lighthouseModule, ensureBrowser()]);
+	/** @type {import('@playwright/test').Browser | null} */
+	let connection = null;
 	try {
 		if (cookies?.length) {
-			const connection = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+			connection = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
 			await connection.contexts()[0].addCookies(cookies);
 		}
 		const result = await lighthouse(url, {
@@ -48,6 +73,9 @@ export async function lighthouseAudit(url, cookies) {
 		if (cookies?.length && result.lhr.finalDisplayedUrl !== url) { throw new Error(`Lighthouse did not reach ${url}`); }
 		return result.lhr.categories;
 	} finally {
-		await browser.close();
+		if (connection) {
+			await connection.contexts()[0]?.clearCookies().catch(() => { return undefined; });
+			await connection.close().catch(() => { return undefined; });
+		}
 	}
 }

@@ -1,3 +1,5 @@
+import { resolvePreviewDatabaseUuid } from './shared/database.js';
+
 /**
  * Playwright global setup — guards the "real servers only" testing rule.
  * E2E tests must always point at a deployed preview URL, never localhost.
@@ -17,4 +19,12 @@ export default async function globalSetup() {
 		throw new Error('PREVIEW_URL must point to an isolated branch deployment with the expected preview database. Deploy this branch before testing.');
 	}
 	process.env.PREVIEW_DB_NAME = database;
+	if (
+		!process.env.PREVIEW_DB_UUID &&
+		(process.env.E2E_CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN) &&
+		process.env.CLOUDFLARE_ACCOUNT_ID
+	) {
+		const uuid = await resolvePreviewDatabaseUuid(database);
+		Object.assign(process.env, { PREVIEW_DB_UUID: uuid });
+	}
 }

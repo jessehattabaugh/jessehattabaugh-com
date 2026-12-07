@@ -26,11 +26,11 @@ test('the root sitemap lists every canonical public document and robots advertis
 	expect(await robots.text()).toContain(`Sitemap: ${urls[0].origin}/sitemap.xml`);
 });
 
-for (const path of pages) {
-	test(`sitemap destination ${path} renders directly`, async ({ page }) => {
-		const response = await page.goto(path);
-		expect(response.status()).toBe(200);
-		expect(response.request().redirectedFrom()).toBeNull();
-		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-	});
-}
+test('sitemap destinations render directly without redirects', async ({ request }, testInfo) => {
+	test.skip(testInfo.project.name !== 'Desktop Chrome', 'Direct HTTP checks do not depend on browser viewport or JS.');
+	await Promise.all(pages.map(async (path) => {
+		const response = await request.get(path, { maxRedirects: 0 });
+		expect(response.status(), path).toBe(200);
+		expect(await response.text(), path).toMatch(/<h1[\s>]/i);
+	}));
+});

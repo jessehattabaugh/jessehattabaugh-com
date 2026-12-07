@@ -1,8 +1,26 @@
 import { test, expect } from '@playwright/test';
-import { lighthouseAudit } from '../shared/lighthouse.js';
+import { closeLighthouseBrowser, lighthouseAudit } from '../shared/lighthouse.js';
 import { routeCatalog, paths } from '../../shared/routes.js';
 
 const pages = routeCatalog.filter((route) => { return route.heading; });
+const privateSourcePaths = [
+	'/server/index.js', '/shared/data/atproto.js', '/build/assets.js',
+	'/tsconfig.json', '/tsconfig.service-workers.json', '/components/AGENTS.md',
+	'/branding/avatar.png', '/client/tsconfig.service-workers.json', '/client/package.json',
+	'/apps/package.json', '/build/site.json', '/build/artwork/portrait.svg',
+	'/dist/inputs/site.json', '/client/styles/main.css', '/client/enhance/index.js',
+	'/client/components/disclosure-panel/index.js',
+];
+const retiredPaths = [
+	'/giving', '/giving/', '/apps/messages/verify', '/apps/messages/logout',
+	'/apps/messages/profile', '/components/page-counter/', '/components/retro-game/',
+	'/components/demo.js', '/components/rpg-actor-demo.js', '/components/site-auth.js',
+	'/components/webauthn.js', '/shared/rainbow-hour/storage.js', '/icon.svg',
+	'/client/shared/styles/main.css', '/client/shared/enhance/index.js',
+	'/client/shared/components/disclosure-panel/index.js', '/client/icon.svg',
+];
+
+test.afterAll(closeLighthouseBrowser);
 
 for (const { path, heading } of pages) {
 	test(`${path} renders its heading and navigation`, async ({ page }) => {
@@ -37,7 +55,7 @@ for (const { path, heading } of pages) {
 		}
 	});
 	test(`${path} scores at least 90 in every Lighthouse category`, async ({ baseURL }, testInfo) => {
-		test.skip(testInfo.project.name !== 'Desktop Chrome', 'Lighthouse runs on Desktop Chrome.');
+		test.skip(testInfo.project.name !== 'Lighthouse', 'Lighthouse runs in the dedicated Lighthouse project.');
 		test.setTimeout(90000);
 		const categories = await lighthouseAudit(new URL(path, baseURL).href);
 		for (const name of ['performance', 'accessibility', 'best-practices', 'seo']) {
@@ -53,21 +71,23 @@ test('unknown URLs show the site’s 404 page', async ({ page }) => {
 	await expect.poll(() => { return page.getByRole('img', { name: 'Bluesky avatar', exact: true }).evaluate((image) => { return image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0; }); }).toBe(true);
 });
 
-for (const path of ['/server/index.js', '/shared/data/atproto.js', '/build/assets.js', '/tsconfig.json', '/tsconfig.service-workers.json', '/components/AGENTS.md', '/branding/avatar.png', '/client/tsconfig.service-workers.json', '/client/package.json', '/apps/package.json', '/build/site.json', '/build/artwork/portrait.svg', '/dist/inputs/site.json', '/client/styles/main.css', '/client/enhance/index.js', '/client/components/disclosure-panel/index.js']) {
-	test(`private source URL ${path} shows the standard 404 page`, async ({ page }) => {
-		const response = await page.goto(path);
-		expect(response.status()).toBe(404);
-		await expect(page.getByRole('heading', { level: 1, name: 'Page not found', exact: true })).toBeVisible();
-	});
-}
+test('private source URLs return the standard 404 page', async ({ request }, testInfo) => {
+	test.skip(testInfo.project.name !== 'Desktop Chrome', 'HTTP 404 checks do not depend on browser viewport or JS.');
+	await Promise.all(privateSourcePaths.map(async (path) => {
+		const response = await request.get(path, { maxRedirects: 0 });
+		expect(response.status(), path).toBe(404);
+		expect(await response.text(), path).toContain('Page not found');
+	}));
+});
 
-for (const path of ['/giving', '/giving/', '/apps/messages/verify', '/apps/messages/logout', '/apps/messages/profile', '/components/page-counter/', '/components/retro-game/', '/components/demo.js', '/components/rpg-actor-demo.js', '/components/site-auth.js', '/components/webauthn.js', '/shared/rainbow-hour/storage.js', '/icon.svg', '/client/shared/styles/main.css', '/client/shared/enhance/index.js', '/client/shared/components/disclosure-panel/index.js', '/client/icon.svg']) {
-	test(`retired URL ${path} returns 404`, async ({ page }) => {
-		const response = await page.goto(path);
-		expect(response.status()).toBe(404);
-		await expect(page.getByRole('heading', { name: 'Page not found', exact: true })).toBeVisible();
-	});
-}
+test('retired URLs return 404', async ({ request }, testInfo) => {
+	test.skip(testInfo.project.name !== 'Desktop Chrome', 'HTTP 404 checks do not depend on browser viewport or JS.');
+	await Promise.all(retiredPaths.map(async (path) => {
+		const response = await request.get(path, { maxRedirects: 0 });
+		expect(response.status(), path).toBe(404);
+		expect(await response.text(), path).toContain('Page not found');
+	}));
+});
 
 test('contact redirects permanently to Jessages', async ({ page, request }) => {
 	const redirect = await request.get(paths.contact, { maxRedirects: 0 });

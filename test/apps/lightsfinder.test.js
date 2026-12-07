@@ -1,6 +1,6 @@
 import { test, expect, signIn } from '../shared/messages.js';
 import { paths } from '../../shared/routes.js';
-import { lighthouseAudit } from '../shared/lighthouse.js';
+import { closeLighthouseBrowser, lighthouseAudit } from '../shared/lighthouse.js';
 
 /** Each fixture has its own real account, holiday, and address; cleanup cascades
  * from the identities fixture's users to posts, drafts, votes, and reports. */
@@ -181,9 +181,11 @@ test('Lightsfinder is installable and offers a truthful offline shell', async ({
 	await expect(page.getByRole('heading', { name: 'Lightsfinder', exact: true })).toBeVisible();
 });
 
+test.afterAll(closeLighthouseBrowser);
+
 for (const view of ['explore', 'share', 'route', 'awards']) {
 	test(`Lightsfinder ${view} scores at least 90 in Lighthouse`, async ({ baseURL }, info) => {
-		test.skip(info.project.name !== 'Desktop Chrome', 'Lighthouse runs on Desktop Chrome.');
+		test.skip(info.project.name !== 'Lighthouse', 'Lighthouse runs in the dedicated Lighthouse project.');
 		test.setTimeout(90000);
 		const scores = await lighthouseAudit(new URL(`${paths.lightsfinder}?view=${view}`, baseURL).href);
 		for (const name of ['performance','accessibility','best-practices','seo']) { expect(scores[name]?.score ?? 0, name).toBeGreaterThanOrEqual(.9); }

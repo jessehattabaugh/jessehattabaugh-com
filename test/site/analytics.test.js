@@ -1,6 +1,6 @@
 import { expect, signIn, test } from '../shared/messages.js';
 import { paths } from '../../shared/routes.js';
-import { lighthouseAudit } from '../shared/lighthouse.js';
+import { closeLighthouseBrowser, lighthouseAudit } from '../shared/lighthouse.js';
 
 test('branch previews display a blank counter without the production beacon', async ({ page }) => {
 	const response = await page.goto(paths.colophon);
@@ -81,8 +81,10 @@ test('the site owner can open analytics and switch date ranges on a preview', as
 	await expect(range).toHaveValue('30');
 });
 
+test.afterAll(closeLighthouseBrowser);
+
 test('the owner dashboard scores at least 90 in every Lighthouse category', async ({ page, context, identities, baseURL }, testInfo) => {
-	test.skip(testInfo.project.name !== 'Desktop Chrome', 'Lighthouse runs on Desktop Chrome.');
+	test.skip(testInfo.project.name !== 'Lighthouse', 'Lighthouse runs in the dedicated Lighthouse project.');
 	test.setTimeout(90000);
 	await signIn(page, await identities.owner());
 	const url = new URL(paths.analytics, baseURL).href;
