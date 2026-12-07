@@ -1,8 +1,5 @@
-/* Site stylesheet: imports shared base then adds site-specific layers. */
-/* Declare the cascade order before the uninterrupted group of imports. */
-@layer reset, base, layout, components;
-@import url('./base.css');
-@import url('../components/code-block/styles.css') layer(components);
+/* Site stylesheet: adds site-specific layout and component layers after base.css. */
+@layer reset, web-counter, base, layout, code-block, components;
 
 @layer layout {
 	header {

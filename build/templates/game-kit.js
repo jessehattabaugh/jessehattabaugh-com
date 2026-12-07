@@ -1,4 +1,4 @@
-import { codeExample } from '../../shared/templates/code-example.js';
+import { codeBlockStylesheet, codeExample } from '../../shared/templates/code-example.js';
 import { html } from '../../shared/html.js';
 import { layout } from '../../shared/templates/layout.js';
 import { gameKitElements, gameKitReference, paths } from '../../shared/routes.js';
@@ -11,7 +11,8 @@ import { lessons } from './game-kit-examples.js';
 /** @typedef {{ name: string, description?: string, type?: { text: string } | string, default?: string }} ApiEntry */
 /** @typedef {{ tagName: string, description: string, attributes?: ApiEntry[], events?: ApiEntry[], cssProperties?: ApiEntry[], 'x-listens'?: ApiEntry[], 'x-markup'?: ApiEntry[] }} Declaration */
 
-const head = html`<link rel="stylesheet" href="${gameKitCatalog.stylesheet}">
+const head = html`${codeBlockStylesheet}
+	<link rel="stylesheet" href="${gameKitCatalog.stylesheet}">
 	<link rel="stylesheet" href="${paths.gameKit}docs/styles.css">
 	<link rel="stylesheet" href="/games/aether-wing/styles.css">`;
 const scripts = html`<script type="module" src="${paths.gameKit}docs/index.js"></script>`;

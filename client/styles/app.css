@@ -1,5 +1,4 @@
-/* Shared app chrome. Each app supplies its palette and content styling. */
-@import url('./base.css');
+/* Shared app chrome loaded after base.css. Each app supplies its palette and content styling. */
 
 @layer shell {
 	body > footer {

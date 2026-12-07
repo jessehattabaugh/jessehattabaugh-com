@@ -40,6 +40,8 @@ export const layout = ({
 				<meta name="viewport" content="width=device-width, initial-scale=1" />
 				<title>${app ? title : `${title} — Jesse Hattabaugh`}</title>
 				<meta name="description" content="${description}" />
+				<link rel="stylesheet" href="/styles/base.css" />
+				<link rel="stylesheet" href="/components/web-counter/styles.css" />
 				<link rel="stylesheet" href="${app ? '/styles/app.css' : '/styles/main.css'}" />
 				<link rel="icon" href="${iconRoot}/icon-32.png" type="image/png" sizes="32x32" />
 				<link rel="icon" href="${iconRoot}/icon.svg" type="image/svg+xml" sizes="any" />

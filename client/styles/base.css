@@ -1,8 +1,7 @@
 /* Shared foundation: reset + design tokens + typography.
-   Imported by main.css (site) and each app's stylesheet. */
+   Loaded directly ahead of main.css (site) or app.css (apps). */
 
-@layer reset, base;
-@import url('../components/web-counter/styles.css') layer(base);
+@layer reset, web-counter, base;
 
 @layer reset {
 	*,

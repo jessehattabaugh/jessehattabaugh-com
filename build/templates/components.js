@@ -1,4 +1,4 @@
-import { codeExample } from '../../shared/templates/code-example.js';
+import { codeBlockStylesheet, codeExample } from '../../shared/templates/code-example.js';
 import { actorSprite } from '../../shared/templates/pages/social.js';
 import { html } from '../../shared/html.js';
 import { layout } from '../../shared/templates/layout.js';
@@ -33,6 +33,7 @@ const showcases = new Map([
 export function components({ social } = {}) {
 	return layout({
 		social,
+		head: codeBlockStylesheet,
 		title: 'Components',
 		path: '/components/',
 		description:
@@ -142,7 +143,7 @@ npx cem analyze --globs "vendor/disclosure-panel/**/*.js"`,
 /** @param {import('../../shared/routes.js').PageContext} [context] */
 export function disclosurePanel({ social } = {}) {
 	const [component] = componentCatalog;
-	return layout({ social, title: 'disclosure-panel', path: component.path,
+	return layout({ social, head: codeBlockStylesheet, title: 'disclosure-panel', path: component.path,
 		description: 'Documentation, live examples, attributes, events, and GitHub installation for the disclosure-panel Custom Element.',
 		body: html`<article data-components>
 			<p><a href="/components/">All components</a> / Disclosure</p>
@@ -231,7 +232,7 @@ customElements.define('disclosure-panel', DisclosurePanel);`)}
 
 /** @param {import('../../shared/routes.js').PageContext} [context] */
 export function webCounterPage({ social } = {}) {
-	return layout({ social, title: 'Web Counter', path: paths.webCounter,
+	return layout({ social, head: codeBlockStylesheet, title: 'Web Counter', path: paths.webCounter,
 		description: 'Display a page view count with a reusable custom element and native HTML fallback.',
 		body: html`<article data-components>
 			<h1>Web Counter</h1>
@@ -248,7 +249,7 @@ export function webCounterPage({ social } = {}) {
 
 /** @param {import('../../shared/routes.js').PageContext} [context] */
 export function codeBlockPage({ social } = {}) {
-	return layout({ social, title: 'Code Block', path: paths.codeBlock,
+	return layout({ social, head: codeBlockStylesheet, title: 'Code Block', path: paths.codeBlock,
 		description: 'Display syntax-highlighted source with the code-block custom element.',
 		body: html`<article data-components>
 			<p><a href="${paths.components}">All components</a> / Code Block</p>
