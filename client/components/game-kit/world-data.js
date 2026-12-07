@@ -20,7 +20,10 @@ export function report(source, name, detail) {
 
 /** @typedef {{ image: HTMLImageElement, frames: number, columns: number, tileWidth: number, tileHeight: number }} Bitmap */
 /** @typedef {{ element: HTMLElement, x: number, y: number, z: number, age: number,
- * originX: number, originY: number, nextShot: number, health: number }} Enemy */
+ * originX: number, originY: number, nextShot: number, health: number,
+ * size: number, speed: number, behavior: string | null, frequency: number, sway: number,
+ * diveRate: number, tracking: number, fireRate: number, shotSpeed: number,
+ * radius: number, score: number }} Enemy */
 /** @typedef {{ x: number, y: number, z: number, vx: number, vy: number, speed: number }} Bullet */
 /** @typedef {{ x: number, y: number, fire: boolean, command?: string, source: string }} Control */
 /** @typedef {{ player: { x: number, y: number, health: number, immune: number },
