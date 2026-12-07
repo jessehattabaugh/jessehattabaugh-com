@@ -1,8 +1,50 @@
-import { html } from '../html.js';
-/** @import { Raw } from '../html.js' */
+import { html, Raw } from '../html.js';
 import { siteAccount } from './account.js';
 import { paths, navigationRoutes } from '../routes.js';
 import { webCounter } from './web-counter.js';
+
+const speculationRules = new Raw(
+	JSON.stringify({
+		prerender: [
+			{
+				where: {
+					and: [
+						{ 'href_matches': '/*' },
+						{
+							not: {
+								'href_matches': [
+									paths.login,
+									paths.verify,
+									`${paths.verify}/*`,
+									paths.logout,
+									paths.profile,
+									'/auth/*',
+									'/admin/*',
+									paths.bluesky,
+									paths.contact,
+									'/atproto/*',
+									'/apps/*/push',
+									'/apps/*/setup',
+									'/*\\?(.+)',
+									'/*.js',
+									'/*.css',
+									'/*.json',
+									'/*.md',
+									'/*.svg',
+									'/*.png',
+									'/*.webmanifest',
+									'/*/LICENSE',
+								],
+							},
+						},
+						{ not: { 'selector_matches': '[download], [data-target]' } },
+					],
+				},
+				eagerness: 'moderate',
+			},
+		],
+	}),
+);
 
 /**
  * @param {object} opts
@@ -57,14 +99,7 @@ export const layout = ({
 						}
 					}
 				</style>
-				<script type="importmap">{"imports":{"@highlightjs/cdn-assets/es/":"/vendor/highlightjs/"}}</script>
-				<script type="speculationrules">
-					{
-						"prerender": [
-							{ "where": { "href_matches": "/*" }, "eagerness": "moderate" }
-						]
-					}
-				</script>
+				<script type="speculationrules">${speculationRules}</script>
 			</head>
 			<body data-app="${app ?? ''}">
 				<a class="skip-link" href="#main">Skip to content</a>

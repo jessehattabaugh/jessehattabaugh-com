@@ -2,7 +2,8 @@ import { html, Raw } from '../html.js';
 import { highlightCode } from '../code-highlight.js';
 import { paths } from '../routes.js';
 
-export const codeBlockStylesheet = html`<link rel="stylesheet" href="${paths.codeBlock}styles.css" />`;
+export const codeBlockHead = html`<link rel="stylesheet" href="${paths.codeBlock}styles.css" />
+	<script type="importmap">{"imports":{"@highlightjs/cdn-assets/es/":"/vendor/highlightjs/"}}</script>`;
 
 /** Render readable, highlighted source in the first response.
  * @param {{ caption: string, label?: string, language: string, source: string }} example */
