@@ -36,10 +36,10 @@ export function aboutFragment(social) {
 }
 
 /**
- * @param {import('../../data/atproto.js').Social} [social]
+ * @param {import('../../routes.js').PageContext} [context]
  * @returns {import('../../html.js').Raw}
  */
-export const about = (social) => {
+export const about = ({ social } = {}) => {
 	return layout({
 		title: 'About Me',
 		path: '/about',

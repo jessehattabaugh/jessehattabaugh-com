@@ -2,13 +2,13 @@ import { html } from '../html.js';
 import { layout } from './layout.js';
 
 /**
- * @param {object} [opts]
- * @param {string} [opts.message]
+ * @param {import('../routes.js').PageContext} [context]
  * @returns {import('../html.js').Raw}
  */
-export const error = ({ message } = {}) => {
+export const error = ({ message, social } = {}) => {
 	return layout({
 		title: '500 Server Error',
+		social,
 		body: html`
 			<article>
 				<h1>Something went wrong</h1>

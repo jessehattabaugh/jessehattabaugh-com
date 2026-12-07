@@ -12,6 +12,13 @@
  * @property {string} [navigation] Label in the site's primary navigation.
  * @property {number} [navigationOrder] Primary navigation order.
  * @property {string} [redirect] Named destination route for a permanent redirect.
+ *
+ * @typedef {object} PageContext
+ * @property {import('./data/atproto.js').Social} [social]
+ * @property {URLSearchParams} [query]
+ * @property {string} [origin]
+ * @property {Route & { name: string }} [route]
+ * @property {string} [message]
  */
 
 export const gameKitElements = /** @type {const} */ ([

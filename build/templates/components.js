@@ -29,8 +29,8 @@ const showcases = new Map([
 	['web-counter', () => { return html`${webCounter(1234)}`; }],
 ]);
 
-/** @param {import('../../shared/data/atproto.js').Social} [social] */
-export function components(social) {
+/** @param {import('../../shared/routes.js').PageContext} [context] */
+export function components({ social } = {}) {
 	return layout({
 		social,
 		title: 'Components',
@@ -139,8 +139,8 @@ npx cem analyze --globs "vendor/disclosure-panel/**/*.js"`,
 	});
 }
 
-/** @param {import('../../shared/data/atproto.js').Social} [social] */
-export function disclosurePanel(social) {
+/** @param {import('../../shared/routes.js').PageContext} [context] */
+export function disclosurePanel({ social } = {}) {
 	const [component] = componentCatalog;
 	return layout({ social, title: 'disclosure-panel', path: component.path,
 		description: 'Documentation, live examples, attributes, events, and GitHub installation for the disclosure-panel Custom Element.',
@@ -229,8 +229,8 @@ customElements.define('disclosure-panel', DisclosurePanel);`)}
 		</article>`, scripts: html`<script type="module" src="/components/disclosure-panel/docs/demo.js"></script>` });
 }
 
-/** @param {import('../../shared/data/atproto.js').Social} [social] */
-export function webCounterPage(social) {
+/** @param {import('../../shared/routes.js').PageContext} [context] */
+export function webCounterPage({ social } = {}) {
 	return layout({ social, title: 'Web Counter', path: paths.webCounter,
 		description: 'Display a page view count with a reusable custom element and native HTML fallback.',
 		body: html`<article data-components>
@@ -246,8 +246,8 @@ export function webCounterPage(social) {
 		</article>` });
 }
 
-/** @param {import('../../shared/data/atproto.js').Social} [social] */
-export function codeBlockPage(social) {
+/** @param {import('../../shared/routes.js').PageContext} [context] */
+export function codeBlockPage({ social } = {}) {
 	return layout({ social, title: 'Code Block', path: paths.codeBlock,
 		description: 'Display syntax-highlighted source with the code-block custom element.',
 		body: html`<article data-components>

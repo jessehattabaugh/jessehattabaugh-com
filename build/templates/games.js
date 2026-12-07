@@ -192,8 +192,8 @@ export function worldMarkup(demonstration = false, secondStage = false) {
 </game-world>`;
 }
 
-/** @param {Social} [social] */
-export function games(social) {
+/** @param {import('../../shared/routes.js').PageContext} [context] */
+export function games({ social } = {}) {
 	return layout({ social, head, path: paths.games, title: 'Games',
 		description: 'Original browser games built with Game Kit.',
 		body: html`<article data-games>
@@ -209,8 +209,8 @@ export function games(social) {
 		</article>` });
 }
 
-/** @param {Social} [social] */
-export function aetherWing(social) {
+/** @param {import('../../shared/routes.js').PageContext} [context] */
+export function aetherWing({ social } = {}) {
 	return layout({ social, head, path: paths.aetherWing, title: 'Aether Wing',
 		description: 'An original faux 3D arcade shooter with palette-cycled ground, rotating sprites, and three HTML-authored stages.',
 		scripts: html`<script type="module" src="/components/game-kit/index.js"></script>`,

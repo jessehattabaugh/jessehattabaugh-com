@@ -1,8 +1,8 @@
 import { html } from '../../shared/html.js';
 import { layout } from '../../shared/templates/layout.js';
 
-/** @param {import('../../shared/data/atproto.js').Social} [social] @returns {import('../../shared/html.js').Raw} */
-export const apps = (social) => {
+/** @param {import('../../shared/routes.js').PageContext} [context] @returns {import('../../shared/html.js').Raw} */
+export const apps = ({ social } = {}) => {
 	return layout({
 		social,
 		title: 'Apps',

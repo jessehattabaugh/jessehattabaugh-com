@@ -60,7 +60,7 @@ await Promise.all(staticRoutes.map(async (route) => {
 	const template = (await import(new URL(`../${module}`, import.meta.url).href))[name];
 	if (typeof template !== 'function') { throw new Error(`Missing template ${module}#${name}`); }
 	site.get(route.path, (context) => {
-		return context.html(render(template(social, new URLSearchParams(), origin, route)));
+		return context.html(render(template({ social, query: new URLSearchParams(), origin, route })));
 	});
 }));
 const generated = await toSSG(site, fs, { dir: out });

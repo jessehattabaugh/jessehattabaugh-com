@@ -106,7 +106,7 @@ export async function handleAtproto(request, env, ctx) {
 	if (url.pathname === paths.home) {
 		const snapshot = await env.ASSETS.fetch(new URL('/atproto/snapshot.json', request.url));
 		const saved = snapshot.ok ? /** @type {Social} */ (await snapshot.json()) : undefined;
-		return pageResponse(fragment ? homeFragment(saved) : home(saved));
+		return pageResponse(fragment ? homeFragment(saved) : home({ social: saved }));
 	}
 	if (url.pathname === paths.atAvatar || url.pathname === paths.atBlob) {
 		const snapshot = await env.ASSETS.fetch(new URL('/atproto/snapshot.json', request.url));
@@ -118,6 +118,6 @@ export async function handleAtproto(request, env, ctx) {
 		return image(request, await socialData(request, env, ctx, saved), ctx);
 	}
 	const data = await socialData(request, env, ctx);
-	if (url.pathname === paths.rpgActor) { return pageResponse(fragment ? rpgActorFragment(data, url.searchParams) : rpgActor(data, url.searchParams, url.origin)); }
-	return pageResponse(fragment ? aboutFragment(data) : about(data));
+	if (url.pathname === paths.rpgActor) { return pageResponse(fragment ? rpgActorFragment(data, url.searchParams) : rpgActor({ social: data, query: url.searchParams, origin: url.origin })); }
+	return pageResponse(fragment ? aboutFragment(data) : about({ social: data }));
 }

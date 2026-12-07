@@ -2,10 +2,9 @@ import manifest from '../client/components/game-kit/custom-elements.json' with {
 import { gameKitElements } from '../shared/routes.js';
 import { gameKitElement } from './templates/game-kit.js';
 
-/** @param {import('../shared/data/atproto.js').Social} social
- * @param {URLSearchParams} query @param {string} origin
- * @param {import('../shared/routes.js').Route & { name: string }} route */
-export function reference(social, query, origin, route) {
+/** @param {import('../shared/routes.js').PageContext} [context] */
+export function reference({ social, route } = {}) {
+	if (!route) { throw new Error('Missing Game Kit reference route'); }
 	const tag = gameKitElements.find((name) => { return name === route.name; });
 	if (!tag) { throw new Error(`Unknown Game Kit element: ${route.name}`); }
 	const { modules } = /** @type {{ modules: { declarations?: import('./templates/game-kit.js').Declaration[] }[] }} */ (manifest);

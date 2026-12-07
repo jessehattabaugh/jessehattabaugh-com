@@ -41,14 +41,15 @@ export function homeFragment(social) {
 }
 
 /**
- * @param {import('../../data/atproto.js').Social} [social]
+ * @param {import('../../routes.js').PageContext} [context]
  * @returns {import('../../html.js').Raw}
  */
-export const home = (social) => {
+export const home = ({ social } = {}) => {
 	return layout({
 		title: 'Home',
 		path: '/',
 		description: 'Explore small web apps, useful tools, and open web experiments.',
+		social,
 		body: homeFragment(social),
 	});
 };

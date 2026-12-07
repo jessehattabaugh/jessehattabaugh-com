@@ -2,10 +2,10 @@ import { html } from '../../shared/html.js';
 import { layout } from '../../shared/templates/layout.js';
 
 /**
+ * @param {import('../../shared/routes.js').PageContext} [context]
  * @returns {import('../../shared/html.js').Raw}
- * @param {import('../../shared/data/atproto.js').Social} [social]
  */
-export const colophon = (social) => {
+export const colophon = ({ social } = {}) => {
 	return layout({
 		social,
 		title: 'Colophon',

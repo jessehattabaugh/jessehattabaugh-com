@@ -48,8 +48,8 @@ function apiTable(label, entries) {
 const imports = html`<link rel="stylesheet" href="./game-kit/styles.css">
 <script type="module" src="./game-kit/index.js"></script>`;
 
-/** @param {Social} [social] */
-export function gameKit(social) {
+/** @param {import('../../shared/routes.js').PageContext} [context] */
+export function gameKit({ social } = {}) {
 	return layout({
 		social, head, scripts, title: 'Game Kit', path: paths.gameKit,
 		description: 'Build Aether Wing step by step with Game Kit. Try live HTML examples and read the reference for every element.',
