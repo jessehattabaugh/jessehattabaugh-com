@@ -19,24 +19,47 @@ function cid(value) { const result = text(value); return /^b[a-z2-7]{20,120}$/.t
 function blobCid(blob) { return cid(object(object(blob).ref).$link); }
 /** @param {string} value */
 export const blobPath = (value) => {return `${paths.atBlob}?cid=${encodeURIComponent(value)}`};
-/** @param {string} url @returns {Promise<Record<string, unknown>>} */
-async function json(url) {
-	const response = await fetch(url, { signal: AbortSignal.timeout(5000), redirect: 'manual', headers: { Accept: 'application/json' } });
-	if (!response.ok) { throw new Error(`AT Protocol request failed (${response.status})`); }
-	// Bound upstream bodies as well as request duration.
-	const { body } = response;
-	if (!body) { throw new Error('Empty AT Protocol response'); }
-	const chunks = []; let length = 0;
-	// Async iteration owns the reader and cancels it if the size check throws.
+const decoder = new TextDecoder();
+
+/**
+ * Read a response body up to maxBytes, cancelling and returning null if exceeded.
+ * @param {ReadableStream<Uint8Array>} body
+ * @param {number} maxBytes
+ * @returns {Promise<Uint8Array | null>}
+ */
+export async function readBoundedBytes(body, maxBytes) {
+	const chunks = [];
+	let length = 0;
+	// Async iteration owns the reader and cancels it on early return or throw.
 	// Acquiring a separate reader here would lock the stream before iteration.
 	for await (const chunk of body) {
 		const nextChunk = chunk instanceof Uint8Array ? chunk : new Uint8Array(chunk);
-		length += nextChunk.length; if (length > 2_000_000) { throw new Error('AT Protocol response too large'); }
+		length += nextChunk.length;
+		if (length > maxBytes) {
+			return null;
+		}
 		chunks.push(nextChunk);
 	}
-	const bytes = new Uint8Array(length); let offset = 0;
-	for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
-	return object(JSON.parse(new TextDecoder().decode(bytes)));
+	const bytes = new Uint8Array(length);
+	let offset = 0;
+	for (const chunk of chunks) {
+		bytes.set(chunk, offset);
+		offset += chunk.length;
+	}
+	return bytes;
+}
+
+/** @param {string} url @returns {Promise<Record<string, unknown>>} */
+async function json(url) {
+	const response = await fetch(url, { signal: AbortSignal.timeout(5000), redirect: 'manual', headers: { Accept: 'application/json' } });
+	if (!response.ok) { await response.body?.cancel(); throw new Error(`AT Protocol request failed (${response.status})`); }
+	if (Number(response.headers.get('Content-Length')) > 2_000_000) { await response.body?.cancel(); throw new Error('AT Protocol response too large'); }
+	// Bound upstream bodies as well as request duration.
+	const { body } = response;
+	if (!body) { throw new Error('Empty AT Protocol response'); }
+	const bytes = await readBoundedBytes(body, 2_000_000);
+	if (!bytes) { throw new Error('AT Protocol response too large'); }
+	return object(JSON.parse(decoder.decode(bytes)));
 }
 /** @param {string} base @param {string} method @param {Record<string,string>} params */
 function xrpc(base, method, params) { return `${base}/xrpc/${method}?${new URLSearchParams(params)}`; }
@@ -83,91 +106,98 @@ export async function loadSocial(handle) {
 		data.profile = { displayName: text(profile.displayName), description: text(profile.description), avatar: avatar.startsWith('https://cdn.bsky.app/') ? avatar : '', followers: number(profile.followersCount), following: number(profile.followsCount), posts: number(profile.postsCount) };
 		data.updatedAt = new Date().toISOString();
 	} catch (error) { console.error('Bluesky profile unavailable', error); return data; }
-	/** @type {NonNullable<Social['posts']>} */
-	const postsResult = await (async () => {
-		try {
-			// Reposts are deliberately excluded: this section is Jesse's own posts.
-			/**
-			 * @param {string} cursorValue
-			 * @param {number} pageIndex
-			 * @param {NonNullable<Social['posts']>} accumulated
-			 * @returns {Promise<NonNullable<Social['posts']>>}
-			 */
-			const collectPosts = async (cursorValue, pageIndex, accumulated) => {
-				if (pageIndex >= 3 || accumulated.length >= 5) { return accumulated.slice(0, 5); }
-				const feed = await json(xrpc('https://public.api.bsky.app', 'app.bsky.feed.getAuthorFeed', { actor: data.did, filter: 'posts_no_replies', limit: '50', includePins: 'false', ...(cursorValue ? { cursor: cursorValue } : {}) }));
-				const nextAccumulated = [...accumulated, ...array(feed.feed).flatMap((item) => {return postData(object(object(item).post), data.did)})];
-				const nextCursor = text(feed.cursor);
-				if (!nextCursor || nextCursor === cursorValue || nextAccumulated.length >= 5) { return nextAccumulated.slice(0, 5); }
-				return collectPosts(nextCursor, pageIndex + 1, nextAccumulated.slice(0, 5));
-			};
-			return collectPosts('', 0, []);
-		} catch (error) { console.error('Bluesky posts unavailable', error); return []; }
-	})();
-	/** @type {{ pds: string, actor: NonNullable<Social['actor']> | null }} */
-	const repositoryResult = await (async () => {
-		try {
-			const document = await json(`https://plc.directory/${encodeURIComponent(data.did)}`);
-			const service = array(document.service).map(object).find((item) => {return item.id === '#atproto_pds'});
-			const pds = httpsUrl(service?.serviceEndpoint);
-			if (!/^https:\/\/[a-z0-9.-]+\.host\.bsky\.network\/$/.test(pds)) { throw new Error('Unsupported public PDS host'); }
-			const normalizedPds = pds.replace(/\/$/, '');
-			/** @param {string} collection */
-			async function records(collection) {
+	const [postsResult, repositoryResult] = await Promise.all([
+		(async () => {
+			try {
+				// Reposts are deliberately excluded: this section is Jesse's own posts.
 				/**
 				 * @param {string} cursorValue
 				 * @param {number} pageIndex
-				 * @param {Record<string, unknown>[]} accumulated
-				 * @returns {Promise<Record<string, unknown>[]>}
+				 * @param {NonNullable<Social['posts']>} accumulated
+				 * @returns {Promise<NonNullable<Social['posts']>>}
 				 */
-				const collectRecords = async (cursorValue, pageIndex, accumulated) => {
-					if (pageIndex >= 10) { throw new Error('Record collection exceeded page budget'); }
-					const response = await json(xrpc(normalizedPds, 'com.atproto.repo.listRecords', { repo: data.did, collection, limit: '100', ...(cursorValue ? { cursor: cursorValue } : {}) }));
-					if (!Array.isArray(response.records)) { throw new Error('Invalid record collection'); }
-					const nextAccumulated = [...accumulated, ...response.records.map(object)];
-					const nextCursor = text(response.cursor);
-					if (!nextCursor || nextCursor === cursorValue) { return nextAccumulated; }
-					return collectRecords(nextCursor, pageIndex + 1, nextAccumulated);
+				const collectPosts = async (cursorValue, pageIndex, accumulated) => {
+					if (pageIndex >= 3 || accumulated.length >= 5) { return accumulated.slice(0, 5); }
+					const feed = await json(xrpc('https://public.api.bsky.app', 'app.bsky.feed.getAuthorFeed', { actor: data.did, filter: 'posts_no_replies', limit: '50', includePins: 'false', ...(cursorValue ? { cursor: cursorValue } : {}) }));
+					const nextAccumulated = [...accumulated, ...array(feed.feed).flatMap((item) => {return postData(object(object(item).post), data.did);})];
+					const nextCursor = text(feed.cursor);
+					if (!nextCursor || nextCursor === cursorValue || nextAccumulated.length >= 5) { return nextAccumulated.slice(0, 5); }
+					return collectPosts(nextCursor, pageIndex + 1, nextAccumulated.slice(0, 5));
 				};
-				return collectRecords('', 0, []);
+				return collectPosts('', 0, []);
+			} catch (error) { console.error('Bluesky posts unavailable', error); return null; }
+		})(),
+		(async () => {
+			try {
+				const document = await json(`https://plc.directory/${encodeURIComponent(data.did)}`);
+				const service = array(document.service).map(object).find((item) => {return item.id === '#atproto_pds';});
+				const pds = httpsUrl(service?.serviceEndpoint);
+				if (!/^https:\/\/[a-z0-9.-]+\.host\.bsky\.network\/$/.test(pds)) { throw new Error('Unsupported public PDS host'); }
+				const normalizedPds = pds.replace(/\/$/, '');
+				/** @param {string} collection */
+				async function records(collection) {
+					/**
+					 * @param {string} cursorValue
+					 * @param {number} pageIndex
+					 * @param {Record<string, unknown>[]} accumulated
+					 * @returns {Promise<Record<string, unknown>[]>}
+					 */
+					const collectRecords = async (cursorValue, pageIndex, accumulated) => {
+						if (pageIndex >= 10) { throw new Error('Record collection exceeded page budget'); }
+						const response = await json(xrpc(normalizedPds, 'com.atproto.repo.listRecords', { repo: data.did, collection, limit: '100', ...(cursorValue ? { cursor: cursorValue } : {}) }));
+						if (!Array.isArray(response.records)) { throw new Error('Invalid record collection'); }
+						const nextAccumulated = [...accumulated, ...response.records.map(object)];
+						const nextCursor = text(response.cursor);
+						if (!nextCursor || nextCursor === cursorValue) { return nextAccumulated; }
+						return collectRecords(nextCursor, pageIndex + 1, nextAccumulated);
+					};
+					return collectRecords('', 0, []);
+				}
+				const [sprites, stats] = await Promise.all([records('actor.rpg.sprite'), records('actor.rpg.stats')]);
+				const sprite = object(sprites.find((item) => {return text(item.uri).endsWith('/self');})?.value);
+				const spriteId = blobCid(sprite.spriteSheet);
+				const columns = number(sprite.columns), rows = number(sprite.rows);
+				/** @type {Record<string, { emoteSheet: string, talkSheet: string }>} */
+				const emotes = {};
+				for (const name of ['neutral', 'blink', 'happy', 'sad', 'angry', 'silly', 'tired', 'bruh', 'pout']) {
+					const variant = object(object(sprite.emotes)[name]);
+					const emoteSheet = blobCid(variant.emoteSheet), talkSheet = blobCid(variant.talkSheet);
+					if (emoteSheet || talkSheet) { emotes[name] = { emoteSheet, talkSheet }; }
+				}
+				const systems = [];
+				const legacy = object(stats.find((item) => {return text(item.uri).endsWith('/self');})?.value);
+				for (const [key, name] of [['dnd', 'Dungeons & Dragons'], ['dcc', 'Dungeon Crawl Classics']]) {
+					const sheet = object(stats.find((item) => {return text(item.uri).endsWith(`/${key}`);})?.value);
+					const system = object(sheet.data ?? legacy[key]); if (!Object.keys(system).length) { continue; }
+					const identity = object(system.identity), hp = object(system.hp), combat = object(system.combat);
+					const values = [{ label: 'Class', value: text(identity.class) }, { label: 'Level', value: String(number(identity.level)) }, { label: 'HP', value: `${number(hp.current)} / ${number(hp.max)}` }, { label: 'Armor class', value: String(number(combat.ac)) }];
+					for (const [ability, value] of Object.entries(object(system.abilities))) { if (typeof value === 'number' && !ability.endsWith('Mod') && !ability.endsWith('Base')) { values.push({ label: ability.toUpperCase(), value: String(value) }); } }
+					systems.push({ name, stats: values });
+				}
+				const actor = { sprite: sprite.available !== false && spriteId && columns > 0 && columns <= 16 && rows > 0 && rows <= 16 ? { cid: spriteId, columns, rows, emotes } : null, systems };
+				return { pds: normalizedPds, actor };
+			} catch (error) {
+				console.error('AT Protocol repository unavailable', error);
+				return { pds: '', actor: null };
 			}
-			const [sprites, stats] = await Promise.all([records('actor.rpg.sprite'), records('actor.rpg.stats')]);
-			const sprite = object(sprites.find((item) => {return text(item.uri).endsWith('/self')})?.value);
-			const spriteId = blobCid(sprite.spriteSheet);
-			const columns = number(sprite.columns), rows = number(sprite.rows);
-			/** @type {Record<string, { emoteSheet: string, talkSheet: string }>} */
-			const emotes = {};
-			for (const name of ['neutral', 'blink', 'happy', 'sad', 'angry', 'silly', 'tired', 'bruh', 'pout']) {
-				const variant = object(object(sprite.emotes)[name]);
-				const emoteSheet = blobCid(variant.emoteSheet), talkSheet = blobCid(variant.talkSheet);
-				if (emoteSheet || talkSheet) { emotes[name] = { emoteSheet, talkSheet }; }
+		})(),
+	]);
+	/** @type {Social['posts']} */
+	let posts = null;
+	if (postsResult !== null) {
+		const seen = new Set();
+		posts = [];
+		for (const post of postsResult) {
+			if (!seen.has(post.url)) {
+				seen.add(post.url);
+				posts.push(post);
+				if (posts.length >= 5) { break; }
 			}
-			const systems = [];
-			const legacy = object(stats.find((item) => {return text(item.uri).endsWith('/self')})?.value);
-			for (const [key, name] of [['dnd', 'Dungeons & Dragons'], ['dcc', 'Dungeon Crawl Classics']]) {
-				const sheet = object(stats.find((item) => {return text(item.uri).endsWith(`/${key}`)})?.value);
-				const system = object(sheet.data ?? legacy[key]); if (!Object.keys(system).length) { continue; }
-				const identity = object(system.identity), hp = object(system.hp), combat = object(system.combat);
-				const values = [{ label: 'Class', value: text(identity.class) }, { label: 'Level', value: String(number(identity.level)) }, { label: 'HP', value: `${number(hp.current)} / ${number(hp.max)}` }, { label: 'Armor class', value: String(number(combat.ac)) }];
-				for (const [ability, value] of Object.entries(object(system.abilities))) { if (typeof value === 'number' && !ability.endsWith('Mod') && !ability.endsWith('Base')) { values.push({ label: ability.toUpperCase(), value: String(value) }); } }
-				systems.push({ name, stats: values });
-			}
-			const actor = { sprite: sprite.available !== false && spriteId && columns > 0 && columns <= 16 && rows > 0 && rows <= 16 ? { cid: spriteId, columns, rows, emotes } : null, systems };
-			return { pds: normalizedPds, actor };
-		} catch (error) {
-			console.error('AT Protocol repository unavailable', error);
-			return { pds: '', actor: null };
-		}
-	})();
-	const uniquePosts = [];
-	for (const [index, post] of postsResult.entries()) {
-		if (postsResult.findIndex((other) => {return other.url === post.url;}) === index) {
-			uniquePosts.push(post);
 		}
 	}
 	return {
 		...data,
-		posts: uniquePosts.slice(0, 5),
+		posts,
 		pds: repositoryResult.pds,
 		actor: repositoryResult.actor,
 	};

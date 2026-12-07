@@ -1,5 +1,5 @@
 import { rpgActor, rpgActorFragment } from '../../shared/templates/pages/rpg-actor.js';
-import { loadSocial, emptySocial } from '../../shared/data/atproto.js';
+import { loadSocial, emptySocial, readBoundedBytes } from '../../shared/data/atproto.js';
 import { paths } from '../../shared/routes.js';
 import { render } from '../../shared/html.js';
 import { home, homeFragment } from '../../shared/templates/pages/home.js';
@@ -11,15 +11,17 @@ function pageResponse(page) {
 	return new Response(render(page), { headers: { 'Content-Type': 'text/html;charset=utf-8', Vary: 'X-Fragment', 'Cache-Control': 'public, max-age=60' } });
 }
 
-/** @param {Request} request @param {import('../types.js').Env} env @param {ExecutionContext} ctx */
-async function socialData(request, env, ctx) {
+/** @param {Request} request @param {import('../types.js').Env} env @param {ExecutionContext} ctx @param {Social} [preloadedSnapshot] */
+async function socialData(request, env, ctx, preloadedSnapshot) {
 	const handle = env.ATPROTO_HANDLE?.trim();
 	if (!handle) { throw new Error('ATPROTO_HANDLE must be configured'); }
 	// A version-specific namespace keeps cached records out of other previews and
 	// avoids reusing an old snapshot when a new build is uploaded to the same alias.
-	const snapshot = await env.ASSETS.fetch(new URL('/atproto/snapshot.json', request.url));
-	/** @type {Social} */
-	const saved = snapshot.ok ? await snapshot.json() : emptySocial(handle);
+	let saved = preloadedSnapshot;
+	if (!saved) {
+		const snapshot = await env.ASSETS.fetch(new URL('/atproto/snapshot.json', request.url));
+		saved = snapshot.ok ? /** @type {Social} */ (await snapshot.json()) : emptySocial(handle);
+	}
 	const key = new Request(new URL(`/atproto/cache/${encodeURIComponent(handle)}/${encodeURIComponent(saved.updatedAt)}`, request.url));
 	const cache = caches.default;
 	const cached = await cache.match(key);
@@ -74,10 +76,20 @@ async function image(request, data, ctx) {
 	try {
 		const upstream = await fetch(source, { redirect: 'manual', signal: AbortSignal.timeout(8000) });
 		const type = upstream.headers.get('Content-Type')?.split(';')[0] ?? '';
-		if (!upstream.ok || !['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(type) || Number(upstream.headers.get('Content-Length')) > 4_000_000) { return new Response(null, { status: 502 }); }
-		const response = new Response(upstream.body, { headers: { 'Content-Type': type, 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' } });
-		ctx.waitUntil(caches.default.put(key, response.clone()).catch((error) => {return console.error('AT Protocol image cache failed', error)}));
-		return response;
+		if (
+			!upstream.ok ||
+			!upstream.body ||
+			!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(type) ||
+			Number(upstream.headers.get('Content-Length')) > 4_000_000
+		) {
+			await upstream.body?.cancel();
+			return new Response(null, { status: 502 });
+		}
+		const bytes = await readBoundedBytes(upstream.body, 4_000_000);
+		if (!bytes) { return new Response(null, { status: 502 }); }
+		const headers = { 'Content-Type': type, 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' };
+		ctx.waitUntil(caches.default.put(key, new Response(bytes, { headers })).catch((error) => {return console.error('AT Protocol image cache failed', error);}));
+		return new Response(bytes, { headers });
 	} catch (error) { console.error('AT Protocol image unavailable', error); return new Response(null, { status: 503, headers: { 'Retry-After': '60' } }); }
 }
 
@@ -85,7 +97,9 @@ async function image(request, data, ctx) {
 export async function handleAtproto(request, env, ctx) {
 	const url = new URL(request.url);
 	if (url.pathname === paths.bluesky) {
-		return new Response(null, { status: 302, headers: { Location: `https://bsky.app/profile/${encodeURIComponent(env.ATPROTO_HANDLE ?? '')}` } });
+		const handle = env.ATPROTO_HANDLE?.trim();
+		if (!handle) { throw new Error('ATPROTO_HANDLE must be configured'); }
+		return new Response(null, { status: 302, headers: { Location: `https://bsky.app/profile/${encodeURIComponent(handle)}` } });
 	}
 	const fragment = request.headers.get('X-Fragment') === 'true';
 	// Use the build snapshot for the home sprite without adding upstream latency.
@@ -101,7 +115,7 @@ export async function handleAtproto(request, env, ctx) {
 		if (saved && ((url.pathname === paths.atAvatar && saved.profile?.avatar) || (saved.pds && allowedIds(saved).allowed.has(id)))) {
 			return image(request, saved, ctx);
 		}
-		return image(request, await socialData(request, env, ctx), ctx);
+		return image(request, await socialData(request, env, ctx, saved), ctx);
 	}
 	const data = await socialData(request, env, ctx);
 	if (url.pathname === paths.rpgActor) { return pageResponse(fragment ? rpgActorFragment(data, url.searchParams) : rpgActor(data, url.searchParams, url.origin)); }
