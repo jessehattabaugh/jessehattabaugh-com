@@ -123,7 +123,22 @@ export async function handleLightsfinder(request, env) {
 			if (filters.scope !== 'country' && (!filters.countryRegion || (filters.scope === 'county' && !filters.stateRegion))) { data.error = 'For state awards, enter its country. For county awards, enter its state and country.'; return page(request, data, 422); }
 			data.standings = await awardStandings(env.DB, filters.holiday, filters.season, filters.scope, filters.region, filters.countryRegion, filters.stateRegion);
 		}
-	} else {
+	} else if (filters.view === 'route' && q.get('plan') === '1') {
+		const km = numeric(q, 'km', 20), minutes = numeric(q, 'minutes', 45), preference = q.get('preference') ?? 'most';
+		data.values = Object.fromEntries(q);
+		if (!Number.isFinite(km) || km < 1 || km > 100 || !Number.isFinite(minutes) || minutes < 5 || minutes > 240 || !['most', 'best'].includes(preference)) { data.error = 'Choose 1–100 km and 5–240 minutes for your drive.'; return page(request, data, 422); }
+		// Expand candidates to the circuit budget, rather than restricting to the default viewport radius.
+		const candidates = (await listLights(env.DB, { ...filters, history: false, radius: km / 2 })).filter((p) => { return p.status === 'active' && p.ends >= today && p.observed <= today; });
+		try {
+			data.circuit = await planCircuit(candidates, filters, { km, minutes, preference, base: env.OSRM_URL ?? 'https://router.project-osrm.org/' }) ?? undefined;
+			data.routeMessage = data.circuit ? undefined : 'No current lights fit this driving budget. Try a larger distance, more time, or a different starting point.';
+			data.posts = data.circuit ? data.circuit.posts : candidates.slice(0, 500).filter((p) => { return distance(filters, p) <= filters.radius; });
+		} catch (error) {
+			console.error('Lightsfinder road routing failed', error);
+			data.error = 'Driving directions are temporarily unavailable or these locations cannot be reached by road. Your settings are saved; try again later.';
+			return page(request, data, 503);
+		}
+	} else if (filters.view !== 'share') {
 		const results = await listLights(env.DB, filters);
 		data.truncated = results.length > 500;
 		const currentAddresses = new Set(results.filter((p) => { return p.season === filters.season; }).map((p) => { return p.address_key; }));
@@ -139,22 +154,6 @@ export async function handleLightsfinder(request, env) {
 			data.selected = await getLight(env.DB, q.get('post') ?? '');
 			if (!data.selected || (data.selected.status === 'hidden' && !user?.is_owner)) { data.error = 'That sighting is no longer available.'; return page(request, data, 404); }
 			if (!data.posts.some((p) => { return p.id === data.selected?.id; })) { data.posts.unshift(data.selected); }
-		}
-		if (filters.view === 'route' && q.get('plan') === '1') {
-			const km = numeric(q, 'km', 20), minutes = numeric(q, 'minutes', 45), preference = q.get('preference') ?? 'most';
-			data.values = Object.fromEntries(q);
-			if (!Number.isFinite(km) || km < 1 || km > 100 || !Number.isFinite(minutes) || minutes < 5 || minutes > 240 || !['most','best'].includes(preference)) { data.error = 'Choose 1–100 km and 5–240 minutes for your drive.'; return page(request, data, 422); }
-			// Expand candidates to the circuit budget, rather than restricting to the default viewport radius.
-			const candidates = (await listLights(env.DB, { ...filters, history: false, radius: km / 2 })).filter((p) => { return p.status === 'active' && p.ends >= today && p.observed <= today; });
-			try {
-				data.circuit = await planCircuit(candidates, filters, { km, minutes, preference, base: env.OSRM_URL ?? 'https://router.project-osrm.org/' }) ?? undefined;
-				data.routeMessage = data.circuit ? undefined : 'No current lights fit this driving budget. Try a larger distance, more time, or a different starting point.';
-				if (data.circuit) { data.posts = data.circuit.posts; }
-			} catch (error) {
-				console.error('Lightsfinder road routing failed', error);
-				data.error = 'Driving directions are temporarily unavailable or these locations cannot be reached by road. Your settings are saved; try again later.';
-				return page(request, data, 503);
-			}
 		}
 	}
 	return page(request, data);

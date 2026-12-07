@@ -6,8 +6,9 @@ import { installControls } from '../../templates/install.js';
 import { signInLink } from '../../../shared/templates/account.js';
 
 /** @typedef {import('./types.js').LightPost} Post */
+/** @typedef {import('./types.js').ModeratedLightPost} ModeratedPost */
 /** @typedef {{holiday: string, season: number, lat: number, lon: number, radius: number, history: boolean, zoom: number, view: string, scope: 'county'|'state'|'country', region: string, countryRegion: string, stateRegion: string}} Filters */
-/** @typedef {{posts: Post[], filters: Filters, user: {id: string, display_name: string, is_owner: number} | null, today: string, account?: {display_name: string} | null, error?: string, notice?: string, values?: Record<string, string>, selected?: Post | null, queue?: Post[], standings?: import('./types.js').AwardStandings, circuit?: {posts: Post[], distance: number, duration: number, coordinates: number[][], steps: string[], navigation: string}, routeMessage?: string, truncated?: boolean}} LightsData */
+/** @typedef {{posts: Post[], filters: Filters, user: {id: string, display_name: string, is_owner: number} | null, today: string, account?: {display_name: string} | null, error?: string, notice?: string, values?: Record<string, string>, selected?: Post | null, queue?: ModeratedPost[], standings?: import('./types.js').AwardStandings, circuit?: {posts: Post[], distance: number, duration: number, coordinates: number[][], steps: string[], navigation: string}, routeMessage?: string, truncated?: boolean}} LightsData */
 
 /** @param {Filters} f @param {Record<string, string | number>} [changes] */
 export function lightsHref(f, changes = {}) {

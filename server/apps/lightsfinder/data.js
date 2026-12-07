@@ -1,27 +1,38 @@
 /** @typedef {import('@cloudflare/workers-types').D1Database} DB */
 /** @typedef {import('./types.js').LightPost} LightPost */
-const columns = `p.*, COALESCE((SELECT AVG(score) FROM light_ratings WHERE post_id = p.id), 0) AS average,
-	(SELECT COUNT(*) FROM light_ratings WHERE post_id = p.id) AS votes,
-	(SELECT COUNT(*) FROM light_reports WHERE post_id = p.id) AS reports,
-	(SELECT COUNT(*) FROM light_reports WHERE post_id = p.id AND reason = 'spam') AS spam_reports,
-	(SELECT COUNT(*) FROM light_reports WHERE post_id = p.id AND reason = 'gone') AS gone_reports`;
+/** @typedef {import('./types.js').ModeratedLightPost} ModeratedLightPost */
 
 /** Geographical SQL bounding box limits scanned rows; exact radius is applied in shared code.
  * @param {DB} db @param {{holiday: string, season: number, lat: number, lon: number, radius: number, history: boolean}} filters */
 export async function listLights(db, filters) {
 	const dy = filters.radius / 111;
 	const dx = Math.min(180, dy / Math.max(0.05, Math.cos(filters.lat * Math.PI / 180)));
-	const { results } = await db.prepare(`SELECT ${columns} FROM light_posts p
+	const { results } = await db.prepare(`WITH matched AS (
+		SELECT * FROM light_posts
 		WHERE holiday = ? AND season BETWEEN ? AND ? AND status != 'hidden'
 		AND lat BETWEEN ? AND ? AND (ABS(lon - ?) <= ? OR ABS(lon - ?) >= 360 - ?)
-		ORDER BY season DESC, observed DESC, id LIMIT 501`)
+		ORDER BY season DESC, observed DESC, id LIMIT 501
+	), ratings AS (
+		SELECT post_id, AVG(score) AS average, COUNT(*) AS votes
+		FROM light_ratings
+		WHERE post_id IN (SELECT id FROM matched)
+		GROUP BY post_id
+	)
+	SELECT p.*, COALESCE(r.average, 0) AS average, COALESCE(r.votes, 0) AS votes
+	FROM matched p
+	LEFT JOIN ratings r ON r.post_id = p.id
+	ORDER BY p.season DESC, p.observed DESC, p.id`)
 		.bind(filters.holiday, filters.history ? filters.season - 3 : filters.season, filters.season,
 			filters.lat - dy, filters.lat + dy, filters.lon, dx, filters.lon, dx).all();
 	return /** @type {LightPost[]} */ (results);
 }
 /** @param {DB} db @param {string} id */
 export function getLight(db, id) {
-	return db.prepare(`SELECT ${columns} FROM light_posts p WHERE p.id = ?`).bind(id).first().then((row) => { return /** @type {LightPost | null} */ (row); });
+	return db.prepare(`SELECT p.*, COALESCE(AVG(r.score), 0) AS average, COUNT(r.score) AS votes
+		FROM light_posts p
+		LEFT JOIN light_ratings r ON r.post_id = p.id
+		WHERE p.id = ?
+		GROUP BY p.id`).bind(id).first().then((row) => { return /** @type {LightPost | null} */ (row); });
 }
 /** @param {DB} db @param {string} id @param {string} user */
 export function draftPhoto(db, id, user) {
@@ -44,7 +55,7 @@ export function getPhoto(db, id, user, moderator = false) {
 		(user_id = ? AND NOT EXISTS (SELECT 1 FROM light_posts WHERE photo_id = ?)))`)
 		.bind(id, id, moderator ? 1 : 0, user, id).first().then((row) => { return /** @type {{mime: string, image: number[] | ArrayBuffer} | null} */ (row); });
 }
-/** @param {DB} db @param {Omit<LightPost, 'created_at' | 'average' | 'votes' | 'reports' | 'status' | 'spam_reports' | 'gone_reports'>} post */
+/** @param {DB} db @param {Omit<LightPost, 'created_at' | 'average' | 'votes' | 'status'>} post */
 export async function publishLight(db, post) {
 	const result = await db.prepare(`INSERT INTO light_posts
 		(id, user_id, photo_id, title, description, address, address_key, county, state, country, lat, lon, holiday, season, observed, ends)
@@ -84,10 +95,32 @@ export function moderateLight(db, id, status) {
 }
 /** @param {DB} db */
 export async function moderationQueue(db) {
-	const { results } = await db.prepare(`SELECT ${columns} FROM light_posts p WHERE
-		status != 'active' OR EXISTS (SELECT 1 FROM light_reports WHERE post_id = p.id)
-		ORDER BY created_at DESC LIMIT 100`).all();
-	return /** @type {LightPost[]} */ (results);
+	const { results } = await db.prepare(`WITH queued AS (
+		SELECT * FROM light_posts p
+		WHERE status != 'active' OR EXISTS (SELECT 1 FROM light_reports WHERE post_id = p.id)
+		ORDER BY created_at DESC LIMIT 100
+	), ratings AS (
+		SELECT post_id, AVG(score) AS average, COUNT(*) AS votes
+		FROM light_ratings
+		WHERE post_id IN (SELECT id FROM queued)
+		GROUP BY post_id
+	), reports AS (
+		SELECT post_id,
+			COUNT(*) AS reports,
+			SUM(CASE WHEN reason = 'spam' THEN 1 ELSE 0 END) AS spam_reports,
+			SUM(CASE WHEN reason = 'gone' THEN 1 ELSE 0 END) AS gone_reports
+		FROM light_reports
+		WHERE post_id IN (SELECT id FROM queued)
+		GROUP BY post_id
+	)
+	SELECT p.*,
+		COALESCE(r.average, 0) AS average, COALESCE(r.votes, 0) AS votes,
+		COALESCE(rp.reports, 0) AS reports, COALESCE(rp.spam_reports, 0) AS spam_reports, COALESCE(rp.gone_reports, 0) AS gone_reports
+	FROM queued p
+	LEFT JOIN ratings r ON r.post_id = p.id
+	LEFT JOIN reports rp ON rp.post_id = p.id
+	ORDER BY p.created_at DESC`).all();
+	return /** @type {ModeratedLightPost[]} */ (results);
 }
 /** Full-region address rankings are independent of viewport/result limits.
  * Each voter contributes once per address, averaging their votes across photos.
