@@ -13,9 +13,15 @@ const LOCATION_KEY = 'location';
 
 /** @typedef {{ latitude: number, longitude: number, timezone: string }} StoredLocation */
 
+/** @type {Promise<IDBDatabase> | null} */
+let dbPromise = null;
+
 /** @returns {Promise<IDBDatabase>} */
 function openDb() {
-	return new Promise((resolve, reject) => {
+	if (dbPromise) {
+		return dbPromise;
+	}
+	dbPromise = new Promise((resolve, reject) => {
 		const req = indexedDB.open(DB_NAME, DB_VERSION);
 		req.onupgradeneeded = () => {
 			if (!req.result.objectStoreNames.contains(STORE)) {
@@ -23,12 +29,26 @@ function openDb() {
 			}
 		};
 		req.onsuccess = () => {
-			resolve(req.result);
+			const db = req.result;
+			db.onversionchange = () => {
+				db.close();
+				dbPromise = null;
+			};
+			db.onclose = () => {
+				dbPromise = null;
+			};
+			resolve(db);
 		};
 		req.onerror = () => {
+			dbPromise = null;
 			reject(req.error ?? new Error('IndexedDB open failed'));
 		};
+		req.onblocked = () => {
+			dbPromise = null;
+			reject(new Error('IndexedDB open blocked'));
+		};
 	});
+	return dbPromise;
 }
 
 /**
@@ -45,6 +65,9 @@ async function readKey(key) {
 		};
 		req.onerror = () => {
 			reject(req.error ?? new Error('IndexedDB read failed'));
+		};
+		tx.onabort = () => {
+			reject(tx.error ?? new Error('IndexedDB read aborted'));
 		};
 	});
 }
@@ -64,6 +87,9 @@ async function writeKey(key, value) {
 		tx.onerror = () => {
 			reject(tx.error ?? new Error('IndexedDB write failed'));
 		};
+		tx.onabort = () => {
+			reject(tx.error ?? new Error('IndexedDB write aborted'));
+		};
 	});
 }
 
@@ -78,6 +104,9 @@ async function deleteKey(key) {
 		};
 		tx.onerror = () => {
 			reject(tx.error ?? new Error('IndexedDB delete failed'));
+		};
+		tx.onabort = () => {
+			reject(tx.error ?? new Error('IndexedDB delete aborted'));
 		};
 	});
 }

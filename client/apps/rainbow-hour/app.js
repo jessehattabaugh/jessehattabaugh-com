@@ -27,20 +27,23 @@ function initialize() {
 	const locate = document.querySelector('[data-locate]');
 	if (locate instanceof HTMLButtonElement && 'geolocation' in navigator) {
 		locate.hidden = false;
-		locate.addEventListener('click', () => {
-			const status = document.querySelector('[data-location]');
-			if (status) { status.textContent = 'Finding your location…'; }
-			navigator.geolocation.getCurrentPosition((position) => {
-				const lat = document.getElementById('lat');
-				const lon = document.getElementById('lon');
-				if (lat instanceof HTMLInputElement && lon instanceof HTMLInputElement) {
-					lat.value = String(Math.round(position.coords.latitude * 100) / 100);
-					lon.value = String(Math.round(position.coords.longitude * 100) / 100);
-				}
-				if (status) { status.textContent = 'Location ready. Choose a sky check or rainbow windows.'; }
-				readout();
-			}, () => { if (status) { status.textContent = 'Location unavailable — enter coordinates instead.'; } }, { enableHighAccuracy: false, timeout: 10000 });
-		});
+		if (!locate.dataset.ready) {
+			locate.dataset.ready = 'true';
+			locate.addEventListener('click', () => {
+				const status = document.querySelector('[data-location]');
+				if (status) { status.textContent = 'Finding your location…'; }
+				navigator.geolocation.getCurrentPosition((position) => {
+					const lat = document.getElementById('lat');
+					const lon = document.getElementById('lon');
+					if (lat instanceof HTMLInputElement && lon instanceof HTMLInputElement) {
+						lat.value = String(Math.round(position.coords.latitude * 100) / 100);
+						lon.value = String(Math.round(position.coords.longitude * 100) / 100);
+					}
+					if (status) { status.textContent = 'Location ready. Choose a sky check or rainbow windows.'; }
+					readout();
+				}, () => { if (status) { status.textContent = 'Location unavailable — enter coordinates instead.'; } }, { enableHighAccuracy: false, timeout: 10000 });
+			});
+		}
 	}
 	for (const form of document.querySelectorAll('form[data-push]')) {
 		if (!(form instanceof HTMLFormElement)) { continue; }
@@ -56,4 +59,6 @@ function initialize() {
 initialize();
 document.addEventListener('fragment-loaded', initialize);
 document.addEventListener('input', readout);
-setInterval(readout, 60000);
+setInterval(() => {
+	if (!document.hidden) { readout(); }
+}, 60000);

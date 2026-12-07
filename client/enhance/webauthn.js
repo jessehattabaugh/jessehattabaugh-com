@@ -25,6 +25,22 @@ export function base64urlToBuf(b64url) {
 	return bytes.buffer;
 }
 
+/** @param {unknown} value @returns {BufferSource} */
+function toUserIdBuffer(value) {
+	if (typeof value === 'string') {
+		return new TextEncoder().encode(value);
+	}
+	if (value instanceof ArrayBuffer) {
+		return value;
+	}
+	if (ArrayBuffer.isView(value)) {
+		const copy = new Uint8Array(value.byteLength);
+		copy.set(new Uint8Array(value.buffer, value.byteOffset, value.byteLength));
+		return copy;
+	}
+	throw new TypeError('Invalid WebAuthn user.id');
+}
+
 /**
  * Convert server-side registration options (base64url strings) to
  * the ArrayBuffer form required by navigator.credentials.create().
@@ -38,10 +54,7 @@ export function parseRegistrationOptions(serverOptions) {
 		challenge: base64urlToBuf(opts.challenge),
 		user: {
 			...opts.user,
-			id:
-				typeof opts.user.id === 'string'
-					? new TextEncoder().encode(opts.user.id)
-					: base64urlToBuf(opts.user.id),
+			id: toUserIdBuffer(opts.user.id),
 		},
 		excludeCredentials: (opts.excludeCredentials ?? []).map((/** @type {any} */ c) => {
 			return { ...c, id: base64urlToBuf(c.id) };

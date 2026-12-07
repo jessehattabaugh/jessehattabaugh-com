@@ -46,7 +46,7 @@ export default [
 				'warn',
 				{
 					selector:
-						'CallExpression[callee.name="document"][callee.property.name="write"]',
+						'CallExpression[callee.object.name="document"][callee.property.name="write"]',
 					message: 'Do not use document.write()',
 				},
 			],
