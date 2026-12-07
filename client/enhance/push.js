@@ -1,10 +1,5 @@
 /** Browser push is optional; its server affordance is a real form. */
-
-/** @param {string} value */
-function publicKey(value) {
-	const padded = value.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(value.length / 4) * 4, '=');
-	return Uint8Array.from(atob(padded), (character) => { return character.charCodeAt(0); });
-}
+import { base64urlToBytes } from './base64url.js';
 
 /**
  * @param {HTMLFormElement} form
@@ -73,7 +68,7 @@ export function setupPushForm(form, registration, extra = async () => { return {
 				for (const [name, value] of Object.entries(values)) { body.set(name, value); }
 				const permission = await Notification.requestPermission();
 				if (permission !== 'granted') { throw new Error('Allow notifications in your browser to enable alerts.'); }
-				subscription ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publicKey(form.getAttribute('data-key') ?? '') });
+				subscription ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64urlToBytes(form.getAttribute('data-key') ?? '') });
 			}
 			if (!subscription) { reflect(false); return; }
 			body.set('endpoint', subscription.endpoint);

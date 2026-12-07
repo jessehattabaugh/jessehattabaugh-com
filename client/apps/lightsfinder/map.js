@@ -1,18 +1,18 @@
 /** Pointer gestures enhance the server's map and GET form. No map SDK or API
  * endpoint is needed: tiles and search affordances come from the rendered HTML. */
-export {};
+import { swapFragment } from '../../enhance/fragments.js';
 const namespace = 'http://www.w3.org/2000/svg';
 /** @type {(() => void) | undefined} */
 let dispose;
 function initialize() {
 	dispose?.();
 	if (!('PointerEvent' in window) || !('fetch' in window) || !('FormData' in window) || !('startViewTransition' in document)) { return; }
-	const region = document.querySelector('[data-lightsfinder] [data-map]');
-	const foundsvg = region?.querySelector('svg'), foundform = region?.querySelector('[data-map-form]');
+	const foundregion = document.querySelector('[data-lightsfinder] [data-map]');
+	const foundsvg = foundregion?.querySelector('svg'), foundform = foundregion?.querySelector('[data-map-form]');
 	const foundtiles = foundsvg?.querySelector('[data-map-tiles]'), foundfeatures = foundsvg?.querySelector('[data-map-features]');
 	const source = foundtiles?.querySelector('image')?.getAttribute('href');
-	if (!(region instanceof HTMLElement) || !(foundsvg instanceof SVGSVGElement) || !(foundform instanceof HTMLFormElement) || !foundtiles || !foundfeatures || !source) { return; }
-	const svg = foundsvg, form = foundform, tiles = foundtiles, features = foundfeatures;
+	if (!(foundregion instanceof HTMLElement) || !(foundsvg instanceof SVGSVGElement) || !(foundform instanceof HTMLFormElement) || !foundtiles || !foundfeatures || !source) { return; }
+	const region = foundregion, svg = foundsvg, form = foundform, tiles = foundtiles, features = foundfeatures;
 	const tileURL = new URL(source);
 	const values = new FormData(form);
 	const initialZoom = Number(values.get('zoom'));
@@ -89,26 +89,33 @@ function initialize() {
 		for (const [name, value] of Object.entries(next)) {
 			const input = form.elements.namedItem(name); if (input instanceof HTMLInputElement) { input.value = String(value); }
 		}
-		const url = new URL(form.getAttribute('action') ?? '', location.href);
-		for (const [name, value] of new FormData(form)) { url.searchParams.set(name, String(value)); }
-		const {signal} = request;
+		const { signal } = request;
 		try {
-			region?.setAttribute('aria-busy', 'true');
-			const response = await fetch(url, { method: form.method, headers: { 'X-Fragment': 'true' }, signal });
-			if (!response.ok || response.redirected) { throw new Error('Map search unavailable'); }
-			const markup = await response.text();
-			if (/<!doctype|<html[\s>]/i.test(markup)) { throw new Error('Expected fragment'); }
 			const target = document.querySelector(form.getAttribute('data-target') ?? '');
 			if (!target) { throw new Error('Missing map target'); }
 			const focused = document.activeElement === svg;
-			await document.startViewTransition(() => {
-				if (signal.aborted || !form.isConnected) { return; }
-				target.innerHTML = markup; history.pushState(null, '', url);
-				document.dispatchEvent(new Event('fragment-loaded'));
-				if (focused) { document.querySelector('[data-map] > svg')?.setAttribute('tabindex', '0'); const nextMap = document.querySelector('[data-map] > svg'); if (nextMap instanceof SVGSVGElement) { nextMap.focus({ preventScroll: true }); } }
-			}).finished;
+			region.setAttribute('aria-busy', 'true');
+			await swapFragment(form.getAttribute('action') ?? '', {
+				target,
+				method: form.method,
+				body: new FormData(form),
+				signal,
+				requireOk: true,
+				allowRedirect: false,
+				canSwap: () => { return form.isConnected; },
+				onAfterSwap: () => {
+					if (!focused) { return; }
+					const nextMap = document.querySelector('[data-map] > svg');
+					if (nextMap instanceof SVGSVGElement) {
+						nextMap.setAttribute('tabindex', '0');
+						nextMap.focus({ preventScroll: true });
+					}
+				},
+			});
 		} catch {
 			if (!signal.aborted && form.isConnected) { HTMLFormElement.prototype.submit.call(form); }
+		} finally {
+			if (request.signal === signal && region.isConnected) { region.removeAttribute('aria-busy'); }
 		}
 	}
 	function settle() {

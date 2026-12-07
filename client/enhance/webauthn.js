@@ -1,29 +1,7 @@
 /** Client-side WebAuthn helpers: encoding, option preparation, response serialization. */
+import { base64urlToBuf, bufToBase64url } from './base64url.js';
 
-/** @param {ArrayBuffer | ArrayBufferView} buf */
-export function bufToBase64url(buf) {
-	const bytes =
-		buf instanceof ArrayBuffer
-			? new Uint8Array(buf)
-			: new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
-	let binary = '';
-	for (let i = 0; i < bytes.length; i++) {
-		binary += String.fromCharCode(bytes[i]);
-	}
-	return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
-}
-
-/** @param {string} b64url */
-export function base64urlToBuf(b64url) {
-	const padded =
-		b64url.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (b64url.length % 4)) % 4);
-	const binary = atob(padded);
-	const bytes = new Uint8Array(binary.length);
-	for (let i = 0; i < binary.length; i++) {
-		bytes[i] = binary.charCodeAt(i);
-	}
-	return bytes.buffer;
-}
+export { base64urlToBuf, bufToBase64url };
 
 /** @param {unknown} value @returns {BufferSource} */
 function toUserIdBuffer(value) {

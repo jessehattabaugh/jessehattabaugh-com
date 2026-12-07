@@ -2,13 +2,9 @@
 import { saveLocation, clearLocation } from './storage.js';
 import { sunPosition } from '../../../shared/rainbow-hour/solar.js';
 import { setupPushForm } from '../../enhance/push.js';
+import { registerAppWorker } from '../../enhance/worker.js';
 
-const script = document.querySelector('script[data-service-worker]');
-const workerUrl = script?.getAttribute('data-service-worker');
-const scope = script?.getAttribute('data-scope');
-const registration = workerUrl && scope && 'serviceWorker' in navigator
-	? navigator.serviceWorker.register(workerUrl, { scope, type: 'module' }).catch(() => { return null; })
-	: Promise.resolve(null);
+const registration = registerAppWorker();
 
 function coordinates() {
 	const lat = document.getElementById('lat');

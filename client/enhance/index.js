@@ -1,5 +1,6 @@
 /** Optional navigation acceleration. The markup owns URLs, methods and targets. */
 import './install.js';
+import { swapFragment } from './fragments.js';
 
 /** Load custom-element definitions only when matching markup is in the document. */
 function upgradeElements() {
@@ -35,31 +36,9 @@ if ('startViewTransition' in document && 'fetch' in window && 'FormData' in wind
 		const target = document.querySelector(selector);
 		if (!target) { throw new Error('Fragment target missing'); }
 		const form = control instanceof HTMLFormElement;
-		const url = new URL(form ? control.getAttribute('action') ?? '' : control.getAttribute('href') ?? '', location.href);
+		const url = form ? control.getAttribute('action') ?? '' : control.getAttribute('href') ?? '';
 		const method = form ? (control.getAttribute('method') ?? 'get').toUpperCase() : 'GET';
-		if (method === 'GET' && body) {
-			for (const [name, value] of body) { url.searchParams.set(name, String(value)); }
-		}
-		const response = await fetch(url, {
-			method, body: method === 'GET' ? undefined : body,
-			headers: { 'X-Fragment': 'true', Accept: 'text/html' },
-		});
-		if (response.redirected) { location.assign(response.url); return; }
-		if (!response.headers.get('Content-Type')?.includes('text/html')) { throw new Error('Expected HTML'); }
-		const markup = await response.text();
-		// Unformatted infrastructure errors use native navigation. Server-rendered
-		// fragments (including validation/conflict/unavailable responses) stay visible.
-		if (/<!doctype|<html[\s>]/i.test(markup)) { throw new Error('Expected a fragment'); }
-		await document.startViewTransition(() => {
-			target.innerHTML = markup;
-		}).finished;
-		if (method === 'GET') { history.pushState(null, '', url); }
-		document.dispatchEvent(new Event('fragment-loaded'));
-		const heading = target.querySelector('h1');
-		if (heading instanceof HTMLElement) {
-			heading.tabIndex = -1;
-			heading.focus();
-		}
+		await swapFragment(url, { target, method, body, focusHeading: true });
 	}
 
 	document.addEventListener('submit', async (event) => {

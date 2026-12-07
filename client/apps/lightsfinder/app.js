@@ -1,9 +1,7 @@
-const workerUrl = document.querySelector('script[data-service-worker]')?.getAttribute('data-service-worker');
 /** Browser capabilities enhance the existing manual forms, never replace them. */
 import './map.js';
-if (workerUrl && 'serviceWorker' in navigator) {
-	navigator.serviceWorker.register(workerUrl, { scope: './', type: 'module' }).catch(() => { /* Online use stays available. */ });
-}
+import { registerAppWorker } from '../../enhance/worker.js';
+void registerAppWorker();
 function reveal() {
 	for (const button of document.querySelectorAll('[data-lightsfinder] [data-locate]')) {
 		if (button instanceof HTMLButtonElement) { button.hidden = !('geolocation' in navigator);

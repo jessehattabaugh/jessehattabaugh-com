@@ -1,12 +1,8 @@
 /** Enhance server-rendered Jessages; never remove the baseline. */
 import { setupPushForm } from '../../enhance/push.js';
+import { registerAppWorker } from '../../enhance/worker.js';
 
-const script = document.querySelector('script[data-service-worker]');
-const workerUrl = script?.getAttribute('data-service-worker');
-const scope = script?.getAttribute('data-scope');
-const registration = workerUrl && scope && 'serviceWorker' in navigator
-	? navigator.serviceWorker.register(workerUrl, { scope, type: 'module' }).catch(() => { return null; })
-	: Promise.resolve(null);
+const registration = registerAppWorker();
 
 const POLL_WITHOUT_PUSH_MS = 15000;
 const POLL_WITH_PUSH_MS = 60000;

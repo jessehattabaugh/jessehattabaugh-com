@@ -9,8 +9,7 @@
  * heuristic passes. Silent otherwise.
  */
 
-/** @type {any} */
-const sw = self;
+const sw = /** @type {ServiceWorkerGlobalScope} */ (/** @type {unknown} */ (self));
 
 const APP_URL = sw.registration.scope;
 const ICON_URL = new URL('./icon.svg', APP_URL).pathname;
@@ -26,7 +25,7 @@ sw.addEventListener('install', () => {
 	sw.skipWaiting();
 });
 
-sw.addEventListener('activate', /** @param {any} event */ (event) => {
+sw.addEventListener('activate', /** @param {ExtendableEvent} event */ (event) => {
 	event.waitUntil(sw.clients.claim());
 });
 
@@ -71,7 +70,7 @@ async function handleWakeCheck() {
 		return;
 	}
 
-	await sw.registration.showNotification('🌈 Rainbow hour!', {
+	await sw.registration.showNotification('🌈 Rainbow hour!', /** @type {NotificationOptions} */ ({
 		body: `Rain is clearing under a low sun — look ${verdict.direction} for a rainbow.`,
 		icon: ICON_URL,
 		badge: ICON_URL,
@@ -79,7 +78,7 @@ async function handleWakeCheck() {
 		tag: 'rainbow-hour', // collapse repeats within the same window
 		data: { url: APP_URL },
 		actions: [{ action: 'open', title: 'Look!' }],
-	});
+	}));
 }
 
 /** @param {string | undefined} rawPayload */
@@ -110,7 +109,7 @@ async function handlePush(rawPayload) {
 
 sw.addEventListener(
 	'push',
-	/** @param {any} event */ (event) => {
+	/** @param {PushEvent} event */ (event) => {
 		event.waitUntil(handlePush(event.data?.text()));
 	},
 );
@@ -119,12 +118,12 @@ sw.addEventListener(
 
 sw.addEventListener(
 	'notificationclick',
-	/** @param {any} event */ (event) => {
+	/** @param {NotificationEvent} event */ (event) => {
 		event.notification.close();
 		event.waitUntil(
 			sw.clients
 				.matchAll({ type: 'window', includeUncontrolled: true })
-				.then((/** @type {any[]} */ clientList) => {
+				.then((clientList) => {
 					for (const client of clientList) {
 						if (client.url.includes(APP_URL)) {
 							return client.focus();
@@ -140,7 +139,7 @@ sw.addEventListener(
 
 sw.addEventListener(
 	'message',
-	/** @param {any} event */ (event) => {
+	/** @param {ExtendableMessageEvent} event */ (event) => {
 		if (event.data?.type === 'SKIP_WAITING') {
 			sw.skipWaiting();
 		}

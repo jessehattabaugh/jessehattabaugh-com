@@ -1,5 +1,5 @@
-const workerUrl = document.querySelector('script[data-service-worker]')?.getAttribute('data-service-worker');
 import { SitupDetector, validProfile } from './motion.js';
+import { registerAppWorker } from '../../enhance/worker.js';
 /** @import { Profile } from './motion.js' */
 /** @typedef {{continuous: boolean, interimResults: boolean, lang: string, onresult: ((event: {results: ArrayLike<ArrayLike<{transcript: string}>>}) => void) | null, onerror: (() => void) | null, onend: (() => void) | null, start(): void, abort(): void}} Recognition */
 /** @typedef {Window & typeof globalThis & {webkitSpeechRecognition?: new () => Recognition, SpeechRecognition?: new () => Recognition}} SpeechWindow */
@@ -185,4 +185,4 @@ listenButton.addEventListener('click', () => {
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (state !== 'idle') { finish(); } recognition?.abort(); } });
 window.addEventListener('pagehide', () => { end(); recognition?.abort(); if ('speechSynthesis' in window) { speechSynthesis.cancel(); } });
-if (workerUrl && 'serviceWorker' in navigator) { void navigator.serviceWorker.register(workerUrl, { scope: './', type: 'module' }).catch(() => {}); }
+void registerAppWorker();

@@ -1,5 +1,5 @@
-/** @type {any} */
-const sw = self;
+export {};
+const sw = /** @type {ServiceWorkerGlobalScope} */ (/** @type {unknown} */ (self));
 const APP_URL = sw.registration.scope;
 const ICON_URL = new URL('./icon.svg', APP_URL).pathname;
 
@@ -10,7 +10,7 @@ const PRECACHE = ['./icon.svg', '/styles/base.css', '/styles/app.css', '/compone
 
 sw.addEventListener(
 	'install',
-	/** @param {any} event */ (event) => {
+	/** @param {ExtendableEvent} event */ (event) => {
 		event.waitUntil(
 			caches
 				.open(CACHE)
@@ -28,7 +28,7 @@ sw.addEventListener(
 
 sw.addEventListener(
 	'activate',
-	/** @param {any} event */ (event) => {
+	/** @param {ExtendableEvent} event */ (event) => {
 		event.waitUntil(
 			caches
 				.keys()
@@ -54,7 +54,7 @@ sw.addEventListener(
 
 sw.addEventListener(
 	'fetch',
-	/** @param {any} event */ (event) => {
+	/** @param {FetchEvent} event */ (event) => {
 		const url = new URL(event.request.url);
 
 		// Documents, fragments and mutations bypass the service worker completely.
@@ -91,7 +91,7 @@ sw.addEventListener(
 
 sw.addEventListener(
 	'push',
-	/** @param {any} event */ (event) => {
+	/** @param {PushEvent} event */ (event) => {
 		event.waitUntil(
 			(async () => {
 				const title = 'Jessages';
@@ -117,14 +117,14 @@ sw.addEventListener(
 					// Fall back to generic message if the payload is missing/malformed.
 				}
 
-				await sw.registration.showNotification(title, {
+				await sw.registration.showNotification(title, /** @type {NotificationOptions} */ ({
 					body,
 					icon: ICON_URL,
 					badge: ICON_URL,
 					vibrate: [200, 100, 200],
 					data: { url: destination },
 					actions: [{ action: 'open', title: 'Open' }],
-				});
+				}));
 
 				// Let any open clients refresh immediately (the app listens for this message).
 				const clientList = await sw.clients.matchAll({
@@ -143,14 +143,14 @@ sw.addEventListener(
 
 sw.addEventListener(
 	'notificationclick',
-	/** @param {any} event */ (event) => {
+	/** @param {NotificationEvent} event */ (event) => {
 		event.notification.close();
 		const target = new URL(event.notification.data?.url ?? APP_URL, APP_URL);
 		const destination = target.origin === sw.location.origin && target.href.startsWith(APP_URL) ? target.href : APP_URL;
 		event.waitUntil(
 			sw.clients
 				.matchAll({ type: 'window', includeUncontrolled: true })
-				.then(async (/** @type {any[]} */ clientList) => {
+				.then(async (clientList) => {
 					const client = clientList.find((item) => { return item.url.startsWith(APP_URL); });
 					if (client) {
 						await client.navigate(destination);
@@ -166,7 +166,7 @@ sw.addEventListener(
 
 sw.addEventListener(
 	'message',
-	/** @param {any} event */ (event) => {
+	/** @param {ExtendableMessageEvent} event */ (event) => {
 		if (event.data?.type === 'SKIP_WAITING') {
 			sw.skipWaiting();
 		}
