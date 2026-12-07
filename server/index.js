@@ -9,7 +9,7 @@ import { handleRainbowApi } from './apps/rainbow-hour/worker.js';
 import { handleLightsfinder } from './apps/lightsfinder/worker.js';
 import { rainbowWakeCron } from './apps/rainbow-hour/cron.js';
 import { SECURITY_HEADERS } from './http/security-headers.js';
-import { RequestBodyError, ServiceError } from './http/request.js';
+import { isSameOriginRequest, RequestBodyError, ServiceError } from './http/request.js';
 import { handleAtproto } from './pages/worker.js';
 import { addAnalytics, handleAnalytics } from './analytics/worker.js';
 
@@ -74,9 +74,8 @@ for (const route of dynamicRoutes) {
 			const allowed = methods.includes('GET') ? [...methods, 'HEAD'] : methods;
 			return failure(405, { Allow: allowed.join(', ') });
 		}
-		if (method !== 'GET') {
-			const origin = request.headers.get('Origin');
-			if ((origin && origin !== url.origin) || request.headers.get('Sec-Fetch-Site') === 'cross-site') { return failure(403); }
+		if (method !== 'GET' && !isSameOriginRequest(request, url)) {
+			return failure(403);
 		}
 		if (route.redirect) {
 			const destination = paths[/** @type {keyof typeof paths} */ (route.redirect)];

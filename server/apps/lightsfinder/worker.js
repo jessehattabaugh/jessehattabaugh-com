@@ -20,23 +20,6 @@ function numeric(source, name, fallback) {
 	const raw = source instanceof URLSearchParams ? source.get(name) : source[name];
 	return raw === null || raw === undefined || raw === '' ? fallback : Number(raw);
 }
-/** Read a bounded body even when Content-Length is missing/untruthful. @param {Request} request */
-async function boundedForm(request) {
-	if (!request.body) { throw new RequestBodyError(400); }
-	const reader = request.body.getReader(), chunks = []; let size = 0;
-	// Stream reads and cancellation must follow the reader’s state in order.
-	/* eslint-disable no-await-in-loop */
-	while (true) {
-		const { value, done } = await reader.read(); if (done) { break; }
-		size += value.byteLength;
-		if (size > 850000) { await reader.cancel(); throw new RequestBodyError(413); }
-		chunks.push(value);
-	}
-	/* eslint-enable no-await-in-loop */
-	const bytes = new Uint8Array(size); let offset = 0;
-	for (const part of chunks) { bytes.set(part, offset); offset += part.byteLength; }
-	return readForm(new Request(request.url, { method: 'POST', headers: request.headers, body: bytes }));
-}
 /** @param {string} value */
 function validDate(value) {
 	return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
@@ -73,7 +56,7 @@ export async function handleLightsfinder(request, env) {
 	if (request.method === 'POST') {
 		if (!user) { return new Response(null, { status: 302, headers: { Location: `${paths.login}?returnTo=lightsfinder` } }); }
 		let form;
-		try { form = await boundedForm(request); }
+		try { form = await readForm(request, 850_000); }
 		catch (error) {
 			if (!(error instanceof RequestBodyError)) { throw error; }
 			filters.view = 'share'; data.error = 'The upload was too large or unreadable. Choose a supported photo up to 750 KB.';

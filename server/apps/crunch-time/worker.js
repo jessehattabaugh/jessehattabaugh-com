@@ -4,7 +4,7 @@ import { crunchTime, crunchFragment } from './templates.js';
 import { crunchHistory, saveCrunchWorkout, feedCrunchPet } from './data.js';
 import { createSession, verifySession, getSessionUser } from '../../auth/session.js';
 import { getUserById } from '../../data/accounts.js';
-import { readForm, RequestBodyError } from '../../http/request.js';
+import { readForm } from '../../http/request.js';
 
 const COOKIE = '__Host-crunch';
 /** @param {Request} request @param {import('../../types.js').Env} env */
@@ -21,21 +21,7 @@ export async function handleCrunchTime(request, env) {
 	if (url.searchParams.has('saved')) { data.notice = 'Workout saved. Every situp earns one snack point!'; }
 	if (url.searchParams.has('fed')) { data.notice = 'Yum! Mochi enjoyed a snack. Thank you!'; }
 	if (request.method === 'POST') {
-		// Bound form bodies even if a client omits or lies about Content-Length.
-		if (!request.body) { throw new RequestBodyError(400); }
-		const reader = request.body.getReader();
-		const chunks = []; let size = 0;
-		/* eslint-disable no-await-in-loop */
-		while (true) {
-			const { done, value } = await reader.read(); if (done) { break; }
-			size += value.byteLength;
-			if (size > 8192) { await reader.cancel(); throw new RequestBodyError(413); }
-			chunks.push(value);
-		}
-		/* eslint-enable no-await-in-loop */
-		const bytes = new Uint8Array(size); let offset = 0;
-		for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-		const form = await readForm(new Request(request.url, { method: 'POST', headers: request.headers, body: bytes }));
+		const form = await readForm(request, 8192);
 		const action = String(form.get('action') ?? '');
 		const id = String(form.get('id') ?? '');
 		data.values = { reps: String(form.get('reps') ?? ''), style: String(form.get('style') ?? '') };

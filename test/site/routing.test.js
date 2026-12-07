@@ -32,3 +32,25 @@ test('cross-origin form submissions are rejected before a mutation', async ({ re
 	expect(response.status()).toBe(403);
 	expect(response.headers()['content-type']).toContain('text/html');
 });
+
+test('mutations without same-origin proof or from a mismatched referer are rejected', async ({ request }) => {
+	const missing = await request.post(paths.messages, {
+		form: { message: 'Missing origin proof.' }, maxRedirects: 0,
+	});
+	expect(missing.status()).toBe(403);
+
+	const badReferer = await request.post(paths.messages, {
+		headers: { Referer: 'https://example.org/form' },
+		form: { message: 'Cross-origin referer.' }, maxRedirects: 0,
+	});
+	expect(badReferer.status()).toBe(403);
+});
+
+test('oversized form submissions are rejected with 413', async ({ request, baseURL }) => {
+	const response = await request.post(paths.messages, {
+		headers: { Origin: new URL(baseURL ?? '').origin },
+		form: { message: 'a'.repeat(140_000) }, maxRedirects: 0,
+	});
+	expect(response.status()).toBe(413);
+	expect(response.headers()['content-type']).toContain('text/html');
+});
