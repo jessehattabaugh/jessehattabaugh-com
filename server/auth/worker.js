@@ -19,22 +19,65 @@ function authResponse(request, data, status = 200) {
 	});
 }
 
-/** @param {Request} request @param {import('../types.js').Env} env @param {import('../templates/auth.js').AuthData} [extra] @param {number} [status] */
-async function renderAccountPage(request, env, extra = {}, status = 200) {
-	const user = await sessionUser(request, env);
-	if (!user) { return redirect(paths.login, {}, 302); }
-	const url = new URL(request.url);
+/** @param {Request} request @param {URL} url @param {NonNullable<Awaited<ReturnType<typeof sessionUser>>>} user @param {import('../templates/auth.js').AuthData} [extra] @param {number} [status] */
+function renderAccountPage(request, url, user, extra = {}, status = 200) {
 	return authResponse(request, { user, screen: 'profile', returnTo: returnTarget(url.searchParams.get('returnTo')), notice: url.searchParams.has('checkEmail') ? 'Check your email to confirm your request.' : undefined, ...extra, values: { email: user.email ?? '', ...extra.values } }, status);
 }
 
-/** @param {Request} request @param {import('../types.js').Env} env @param {ExecutionContext} ctx */
-export async function handleAuthApi(request, env, ctx) {
-	const url = new URL(request.url);
-	const path = url.pathname;
-	if (path === paths.login) {
+/** @param {Request} request @param {import('../types.js').Env} env @param {URL} url @param {boolean} registration */
+async function completePasskey(request, env, url, registration) {
+	const rawBody = await readJson(request);
+	if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
+		return json({ error: 'Invalid credential payload.' }, 400);
+	}
+	const body = /** @type {Record<string, unknown>} */ (rawBody);
+	const stored = await consumeChallenge(env.DB, String(body.challengeId ?? ''));
+	if (!stored || stored.expires_at < Date.now() || stored.type !== (registration ? 'register' : 'login')) {
+		return json({ error: 'The credential request expired. Please try again.' }, 422);
+	}
+	const { hostname: rpId, origin } = url;
+	let authenticatedUser;
+	if (registration) {
+		const user = await sessionUser(request, env);
+		if (!user || user.id !== stored.user_id) { return redirect(paths.login, {}, 302); }
+		let info;
+		try {
+			info = await verifyRegistration({ credential: body.credential, expectedChallenge: stored.challenge, expectedOrigin: origin, expectedRPID: rpId });
+		} catch (error) {
+			console.error(error);
+			return json({ error: 'The passkey could not be verified.' }, 422);
+		}
+		await createPasskey(env.DB, { id: info.credentialId, userId: user.id, publicKey: info.publicKey, counter: info.counter, transports: info.transports, backedUp: info.backedUp });
+		authenticatedUser = user;
+	} else {
+		const credentialId = body.credential && typeof body.credential === 'object' && 'id' in body.credential ? String(body.credential.id ?? '') : '';
+		const passkey = await getPasskeyById(env.DB, credentialId);
+		if (!passkey) { return json({ error: 'The passkey could not be verified.' }, 422); }
+		let info;
+		try {
+			info = await verifyAuthentication({ credential: body.credential, expectedChallenge: stored.challenge, expectedOrigin: origin, expectedRPID: rpId, storedPublicKey: passkey.public_key, storedCounter: passkey.counter });
+		} catch (error) {
+			console.error(error);
+			return json({ error: 'The passkey could not be verified.' }, 422);
+		}
+		await updatePasskeyCounter(env.DB, { id: passkey.id, counter: info.newCounter, backedUp: info.backedUp });
+		authenticatedUser = await getUserById(env.DB, passkey.user_id);
+	}
+	if (!authenticatedUser) {
+		return json({ error: 'The account could not be found.' }, 422);
+	}
+	if (!authenticatedUser.is_owner) { await getOrCreateConversation(env.DB, authenticatedUser.id); }
+	return json({ location: returnTarget(body.returnTo) }, 200, { 'Set-Cookie': sessionCookieHeader(await createSession(env.SESSION_SECRET, authenticatedUser.id)) });
+}
+
+/** @typedef {{ request: Request, env: import('../types.js').Env, ctx: ExecutionContext, url: URL }} RouteContext */
+
+/** Per-route handlers for authentication, account settings, and WebAuthn ceremonies. */
+export const authHandlers = {
+	/** @param {RouteContext} context */
+	async login({ request, env, url }) {
 		if (request.method === 'GET') {
-			const response = authResponse(request, { user: await sessionUser(request, env), returnTo: returnTarget(url.searchParams.get('returnTo')), screen: 'login', notice: url.searchParams.has('checkEmail') ? 'Check your email to confirm your request.' : undefined });
-			return response;
+			return authResponse(request, { user: await sessionUser(request, env), returnTo: returnTarget(url.searchParams.get('returnTo')), screen: 'login', notice: url.searchParams.has('checkEmail') ? 'Check your email to confirm your request.' : undefined });
 		}
 		const form = await readForm(request);
 		const returnTo = returnTarget(form.get('returnTo'));
@@ -52,8 +95,9 @@ export async function handleAuthApi(request, env, ctx) {
 		if (!user) { throw new Error('Account missing'); }
 		await emailVerification(env, request, { userId: user.id, email, name, returnTo, purpose: 'login' });
 		return redirect(`${paths.login}?checkEmail=1&returnTo=${encodeURIComponent(returnTo)}`);
-	}
-	if (path === paths.verify) {
+	},
+	/** @param {RouteContext} context */
+	async verify({ request, env, ctx, url }) {
 		const token = request.method === 'GET' ? url.searchParams.get('token') : String((await readForm(request)).get('token') ?? '');
 		const verification = token ? await getEmailVerification(env.DB, token) : null;
 		if (!verification || verification.expires_at < Date.now() || verification.consumed_at) {
@@ -94,82 +138,50 @@ export async function handleAuthApi(request, env, ctx) {
 			);
 		}
 		const destination = verification.purpose === 'guest-message' ? paths.messages : returnTarget(JSON.parse(verification.payload ?? '{}').returnTo);
-		const response = redirect(destination + (completed.content ? '?verified=1' : ''), { 'Set-Cookie': cookie });
-		return response;
-	}
-	if (path === paths.logout) {
+		return redirect(destination + (completed.content ? '?verified=1' : ''), { 'Set-Cookie': cookie });
+	},
+	/** @param {RouteContext} context */
+	async logout({ request }) {
 		const form = await readForm(request);
 		return redirect(returnTarget(form.get('returnTo')), { 'Set-Cookie': sessionCookieHeader('', true) });
-	}
-	const user = await sessionUser(request, env);
-	if (path === paths.profile) {
+	},
+	/** @param {RouteContext} context */
+	async profile({ request, env, url }) {
+		const user = await sessionUser(request, env);
 		if (!user) { return redirect(paths.login, {}, 302); }
-		if (request.method === 'GET') { return renderAccountPage(request, env); }
+		if (request.method === 'GET') { return renderAccountPage(request, url, user); }
 		const form = await readForm(request);
 		const returnTo = returnTarget(form.get('returnTo'));
 		const email = normalizeEmail(String(form.get('email') ?? ''));
-		if (!validEmail(email)) { return renderAccountPage(request, env, { returnTo, error: 'Enter a valid recovery email address.', values: { email } }, 422); }
+		if (!validEmail(email)) { return renderAccountPage(request, url, user, { returnTo, error: 'Enter a valid recovery email address.', values: { email } }, 422); }
 		const existing = await getUserByEmailAny(env.DB, email);
-		if (existing && existing.id !== user.id) { return renderAccountPage(request, env, { returnTo, error: 'That email belongs to another account.', values: { email } }, 409); }
+		if (existing && existing.id !== user.id) { return renderAccountPage(request, url, user, { returnTo, error: 'That email belongs to another account.', values: { email } }, 409); }
 		await emailVerification(env, request, { userId: user.id, email, name: user.display_name, returnTo, purpose: 'profile' });
 		return redirect(`${paths.profile}?checkEmail=1&returnTo=${encodeURIComponent(returnTo)}`);
-	}
+	},
 	// Credential APIs are protocol exchanges; every sign-in also has the email-form path.
-	const { hostname: rpId, origin } = url;
-	if (path === paths.registerBegin) {
+	/** @param {RouteContext} context */
+	async registerBegin({ request, env, url }) {
+		const user = await sessionUser(request, env);
 		if (!user) { return redirect(paths.login, {}, 302); }
-		const { challenge, options } = createRegistrationOptions({ rpName: 'Jesse Hattabaugh', rpId, userId: user.id, displayName: user.display_name });
+		const { challenge, options } = createRegistrationOptions({ rpName: 'Jesse Hattabaugh', rpId: url.hostname, userId: user.id, displayName: user.display_name });
 		const challengeId = crypto.randomUUID();
 		await createChallenge(env.DB, { id: challengeId, challenge, userId: user.id, type: 'register' });
 		return json({ challengeId, options, returnTo: returnTarget((await readForm(request)).get('returnTo')) });
-	}
-	if (path === paths.loginBegin) {
-		const { challenge, options } = createAuthenticationOptions({ rpId });
+	},
+	/** @param {RouteContext} context */
+	async loginBegin({ request, env, url }) {
+		const { challenge, options } = createAuthenticationOptions({ rpId: url.hostname });
 		const challengeId = crypto.randomUUID();
 		await createChallenge(env.DB, { id: challengeId, challenge, type: 'login' });
 		return json({ challengeId, options, returnTo: returnTarget((await readForm(request)).get('returnTo')) });
-	}
-	if (path === paths.registerComplete || path === paths.loginComplete) {
-		const rawBody = await readJson(request);
-		if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
-			return json({ error: 'Invalid credential payload.' }, 400);
-		}
-		const body = /** @type {Record<string, unknown>} */ (rawBody);
-		const stored = await consumeChallenge(env.DB, String(body.challengeId ?? ''));
-		const registration = path === paths.registerComplete;
-		if (!stored || stored.expires_at < Date.now() || stored.type !== (registration ? 'register' : 'login')) {
-			return json({ error: 'The credential request expired. Please try again.' }, 422);
-		}
-		let authenticatedUser = user;
-		if (registration) {
-			if (!user || user.id !== stored.user_id) { return redirect(paths.login, {}, 302); }
-			let info;
-			try {
-				info = await verifyRegistration({ credential: body.credential, expectedChallenge: stored.challenge, expectedOrigin: origin, expectedRPID: rpId });
-			} catch (error) {
-				console.error(error);
-				return json({ error: 'The passkey could not be verified.' }, 422);
-			}
-			await createPasskey(env.DB, { id: info.credentialId, userId: user.id, publicKey: info.publicKey, counter: info.counter, transports: info.transports, backedUp: info.backedUp });
-		} else {
-			const credentialId = body.credential && typeof body.credential === 'object' && 'id' in body.credential ? String(body.credential.id ?? '') : '';
-			const passkey = await getPasskeyById(env.DB, credentialId);
-			if (!passkey) { return json({ error: 'The passkey could not be verified.' }, 422); }
-			let info;
-			try {
-				info = await verifyAuthentication({ credential: body.credential, expectedChallenge: stored.challenge, expectedOrigin: origin, expectedRPID: rpId, storedPublicKey: passkey.public_key, storedCounter: passkey.counter });
-			} catch (error) {
-				console.error(error);
-				return json({ error: 'The passkey could not be verified.' }, 422);
-			}
-			await updatePasskeyCounter(env.DB, { id: passkey.id, counter: info.newCounter, backedUp: info.backedUp });
-			authenticatedUser = await getUserById(env.DB, passkey.user_id);
-		}
-		if (!authenticatedUser) {
-			return json({ error: 'The account could not be found.' }, 422);
-		}
-		if (!authenticatedUser.is_owner) { await getOrCreateConversation(env.DB, authenticatedUser.id); }
-		return json({ location: returnTarget(body.returnTo) }, 200, { 'Set-Cookie': sessionCookieHeader(await createSession(env.SESSION_SECRET, authenticatedUser.id)) });
-	}
-	return null;
-}
+	},
+	/** @param {RouteContext} context */
+	registerComplete({ request, env, url }) {
+		return completePasskey(request, env, url, true);
+	},
+	/** @param {RouteContext} context */
+	loginComplete({ request, env, url }) {
+		return completePasskey(request, env, url, false);
+	},
+};

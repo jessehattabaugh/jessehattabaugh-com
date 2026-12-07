@@ -7,8 +7,8 @@ import { getUserById } from '../../data/accounts.js';
 import { readForm } from '../../http/request.js';
 
 const COOKIE = '__Host-crunch';
-/** @param {Request} request @param {import('../../types.js').Env} env */
-export async function handleCrunchTime(request, env) {
+/** @param {{ request: Request, env: import('../../types.js').Env, url: URL }} context */
+export async function handleCrunchTime({ request, env, url }) {
 	const cookie = request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-crunch=([^;]+)/)?.[1];
 	const existing = cookie ? await verifySession(env.SESSION_SECRET, cookie) : null;
 	const owner = existing ?? crypto.randomUUID();
@@ -39,7 +39,6 @@ export async function handleCrunchTime(request, env) {
 			error = 'Mochi needs 10 snack points for a meal. Save a workout first.';
 		} else { error = 'Choose a workout or a snack from the forms below.'; }
 	}
-	const url = new URL(request.url);
 	let notice = '';
 	if (url.searchParams.has('saved')) { notice = 'Workout saved. Every situp earns one snack point!'; }
 	if (url.searchParams.has('fed')) { notice = 'Yum! Mochi enjoyed a snack. Thank you!'; }

@@ -28,10 +28,10 @@ function validDate(value) {
 function photoCacheKey(origin, id) {
 	return new Request(new URL(`/_cache/lightsfinder/photo/${encodeURIComponent(id)}`, origin));
 }
-/** @param {Request} request @param {import('../../types.js').Env} env @param {ExecutionContext} ctx */
+/** @param {{ request: Request, env: import('../../types.js').Env, ctx: ExecutionContext, url: URL }} context */
 /* eslint-disable require-atomic-updates -- All mutated form/render data is local to this request. */
-export async function handleLightsfinder(request, env, ctx) {
-	const url = new URL(request.url), q = url.searchParams, today = new Date().toISOString().slice(0, 10);
+export async function handleLightsfinder({ request, env, ctx, url }) {
+	const q = url.searchParams, today = new Date().toISOString().slice(0, 10);
 	if (q.has('photo') && request.method === 'GET') {
 		const photoId = q.get('photo') ?? '';
 		const key = photoId ? photoCacheKey(url.origin, photoId) : null;

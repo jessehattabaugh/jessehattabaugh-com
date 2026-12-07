@@ -18,12 +18,19 @@ function page(request, data, status = 200) {
 }
 
 /** @param {Request} request @param {import('../../types.js').Env} env */
-export async function handleRainbowApi(request, env) {
-	const url = new URL(request.url);
+async function currentUser(request, env) {
 	const session = await getSessionUser(request, env.SESSION_SECRET);
-	const user = session ? await getUserById(env.DB, session) : null;
-	const vapidPublicKey = env.VAPID_PRIVATE_KEY ? env.VAPID_PUBLIC_KEY : undefined;
-	if (url.pathname === paths.rainbow) {
+	return session ? getUserById(env.DB, session) : null;
+}
+
+/** @typedef {{ request: Request, env: import('../../types.js').Env, ctx: ExecutionContext, url: URL }} RouteContext */
+
+/** Per-route handlers for Rainbow Hour. */
+export const rainbowHandlers = {
+	/** @param {RouteContext} context */
+	async rainbow({ request, env, url }) {
+		const user = await currentUser(request, env);
+		const vapidPublicKey = env.VAPID_PRIVATE_KEY ? env.VAPID_PUBLIC_KEY : undefined;
 		const lat = url.searchParams.get('lat');
 		const lon = url.searchParams.get('lon');
 		const values = { lat: lat ?? '', lon: lon ?? '' };
@@ -45,11 +52,14 @@ export async function handleRainbowApi(request, env) {
 			}
 		}
 		return page(request, { user, values, windows, vapidPublicKey });
-	}
-	if (url.pathname === paths.rainbowPush) {
+	},
+	/** @param {RouteContext} context */
+	async rainbowPush({ request, env, url }) {
 		const form = await readForm(request);
 		const endpoint = String(form.get('endpoint') ?? '');
-		if (!validPushEndpoint(endpoint, [url.origin, env.SITE_ORIGIN])) { return page(request, { user, error: 'A valid push subscription is required.' }, 422); }
+		if (!validPushEndpoint(endpoint, [url.origin, env.SITE_ORIGIN])) {
+			return page(request, { user: await currentUser(request, env), error: 'A valid push subscription is required.' }, 422);
+		}
 		if (form.get('operation') === 'status') {
 			return Response.json({ enabled: await hasRainbowSubscription(env.DB, endpoint) });
 		}
@@ -62,11 +72,10 @@ export async function handleRainbowApi(request, env) {
 			const p256dh = String(form.get('p256dh') ?? '');
 			const auth = String(form.get('auth') ?? '');
 			if (!form.get('latitude') || !form.get('longitude') || !Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180 || !timezone || timezone.length > 100 || !validPushKeys(p256dh, auth)) {
-				return page(request, { user, error: 'Valid coordinates, timezone, and subscription keys are required.' }, 422);
+				return page(request, { user: await currentUser(request, env), error: 'Valid coordinates, timezone, and subscription keys are required.' }, 422);
 			}
 			await saveRainbowSubscription(env.DB, { id: crypto.randomUUID(), endpoint, p256dh, auth, latitude: Math.round(latitude * 100) / 100, longitude: Math.round(longitude * 100) / 100, timezone });
 		}
 		return new Response(null, { status: 303, headers: { Location: paths.rainbow } });
-	}
-	return null;
-}
+	},
+};

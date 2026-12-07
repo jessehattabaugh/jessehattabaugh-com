@@ -19,10 +19,9 @@ function page(request, data, status = 200) {
 	});
 }
 
-/** @param {Request} request @param {import('../../types.js').Env} env @param {import('./templates.js').MessagesData} [extra] @param {number} [status] @param {Awaited<ReturnType<typeof sessionUser>>} [resolvedUser] */
-async function renderMessagesPage(request, env, extra = {}, status = 200, resolvedUser = undefined) {
+/** @param {Request} request @param {import('../../types.js').Env} env @param {URL} url @param {import('./templates.js').MessagesData} [extra] @param {number} [status] @param {Awaited<ReturnType<typeof sessionUser>>} [resolvedUser] */
+async function renderMessagesPage(request, env, url, extra = {}, status = 200, resolvedUser = undefined) {
 	const user = resolvedUser === undefined ? await sessionUser(request, env) : resolvedUser;
-	const url = new URL(request.url);
 	if (!user && url.searchParams.has('conversationId')) {
 		return redirect(paths.login, {}, 302);
 	}
@@ -68,8 +67,8 @@ async function renderMessagesPage(request, env, extra = {}, status = 200, resolv
 	return page(request, { ...data, ...extra, values: { ...data.values, ...extra.values } }, status);
 }
 
-/** @param {Request} request @param {import('../../types.js').Env} env @param {ExecutionContext} ctx */
-async function submitMessage(request, env, ctx) {
+/** @param {Request} request @param {import('../../types.js').Env} env @param {ExecutionContext} ctx @param {URL} url */
+async function submitMessage(request, env, ctx, url) {
 	const form = await readForm(request);
 	const user = await sessionUser(request, env);
 	const shared = ['title', 'text', 'url'].map((name) => {
@@ -82,10 +81,10 @@ async function submitMessage(request, env, ctx) {
 	let conversationId = String(form.get('conversationId') ?? '');
 	const draft = { values, conversationId: conversationId || undefined };
 	if (!message || message.length > 10000) {
-		return renderMessagesPage(request, env, { ...draft, error: 'Enter a message of at most 10,000 characters.' }, 422, user);
+		return renderMessagesPage(request, env, url, { ...draft, error: 'Enter a message of at most 10,000 characters.' }, 422, user);
 	}
 	if (!user && (!name || name.length > 100 || !validEmail(email))) {
-		return renderMessagesPage(request, env, { ...draft, error: 'Enter your name and a valid email address.' }, 422, user);
+		return renderMessagesPage(request, env, url, { ...draft, error: 'Enter your name and a valid email address.' }, 422, user);
 	}
 	if (!user || (user.email_verified !== 1 && user.email)) {
 		const senderEmail = user?.email ?? email;
@@ -108,7 +107,7 @@ async function submitMessage(request, env, ctx) {
 		}
 		conversationId = own.id;
 	} else if (!conversationId || !(await getConversation(env.DB, conversationId))) {
-		return renderMessagesPage(request, env, { error: 'Select a conversation before sending a reply.', values }, 422, user);
+		return renderMessagesPage(request, env, url, { error: 'Select a conversation before sending a reply.', values }, 422, user);
 	}
 	await createMessage(env.DB, { id: crypto.randomUUID(), conversationId, senderUserId: user.id, content: message, verified: user.email_verified === 1 });
 	if (user.email_verified === 1) {
@@ -120,31 +119,35 @@ async function submitMessage(request, env, ctx) {
 	return redirect(`${paths.messages}?conversationId=${encodeURIComponent(conversationId)}&sent=1`);
 }
 
-/** @param {Request} request @param {import('../../types.js').Env} env @param {ExecutionContext} ctx */
-export async function handleMessagesApi(request, env, ctx) {
-	const url = new URL(request.url);
-	const path = url.pathname;
-	if (path === paths.messages) {
-		return request.method === 'GET' ? renderMessagesPage(request, env) : submitMessage(request, env, ctx);
-	}
-	const user = await sessionUser(request, env);
-	if (path === paths.setup) {
+/** @typedef {{ request: Request, env: import('../../types.js').Env, ctx: ExecutionContext, url: URL }} RouteContext */
+
+/** Per-route handlers for the Messages app. */
+export const messagesHandlers = {
+	/** @param {RouteContext} context */
+	messages({ request, env, ctx, url }) {
+		return request.method === 'GET' ? renderMessagesPage(request, env, url) : submitMessage(request, env, ctx, url);
+	},
+	/** @param {RouteContext} context */
+	async setup({ request, env, url }) {
+		const user = await sessionUser(request, env);
 		if (!user) { return redirect(paths.login, {}, 302); }
 		const token = String((await readForm(request)).get('setupToken') ?? '');
 		if (!env.OWNER_SETUP_TOKEN || !(await timingSafeEqualStrings(token, env.OWNER_SETUP_TOKEN))) {
-			return renderMessagesPage(request, env, { error: 'The owner setup token is invalid.' }, 422, user);
+			return renderMessagesPage(request, env, url, { error: 'The owner setup token is invalid.' }, 422, user);
 		}
 		if (!(await claimOwner(env.DB, user.id))) {
-			return renderMessagesPage(request, env, { error: 'A site owner has already been configured.' }, 409, user);
+			return renderMessagesPage(request, env, url, { error: 'A site owner has already been configured.' }, 409, user);
 		}
 		return redirect(paths.messages);
-	}
-	if (path === paths.messagePush) {
+	},
+	/** @param {RouteContext} context */
+	async messagePush({ request, env, url }) {
+		const user = await sessionUser(request, env);
 		if (!user) { return redirect(paths.login, {}, 302); }
 		const form = await readForm(request);
 		const endpoint = String(form.get('endpoint') ?? '');
 		if (!validPushEndpoint(endpoint, [url.origin, env.SITE_ORIGIN])) {
-			return renderMessagesPage(request, env, { error: 'A valid push subscription is required.' }, 422, user);
+			return renderMessagesPage(request, env, url, { error: 'A valid push subscription is required.' }, 422, user);
 		}
 		if (form.get('operation') === 'status') {
 			return json({ enabled: await hasUserPushSubscription(env.DB, endpoint, user.id) });
@@ -154,10 +157,9 @@ export async function handleMessagesApi(request, env, ctx) {
 		} else {
 			const p256dh = String(form.get('p256dh') ?? '');
 			const auth = String(form.get('auth') ?? '');
-			if (!validPushKeys(p256dh, auth)) { return renderMessagesPage(request, env, { error: 'Subscription keys are required.' }, 422, user); }
+			if (!validPushKeys(p256dh, auth)) { return renderMessagesPage(request, env, url, { error: 'Subscription keys are required.' }, 422, user); }
 			await savePushSubscription(env.DB, { id: crypto.randomUUID(), userId: user.id, endpoint, p256dh, auth });
 		}
 		return redirect(paths.messages);
-	}
-	return null;
-}
+	},
+};

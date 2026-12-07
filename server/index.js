@@ -3,14 +3,14 @@ import { render } from '../shared/html.js';
 import { error as errorPage } from '../shared/templates/error.js';
 import { dynamicRoutes, paths } from '../shared/routes.js';
 import { Hono } from 'hono';
-import { handleAuthApi } from './auth/worker.js';
-import { handleMessagesApi } from './apps/messages/worker.js';
-import { handleRainbowApi } from './apps/rainbow-hour/worker.js';
+import { authHandlers } from './auth/worker.js';
+import { messagesHandlers } from './apps/messages/worker.js';
+import { rainbowHandlers } from './apps/rainbow-hour/worker.js';
 import { handleLightsfinder } from './apps/lightsfinder/worker.js';
 import { rainbowWakeCron } from './apps/rainbow-hour/cron.js';
 import { SECURITY_HEADERS } from '../shared/security-headers.js';
 import { isSameOriginRequest, RequestBodyError, ServiceError } from './http/request.js';
-import { handleAtproto } from './pages/worker.js';
+import { socialHandlers } from './pages/worker.js';
 import { addAnalytics, handleAnalytics } from './analytics/worker.js';
 
 const securityHeaderEntries = Object.entries(SECURITY_HEADERS);
@@ -52,12 +52,16 @@ function errorResponse(error, env) {
 	return failure(error instanceof RequestBodyError ? error.status : 500, diagnostics);
 }
 
-/** Bind each feature once. New URLs for that feature belong only in the catalog.
- * @type {Record<string, (request: Request, env: import('./types.js').Env, ctx: ExecutionContext) => Promise<Response | null>>} */
-const handlers = {
-	social: handleAtproto, lightsfinder: handleLightsfinder, crunch: handleCrunchTime,
-	analytics: handleAnalytics, auth: handleAuthApi, messages: handleMessagesApi,
-	rainbow: handleRainbowApi,
+/** Bind each catalog route directly to its handler. Hono owns path and method dispatch.
+ * @type {Record<string, (context: { request: Request, env: import('./types.js').Env, ctx: ExecutionContext, url: URL }) => Promise<Response>>} */
+const routeHandlers = {
+	...socialHandlers,
+	...authHandlers,
+	...messagesHandlers,
+	...rainbowHandlers,
+	lightsfinder: handleLightsfinder,
+	crunch: handleCrunchTime,
+	analytics: handleAnalytics,
 };
 
 /** @param {Request} request @param {import('./types.js').Env} env @param {URL} url */
@@ -103,29 +107,28 @@ router.onError((error, context) => { return errorResponse(error, context.env); }
 
 for (const route of dynamicRoutes) {
 	const methods = route.methods ?? ['GET'];
-	const handle = route.handler ? handlers[route.handler] : undefined;
-	if (route.handler && !handle) { throw new Error(`Missing handler: ${route.handler}`); }
-	router.all(route.path, async (context) => {
-		const request = context.req.raw;
-		const url = context.get('url');
-		const { method } = request;
-		if (!methods.includes(method)) {
-			const allowed = methods.includes('GET') ? [...methods, 'HEAD'] : methods;
-			return failure(405, { Allow: allowed.join(', ') });
-		}
-		if (method !== 'GET' && !isSameOriginRequest(request, url)) {
-			return failure(403);
-		}
-		if (route.redirect) {
-			const destination = paths[/** @type {keyof typeof paths} */ (route.redirect)];
-			if (!destination) { throw new Error(`Unknown redirect: ${route.redirect}`); }
+	const allowed = methods.includes('GET') ? [...methods, 'HEAD'] : methods;
+	if (route.redirect) {
+		const destination = paths[/** @type {keyof typeof paths} */ (route.redirect)];
+		if (!destination) { throw new Error(`Unknown redirect: ${route.redirect}`); }
+		router.on(methods, route.path, () => {
 			return new Response(null, { status: 301, headers: { Location: destination } });
-		}
-		const response = await handle?.(request, context.env, context.get('execution'));
-		if (!response) { return assets(request, context.env, url); }
-		if (route.handler !== 'social') { context.set('noStore', true); }
-		return response;
-	});
+		});
+	} else {
+		const handle = routeHandlers[route.name];
+		if (!handle) { throw new Error(`Missing handler: ${route.name}`); }
+		router.on(methods, route.path, async (context) => {
+			const request = context.req.raw;
+			const url = context.get('url');
+			if (request.method !== 'GET' && !isSameOriginRequest(request, url)) {
+				return failure(403);
+			}
+			const response = await handle({ request, env: context.env, ctx: context.get('execution'), url });
+			if (route.handler !== 'social') { context.set('noStore', true); }
+			return response;
+		});
+	}
+	router.all(route.path, () => { return failure(405, { Allow: allowed.join(', ') }); });
 	if (route.path !== '/' && route.path.endsWith('/')) {
 		router.all(route.path.slice(0, -1), (context) => {
 			const url = context.get('url');
