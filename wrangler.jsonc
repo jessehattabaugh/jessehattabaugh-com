@@ -31,7 +31,18 @@
 	"main": "./server/index.js",
 	"minify": true,
 	"name": "jessehattabaugh-com",
-	"observability": { "enabled": true },
+	"observability": {
+		"enabled": true,
+		"logs": {
+			"enabled": true,
+			"head_sampling_rate": 1,
+			"invocation_logs": true
+		},
+		"traces": {
+			"enabled": true,
+			"head_sampling_rate": 0.1
+		}
+	},
 	"preview_urls": true,
 	"secrets": { "required": ["SESSION_SECRET"] },
 	"send_email": [

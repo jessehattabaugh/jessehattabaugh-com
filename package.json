@@ -28,6 +28,7 @@
 		"test": "node test/run-preview.js",
 		"secrets:upload": "node build/upload-secrets.js",
 		"lint": "eslint . --max-warnings 0",
+		"types": "wrangler types --include-runtime=false server/worker-configuration.d.ts",
 		"cem:generate": "node build/custom-elements.js",
 		"cem:check": "node build/custom-elements.js --check"
 	},

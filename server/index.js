@@ -45,12 +45,29 @@ function failure(status, headers = {}) {
 	return new Response(render(errorPage()), { status, headers: { 'Content-Type': 'text/html;charset=utf-8', ...headers } });
 }
 
-/** @param {unknown} error @param {import('./types.js').Env} env */
-function errorResponse(error, env) {
-	console.error(error);
+/** @param {unknown} error @param {Record<string, unknown>} [fields] */
+function logError(error, fields = {}) {
+	console.error(JSON.stringify({
+		level: 'error',
+		message: error instanceof Error ? error.message : String(error),
+		name: error instanceof Error ? error.name : undefined,
+		...fields,
+	}));
+}
+
+/** @param {unknown} error @param {import('./types.js').Env} env @param {Request} [request] @param {URL} [url] */
+function errorResponse(error, env, request, url) {
+	const status = error instanceof RequestBodyError ? error.status : 500;
+	logError(error, {
+		code: error instanceof ServiceError ? error.code : undefined,
+		status,
+		method: request?.method,
+		path: url?.pathname,
+		branch: env.PREVIEW_BRANCH,
+	});
 	/** @type {Record<string, string>} */
 	const diagnostics = env.PREVIEW_BRANCH && error instanceof ServiceError ? { 'X-Preview-Service-Error': error.code } : {};
-	return failure(error instanceof RequestBodyError ? error.status : 500, diagnostics);
+	return failure(status, diagnostics);
 }
 
 /** Bind each catalog route directly to its handler. Hono owns path and method dispatch.
@@ -93,7 +110,7 @@ router.use('*', async (context, next) => {
 	try {
 		await next();
 	} catch (error) {
-		replaceResponse(context, errorResponse(error, context.env));
+		replaceResponse(context, errorResponse(error, context.env, request, url));
 	}
 	const current = context.res;
 	const decorated = head ? current : addAnalytics(request, current, context.env, execution, url);
@@ -104,7 +121,7 @@ router.use('*', async (context, next) => {
 	}));
 });
 // Keep the existing standard error page even for exceptions caught inside Hono.
-router.onError((error, context) => { return errorResponse(error, context.env); });
+router.onError((error, context) => { return errorResponse(error, context.env, context.req.raw, context.get('url')); });
 
 for (const route of dynamicRoutes) {
 	const methods = route.methods ?? ['GET'];
@@ -151,11 +168,13 @@ export default {
 			const response = await router.fetch(routeRequest, env, ctx);
 			return response;
 		} catch (error) {
-			console.error(error);
+			logError(error, { method: request.method, url: request.url, branch: env.PREVIEW_BRANCH });
 			return finalize(failure(500), env, { head });
 		}
 	},
 	async scheduled(controller, env, ctx) {
-		ctx.waitUntil(rainbowWakeCron(env).catch((error) => { return console.error('Rainbow Hour wake cron failed', error); }));
+		ctx.waitUntil(rainbowWakeCron(env).catch((error) => {
+			logError(error, { cron: controller.cron, handler: 'rainbowWakeCron' });
+		}));
 	},
 };
