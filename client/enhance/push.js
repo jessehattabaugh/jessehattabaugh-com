@@ -53,11 +53,15 @@ export function setupPushForm(form, registration, extra = async () => { return {
 				await new Promise((resolve, reject) => {
 					const worker = reg.installing ?? reg.waiting;
 					if (!worker) { reject(new Error('Service worker is unavailable.')); return; }
-					const timeout = setTimeout(() => { return reject(new Error('Service worker activation timed out.')); }, 15000);
+					const listener = new AbortController();
+					const timeout = setTimeout(() => {
+						listener.abort();
+						reject(new Error('Service worker activation timed out.'));
+					}, 15000);
 					worker.addEventListener('statechange', () => {
-						if (worker.state === 'activated') { clearTimeout(timeout); resolve(undefined); }
-						if (worker.state === 'redundant') { clearTimeout(timeout); reject(new Error('Service worker activation failed.')); }
-					});
+						if (worker.state === 'activated') { clearTimeout(timeout); listener.abort(); resolve(undefined); }
+						if (worker.state === 'redundant') { clearTimeout(timeout); listener.abort(); reject(new Error('Service worker activation failed.')); }
+					}, { signal: listener.signal });
 				});
 			}
 			let subscription = await reg.pushManager.getSubscription();

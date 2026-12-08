@@ -25,21 +25,25 @@ export class GameInput extends HTMLElement {
 	#visible = true;
 	/** @type {IntersectionObserver | null} */
 	#observer = null;
+	/** @type {AbortController | null} */
+	#connection = null;
 
 	/** @internal */
 	connectedCallback() {
-		this.addEventListener('keydown', this.#key);
-		this.addEventListener('keyup', this.#key);
-		this.addEventListener('pointerdown', this.#pointerDown);
-		this.addEventListener('pointerup', this.#pointerUp);
-		this.addEventListener('pointercancel', this.#pointerUp);
-		this.addEventListener('lostpointercapture', this.#pointerUp);
-		this.addEventListener('click', this.#click);
-		this.addEventListener('focusout', this.#focusOut);
-		window.addEventListener('blur', this.#clear);
-		window.addEventListener('gamepadconnected', this.#poll);
-		window.addEventListener('gamepaddisconnected', this.#poll);
-		document.addEventListener('visibilitychange', this.#onVisibility);
+		this.#connection?.abort();
+		const { signal } = (this.#connection = new AbortController());
+		this.addEventListener('keydown', this.#key, { signal });
+		this.addEventListener('keyup', this.#key, { signal });
+		this.addEventListener('pointerdown', this.#pointerDown, { signal });
+		this.addEventListener('pointerup', this.#pointerUp, { signal });
+		this.addEventListener('pointercancel', this.#pointerUp, { signal });
+		this.addEventListener('lostpointercapture', this.#pointerUp, { signal });
+		this.addEventListener('click', this.#click, { signal });
+		this.addEventListener('focusout', this.#focusOut, { signal });
+		window.addEventListener('blur', this.#clear, { signal });
+		window.addEventListener('gamepadconnected', this.#poll, { signal });
+		window.addEventListener('gamepaddisconnected', this.#poll, { signal });
+		document.addEventListener('visibilitychange', this.#onVisibility, { signal });
 		if ('IntersectionObserver' in window) {
 			this.#observer = new IntersectionObserver((entries) => {
 				this.#visible = entries.some((entry) => { return entry.isIntersecting; });
@@ -57,18 +61,8 @@ export class GameInput extends HTMLElement {
 		this.#timer = 0;
 		this.#observer?.disconnect();
 		this.#observer = null;
-		this.removeEventListener('keydown', this.#key);
-		this.removeEventListener('keyup', this.#key);
-		this.removeEventListener('pointerdown', this.#pointerDown);
-		this.removeEventListener('pointerup', this.#pointerUp);
-		this.removeEventListener('pointercancel', this.#pointerUp);
-		this.removeEventListener('lostpointercapture', this.#pointerUp);
-		this.removeEventListener('click', this.#click);
-		this.removeEventListener('focusout', this.#focusOut);
-		window.removeEventListener('blur', this.#clear);
-		window.removeEventListener('gamepadconnected', this.#poll);
-		window.removeEventListener('gamepaddisconnected', this.#poll);
-		document.removeEventListener('visibilitychange', this.#onVisibility);
+		this.#connection?.abort();
+		this.#connection = null;
 		this.#keys.clear();
 		this.#pointers.clear();
 		this.#pad = -1;

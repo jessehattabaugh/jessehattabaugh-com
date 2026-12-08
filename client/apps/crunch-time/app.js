@@ -25,7 +25,8 @@ const cheer = /** @type {HTMLElement} */ (document.querySelector('[data-cheer]')
 /** @type {Profile | null} */ let profile = null;
 /** @type {Recognition | null} */ let recognition = null;
 /** @type {WakeLockSentinel | null} */ let wake = null;
-let count = 0, generation = 0, lastSample = 0, lastCue = '', lastSpoken = 0, watchdog = 0;
+/** @type {AbortController | null} */ let session = null;
+let count = 0, lastSample = 0, lastCue = '', lastSpoken = 0, watchdog = 0;
 const DRAFT = 'crunch-time-draft-v1';
 
 /** @param {string} key @returns {unknown} */
@@ -73,11 +74,10 @@ function stopWatchdog() {
 	if (watchdog) { window.clearInterval(watchdog); watchdog = 0; }
 }
 function end() {
-	generation += 1;
-	state = 'idle'; // The hoisted event handler is the same function registered by begin().
+	session?.abort();
+	session = null;
+	state = 'idle';
 	stopWatchdog();
-	// eslint-disable-next-line no-use-before-define
-	window.removeEventListener('devicemotion', sample);
 	detector = null; controls();
 	if (wake) { void wake.release().catch(() => {}); wake = null; }
 }
@@ -111,12 +111,13 @@ async function begin(calibrating) {
 	if (!calibrating && !profile) { cue('Teach Mochi 3 example situps first.'); return; }
 	if (!('DeviceMotionEvent' in window)) { cue('Motion sensing is unavailable. Use the manual count below.'); return; }
 	state = 'requesting'; controls();
-	const token = ++generation;
+	session?.abort();
+	const { signal } = (session = new AbortController());
 	try {
 		const api = /** @type {typeof DeviceMotionEvent & {requestPermission?: () => Promise<string>}} */ (DeviceMotionEvent);
 		if (api.requestPermission && await api.requestPermission() !== 'granted') { throw new Error('Permission denied'); }
-		if (token !== generation) { return; }
-		// The generation check above rejects permission results from canceled starts.
+		if (signal.aborted) { return; }
+		// The aborted check above rejects permission results from canceled starts.
 		// eslint-disable-next-line require-atomic-updates
 		state = calibrating ? 'calibrating' : 'working'; controls();
 		lastCue = ''; lastSample = performance.now();
@@ -131,13 +132,13 @@ async function begin(calibrating) {
 			end(); calibration.textContent = 'Your 3-example calibration is ready. Start a workout when you’re ready.';
 			cue('I learned your rhythm! These examples are practice. Start a workout to earn points.');
 		} });
-		window.addEventListener('devicemotion', sample);
+		window.addEventListener('devicemotion', sample, { signal });
 		startWatchdog();
 		cue('Recline and hold still for 3 seconds.');
 		if ('wakeLock' in navigator) {
-			try { const lock = await navigator.wakeLock.request('screen'); if (token === generation) { wake = lock; } else { await lock.release(); } } catch { /* Manual screen settings remain available. */ }
+			try { const lock = await navigator.wakeLock.request('screen'); if (!signal.aborted) { wake = lock; } else { await lock.release(); } } catch { /* Manual screen settings remain available. */ }
 		}
-	} catch (error) { console.warn('Crunch Time motion startup failed', error); if (token === generation) { end(); cue('Motion access was denied or unavailable. Check your browser settings, or enter a manual count below.'); } }
+	} catch (error) { console.warn('Crunch Time motion startup failed', error); if (!signal.aborted) { end(); cue('Motion access was denied or unavailable. Check your browser settings, or enter a manual count below.'); } }
 }
 
 // Restore a retryable, unsaved workout without granting points until the POST.

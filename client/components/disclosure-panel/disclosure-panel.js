@@ -10,24 +10,32 @@ export class DisclosurePanel extends HTMLElement {
 	/** @type {HTMLDetailsElement | null} */
 	#details = null;
 	#open = false;
+	/** @type {AbortController | null} */
+	#connection = null;
+	/** @type {AbortController | null} */
+	#detailsController = null;
 	#observer = new MutationObserver(() => {
 		this.#connectDetails();
 	});
 
 	/** @internal */
 	connectedCallback() {
+		this.#connection?.abort();
+		const { signal } = (this.#connection = new AbortController());
 		this.#connectDetails();
 		// Also supports registration before the parser reaches the children.
 		this.#observer.observe(this, { childList: true });
-		this.addEventListener('disclosure-request', this.#request);
+		this.addEventListener('disclosure-request', this.#request, { signal });
 	}
 
 	/** @internal */
 	disconnectedCallback() {
 		this.#observer.disconnect();
-		this.#details?.removeEventListener('toggle', this.#toggle);
+		this.#connection?.abort();
+		this.#connection = null;
+		this.#detailsController?.abort();
+		this.#detailsController = null;
 		this.#details = null;
-		this.removeEventListener('disclosure-request', this.#request);
 	}
 
 	#connectDetails() {
@@ -37,7 +45,8 @@ export class DisclosurePanel extends HTMLElement {
 		if (details === this.#details) {
 			return;
 		}
-		this.#details?.removeEventListener('toggle', this.#toggle);
+		this.#detailsController?.abort();
+		this.#detailsController = null;
 		if (!(details instanceof HTMLDetailsElement)) {
 			this.#details = null;
 			return;
@@ -49,7 +58,8 @@ export class DisclosurePanel extends HTMLElement {
 		}
 		this.#open = details.open;
 		this.toggleAttribute('open', details.open);
-		details.addEventListener('toggle', this.#toggle);
+		const { signal } = (this.#detailsController = new AbortController());
+		details.addEventListener('toggle', this.#toggle, { signal });
 	}
 
 	/** @internal */

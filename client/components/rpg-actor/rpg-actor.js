@@ -50,6 +50,8 @@ export class RpgActor extends HTMLElement {
 	#visible = true;
 	/** @type {IntersectionObserver | null} */
 	#observer = null;
+	/** @type {AbortController | null} */
+	#connection = null;
 	/** @type {HTMLImageElement | null} */
 	#lastImage = null;
 	#lastWidth = '';
@@ -100,9 +102,11 @@ export class RpgActor extends HTMLElement {
 	/** @internal */
 	connectedCallback() {
 		this.#active = true;
+		this.#connection?.abort();
+		const { signal } = (this.#connection = new AbortController());
 		this.#resolve();
-		this.#motion.addEventListener('change', this.#refresh);
-		document.addEventListener('visibilitychange', this.#refresh);
+		this.#motion.addEventListener('change', this.#refresh, { signal });
+		document.addEventListener('visibilitychange', this.#refresh, { signal });
 		if ('IntersectionObserver' in window) {
 			this.#observer = new IntersectionObserver((entries) => {
 				const visible = entries.some((entry) => { return entry.isIntersecting; });
@@ -121,12 +125,12 @@ export class RpgActor extends HTMLElement {
 	disconnectedCallback() {
 		this.#active = false;
 		this.#lookup?.abort();
+		this.#connection?.abort();
+		this.#connection = null;
 		clearInterval(this.#timer);
 		this.#timer = 0;
 		this.#observer?.disconnect();
 		this.#observer = null;
-		this.#motion.removeEventListener('change', this.#refresh);
-		document.removeEventListener('visibilitychange', this.#refresh);
 	}
 
 	/** @internal

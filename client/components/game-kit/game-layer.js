@@ -73,6 +73,8 @@ export class GameLayer extends HTMLElement {
 	#patternSrc = '';
 	#patternRepeat = '';
 	#matrix = new DOMMatrix();
+	/** @type {AbortController | null} */
+	#connection = null;
 	#children = new MutationObserver(() => { this.#queue(); });
 
 	constructor() {
@@ -84,17 +86,19 @@ export class GameLayer extends HTMLElement {
 
 	/** @internal */
 	connectedCallback() {
+		this.#connection?.abort();
+		const { signal } = (this.#connection = new AbortController());
 		this.#children.observe(this, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'srcset', 'sizes'] });
-		this.addEventListener('load', this.#queue, true);
-		this.addEventListener('error', this.#queue, true);
+		this.addEventListener('load', this.#queue, { capture: true, signal });
+		this.addEventListener('error', this.#queue, { capture: true, signal });
 		this.#queue();
 	}
 
 	/** @internal */
 	disconnectedCallback() {
 		this.#children.disconnect();
-		this.removeEventListener('load', this.#queue, true);
-		this.removeEventListener('error', this.#queue, true);
+		this.#connection?.abort();
+		this.#connection = null;
 		cancelAnimationFrame(this.#frame);
 		this.#frame = 0;
 	}

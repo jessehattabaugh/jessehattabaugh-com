@@ -86,34 +86,40 @@ export class GameWorld extends HTMLElement {
 	#accumulator = 0;
 	#cooldown = 0;
 	#hudTime = 0;
-	#generation = 0;
+	/** @type {AbortController | null} */
+	#connection = null;
+	/** @type {AbortController | null} */
+	#loadController = null;
 	#state = 'loading';
 	#children = new MutationObserver(() => { void this.#load(); });
 
 	/** @internal */
 	connectedCallback() {
-		this.addEventListener('game-input', this.#input);
-		document.addEventListener('visibilitychange', this.#visibility);
-		window.addEventListener('blur', this.#pause);
+		this.#connection?.abort();
+		const { signal } = (this.#connection = new AbortController());
+		this.addEventListener('game-input', this.#input, { signal });
+		document.addEventListener('visibilitychange', this.#visibility, { signal });
+		window.addEventListener('blur', this.#pause, { signal });
 		this.#children.observe(this, { childList: true });
 		queueMicrotask(() => { if (this.isConnected) { void this.#load(); } });
 	}
 
 	/** @internal */
 	disconnectedCallback() {
-		this.#generation++;
+		this.#loadController?.abort();
+		this.#loadController = null;
 		cancelAnimationFrame(this.#frame);
 		this.#children.disconnect();
-		this.removeEventListener('game-input', this.#input);
-		document.removeEventListener('visibilitychange', this.#visibility);
-		window.removeEventListener('blur', this.#pause);
+		this.#connection?.abort();
+		this.#connection = null;
 		this.#world = null;
 		this.#renderer = null;
 		this.removeAttribute('data-world-ready');
 	}
 
 	async #load() {
-		const generation = ++this.#generation;
+		this.#loadController?.abort();
+		const { signal } = (this.#loadController = new AbortController());
 		cancelAnimationFrame(this.#frame);
 		this.#state = 'loading';
 		this.setAttribute('state', 'loading');
@@ -130,7 +136,7 @@ export class GameWorld extends HTMLElement {
 			}
 			const images = Array.from(this.querySelectorAll('img')).filter((image) => { return !image.hasAttribute('data-world-poster'); });
 			await Promise.all(images.map((image) => { return image.decode(); }));
-			if (generation !== this.#generation || !this.isConnected) { return; }
+			if (signal.aborted || !this.isConnected) { return; }
 			this.#renderer = new WorldRenderer(viewport);
 			this.#renderer.prepare(this);
 			for (const actor of this.querySelectorAll('game-sprite[tileset]')) {
@@ -147,7 +153,7 @@ export class GameWorld extends HTMLElement {
 			this.#setState('ready', 'Ready to fly. Launch when you are ready.');
 			this.#renderer.draw(this.#world, false);
 		} catch (error) {
-			if (generation !== this.#generation || !this.isConnected) { return; }
+			if (signal.aborted || !this.isConnected) { return; }
 			console.error('World could not load', error);
 			this.#state = 'error';
 			this.setAttribute('state', 'error');

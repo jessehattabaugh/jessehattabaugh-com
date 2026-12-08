@@ -4,5 +4,6 @@
 	"editor.formatOnSave": true,
 	"json.schemas": [
 		{ "fileMatch": ["**/manifest*.json"], "url": "https://json.schemastore.org/web-manifest" }
-	]
+	],
+	"js/ts.tsdk.path": "node_modules\\typescript"
 }

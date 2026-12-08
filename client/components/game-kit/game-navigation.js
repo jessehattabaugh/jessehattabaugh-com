@@ -19,6 +19,8 @@ export class GameFlow extends HTMLElement {
 	static observedAttributes = ['scene', 'start'];
 	#active = '';
 	#reflecting = false;
+	/** @type {AbortController | null} */
+	#connection = null;
 	#children = new MutationObserver((records) => {
 		if (records.some(({ target, type }) => {
 			return target === this || (type === 'attributes' && target.parentNode === this);
@@ -27,15 +29,18 @@ export class GameFlow extends HTMLElement {
 
 	/** @internal */
 	connectedCallback() {
+		this.#connection?.abort();
+		const { signal } = (this.#connection = new AbortController());
 		this.#children.observe(this, { childList: true, subtree: true, attributes: true, attributeFilter: ['id'] });
-		window.addEventListener('hashchange', this.#fromLocation);
+		window.addEventListener('hashchange', this.#fromLocation, { signal });
 		this.#fromLocation();
 	}
 
 	/** @internal */
 	disconnectedCallback() {
 		this.#children.disconnect();
-		window.removeEventListener('hashchange', this.#fromLocation);
+		this.#connection?.abort();
+		this.#connection = null;
 		this.removeAttribute('data-game-ready');
 		this.#active = '';
 	}
@@ -89,16 +94,21 @@ export class GameFlow extends HTMLElement {
  * @markup data-key - On a descendant fragment link, adds a shortcut while focus is inside the menu. Use the KeyboardEvent.key value.
  */
 export class GameMenu extends HTMLElement {
+	/** @type {AbortController | null} */
+	#connection = null;
+
 	/** @internal */
 	connectedCallback() {
-		this.addEventListener('click', this.#click);
-		this.addEventListener('keydown', this.#key);
+		this.#connection?.abort();
+		const { signal } = (this.#connection = new AbortController());
+		this.addEventListener('click', this.#click, { signal });
+		this.addEventListener('keydown', this.#key, { signal });
 	}
 
 	/** @internal */
 	disconnectedCallback() {
-		this.removeEventListener('click', this.#click);
-		this.removeEventListener('keydown', this.#key);
+		this.#connection?.abort();
+		this.#connection = null;
 	}
 
 	/** @param {MouseEvent} event */
@@ -136,6 +146,8 @@ export class GameModal extends HTMLElement {
 	#dialog = null;
 	#open = false;
 	#reflecting = false;
+	/** @type {AbortController | null} */
+	#dialogController = null;
 	#children = new MutationObserver(() => { this.#bind(); });
 
 	/** @internal */
@@ -147,7 +159,8 @@ export class GameModal extends HTMLElement {
 	/** @internal */
 	disconnectedCallback() {
 		this.#children.disconnect();
-		this.#dialog?.removeEventListener('toggle', this.#toggle);
+		this.#dialogController?.abort();
+		this.#dialogController = null;
 		this.#dialog = null;
 	}
 
@@ -157,13 +170,15 @@ export class GameModal extends HTMLElement {
 	#bind() {
 		const dialog = this.querySelector(':scope > dialog');
 		if (dialog === this.#dialog) { return; }
-		this.#dialog?.removeEventListener('toggle', this.#toggle);
+		this.#dialogController?.abort();
+		this.#dialogController = null;
 		this.#dialog = dialog instanceof HTMLDialogElement ? dialog : null;
 		if (!this.#dialog) { return; }
 		if (this.#dialog.open) { this.setAttribute('open', ''); }
 		this.#apply();
 		this.#open = this.#dialog.open;
-		this.#dialog.addEventListener('toggle', this.#toggle);
+		const { signal } = (this.#dialogController = new AbortController());
+		this.#dialog.addEventListener('toggle', this.#toggle, { signal });
 	}
 
 	#apply() {
