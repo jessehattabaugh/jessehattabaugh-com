@@ -1,4 +1,5 @@
 import { loadSprite } from './sprite-record.js';
+import sheet from './styles.css' with { type: 'css' };
 
 /** The nine supported expression names. */
 export const expressions = Object.freeze(['neutral', 'blink', 'happy', 'sad', 'angry', 'silly', 'tired', 'bruh', 'pout']);
@@ -45,7 +46,6 @@ export class RpgActor extends HTMLElement {
 	#viewport = this.#root.querySelector('span') ?? document.createElement('span');
 	#slot = this.#root.querySelector('slot') ?? document.createElement('slot');
 	#button = this.#root.querySelector('button') ?? document.createElement('button');
-	#styled = false;
 	#active = false;
 	#visible = true;
 	/** @type {IntersectionObserver | null} */
@@ -76,18 +76,9 @@ export class RpgActor extends HTMLElement {
 
 	constructor() {
 		super();
-		const style = this.#root.querySelector('link') ?? document.createElement('link');
-		if (!style.parentNode) {
-			/** @internal */
-			style.rel = 'stylesheet';
-			/** @internal */
-			style.href = new URL('./styles.css', import.meta.url).href;
-		}
-		this.#styled = Boolean(style.sheet);
-		style.addEventListener('load', () => {
-			this.#styled = true;
-			if (this.isConnected) { this.#refresh(); }
-		}, { once: true });
+		const root = this.#root;
+		/** @internal */
+		root.adoptedStyleSheets = [sheet];
 		this.#viewport.setAttribute('role', 'img');
 		this.#viewport.setAttribute('part', 'sprite');
 		/** @internal */
@@ -98,7 +89,6 @@ export class RpgActor extends HTMLElement {
 		/** @internal */
 		this.#button.hidden = true;
 		this.#button.addEventListener('click', () => { this.toggleAttribute('paused'); });
-		if (!style.parentNode) { this.#root.prepend(style); }
 		if (!this.#slot.parentNode) { this.#root.append(this.#slot); }
 		if (!this.#viewport.parentNode || !this.#button.parentNode) {
 			const stage = document.createElement('div');
@@ -291,9 +281,7 @@ export class RpgActor extends HTMLElement {
 		const emote = talk || (variant?.emoteSheet ? this.#image(variant.emoteSheet) : null);
 		const source = this.getAttribute('src');
 		const image = emote || this.#image(source || this.#record?.src || '') || (!source ? this.#image(generic) : null);
-		// Shadow stylesheets don't block paint. Keep the fallback visible until
-		// the stylesheet can size and clip the sheet to a single frame.
-		if (!image || !this.#styled) {
+		if (!image) {
 			this.#viewport.hidden = true; this.#slot.hidden = false; this.#button.hidden = true;
 			return;
 		}

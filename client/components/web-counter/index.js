@@ -1,3 +1,5 @@
+import sheet from './styles.css' with { type: 'css' };
+
 /**
  * Renders a supplied page view count on rolling digits inside a shadow root.
  * @attr {string} value - A decimal nonnegative safe integer. Starts blank until a valid count is supplied. Invalid updates preserve the displayed count.
@@ -13,20 +15,17 @@ export class WebCounter extends HTMLElement {
 	constructor() {
 		super();
 		const root = this.shadowRoot ?? this.attachShadow({ mode: 'open' });
+		/** @internal */
+		root.adoptedStyleSheets = [sheet];
+		root.querySelector('link')?.remove();
 		const renderedOutput = root.querySelector('output');
 		if (renderedOutput) {
 			this.#output = renderedOutput;
 			return;
 		}
 		this.#output = document.createElement('output');
-		const style = document.createElement('link');
-		/** @internal */
-		style.rel = 'stylesheet';
-		/** @internal */
-		style.href = new URL('./styles.css', import.meta.url).href;
 		this.#output.setAttribute('aria-label', 'Page views');
 		const reels = document.createElement('span');
-		/** @internal */
 		/** @internal */
 		reels.dataset.reels = '';
 		reels.setAttribute('aria-hidden', 'true');
@@ -40,7 +39,7 @@ export class WebCounter extends HTMLElement {
 		label.name = 'label';
 		/** @internal */
 		label.textContent = 'Page views';
-		root.append(style, this.#output, label);
+		root.append(this.#output, label);
 	}
 
 	/** @internal */

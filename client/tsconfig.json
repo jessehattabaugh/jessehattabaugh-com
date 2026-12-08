@@ -18,6 +18,7 @@
 	},
 	"include": [
 		"**/*.js",
+		"../shared/css.d.ts",
 		"../shared/rainbow-hour/**/*.js",
 		"../shared/code-highlight.js"
 	],
