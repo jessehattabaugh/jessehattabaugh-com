@@ -90,7 +90,7 @@ export function createRegistrationOptions({ rpName, rpId, userId, displayName })
 		challenge,
 		options: {
 			rp: { name: rpName, id: rpId },
-			user: { id: userId, name: displayName, displayName },
+			user: { id: toBase64url(encoder.encode(userId)), name: displayName, displayName },
 			challenge,
 			pubKeyCredParams: [
 				{ type: 'public-key', alg: -7 }, // ES256

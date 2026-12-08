@@ -19,6 +19,9 @@ function toUserIdBuffer(value) {
 	throw new TypeError('Invalid WebAuthn user.id');
 }
 
+/** @typedef {typeof PublicKeyCredential & { parseCreationOptionsFromJSON?: (options: object) => PublicKeyCredentialCreationOptions, parseRequestOptionsFromJSON?: (options: object) => PublicKeyCredentialRequestOptions }} WebAuthnL3Constructor */
+/** @typedef {PublicKeyCredential & { toJSON?: () => object }} WebAuthnL3Credential */
+
 /**
  * Convert server-side registration options (base64url strings) to
  * the ArrayBuffer form required by navigator.credentials.create().
@@ -26,6 +29,10 @@ function toUserIdBuffer(value) {
  * @returns {PublicKeyCredentialCreationOptions}
  */
 export function parseRegistrationOptions(serverOptions) {
+	const api = /** @type {WebAuthnL3Constructor} */ (PublicKeyCredential);
+	if (typeof api.parseCreationOptionsFromJSON === 'function') {
+		return api.parseCreationOptionsFromJSON(serverOptions);
+	}
 	const opts = /** @type {any} */ (serverOptions);
 	return {
 		...opts,
@@ -46,6 +53,10 @@ export function parseRegistrationOptions(serverOptions) {
  * @returns {PublicKeyCredentialRequestOptions}
  */
 export function parseAuthenticationOptions(serverOptions) {
+	const api = /** @type {WebAuthnL3Constructor} */ (PublicKeyCredential);
+	if (typeof api.parseRequestOptionsFromJSON === 'function') {
+		return api.parseRequestOptionsFromJSON(serverOptions);
+	}
 	const opts = /** @type {any} */ (serverOptions);
 	return {
 		...opts,
@@ -61,6 +72,10 @@ export function parseAuthenticationOptions(serverOptions) {
  * @param {PublicKeyCredential} credential
  */
 export function serializeRegistrationCredential(credential) {
+	const l3 = /** @type {WebAuthnL3Credential} */ (credential);
+	if (typeof l3.toJSON === 'function') {
+		return l3.toJSON();
+	}
 	const { response: rawResponse } = credential;
 	const response = /** @type {AuthenticatorAttestationResponse} */ (rawResponse);
 	return {
@@ -82,6 +97,10 @@ export function serializeRegistrationCredential(credential) {
  * @param {PublicKeyCredential} credential
  */
 export function serializeAuthenticationCredential(credential) {
+	const l3 = /** @type {WebAuthnL3Credential} */ (credential);
+	if (typeof l3.toJSON === 'function') {
+		return l3.toJSON();
+	}
 	const { response: rawResponse } = credential;
 	const response = /** @type {AuthenticatorAssertionResponse} */ (rawResponse);
 	return {

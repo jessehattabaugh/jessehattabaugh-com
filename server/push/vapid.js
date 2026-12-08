@@ -213,27 +213,11 @@ function concat(...parts) {
 	return out;
 }
 
-/** HMAC-SHA-256. */
-/** @param {Uint8Array} key @param {Uint8Array} data */
-async function hmac(key, data) {
-	const cryptoKey = await crypto.subtle.importKey(
-		'raw',
-		key,
-		{ name: 'HMAC', hash: 'SHA-256' },
-		false,
-		['sign'],
-	);
-	return new Uint8Array(await crypto.subtle.sign('HMAC', cryptoKey, data));
-}
-
 /** 4-byte big-endian record size. */
 /** @param {number} n */
 function recordSizeBytes(n) {
 	const b = new Uint8Array(4);
-	b[0] = (n >>> 24) & 0xff;
-	b[1] = (n >>> 16) & 0xff;
-	b[2] = (n >>> 8) & 0xff;
-	b[3] = n & 0xff;
+	new DataView(b.buffer).setUint32(0, n, false);
 	return b;
 }
 
@@ -279,36 +263,37 @@ export async function encryptPayload(plaintext, uaPublicKeyB64, authSecretB64) {
 		),
 	);
 
-	// PRK_key = HMAC-SHA-256(auth_secret, ecdh_secret)
-	const prkKey = await hmac(authSecret, ecdhSecret);
-
-	// IKM = HMAC-SHA-256(PRK_key, "WebPush: info" || 0x00 || ua_public || as_public || 0x01)
+	// IKM = HKDF(salt=auth_secret, ikm=ecdh_secret, info="WebPush: info" || 0x00 || ua_public || as_public, len=32)
 	const keyInfo = concat(
 		encoder.encode('WebPush: info'),
 		new Uint8Array([0]),
 		uaPublic,
 		asPublic,
 	);
-	const ikm = await hmac(prkKey, concat(keyInfo, new Uint8Array([1])));
+	const ecdhKey = await crypto.subtle.importKey('raw', ecdhSecret, 'HKDF', false, ['deriveBits']);
+	const ikm = await crypto.subtle.deriveBits(
+		{ name: 'HKDF', hash: 'SHA-256', salt: authSecret, info: keyInfo },
+		ecdhKey,
+		256,
+	);
 
 	const salt = crypto.getRandomValues(new Uint8Array(16));
-
-	// PRK = HMAC-SHA-256(salt, IKM)
-	const prk = await hmac(salt, ikm);
-
-	// CEK = HMAC-SHA-256(PRK, "Content-Encoding: aes128gcm" || 0x00 || 0x01)[0..15]
-	const cekInfo = concat(
-		encoder.encode('Content-Encoding: aes128gcm'),
-		new Uint8Array([0]),
-	);
-	const cek = (await hmac(prk, concat(cekInfo, new Uint8Array([1])))).slice(0, 16);
-
-	// NONCE = HMAC-SHA-256(PRK, "Content-Encoding: nonce" || 0x00 || 0x01)[0..11]
-	const nonceInfo = concat(
-		encoder.encode('Content-Encoding: nonce'),
-		new Uint8Array([0]),
-	);
-	const nonce = (await hmac(prk, concat(nonceInfo, new Uint8Array([1])))).slice(0, 12);
+	const ikmKey = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits', 'deriveKey']);
+	const [aesKey, nonceBits] = await Promise.all([
+		crypto.subtle.deriveKey(
+			{ name: 'HKDF', hash: 'SHA-256', salt, info: encoder.encode('Content-Encoding: aes128gcm\0') },
+			ikmKey,
+			{ name: 'AES-GCM', length: 128 },
+			false,
+			['encrypt'],
+		),
+		crypto.subtle.deriveBits(
+			{ name: 'HKDF', hash: 'SHA-256', salt, info: encoder.encode('Content-Encoding: nonce\0') },
+			ikmKey,
+			96,
+		),
+	]);
+	const nonce = new Uint8Array(nonceBits);
 
 	// Header = salt (16) || rs (4 = 4096) || idlen (1 = 65) || as_public (65)
 	const header = concat(salt, recordSizeBytes(4096), new Uint8Array([asPublic.length]), asPublic);
@@ -316,9 +301,6 @@ export async function encryptPayload(plaintext, uaPublicKeyB64, authSecretB64) {
 	// Plaintext = content || 0x02 (padding delimiter)
 	const plaintextBytes = concat(encoder.encode(plaintext), new Uint8Array([2]));
 
-	const aesKey = await crypto.subtle.importKey('raw', cek, { name: 'AES-GCM' }, false, [
-		'encrypt',
-	]);
 	// RFC 8188 aes128gcm records are decrypted with ZERO-length AAD. Authenticating
 	// the local `header` here would produce a GCM tag the browser won't reproduce,
 	// so the payload would be rejected before `event.data` can be read.
