@@ -1,5 +1,4 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import gameKitPackage from '../client/components/game-kit/package.json' with { type: 'json' };
 import { paths } from '../shared/routes.js';
 
 /** Catalog metadata. Add a component here, its page/route, and its browser tests. */
@@ -49,7 +48,7 @@ export const gameKitCatalog = {
 	package: `${paths.gameKit}package.json`,
 	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/game-kit',
 	description: 'Build games with screens, layers, sprites, input, and scenes. Follow the Aether Wing tutorial to put them together.',
-	dependencies: JSON.parse(readFileSync(fileURLToPath(new URL('../client/components/game-kit/package.json', import.meta.url)), 'utf8')).dependencies,
+	dependencies: gameKitPackage.dependencies,
 };
 
 export const kitCatalog = [gameKitCatalog];

@@ -12,7 +12,9 @@
 	"include": [
 		"**/*.js",
 		"../shared/**/*.js",
-		"../client/components/game-kit/custom-elements.json"
+		"../client/components/game-kit/custom-elements.json",
+		"../client/components/game-kit/package.json",
+		"../client/games/aether-wing/tilemaps.json"
 	],
 	"exclude": []
 }

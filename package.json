@@ -1,21 +1,23 @@
 {
 	"devDependencies": {
-		"@cloudflare/workers-types": "latest",
+		"@cloudflare/workers-types": "^5.20261104.1",
 		"@custom-elements-manifest/analyzer": "^0.11.0",
-		"@eslint/compat": "latest",
-		"@eslint/eslintrc": "latest",
-		"@eslint/js": "latest",
-		"@playwright/test": "latest",
-		"@types/node": "latest",
+		"@eslint/compat": "^2.1.1",
+		"@eslint/js": "^10.0.1",
+		"@playwright/test": "^1.65.0",
+		"@types/node": "^26.6.6",
 		"ajv": "^8.20.0",
 		"comment-parser": "^1.2.4",
 		"custom-elements-manifest": "^1.0.0",
-		"eslint": "latest",
-		"globals": "latest",
-		"lighthouse": "latest",
-		"sharp": "latest",
-		"typescript": "latest",
-		"wrangler": "latest"
+		"eslint": "^10.14.0",
+		"globals": "^17.14.0",
+		"lighthouse": "^13.6.0",
+		"sharp": "^0.35.5",
+		"typescript": "^7.0.2",
+		"wrangler": "^4.158.0"
+	},
+	"engines": {
+		"node": ">=22.12.0"
 	},
 	"name": "jessehattabaugh-com",
 	"scripts": {

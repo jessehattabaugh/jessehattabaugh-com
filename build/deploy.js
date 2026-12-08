@@ -9,6 +9,7 @@ const config = readConfig();
 const production = branch === 'main';
 if (process.argv.includes('--production') && !production) { throw new Error('Production deployment requires main.'); }
 if (process.argv.includes('--preview') && production) { throw new Error('Preview deployment requires a non-main branch.'); }
+execFileSync(process.execPath, [join(ROOT, 'build/custom-elements.js'), '--check'], { cwd: ROOT, stdio: 'inherit' });
 execFileSync(process.execPath, [join(ROOT, 'build/build.js')], { cwd: ROOT, stdio: 'inherit' });
 
 if (production) {

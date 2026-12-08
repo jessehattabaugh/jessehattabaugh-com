@@ -1,25 +1,16 @@
 import globals from 'globals';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import js from '@eslint/js';
-import { FlatCompat } from '@eslint/eslintrc';
 import { includeIgnoreFile } from '@eslint/compat';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const compat = new FlatCompat({
-	baseDirectory: __dirname,
-	recommendedConfig: js.configs.recommended,
-	allConfig: js.configs.all,
-});
-const gitignorePath = path.resolve(__dirname, '.gitignore');
+const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 
 export default [
 	includeIgnoreFile(gitignorePath),
-	...compat.extends('eslint:recommended'),
+	js.configs.recommended,
 	{
 		languageOptions: {
-			globals: { ...globals.es2022 },
+			globals: { ...globals.es2024 },
 
 			ecmaVersion: 'latest',
 			sourceType: 'module',
@@ -50,7 +41,6 @@ export default [
 					message: 'Do not use document.write()',
 				},
 			],
-			'no-return-await': 'warn',
 			'no-script-url': 'warn',
 			'no-self-compare': 'warn',
 			'no-template-curly-in-string': 'warn',
