@@ -32,7 +32,7 @@ for (const [path, root] of [
 		expect((await dimensions(icons[1].href))[0]).toBeGreaterThan(0);
 		expect(await dimensions(icons[2].href)).toEqual([180, 180]);
 		const manifestLink = links.find((link) => { return link.rel === 'manifest'; });
-		expect(manifestLink).toBeTruthy();
+		if (!manifestLink) { throw new Error('Manifest link missing'); }
 		expect(manifestLink.path).toMatch(/\/manifest\.webmanifest$/);
 		expect(links.some((link) => { return link.path.startsWith('/client/'); })).toBe(false);
 		if (path.startsWith('/apps/')) {
@@ -43,7 +43,7 @@ for (const [path, root] of [
 		expect(response.ok()).toBe(true);
 		const manifest = await response.json();
 		await Promise.all([192, 512].map(async (size) => {
-			const icon = manifest.icons.find((item) => { return item.sizes === `${size}x${size}`; });
+			const icon = manifest.icons.find((/** @type {{ sizes?: string }} */ item) => { return item.sizes === `${size}x${size}`; });
 			expect(icon).toBeTruthy();
 			const url = new URL(icon.src, manifestLink.href);
 			expect(url.pathname).toBe(`${root}/icon-${size}.png`);

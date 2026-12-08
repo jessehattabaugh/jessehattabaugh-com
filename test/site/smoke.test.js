@@ -3,7 +3,7 @@ import { closeLighthouseBrowser, expectLighthouseScores } from '../shared/lighth
 import { navigationRoutes, routeCatalog, paths } from '../../shared/routes.js';
 
 const pages = routeCatalog.filter((route) => { return route.heading; });
-const navigationLabels = navigationRoutes.map((route) => { return route.navigation; });
+const navigationLabels = navigationRoutes.map((route) => { return route.navigation ?? ''; });
 const privateSourcePaths = [
 	'/server/index.js', '/shared/data/atproto.js', '/build/assets.js',
 	'/tsconfig.json', '/tsconfig.service-workers.json', '/components/AGENTS.md',
@@ -64,7 +64,7 @@ for (const { path, heading } of pages) {
 
 test('unknown URLs show the site’s 404 page', async ({ page }) => {
 	const response = await page.goto(`/missing-${crypto.randomUUID()}/nested/page`);
-	expect(response.status()).toBe(404);
+	expect(response?.status()).toBe(404);
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('Page not found');
 	await expect.poll(() => { return page.getByRole('img', { name: 'Bluesky avatar', exact: true }).evaluate((image) => { return image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0; }); }).toBe(true);
 });
@@ -108,7 +108,9 @@ test('Jessages explains email verification and offers sign-in beneath the form',
 	await expect(page.getByText('Install this app to be notified of replies', { exact: true })).toBeVisible();
 	const form = page.getByRole('form', { name: 'Send message', exact: true });
 	const link = page.getByRole('link', { name: 'Sign in to your conversation', exact: true });
-	expect((await link.boundingBox()).y).toBeGreaterThan((await form.boundingBox()).y);
+	const [linkBox, formBox] = await Promise.all([link.boundingBox(), form.boundingBox()]);
+	if (!linkBox || !formBox) { throw new Error('Expected link and form bounding boxes'); }
+	expect(linkBox.y).toBeGreaterThan(formBox.y);
 	await link.click();
 	await expect(page.getByRole('navigation', { name: 'Main navigation', exact: true })).toBeVisible();
 	await expect(page.getByRole('contentinfo')).toBeVisible();

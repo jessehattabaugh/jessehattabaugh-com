@@ -20,7 +20,7 @@
 	"name": "jessehattabaugh-com",
 	"scripts": {
 		"build": "npm run cem:check && node build/build.js",
-		"check": "tsc --project server/tsconfig.json --noEmit && tsc --project build/tsconfig.json --noEmit && tsc --project client/tsconfig.json --noEmit && tsc --project client/tsconfig.service-workers.json --noEmit && npm run cem:check",
+		"check": "tsc -b && npm run cem:check",
 		"deploy": "node build/deploy.js",
 		"deploy:prod": "node build/deploy.js --production",
 		"deploy:preview": "node build/deploy.js --preview",

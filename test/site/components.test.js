@@ -1,21 +1,29 @@
 import { test, expect } from '@playwright/test';
 
-/** Observe the public event contract before any page module can upgrade HTML. */
+/** @typedef {Window & typeof globalThis & { disclosureChanges?: Array<{ id: string, open: boolean }> }} DisclosureWindow */
+
+/** Observe the public event contract before any page module can upgrade HTML.
+ * @param {import('@playwright/test').Page} page */
 async function observeChanges(page) {
 	await page.addInitScript(() => {
-		window.disclosureChanges = [];
+		const win = /** @type {DisclosureWindow} */ (window);
+		win.disclosureChanges = [];
 		document.addEventListener('disclosure-change', (event) => {
-			window.disclosureChanges.push({ id: event.target.id, open: event.detail.open });
+			win.disclosureChanges?.push({
+				id: /** @type {Element} */ (event.target).id,
+				open: /** @type {CustomEvent<{ open: boolean }>} */ (event).detail.open,
+			});
 		});
 	});
 }
 
-/** Let queued native toggle notifications run before checking event silence. */
+/** Let queued native toggle notifications run before checking event silence.
+ * @param {import('@playwright/test').Page} page */
 async function changes(page) {
 	return page.evaluate(async () => {
 		await new Promise(requestAnimationFrame);
 		await new Promise(requestAnimationFrame);
-		return window.disclosureChanges;
+		return /** @type {DisclosureWindow} */ (window).disclosureChanges;
 	});
 }
 
@@ -69,8 +77,8 @@ test('boolean presence, invalid requests, reconnects, and nested requests preser
 	const summary = page.getByText('Try the disclosure', { exact: true });
 	const content = page.getByText(/This content is ordinary HTML/);
 	await summary.evaluate((element) => {
-		const panel = element.parentElement.parentElement;
-		panel.setAttribute('open', 'false');
+		const panel = element.parentElement?.parentElement;
+		panel?.setAttribute('open', 'false');
 	});
 	await expect(content).toBeVisible();
 	const opened = [{ id: 'demo-panel', open: true }];
@@ -86,8 +94,9 @@ test('boolean presence, invalid requests, reconnects, and nested requests preser
 	await expect(content).toBeVisible();
 	expect(await changes(page)).toEqual(opened);
 	await summary.evaluate((element) => {
-		const panel = element.parentElement.parentElement;
-		const parent = panel.parentElement;
+		const panel = element.parentElement?.parentElement;
+		const parent = panel?.parentElement;
+		if (!panel || !parent) { return; }
 		panel.remove();
 		parent.append(panel);
 		const nested = document.createElement('disclosure-panel');
@@ -100,7 +109,7 @@ test('boolean presence, invalid requests, reconnects, and nested requests preser
 		paragraph.textContent = 'Nested content';
 		details.append(childSummary, paragraph);
 		nested.append(details);
-		element.parentElement.append(nested);
+		element.parentElement?.append(nested);
 	});
 	await expect(page.getByText('Nested content', { exact: true })).toBeVisible();
 	// Reconnecting the outer panel and initializing its open child stay silent.
@@ -149,6 +158,7 @@ test('upgrade adopts closed, native-open, and host-open markup without emitting 
 	await page.goto('/components/disclosure-panel/');
 	await page.getByRole('button', { name: 'Open via attribute' }).waitFor();
 	await page.getByRole('main').evaluate(async (main) => {
+		// @ts-expect-error -- runtime browser import resolved from deployed origin
 		const { DisclosurePanel } = await import('/components/disclosure-panel/disclosure-panel.js');
 		for (const state of ['closed', 'native-open', 'host-open']) {
 			const tag = `upgrade-panel-${crypto.randomUUID()}`;
@@ -183,18 +193,18 @@ test('repeated same-state attribute updates and requests emit no additional chan
 	expect(await changes(page)).toEqual([]);
 	await page.getByRole('button', { name: 'Open via attribute' }).click();
 	await summary.evaluate((element) => {
-		const panel = element.parentElement.parentElement;
-		panel.setAttribute('open', '');
-		panel.setAttribute('open', 'false');
-		panel.setAttribute('open', 'false');
+		const panel = element.parentElement?.parentElement;
+		panel?.setAttribute('open', '');
+		panel?.setAttribute('open', 'false');
+		panel?.setAttribute('open', 'false');
 		element.dispatchEvent(new CustomEvent('disclosure-request', { detail: { open: true }, bubbles: true }));
 	});
 	expect(await changes(page)).toEqual([{ id: 'demo-panel', open: true }]);
 	await page.getByRole('button', { name: 'Close via attribute' }).click();
 	await summary.evaluate((element) => {
-		const panel = element.parentElement.parentElement;
-		panel.removeAttribute('open');
-		panel.removeAttribute('open');
+		const panel = element.parentElement?.parentElement;
+		panel?.removeAttribute('open');
+		panel?.removeAttribute('open');
 		element.dispatchEvent(new CustomEvent('disclosure-request', { detail: { open: false }, bubbles: true }));
 	});
 	await expect(page.getByText(/This content is ordinary HTML/)).toBeHidden();
@@ -222,7 +232,7 @@ test('component ships its manifest, license, and portable module entry', async (
 	expect(response.ok()).toBe(true);
 	const manifest = await response.json();
 	const [declaration] = manifest.modules[0].declarations;
-	expect(declaration.attributes.map((attribute) => { return attribute.name; })).toEqual(['open']);
+	expect(declaration.attributes.map((/** @type {{ name: string }} */ attribute) => { return attribute.name; })).toEqual(['open']);
 	expect(declaration.events[0].name).toBe('disclosure-change');
 	expect(declaration['x-listens'][0].name).toBe('disclosure-request');
 	await Promise.all(['index.js', 'disclosure-panel.js', 'package.json', 'README.md', 'LICENSE'].map(async (file) => {
@@ -238,8 +248,11 @@ test('catalog exposes the site-wide IDE manifest with resolvable registrations',
 	await page.goto('/components/');
 	const manifestLink = page.getByRole('link', { name: 'site-wide Custom Elements Manifest' });
 	await expect(manifestLink).toBeVisible();
-	const response = await request.get(await manifestLink.getAttribute('href'));
+	const href = await manifestLink.getAttribute('href');
+	if (!href) { throw new Error('Manifest link missing href'); }
+	const response = await request.get(href);
 	expect(response.ok()).toBe(true);
+	/** @type {{ modules: Array<{ path: string, declarations?: Array<{ name?: string, tagName?: string }>, exports?: Array<{ kind?: string, name?: string, declaration: { module: string, name: string } }> }> }} */
 	const { modules } = await response.json();
 	const definitions = modules.flatMap(({ exports = [] }) => {
 		return exports.filter(({ kind }) => {

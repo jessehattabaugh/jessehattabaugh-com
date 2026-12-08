@@ -28,7 +28,7 @@ test('the catalog publishes the Code Block artifacts', async ({ request }) => {
 	const catalog = await request.get('/components/catalog.json');
 	expect(catalog.ok()).toBe(true);
 	const { components } = await catalog.json();
-	const component = components.find(({ tag }) => { return tag === 'code-block'; });
+	const component = components.find((/** @type {{ tag: string }} */ { tag }) => { return tag === 'code-block'; });
 	expect(component).toMatchObject({
 		path: paths.codeBlock,
 		module: `${paths.codeBlock}index.js`,
@@ -37,7 +37,7 @@ test('the catalog publishes the Code Block artifacts', async ({ request }) => {
 	});
 	const manifest = await request.get(component.manifest);
 	expect(manifest.ok()).toBe(true);
-	expect((await manifest.json()).modules.flatMap(({ declarations = [] }) => { return declarations; }))
+	expect((await manifest.json()).modules.flatMap((/** @type {{ declarations?: unknown[] }} */ { declarations = [] }) => { return declarations; }))
 		.toContainEqual(expect.objectContaining({ tagName: 'code-block' }));
 	const files = [component.module, component.stylesheet, `${paths.codeBlock}README.md`, `${paths.codeBlock}LICENSE`];
 	const responses = await Promise.all(files.map((file) => { return request.get(file); }));

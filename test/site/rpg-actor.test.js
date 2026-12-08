@@ -86,15 +86,15 @@ test('DOM attributes control direction and explicit frames; invalid values recov
 	await expect(sprite).toBeVisible();
 	// Wait for enhancement so the screenshots compare cropped sprite viewports.
 	await page.evaluate(() => {return customElements.whenDefined('rpg-actor')});
-	await expect.poll(() => {return sprite.evaluate(el => {return el.tagName})}).toBe('SPAN', { timeout: 15000 });
+	await expect.poll(() => {return sprite.evaluate(el => {return el.tagName})}, { timeout: 15000 }).toBe('SPAN');
 	const down = await sprite.screenshot();
-	await sprite.evaluate(el => {return el.getRootNode().host.setAttribute('direction', 'up')});
+	await sprite.evaluate(el => {return /** @type {ShadowRoot} */ (el.getRootNode()).host.setAttribute('direction', 'up')});
 	expect(down.equals(await sprite.screenshot())).toBe(false);
-	await sprite.evaluate(el => {return el.getRootNode().host.setAttribute('direction', 'invalid')});
+	await sprite.evaluate(el => {return /** @type {ShadowRoot} */ (el.getRootNode()).host.setAttribute('direction', 'invalid')});
 	expect(down.equals(await sprite.screenshot())).toBe(true);
-	await sprite.evaluate(el => {return el.getRootNode().host.setAttribute('frame', '0')});
+	await sprite.evaluate(el => {return /** @type {ShadowRoot} */ (el.getRootNode()).host.setAttribute('frame', '0')});
 	expect(down.equals(await sprite.screenshot())).toBe(false);
-	await sprite.evaluate(el => {return el.getRootNode().host.setAttribute('frame', '999')});
+	await sprite.evaluate(el => {return /** @type {ShadowRoot} */ (el.getRootNode()).host.setAttribute('frame', '999')});
 	expect(down.equals(await sprite.screenshot())).toBe(true);
 });
 
@@ -103,7 +103,7 @@ test('reduced motion keeps the showcase still but allows manual poses', async ({
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await page.goto(path);
 	const sprite = page.getByRole('img', { name: imageName, exact: true });
-	await expect.poll(() => {return sprite.evaluate(el => {return el.tagName})}).toBe('SPAN', { timeout: 15000 });
+	await expect.poll(() => {return sprite.evaluate(el => {return el.tagName})}, { timeout: 15000 }).toBe('SPAN');
 	const still = await sprite.screenshot();
 	await page.waitForTimeout(2600);
 	expect(still.equals(await sprite.screenshot())).toBe(true);
@@ -117,13 +117,13 @@ test('missing expressions and malformed metadata retain the base sprite', async 
 	test.skip(!javaScriptEnabled, 'Enhanced error recovery requires JavaScript.');
 	await page.goto(`${path}?direction=down&animation=idle`);
 	const sprite = page.getByRole('img', { name: imageName, exact: true });
-	await expect.poll(() => {return sprite.evaluate(el => {return el.tagName})}).toBe('SPAN', { timeout: 15000 });
-	const initialEmotes = await sprite.evaluate(el => { return JSON.parse(el.getRootNode().host.getAttribute('emotes') || '{}'); });
-	await sprite.evaluate(el => { el.getRootNode().host.setAttribute('emotes', '{}'); });
-	await expect.poll(() => { return sprite.evaluate(el => { return el.tagName; }); }).toBe('SPAN', { timeout: 15000 });
-	const base = await sprite.evaluate(el => { return el.querySelector('img').currentSrc; });
+	await expect.poll(() => {return sprite.evaluate(el => {return el.tagName})}, { timeout: 15000 }).toBe('SPAN');
+	const initialEmotes = await sprite.evaluate(el => { return JSON.parse(/** @type {ShadowRoot} */ (el.getRootNode()).host.getAttribute('emotes') || '{}'); });
+	await sprite.evaluate(el => { /** @type {ShadowRoot} */ (el.getRootNode()).host.setAttribute('emotes', '{}'); });
+	await expect.poll(() => { return sprite.evaluate(el => { return el.tagName; }); }, { timeout: 15000 }).toBe('SPAN');
+	const base = await sprite.evaluate(el => { return el.querySelector('img')?.currentSrc; });
 	await sprite.evaluate(el => {
-		const actor = el.getRootNode().host;
+		const actor = /** @type {ShadowRoot} */ (el.getRootNode()).host;
 		actor.setAttribute('emotes', '{}');
 		actor.setAttribute('expression', 'sad');
 		actor.setAttribute('talking', '');
@@ -135,7 +135,7 @@ test('missing expressions and malformed metadata retain the base sprite', async 
 	// When an expression has an emoteSheet but no talkSheet, talking keeps the emoteSheet on odd steps.
 	if (initialEmotes.happy?.emoteSheet) {
 		await sprite.evaluate((el, emoteSheet) => {
-			const actor = el.getRootNode().host;
+			const actor = /** @type {ShadowRoot} */ (el.getRootNode()).host;
 			actor.removeAttribute('paused');
 			actor.setAttribute('interval', '50');
 			actor.setAttribute('emotes', JSON.stringify({ happy: { emoteSheet } }));
@@ -147,9 +147,9 @@ test('missing expressions and malformed metadata retain the base sprite', async 
 		await expect.poll(() => { return sprite.evaluate((el, expected) => { return el.querySelector('img')?.currentSrc.includes(expected); }, initialEmotes.happy.emoteSheet); }).toBe(true);
 	}
 	const errorReason = await sprite.evaluate(el => {
-		const actor = el.getRootNode().host;
+		const actor = /** @type {ShadowRoot} */ (el.getRootNode()).host;
 		let reason = '';
-		actor.addEventListener('actor-error', (event) => { ({ reason } = event.detail); }, { once: true });
+		actor.addEventListener('actor-error', (event) => { ({ reason } = /** @type {CustomEvent<{ reason: string }>} */ (event).detail); }, { once: true });
 		actor.setAttribute('paused', '');
 		actor.setAttribute('emotes', '{broken');
 		return reason;
@@ -163,25 +163,26 @@ test('failed base URL preserves fallback and changing src recovers', async ({ pa
 	test.skip(!javaScriptEnabled, 'The native fallback is covered in every render test.');
 	await page.goto(`${path}?direction=down&animation=idle`);
 	const sprite = page.getByRole('img', { name: imageName, exact: true });
-	await expect.poll(() => {return sprite.evaluate(el => {return el.tagName})}).toBe('SPAN', { timeout: 15000 });
-	const source = await sprite.evaluate(el => {return el.getRootNode().host.getAttribute('src')});
+	await expect.poll(() => {return sprite.evaluate(el => {return el.tagName})}, { timeout: 15000 }).toBe('SPAN');
+	const source = await sprite.evaluate(el => {return /** @type {ShadowRoot} */ (el.getRootNode()).host.getAttribute('src')});
 	await sprite.evaluate(el => {
-		const actor = el.getRootNode().host;
-		window.actorEvents = [];
-		actor.addEventListener('actor-error', (event) => { window.actorEvents.push({ type: 'error', detail: event.detail }); });
-		actor.addEventListener('actor-load', (event) => { window.actorEvents.push({ type: 'load', detail: event.detail }); });
+		const actor = /** @type {ShadowRoot} */ (el.getRootNode()).host;
+		const win = /** @type {Window & typeof globalThis & { actorEvents?: Array<{ type: string, detail: unknown }> }} */ (window);
+		win.actorEvents = [];
+		actor.addEventListener('actor-error', (event) => { win.actorEvents?.push({ type: 'error', detail: /** @type {CustomEvent} */ (event).detail }); });
+		actor.addEventListener('actor-load', (event) => { win.actorEvents?.push({ type: 'load', detail: /** @type {CustomEvent} */ (event).detail }); });
 		actor.setAttribute('emotes', '{}');
 		actor.setAttribute('src', '/missing-rpg-sprite.png');
 	});
 	await expect(sprite).toBeVisible();
 	await expect.poll(() => {return sprite.evaluate(el => {return el.tagName})}).toBe('IMG');
-	await expect.poll(() => { return page.evaluate(() => { return window.actorEvents.length; }); }).toBe(1);
-	await sprite.evaluate((el, src) => {return el.closest('rpg-actor').setAttribute('src', src)}, source);
-	await expect.poll(() => {return sprite.evaluate(el => {return el.tagName})}).toBe('SPAN', { timeout: 15000 });
-	const events = await page.evaluate(() => { return window.actorEvents; });
+	await expect.poll(() => { return page.evaluate(() => { return /** @type {Window & typeof globalThis & { actorEvents?: unknown[] }} */ (window).actorEvents?.length; }); }).toBe(1);
+	await sprite.evaluate((el, src) => {return el.closest('rpg-actor')?.setAttribute('src', src ?? '')}, source);
+	await expect.poll(() => {return sprite.evaluate(el => {return el.tagName})}, { timeout: 15000 }).toBe('SPAN');
+	const events = await page.evaluate(() => { return /** @type {Window & typeof globalThis & { actorEvents?: unknown[] }} */ (window).actorEvents; });
 	expect(events).toEqual([
 		{ type: 'error', detail: { reason: 'Sprite image unavailable', src: expect.stringMatching(/\/missing-rpg-sprite\.png$/) } },
-		{ type: 'load', detail: { src: expect.stringContaining(source) } },
+		{ type: 'load', detail: { src: expect.stringContaining(source ?? '') } },
 	]);
 });
 
@@ -191,9 +192,9 @@ test('showcase cycles poses and reconnection resumes without duplicate controls'
 	const status = page.getByRole('status', { name: 'Sprite state' });
 	await expect(status).not.toHaveText('walk · down · neutral', { timeout: 6000 });
 	await page.getByRole('img', { name: imageName, exact: true }).evaluate(el => {
-		const actor = el.getRootNode().host;
+		const actor = /** @type {ShadowRoot} */ (el.getRootNode()).host;
 		const parent = actor.parentElement;
-		actor.remove(); parent.append(actor);
+		actor.remove(); parent?.append(actor);
 	});
 	await expect(page.getByRole('button', { name: 'Pause animation', exact: true })).toHaveCount(1);
 	if (!hasTouch) { await page.getByRole('img', { name: imageName, exact: true }).hover(); }
@@ -206,14 +207,14 @@ test('registry distributes the portable package and machine-readable interface',
 	expect((await catalog.json()).components).toContainEqual(expect.objectContaining({ tag: 'rpg-actor', manifest: '/components/rpg-actor/custom-elements.json' }));
 	const manifest = await request.get('/components/rpg-actor/custom-elements.json');
 	const declaration = (await manifest.json()).modules
-		.flatMap(({ declarations = [] }) => {
+		.flatMap((/** @type {{ declarations?: Array<{ tagName?: string, attributes?: Array<{ name: string }> }> }} */ { declarations = [] }) => {
 			return declarations;
 		})
-		.find(({ tagName }) => {
+		.find((/** @type {{ tagName?: string }} */ { tagName }) => {
 			return tagName === 'rpg-actor';
 		});
 	expect(declaration.tagName).toBe('rpg-actor');
-	expect(declaration.attributes.map(attr => {return attr.name})).toEqual(expect.arrayContaining(['handle', 'src', 'emotes', 'expression', 'talking', 'animation', 'direction', 'paused', 'showcase', 'frame']));
+	expect(declaration.attributes.map((/** @type {{ name: string }} */ attr) => {return attr.name})).toEqual(expect.arrayContaining(['handle', 'src', 'emotes', 'expression', 'talking', 'animation', 'direction', 'paused', 'showcase', 'frame']));
 	await Promise.all(['index.js', 'rpg-actor.js', 'sprite-record.js', 'generic.svg', 'package.json', 'README.md', 'LICENSE', 'social.png'].map(async (file) => {
 		expect((await request.get(`/components/rpg-actor/${file}`)).ok()).toBe(true);
 	}));
@@ -235,6 +236,7 @@ test('fragment negotiation returns the bare playground fragment and normal navig
 test('published expressions render distinct faces and talking alternates mouth sheets', async ({ page, request, javaScriptEnabled }) => {
 	const snapshot = await (await request.get('/atproto/snapshot.json')).json();
 	const {emotes} = snapshot.actor.sprite;
+	/** @param {string} cid */
 	const loadedSheet = async (cid) => {
 		await expect.poll(() => { return page.getByRole('img', { name: imageName, exact: true }).evaluate((el, expected) => {
 			const image = el instanceof HTMLImageElement ? el : el.querySelector('img');
@@ -245,7 +247,7 @@ test('published expressions render distinct faces and talking alternates mouth s
 	const sprite = page.getByRole('img', { name: imageName, exact: true });
 	await expect(page.getByText('This actor has published expression sheets. Try an expression with Talking enabled.')).toBeVisible();
 	if (javaScriptEnabled) {
-		await expect.poll(() => { return sprite.evaluate(el => { return el.tagName; }); }).toBe('SPAN', { timeout: 15000 });
+		await expect.poll(() => { return sprite.evaluate(el => { return el.tagName; }); }, { timeout: 15000 }).toBe('SPAN');
 	}
 	await page.getByLabel('Expression', { exact: true }).selectOption('happy');
 	await page.getByRole('button', { name: 'Apply sprite state' }).click();
@@ -275,12 +277,13 @@ test('home keeps its selected pose while About opts into adjustable showcase pla
 	await page.goto('/');
 	const sprite = page.getByRole('img', { name: imageName, exact: true });
 	await expect.poll(() => { return sprite.evaluate(el => { return el.tagName; }); }).toBe('SPAN');
-	await expect.poll(() => { return sprite.evaluate(el => { return el.getRootNode().host.hasAttribute('showcase'); }); }).toBe(false);
+	await expect.poll(() => { return sprite.evaluate(el => { return /** @type {ShadowRoot} */ (el.getRootNode()).host.hasAttribute('showcase'); }); }).toBe(false);
 	if (!hasTouch) { await sprite.hover(); }
 	const homePause = page.getByRole('button', { name: 'Pause animation', exact: true });
 	await expect(homePause).toHaveCSS('opacity', '1');
 	const spriteBounds = await sprite.boundingBox();
 	const buttonBounds = await homePause.boundingBox();
+	if (!spriteBounds || !buttonBounds) { throw new Error('Missing sprite or pause button bounds'); }
 	const rightInset = spriteBounds.x + spriteBounds.width - buttonBounds.x - buttonBounds.width;
 	const bottomInset = spriteBounds.y + spriteBounds.height - buttonBounds.y - buttonBounds.height;
 	expect(rightInset).toBeGreaterThanOrEqual(0);
@@ -291,12 +294,12 @@ test('home keeps its selected pose while About opts into adjustable showcase pla
 	await expect.poll(() => { return sprite.evaluate(el => { return el.tagName; }); }).toBe('SPAN');
 	await page.clock.install();
 	await sprite.evaluate(el => {
-		const actor = el.getRootNode().host;
+		const actor = /** @type {ShadowRoot} */ (el.getRootNode()).host;
 		actor.setAttribute('showcase-duration', '3000');
 		actor.setAttribute('interval', '150');
 	});
 	const pose = () => { return sprite.evaluate(el => {
-		const actor = el.getRootNode().host;
+		const actor = /** @type {ShadowRoot} */ (el.getRootNode()).host;
 		return [actor.getAttribute('animation'), actor.getAttribute('direction'), actor.getAttribute('expression'), actor.hasAttribute('talking')];
 	}); };
 	const initial = await pose();
@@ -314,7 +317,7 @@ test('home keeps its selected pose while About opts into adjustable showcase pla
 	expect(await pose()).toEqual(paused);
 	await page.getByRole('button', { name: 'Resume animation', exact: true }).click();
 	// Invalid durations fall back to 2400 ms, even after a live attribute change.
-	await sprite.evaluate(el => { el.getRootNode().host.setAttribute('showcase-duration', 'invalid'); });
+	await sprite.evaluate(el => { /** @type {ShadowRoot} */ (el.getRootNode()).host.setAttribute('showcase-duration', 'invalid'); });
 	await page.clock.runFor(2250);
 	expect(await pose()).toEqual(paused);
 	await page.clock.runFor(150);
@@ -335,14 +338,14 @@ test('the handle example displays a portrait before enhancement and a public spr
 	}
 	await expect.poll(source, { timeout: 15000 }).toContain('/xrpc/com.atproto.sync.getBlob?');
 	const published = await source();
-	await sprite.evaluate(el => { el.getRootNode().host.setAttribute('expression', 'happy'); });
+	await sprite.evaluate(el => { /** @type {ShadowRoot} */ (el.getRootNode()).host.setAttribute('expression', 'happy'); });
 	await expect.poll(source, { timeout: 15000 }).toMatch(/\/xrpc\/com\.atproto\.sync\.getBlob\?/);
 	await expect.poll(source).not.toBe(published);
-	await sprite.evaluate(el => { el.getRootNode().host.removeAttribute('expression'); });
-	await sprite.evaluate(el => { el.getRootNode().host.setAttribute('handle', '@bsky.app'); });
+	await sprite.evaluate(el => { /** @type {ShadowRoot} */ (el.getRootNode()).host.removeAttribute('expression'); });
+	await sprite.evaluate(el => { /** @type {ShadowRoot} */ (el.getRootNode()).host.setAttribute('handle', '@bsky.app'); });
 	await expect.poll(source).toMatch(/\/generic\.svg$/);
 	await sprite.evaluate(el => {
-		const actor = el.getRootNode().host;
+		const actor = /** @type {ShadowRoot} */ (el.getRootNode()).host;
 		actor.setAttribute('handle', 'bsky.app');
 		actor.setAttribute('handle', '@jessehattabaugh.com');
 	});

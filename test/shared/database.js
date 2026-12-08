@@ -28,9 +28,9 @@ export async function resolvePreviewDatabaseUuid(name) {
 	if (!token || !account || !name?.startsWith(`${config.name}-preview-`)) {
 		throw new Error('Stateful E2E tests require E2E_CLOUDFLARE_API_TOKEN (or CLOUDFLARE_API_TOKEN), CLOUDFLARE_ACCOUNT_ID, and PREVIEW_DB_NAME for an isolated preview database.');
 	}
-	/** @param {number} [pageNumber] */
+	/** @param {number} [pageNumber] @returns {Promise<{ name: string, uuid?: string } | undefined>} */
 	async function findDatabase(pageNumber = 1) {
-		const databases = await d1Api(account, token, `?per_page=100&page=${pageNumber}`);
+		const databases = await d1Api(/** @type {string} */ (account), /** @type {string} */ (token), `?per_page=100&page=${pageNumber}`);
 		const database = databases.find((/** @type {{ name: string }} */ item) => {
 			return item.name === name;
 		});
@@ -60,7 +60,7 @@ async function connect() {
 		throw new Error('Stateful E2E tests require E2E_CLOUDFLARE_API_TOKEN (or CLOUDFLARE_API_TOKEN), CLOUDFLARE_ACCOUNT_ID, and PREVIEW_DB_NAME for an isolated preview database.');
 	}
 	const cachedUuid = process.env.PREVIEW_DB_UUID;
-	let uuid;
+	let uuid = '';
 	if (cachedUuid) {
 		if (config.d1_databases.some((item) => { return item.database_id === cachedUuid; })) {
 			throw new Error('Refusing to use an unverified or production database for test fixtures.');
@@ -79,7 +79,7 @@ async function connect() {
 			/** @type {Array<string | null>} */
 			let params = [];
 			async function execute() {
-				const [result] = await d1Api(account, token, `/${uuid}/query`, { sql, params });
+				const [result] = await d1Api(/** @type {string} */ (account), /** @type {string} */ (token), `/${uuid}/query`, { sql, params });
 				if (!result.success) { throw new Error('D1 fixture query failed.'); }
 				return result;
 			}

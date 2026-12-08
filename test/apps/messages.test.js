@@ -29,7 +29,7 @@ test('server validation keeps a rejected message draft', async ({ page, identiti
 	await page.getByLabel('Message', { exact: true }).fill(`Draft ${randomUUID()}`);
 	// Removing browser constraints exercises server validation through a native form.
 	// DOM editing does not mock the server or replace browser/network APIs.
-	await page.getByLabel('Message', { exact: true }).evaluate((element) => { element.removeAttribute('maxlength'); element.value = 'x'.repeat(10001); });
+	await page.getByLabel('Message', { exact: true }).evaluate((element) => { element.removeAttribute('maxlength'); /** @type {HTMLTextAreaElement} */ (element).value = 'x'.repeat(10001); });
 	await page.getByRole('button', { name: 'Send', exact: true }).click();
 	await expect(page.getByRole('alert')).toContainText('10,000');
 	await expect(page.getByLabel('Message', { exact: true })).toHaveValue('x'.repeat(10001));
@@ -42,8 +42,8 @@ test('a visitor cannot read another visitor’s conversation', async ({ page, br
 	try {
 		const other = await context.newPage();
 		await signIn(other, identities.create());
-		const response = await other.goto(new URL(protectedUrl, page.url()).toString());
-		expect(response.status()).toBe(404);
+		const response = await other.goto(new URL(protectedUrl ?? '', page.url()).toString());
+		expect(response?.status()).toBe(404);
 		await expect(other.getByRole('alert')).toContainText('Conversation not found');
 	} finally { await context.close(); }
 });
@@ -70,7 +70,7 @@ test('shared account controls open root account settings and retain invalid reco
 
 test('invalid confirmation links offer a fresh sign-in', async ({ page }) => {
 	const response = await page.goto(`/verify?token=${randomUUID()}`);
-	expect(response.status()).toBe(400);
+	expect(response?.status()).toBe(400);
 	await expect(page.getByRole('alert')).toContainText('expired or is invalid');
 	await page.getByRole('link', { name: 'Request a new sign-in link' }).click();
 	await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();

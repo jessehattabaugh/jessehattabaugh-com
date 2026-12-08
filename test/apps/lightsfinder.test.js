@@ -129,8 +129,8 @@ test('a road-based circuit respects its budget, or explicitly reports service un
 	}
 	await expect(page.getByRole('region', { name: 'Your lights loop' }).getByRole('link', { name: fixture.title })).toBeVisible();
 	const metrics = await page.getByRole('region', { name: 'Your lights loop' }).innerText();
-	expect(Number(metrics.match(/([\d.]+) km/)[1])).toBeLessThanOrEqual(10);
-	expect(Number(metrics.match(/(\d+) min/)[1])).toBeLessThanOrEqual(30);
+	expect(Number(metrics.match(/([\d.]+) km/)?.[1])).toBeLessThanOrEqual(10);
+	expect(Number(metrics.match(/(\d+) min/)?.[1])).toBeLessThanOrEqual(30);
 	await expect(page.getByText('Return to your starting point', { exact: true })).toBeVisible();
 	await page.getByText('Turn-by-turn road directions', { exact: true }).click();
 	await expect(page.getByRole('link', { name: 'Open driving directions' })).toBeVisible();
@@ -163,7 +163,7 @@ test('the owner can resolve spam reports; ordinary viewers cannot see moderation
 	await expect(page.getByRole('status').filter({ hasText: 'Report resolved' })).toBeVisible();
 	await signIn(page, identities.create());
 	const response = await page.goto(detail);
-	expect(response.status()).toBe(404);
+	expect(response?.status()).toBe(404);
 	await expect(page.getByRole('alert')).toContainText('no longer available');
 });
 

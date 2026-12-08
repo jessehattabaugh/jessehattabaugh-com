@@ -6,15 +6,19 @@ import { createUser, getUserByEmailAny, markEmailVerified } from '../../server/d
 import { getOrCreateConversation, createMessage } from '../../server/apps/messages/data.js';
 import { createEmailVerification } from '../../server/data/email-verification.js';
 
+/** @typedef {{ create(): { name: string, email: string }, owner(): Promise<{ name: string, email: string }> }} IdentityFactory */
+
 /**
  * Routine tests seed account/proof records in isolated preview D1. Only the
  * opt-in email suite sends through the real binding; it reads tokens from D1
  * and validates binding acceptance and confirmation, not inbox deliverability.
+ * @type {import('@playwright/test').TestType<import('@playwright/test').PlaywrightTestArgs & import('@playwright/test').PlaywrightTestOptions & { identities: IdentityFactory }, import('@playwright/test').PlaywrightWorkerArgs & import('@playwright/test').PlaywrightWorkerOptions>}
  */
-export const test = base.extend({
+export const test = /** @type {any} */ (base).extend({
 	// Playwright discovers fixture dependencies from a destructured parameter.
 	// eslint-disable-next-line no-empty-pattern
-	identities: async ({}, use) => {
+	identities: async ({}, /** @type {(value: IdentityFactory) => Promise<void>} */ use) => {
+		/** @type {string[]} */
 		const emails = [];
 		const domain = process.env.E2E_EMAIL_DOMAIN || 'example.invalid';
 		if (process.env.E2E_EMAIL_FLOW === '1' && !process.env.E2E_EMAIL_DOMAIN) { throw new Error('Email delivery tests require E2E_EMAIL_DOMAIN set to a controlled catch-all mailbox domain.'); }
@@ -49,11 +53,13 @@ export { expect };
 /** @param {import('@playwright/test').Page} page @param {string} email */
 export async function confirmationLink(page, email) {
 	const db = await previewDatabase();
+	/** @type {{ id: string } | null | undefined} */
 	let token;
 	await expect.poll(async () => {
 		token = await pendingVerification(db, email);
 		return !!token;
 	}, { timeout: 15000 }).toBe(true);
+	if (!token) { throw new Error('Expected verification token'); }
 	const link = new URL('/verify', page.url());
 	link.searchParams.set('token', token.id);
 	return link.toString();

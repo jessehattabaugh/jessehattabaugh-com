@@ -72,6 +72,7 @@ export async function lighthouseAudit(url, cookies) {
 			// environment-specific audit rather than asserting on a platform artifact.
 			skipAudits: ['is-crawlable'],
 		});
+		if (!result) { throw new Error(`Lighthouse produced no result for ${url}`); }
 		if (cookies?.length && result.lhr.finalDisplayedUrl !== url) { throw new Error(`Lighthouse did not reach ${url}`); }
 		return result.lhr.categories;
 	} finally {

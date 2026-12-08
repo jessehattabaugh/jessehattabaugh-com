@@ -9,7 +9,7 @@ test('branch previews display a blank counter without the production beacon', as
 	await expect(output).toBeVisible();
 	await expect(output).toHaveText('');
 	await expect(footer.getByText('Page views · last 30 days')).toBeVisible();
-	expect(await response.text()).not.toContain('data-cf-beacon');
+	expect(await response?.text()).not.toContain('data-cf-beacon');
 });
 
 test('the sample renders in shadow DOM before JavaScript and the element can display a new count', async ({ page, javaScriptEnabled }) => {
@@ -21,7 +21,7 @@ test('the sample renders in shadow DOM before JavaScript and the element can dis
 	expect(await output.evaluate((element) => { return element.getRootNode() instanceof ShadowRoot; })).toBe(true);
 	if (javaScriptEnabled) {
 		await page.evaluate(() => { return customElements.whenDefined('web-counter').then(() => {}); });
-		await output.evaluate((element) => { element.getRootNode().host.setAttribute('value', '7'); });
+		await output.evaluate((element) => { /** @type {ShadowRoot} */ (element.getRootNode()).host.setAttribute('value', '7'); });
 		await expect(output).toHaveText('7');
 		await sample.evaluate((region) => {
 			const counter = document.createElement('web-counter');
@@ -32,9 +32,9 @@ test('the sample renders in shadow DOM before JavaScript and the element can dis
 		await expect(output).toHaveText('12,345');
 		await expect(output).toHaveCSS('font-variant-numeric', 'tabular-nums');
 		await expect(sample.getByText('Page views', { exact: true })).toBeVisible();
-		await output.evaluate((element) => { element.getRootNode().host.setAttribute('value', '0'); });
+		await output.evaluate((element) => { /** @type {ShadowRoot} */ (element.getRootNode()).host.setAttribute('value', '0'); });
 		await expect(output).toHaveText('0');
-		await output.evaluate((element) => { element.getRootNode().host.setAttribute('value', '-1'); });
+		await output.evaluate((element) => { /** @type {ShadowRoot} */ (element.getRootNode()).host.setAttribute('value', '-1'); });
 		await expect(output).toHaveText('0');
 	}
 });
@@ -61,7 +61,7 @@ test('a signed-in visitor cannot open analytics', async ({ page, identities }) =
 	await signIn(page, identities.create());
 	await expect(page.getByRole('link', { name: 'Visitor analytics' })).toHaveCount(0);
 	const response = await page.goto(paths.analytics);
-	expect(response.status()).toBe(403);
+	expect(response?.status()).toBe(403);
 	await expect(page.getByText('Only the site owner can view visitor analytics.')).toBeVisible();
 });
 

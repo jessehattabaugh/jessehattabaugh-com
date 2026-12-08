@@ -34,6 +34,7 @@ test('the browser can import published JSON using native import attributes', asy
 	await page.goto('/games/aether-wing/');
 	const expected = JSON.parse(await readFile(new URL('../../client/games/aether-wing/tilemaps.json', import.meta.url), 'utf8'));
 	const data = await page.evaluate(async () => {
+		// @ts-expect-error -- runtime browser import resolved from deployed origin
 		const { default: maps } = await import('/games/aether-wing/tilemaps.json', { with: { type: 'json' } });
 		return maps;
 	});

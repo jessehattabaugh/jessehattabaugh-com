@@ -12,6 +12,9 @@
 		},
 		{
 			"path": "./client/tsconfig.service-workers.json"
+		},
+		{
+			"path": "./test/tsconfig.json"
 		}
 	]
 }

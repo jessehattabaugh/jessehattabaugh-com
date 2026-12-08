@@ -31,7 +31,7 @@ test('the current sky check works through the same native coordinate form', asyn
 
 test('invalid coordinates keep submitted values and explain the error', async ({ page }) => {
 	const response = await page.goto('/apps/rainbow-hour/?lat=100&lon=-74.006');
-	expect(response.status()).toBe(422);
+	expect(response?.status()).toBe(422);
 	await expect(page.getByRole('alert')).toContainText('latitude within ±90');
 	await expect(page.getByLabel('Latitude', { exact: true })).toHaveValue('100');
 	await expect(page.getByLabel('Longitude', { exact: true })).toHaveValue('-74.006');

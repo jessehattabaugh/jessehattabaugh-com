@@ -47,7 +47,8 @@ test('sprite priority controls which image is painted at an overlap', async ({ p
 	const screen = page.getByRole('group', { name: 'Sprite drawing order' });
 	const topSprite = () => {
 		return moth.evaluate((image) => {
-			const frame = image.closest('game-screen').getBoundingClientRect();
+			const frame = image.closest('game-screen')?.getBoundingClientRect();
+			if (!frame) { throw new Error('Missing game-screen'); }
 			const hit = document.elementFromPoint(frame.x + frame.width * 60 / 128, frame.y + frame.height * 30 / 64);
 			return hit?.getAttribute('alt');
 		});
@@ -66,7 +67,8 @@ test('sprite position is visible at rest and the slider enlarges the bitmap from
 	await expect(sprite).toBeVisible();
 	const geometry = () => {
 		return sprite.evaluate((image) => {
-			const frame = image.closest('game-screen').getBoundingClientRect();
+			const frame = image.closest('game-screen')?.getBoundingClientRect();
+			if (!frame) { throw new Error('Missing game-screen'); }
 			const bitmap = image.getBoundingClientRect();
 			return [(bitmap.x - frame.x) / frame.width, (bitmap.y - frame.y) / frame.width, bitmap.width / frame.width];
 		});
@@ -99,14 +101,17 @@ for (const [control, name, value] of effects) {
 		const image = region.getByRole('img', { name: 'Violet Citadel runway texture' });
 		await expect(image).toBeVisible();
 		await expect(image).toHaveAttribute('src', /\/games\/aether-wing\/citadel-runway\.png$/);
-		await expect.poll(() => { return image.evaluate((bitmap) => { return bitmap.naturalWidth; }); }).toBeGreaterThan(0);
+		await expect.poll(() => { return image.evaluate((bitmap) => { return /** @type {HTMLImageElement} */ (bitmap).naturalWidth; }); }).toBeGreaterThan(0);
 		const slider = region.getByRole('slider', { name: control });
 		if (!javaScriptEnabled) {
 			await expect(slider).toBeHidden();
 			return;
 		}
 		const pixels = () => {
-			return image.evaluate((bitmap) => { return bitmap.parentElement.querySelector('canvas:not([hidden])')?.toDataURL() ?? ''; });
+			return image.evaluate((bitmap) => {
+				const canvas = bitmap.parentElement?.querySelector('canvas:not([hidden])');
+				return canvas instanceof HTMLCanvasElement ? canvas.toDataURL() : '';
+			});
 		};
 		await expect.poll(pixels).not.toBe('');
 		const original = await pixels();
@@ -127,9 +132,11 @@ test('camera motion moves both parallax layers at the authored ratio', async ({ 
 		return;
 	}
 	// Measure rendered positions in logical pixels at either viewport size.
+	/** @param {import('@playwright/test').Locator} map */
 	function offset(map) {
 		return map.evaluate((element) => {
-			const frame = element.closest('game-screen').getBoundingClientRect();
+			const frame = element.closest('game-screen')?.getBoundingClientRect();
+			if (!frame) { throw new Error('Missing game-screen'); }
 			return (element.getBoundingClientRect().left - frame.left) * 128 / frame.width;
 		});
 	}
@@ -153,7 +160,7 @@ test('fragment scenes support Back, deep links, and invalid destinations', async
 	await expect(dock).toBeHidden();
 	if (javaScriptEnabled) {
 		await expect(region.getByRole('status')).toContainText('game-scene-change {"scene":"demo-bridge","previous":"demo-dock"}');
-		await bridge.evaluate((heading) => { heading.parentElement.parentElement.setAttribute('scene', 'missing'); });
+		await bridge.evaluate((heading) => { heading.parentElement?.parentElement?.setAttribute('scene', 'missing'); });
 		await expect(bridge).toBeVisible();
 	}
 	await page.goBack();
@@ -163,7 +170,7 @@ test('fragment scenes support Back, deep links, and invalid destinations', async
 	await page.goto(`${flow}#unknown-scene`);
 	await expect(dock).toBeVisible();
 	if (javaScriptEnabled) {
-		await dock.evaluate((heading) => { heading.parentElement.parentElement.setAttribute('scene', 'demo-bridge'); });
+		await dock.evaluate((heading) => { heading.parentElement?.parentElement?.setAttribute('scene', 'demo-bridge'); });
 		await expect(bridge).toBeVisible();
 		await expect(page).toHaveURL(/#demo-bridge$/);
 	}
@@ -207,7 +214,7 @@ test('inventory uses native modal focus and close behavior and reflects open cha
 	if (javaScriptEnabled) {
 		const status = page.getByRole('region', { name: 'Modal dialog' }).getByRole('status');
 		await expect(status).toContainText('game-modal-change {"open":false}');
-		await opener.evaluate((button) => { button.nextElementSibling.setAttribute('open', ''); });
+		await opener.evaluate((button) => { button.nextElementSibling?.setAttribute('open', ''); });
 		await expect(dialog).toBeVisible();
 		await expect(status).toContainText('game-modal-change {"open":true}');
 	}
@@ -223,13 +230,14 @@ test('the stage reference reports entry into the next sector', async ({ page, ja
 
 test('the portable package publishes a manifest declaration and definition for every element', async ({ request }) => {
 	const catalog = await (await request.get('/components/catalog.json')).json();
-	expect(catalog.components.map(({ tag }) => { return tag; })).not.toContain('game-kit');
-	const kit = catalog.kits.find(({ id }) => { return id === 'game-kit'; });
+	expect(catalog.components.map((/** @type {{ tag: string }} */ { tag }) => { return tag; })).not.toContain('game-kit');
+	const kit = catalog.kits.find((/** @type {{ id: string }} */ { id }) => { return id === 'game-kit'; });
 	expect(kit).toMatchObject({ name: 'Game Kit', path: docs, dependencies: {} });
 	const metadata = await (await request.get(kit.package)).json();
 	expect(metadata.dependencies).toEqual(kit.dependencies);
 	const response = await request.get(kit.manifest);
 	expect(response.ok()).toBe(true);
+	/** @type {{ schemaVersion: string, modules: Array<{ declarations?: Array<{ tagName?: string }>, exports: Array<{ kind: string, name: string }> }> }} */
 	const manifest = await response.json();
 	const tags = [...gameKitElements].sort();
 	expect(manifest.schemaVersion).toBe('1.0.0');

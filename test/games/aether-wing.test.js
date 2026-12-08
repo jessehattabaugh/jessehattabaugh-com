@@ -29,7 +29,8 @@ test('CSS projection, steering, targeting and sector completion work without scr
 	const viewport = page.getByRole('group', { name: 'Aether Wing world viewport' });
 	await expect(viewport).toBeVisible();
 	const player = () => { return viewport.evaluate((screen) => {
-		const bounds = screen.querySelector('game-sprite[actor="player"]').getBoundingClientRect();
+		const bounds = screen.querySelector('game-sprite[actor="player"]')?.getBoundingClientRect();
+		if (!bounds) { throw new Error('Missing player sprite'); }
 		return { x: bounds.x, y: bounds.y, width: bounds.width };
 	}); };
 	const initial = await player();
@@ -37,7 +38,7 @@ test('CSS projection, steering, targeting and sector completion work without scr
 	await expect.poll(async () => { return (await player()).x; }).toBeLessThan(initial.x);
 	const paletteColor = () => { return viewport.evaluate((screen) => {
 		const ground = screen.querySelector('game-stage:first-of-type game-layer[mode="perspective"] > game-tilemap');
-		return getComputedStyle(ground).getPropertyValue('--grid-color');
+		return ground ? getComputedStyle(ground).getPropertyValue('--grid-color') : '';
 	}); };
 	const initialColor = await paletteColor();
 	await page.getByRole('checkbox', { name: 'Run course' }).check();
@@ -75,8 +76,8 @@ test('forward motion, palette cycling and player movement animate the projected 
 	await expect.poll(pixels).not.toBe(initial);
 	await expect(page.getByLabel('Route progress', { exact: true })).not.toHaveText('0%');
 	const position = () => { return viewport.evaluate((screen) => {
-		const player = screen.closest('game-world').querySelector('game-sprite[actor="player"]');
-		return { x: Number(player.getAttribute('position-x')), y: Number(player.getAttribute('position-y')) };
+		const player = screen.closest('game-world')?.querySelector('game-sprite[actor="player"]');
+		return { x: Number(player?.getAttribute('position-x')), y: Number(player?.getAttribute('position-y')) };
 	}); };
 	await viewport.focus();
 	await page.keyboard.down('ArrowRight');
@@ -112,8 +113,8 @@ test('projectiles and enemy contact drain shield and restart restores the player
 	// This is an authoring use case. Tune the live HTML definition before launch.
 	await viewport.evaluate((canvas) => {
 		const world = canvas.closest('game-world');
-		world.querySelector('game-sprite[actor="player"]').setAttribute('max-health', '1');
-		world.addEventListener('game-player-hit', (event) => { canvas.dataset.hitSource = event.detail.source; });
+		world?.querySelector('game-sprite[actor="player"]')?.setAttribute('max-health', '1');
+		world?.addEventListener('game-player-hit', (event) => { canvas.dataset.hitSource = /** @type {CustomEvent<{ source: string }>} */ (event).detail.source; });
 	});
 	await page.getByRole('button', { name: 'Restart flight' }).click();
 	await expect(page.getByRole('status', { name: 'Flight status' })).toContainText('Ship lost', { timeout: 10000 });
@@ -121,8 +122,8 @@ test('projectiles and enemy contact drain shield and restart restores the player
 	await expect(viewport).toHaveAttribute('data-hit-source', 'projectile');
 	await viewport.evaluate((screen) => {
 		const enemy = screen.querySelector('game-sprite[actor="enemy"]:not([data-instance])');
-		enemy.setAttribute('fire-rate', '0');
-		enemy.setAttribute('z', '8');
+		enemy?.setAttribute('fire-rate', '0');
+		enemy?.setAttribute('z', '8');
 	});
 	await page.getByRole('button', { name: 'Fly again', exact: true }).click();
 	await expect(page.getByLabel('Shield', { exact: true })).toHaveText('1');
@@ -135,6 +136,7 @@ test('authored stage lengths advance through distinct scenery and culminate in a
 	const viewport = await openWorld(page);
 	await viewport.evaluate((canvas) => {
 		const world = canvas.closest('game-world');
+		if (!world) { return; }
 		for (const stage of world.querySelectorAll('game-stage')) {
 			stage.setAttribute('length', '18');
 			stage.setAttribute('speed', '12');
@@ -190,7 +192,7 @@ test('native direction and fire buttons support touch and keyboard activation', 
 	await page.getByRole('button', { name: 'Fly left', exact: true }).click();
 	await page.getByRole('button', { name: 'Fly up', exact: true }).click();
 	await expect.poll(() => {
-		return viewport.evaluate((canvas) => { return Number(canvas.closest('game-world').querySelector('game-sprite[actor="player"]').getAttribute('position-x')); });
+		return viewport.evaluate((canvas) => { return Number(canvas.closest('game-world')?.querySelector('game-sprite[actor="player"]')?.getAttribute('position-x')); });
 	}).toBeLessThan(0);
 	await page.getByRole('button', { name: 'Fire', exact: true }).press('Enter');
 	await viewport.press('p');
@@ -201,15 +203,15 @@ test('equal player bounds constrain movement and malformed tuning uses safe defa
 	test.skip(!javaScriptEnabled, 'Exercises the live authoring API.');
 	const viewport = await openWorld(page, docs);
 	await viewport.evaluate((canvas) => {
-		const player = canvas.closest('game-world').querySelector('game-sprite[actor="player"]');
-		player.setAttribute('min-y', '1.1');
-		player.setAttribute('max-y', '1.1');
-		player.setAttribute('speed', 'not-a-number');
+		const player = canvas.closest('game-world')?.querySelector('game-sprite[actor="player"]');
+		player?.setAttribute('min-y', '1.1');
+		player?.setAttribute('max-y', '1.1');
+		player?.setAttribute('speed', 'not-a-number');
 	});
 	await page.getByRole('button', { name: 'Launch', exact: true }).click();
 	await viewport.press('ArrowUp', { delay: 200 });
 	await expect.poll(() => {
-		return viewport.evaluate((canvas) => { return canvas.closest('game-world').querySelector('game-sprite[actor="player"]').getAttribute('position-y'); });
+		return viewport.evaluate((canvas) => { return canvas.closest('game-world')?.querySelector('game-sprite[actor="player"]')?.getAttribute('position-y'); });
 	}).toBe('1.100');
 	await page.getByRole('button', { name: 'Pause', exact: true }).click();
 });

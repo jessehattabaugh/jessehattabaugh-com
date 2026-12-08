@@ -1,16 +1,9 @@
 {
+	"extends": "../tsconfig.base.json",
 	"compilerOptions": {
-		"target": "ES2022",
-		"module": "ESNext",
-		"moduleResolution": "bundler",
-		"composite": true,
-		"rootDir": "..",
 		"outDir": "../dist/types/node",
-		"allowJs": true,
-		"checkJs": true,
-		"strict": true,
 		"lib": [
-			"ES2022"
+			"ES2024"
 		],
 		"types": [
 			"node"

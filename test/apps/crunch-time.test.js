@@ -4,8 +4,13 @@ import { previewDatabase } from '../shared/database.js';
 
 // Each browser context gets its own device cookie. Cleanup targets only the
 // owner of this test's unique saved workout, never shared record counts.
-const test = base.extend({
-	saveWorkout: async ({ page }, use) => {
+/** @typedef {(reps: number, style?: string) => Promise<string>} SaveWorkout */
+
+/**
+ * @type {import('@playwright/test').TestType<import('@playwright/test').PlaywrightTestArgs & import('@playwright/test').PlaywrightTestOptions & { saveWorkout: SaveWorkout }, import('@playwright/test').PlaywrightWorkerArgs & import('@playwright/test').PlaywrightWorkerOptions>}
+ */
+const test = /** @type {any} */ (base).extend({
+	saveWorkout: async (/** @type {{ page: import('@playwright/test').Page }} */ { page }, /** @type {(fn: SaveWorkout) => Promise<void>} */ use) => {
 		/** @type {string[]} */
 		const savedIds = [];
 		try {
@@ -50,10 +55,10 @@ test('manual workouts feed Mochi, survive reload, and retries do not award dupli
 	await expect(page.getByText('12 situps', { exact: true })).toHaveCount(1);
 	const mealRequest = page.waitForRequest((request) => { return request.method() === 'POST' && new URL(request.url()).pathname === paths.crunch; });
 	await page.getByRole('button', { name: 'Feed Mochi · 10 points', exact: true }).click();
-	const meal = new URLSearchParams((await mealRequest).postData());
+	const meal = new URLSearchParams((await mealRequest).postData() ?? '');
 	await expect(page.getByText('Yum! Mochi enjoyed a snack. Thank you!', { exact: true })).toBeVisible();
 	await expect(page.getByText('Save 8 more situps to feed Mochi a snack.', { exact: true })).toBeVisible();
-	const retryMeal = await context.request.post(paths.crunch, { headers: { Origin: origin }, form: { action: 'feed', id: meal.get('id') } });
+	const retryMeal = await context.request.post(paths.crunch, { headers: { Origin: origin }, form: { action: 'feed', id: meal.get('id') ?? '' } });
 	expect(retryMeal.ok()).toBeTruthy();
 	await page.reload();
 	await expect(page.getByText('Save 8 more situps to feed Mochi a snack.', { exact: true })).toBeVisible();

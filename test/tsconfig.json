@@ -1,0 +1,29 @@
+{
+	"extends": "../tsconfig.base.json",
+	"compilerOptions": {
+		"outDir": "../dist/types/test",
+		"skipLibCheck": true,
+		"lib": [
+			"ES2024",
+			"DOM",
+			"DOM.Iterable"
+		],
+		"types": [
+			"node"
+		]
+	},
+	"references": [
+		{
+			"path": "../server/tsconfig.json"
+		},
+		{
+			"path": "../build/tsconfig.json"
+		},
+		{
+			"path": "../client/tsconfig.json"
+		}
+	],
+	"include": [
+		"**/*.js"
+	]
+}

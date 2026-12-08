@@ -96,7 +96,7 @@ test.describe('real email delivery and verification', () => {
 	test('an expired confirmation link cannot sign in or verify a submitted message', async ({ page, identities }) => {
 		const identity = identities.create();
 		const link = await submitPendingMessage(page, identity, `Expired draft ${randomUUID()}`);
-		await expireVerification(await previewDatabase(), new URL(link).searchParams.get('token'));
+		await expireVerification(await previewDatabase(), new URL(link).searchParams.get('token') ?? '');
 		// A new email request performs expired-proof maintenance. A submitted
 		// message still cannot be verified after that cleanup, in JS/no-JS browsers.
 		await page.goto('/login');
@@ -105,7 +105,7 @@ test.describe('real email delivery and verification', () => {
 		await page.getByRole('button', { name: 'Email me a sign-in link', exact: true }).click();
 		await expect(page.getByRole('status').filter({ hasText: 'Check your email' })).toBeVisible();
 		const response = await page.goto(link);
-		expect(response.status()).toBe(400);
+		expect(response?.status()).toBe(400);
 		await expect(page.getByRole('alert')).toContainText('expired or is invalid');
 		await page.goto('/apps/messages/');
 		await expect(page.getByRole('link', { name: 'Sign in to your conversation' })).toBeVisible();

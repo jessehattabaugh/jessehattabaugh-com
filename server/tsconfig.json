@@ -1,17 +1,10 @@
 {
+	"extends": "../tsconfig.base.json",
 	"compilerOptions": {
-		"target": "ES2022",
-		"module": "ESNext",
-		"moduleResolution": "bundler",
-		"composite": true,
-		"tsBuildInfoFile": "../dist/types/server/tsconfig.tsbuildinfo",
-		"rootDir": "..",
 		"outDir": "../dist/types/server",
-		"allowJs": true,
-		"checkJs": true,
-		"strict": true,
+		"tsBuildInfoFile": "../dist/types/server/tsconfig.tsbuildinfo",
 		"lib": [
-			"ES2022"
+			"ES2024"
 		],
 		"types": [
 			"@cloudflare/workers-types"
