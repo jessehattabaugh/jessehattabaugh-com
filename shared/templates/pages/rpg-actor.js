@@ -7,7 +7,7 @@ const expressions = ['neutral', 'blink', 'happy', 'sad', 'angry', 'silly', 'tire
 const directions = ['down', 'left', 'right', 'up'];
 /** @param {string} name @param {string[]} values @param {string} selected */
 function select(name, values, selected) {
-	return html`<label for="actor-${name.toLowerCase()}">${name}</label><select id="actor-${name.toLowerCase()}" name="${name.toLowerCase()}">${values.map((value) => { return html`<option value="${value}" ${selected === value ? html`selected` : html``}>${value}</option>`; })}</select>`;
+	return html`<label for="actor-${name.toLowerCase()}">${name}</label><select id="actor-${name.toLowerCase()}" name="${name.toLowerCase()}">${values.map((value) => { return html`<option value="${value}" ${selected === value && html`selected`}>${value}</option>`; })}</select>`;
 }
 /** @param {import('../../data/atproto.js').Social} [social] @param {URLSearchParams} [query] */
 export function rpgActorFragment(social, query = new URLSearchParams()) {
@@ -32,8 +32,8 @@ export function rpgActorFragment(social, query = new URLSearchParams()) {
 					${select('Animation', ['idle', 'walk'], state.animation)}
 					${select('Direction', directions, state.direction)}
 					${select('Expression', expressions, state.expression)}
-					<label><input type="checkbox" name="talking" ${state.talking ? html`checked` : html``} /> Talking</label>
-					<label><input type="checkbox" name="paused" ${state.paused ? html`checked` : html``} /> Paused</label>
+					<label><input type="checkbox" name="talking" ${state.talking && html`checked`} /> Talking</label>
+					<label><input type="checkbox" name="paused" ${state.paused && html`checked`} /> Paused</label>
 					<button type="submit" class="btn">Apply sprite state</button>
 					<a href="/components/rpg-actor/">Play the showcase</a>
 				</form>

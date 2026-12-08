@@ -22,7 +22,7 @@ function status(event) {
 /** @param {number} width @param {number} height @param {string} [style] */
 function screen(width, height, style = '') {
 	return html`<game-screen width="${width}" height="${height}" role="img"
-	aria-label="${width} by ${height} pixel viewport"${style ? html` style="${style}"` : html``}></game-screen>`;
+	aria-label="${width} by ${height} pixel viewport"${style && html` style="${style}"`}></game-screen>`;
 }
 
 /** @param {string} title @param {string} text @param {Raw} markup @param {Raw} [controls] @returns {Example} */
@@ -48,7 +48,7 @@ const plane = example('Parallax layers', 'Move the camera to see the Emerald Rea
 
 /** @param {string} id @param {string} mode */
 function bitmap(id, mode) {
-	return html`<game-screen${mode === 'road' ? html` style="--game-screen-background:linear-gradient(#191e42 33.33%, #4b527d 33.33%)"` : html``}>
+	return html`<game-screen${mode === 'road' && html` style="--game-screen-background:linear-gradient(#191e42 33.33%, #4b527d 33.33%)"`}>
 	<game-layer id="${id}" mode="${mode}" amplitude="12">
 		<img src="${runway.src}" width="${runway.width}" height="${runway.height}" alt="Violet Citadel runway texture">
 	</game-layer>

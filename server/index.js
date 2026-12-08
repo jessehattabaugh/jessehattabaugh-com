@@ -8,16 +8,17 @@ import { messagesHandlers } from './apps/messages/worker.js';
 import { rainbowHandlers } from './apps/rainbow-hour/worker.js';
 import { handleLightsfinder } from './apps/lightsfinder/worker.js';
 import { rainbowWakeCron } from './apps/rainbow-hour/cron.js';
-import { SECURITY_HEADERS } from '../shared/security-headers.js';
+import { buildCsp, SECURITY_HEADERS } from '../shared/security-headers.js';
 import { isSameOriginRequest, RequestBodyError, ServiceError } from './http/request.js';
 import { socialHandlers } from './pages/worker.js';
 import { addAnalytics, handleAnalytics } from './analytics/worker.js';
 
 const securityHeaderEntries = Object.entries(SECURITY_HEADERS);
 // Only the handle demo needs to read public records from Bluesky-hosted PDSs.
-const actorDemoCsp = SECURITY_HEADERS['Content-Security-Policy']
-	.replace('https://tile.openstreetmap.org;', 'https://tile.openstreetmap.org https://*.host.bsky.network;')
-	.replace('https://api.open-meteo.com;', 'https://api.open-meteo.com https://public.api.bsky.app https://plc.directory https://*.host.bsky.network;');
+const actorDemoCsp = buildCsp({
+	'img-src': ['https://*.host.bsky.network'],
+	'connect-src': ['https://public.api.bsky.app', 'https://plc.directory', 'https://*.host.bsky.network'],
+});
 
 /** Requests normalized from HEAD to GET before dispatch so middleware can strip bodies and skip analytics.
  * @type {WeakSet<Request>} */

@@ -22,8 +22,8 @@ export function background(prefix, name, factor, drift = 0.05, { label, overscan
 		});
 	});
 	return html`<game-tileset id="${prefix}-${name}" tile-width="16" tile-height="16"><img src="${assets}/${name}-tiles.png" alt=""></game-tileset>
-		<game-layer factor="${factor}" drift="${drift}"${overscan ? html` style="right:-50%"` : html``}>
-			<game-tilemap tileset="${prefix}-${name}" columns="${columns}" rows="${rows}" style="--sheet-columns:16;--sheet-rows:${Math.ceil((Math.max(...map.tiles) + 1) / 16)}"${label ? html` role="img" aria-label="${label}"` : html``}>
+		<game-layer factor="${factor}" drift="${drift}"${overscan && html` style="right:-50%"`}>
+			<game-tilemap tileset="${prefix}-${name}" columns="${columns}" rows="${rows}" style="--sheet-columns:16;--sheet-rows:${Math.ceil((Math.max(...map.tiles) + 1) / 16)}"${label && html` role="img" aria-label="${label}"`}>
 			${cells.map((row) => { return html`${row}
 			`; })}
 			</game-tilemap>
@@ -59,13 +59,13 @@ export function worldMarkup(demonstration = false, secondStage = false) {
 			<game-sprite actor="enemy" frames="8" fps="10" tileset="${prefix}-moth" at="8" interval="30" count="4" x="0" y="1.1" z="32" behavior="straight"
 				health="1" score="100" fire-rate="1.1" fire-delay="0.2" shot-speed="24"><label data-native-target><input type="checkbox" aria-label="Shoot moth"><span><img src="${assets}/moth.png" alt=""></span></label></game-sprite>
 		<div data-native-cleared>Sector cleared. Choose the next sector.</div></game-stage>
-		${secondStage ? html`<game-stage id="training-dunes" data-stage-index="1" name="Training dunes"
+		${secondStage && html`<game-stage id="training-dunes" data-stage-index="1" name="Training dunes"
 			length="48" speed="16" sky="#473951" haze="#eab899" repair="1">
 			${ground(prefix, 2, '#825658 #b17c65 #e1aa7a #f7d59c', 5, 7)}
 			<game-sprite actor="scenery" aspect="0.666667" tileset="${prefix}-pine" x="4" size="4" spacing="14">
 				<img src="${assets}/pine.png" alt="">
 			</game-sprite>
-		</game-stage>` : html``}` : html`
+		</game-stage>`}` : html`
 		<game-stage id="emerald-reach" data-stage-index="0" name="Emerald Reach" length="480" speed="18" sky="#172d50" haze="#93c9bd" draw-distance="100">
 			${background(prefix, 'reach-clouds', 0.06, 0.02)}
 			${background(prefix, 'reach-mountains', 0.18, 0.04)}
@@ -154,7 +154,7 @@ export function worldMarkup(demonstration = false, secondStage = false) {
 				</fieldset>
 				<fieldset data-native-controls><legend>Sector</legend>
 					${demonstration ? html`<label><input type="radio" name="${prefix}-stage" data-stage-choice="0" checked>Training range</label>
-						${secondStage ? html`<label><input type="radio" name="${prefix}-stage" data-stage-choice="1">Training dunes</label>` : html``}` : html`
+						${secondStage && html`<label><input type="radio" name="${prefix}-stage" data-stage-choice="1">Training dunes</label>`}` : html`
 						<label><input type="radio" name="${prefix}-stage" data-stage-choice="0" checked>Emerald Reach</label>
 						<label><input type="radio" name="${prefix}-stage" data-stage-choice="1">Amber Expanse</label>
 						<label><input type="radio" name="${prefix}-stage" data-stage-choice="2">Violet Citadel</label>`}

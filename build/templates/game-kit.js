@@ -39,7 +39,7 @@ function apiTable(label, entries) {
 		<tbody>${entries.map(({ name, description = '', type, default: initial }) => {
 			const typeText = typeof type === 'string' ? type : type?.text;
 			return html`<tr><th scope="row"><code>${name}</code></th>
-				<td>${typeText ? html`<code>${typeText}</code>` : html``}
+				<td>${typeText && html`<code>${typeText}</code>`}
 					${initial === undefined ? html`` : html`<span>Default <code>${initial}</code></span>`}</td>
 				<td>${description}</td></tr>`;
 		})}</tbody>
@@ -123,11 +123,11 @@ export function gameKitElement(tag, api, social) {
 				${apiTable('Emitted events', api.events)}
 				${apiTable('Listened-for events', api['x-listens'])}
 				${apiTable('CSS custom properties', api.cssProperties)}
-				${api['x-markup'] ? apiTable('Markup hooks', api['x-markup']) : html``}
+				${api['x-markup'] && apiTable('Markup hooks', api['x-markup'])}
 				<p><a href="${gameKitCatalog.manifest}">View the Game Kit manifest</a></p>
 			</section>
 			<nav aria-label="Game Kit element reference">
-				${gameKitElements.map((element) => { return html`<a href="${gameKitReference(element)}"${element === tag ? html` aria-current="page"` : html``}>${element}</a>`; })}
+				${gameKitElements.map((element) => { return html`<a href="${gameKitReference(element)}"${element === tag && html` aria-current="page"`}>${element}</a>`; })}
 			</nav>
 		</article>`,
 	});

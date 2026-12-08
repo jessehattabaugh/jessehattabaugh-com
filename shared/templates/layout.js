@@ -107,13 +107,13 @@ export const layout = ({
 					${siteAccount({ user, returnTo: path })}
 				</header>` : html`<header>
 					<nav aria-label="Main navigation">
-						<a href="/" aria-label="Jesse Hattabaugh"${normalizedPath === '/' ? html` aria-current="page"` : html``}
+						<a href="/" aria-label="Jesse Hattabaugh"${normalizedPath === '/' && html` aria-current="page"`}
 							><img src="${paths.avatar}" alt="Bluesky avatar" width="36" height="36" />Jesse Hattabaugh</a
 						>
 						<ul>
 							${navigationRoutes.map((route) => {
 								const current = normalizedPath === route.path.replace(/\/$/, '') || (route.path.endsWith('/') && path.startsWith(route.path));
-								return html`<li><a href="${route.path}"${current ? html` aria-current="page"` : html``}>${route.navigation ?? ''}</a></li>`;
+								return html`<li><a href="${route.path}"${current && html` aria-current="page"`}>${route.navigation ?? ''}</a></li>`;
 							})}
 						</ul>
 					</nav>

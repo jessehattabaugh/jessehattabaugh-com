@@ -41,11 +41,11 @@ export function messagesFragment(data = {}) {
 	function screenContent() {
 		if (user) {
 			return html`
-				${user.is_owner ? html`<p><a href="${paths.analytics}">Visitor analytics</a></p>` : html``}
-				${data.conversations ? html`
+				${Boolean(user.is_owner) && html`<p><a href="${paths.analytics}">Visitor analytics</a></p>`}
+				${data.conversations && html`
 					<nav aria-label="Conversations"><h2>Conversations</h2><ul>
-						${data.conversations.map((conversation) => { return html`<li><a href="${conversation.href}" data-target="#main" ${conversation.id === data.conversationId ? html`aria-current="page"` : html``}>${conversation.display_name}</a></li>`; })}
-					</ul></nav>` : html``}
+						${data.conversations.map((conversation) => { return html`<li><a href="${conversation.href}" data-target="#main" ${conversation.id === data.conversationId && html`aria-current="page"`}>${conversation.display_name}</a></li>`; })}
+					</ul></nav>`}
 				${data.refreshHref ? html`
 					<section aria-label="Conversation">
 						<h2>Message history</h2>
@@ -57,13 +57,13 @@ export function messagesFragment(data = {}) {
 									<p><strong>${message.senderName}</strong> · <span>${message.verified ? 'Verified' : 'Unverified'}</span> · <time datetime="${message.createdAt}">${message.createdAt.replace('T', ' ').replace(/\.\d+Z$/, ' UTC')}</time></p>
 								</article></li>`; })}
 						</ol>
-						${data.messages?.length ? html`` : html`<p>No messages yet.</p>`}
+						${!data.messages?.length && html`<p>No messages yet.</p>`}
 						${composer(data)}
-					</section>` : html`<p>Select a conversation to read messages and reply.</p>${data.conversations?.length ? composer(data) : html``}`}
-				${data.vapidPublicKey ? html`
+					</section>` : html`<p>Select a conversation to read messages and reply.</p>${Boolean(data.conversations?.length) && composer(data)}`}
+				${data.vapidPublicKey && html`
 					<form method="post" action="${paths.messagePush}" data-return="${paths.messages}" data-push data-key="${data.vapidPublicKey}" data-no-enhance hidden>
 						<button type="submit" class="btn btn--outline" aria-pressed="false">Enable message notifications</button>
-					</form>` : html``}
+					</form>`}
 
 				${accountSettings({ user, email: values.email, canRegister: data.canRegister, canUpdateEmail: data.canUpdateEmail, canSetup: data.canSetup })}
 			`;
@@ -86,8 +86,8 @@ export function messagesFragment(data = {}) {
 		<article data-messages>
 			<img src="./icon.svg" alt="" width="64" height="64" />
 			<h1>Jessages</h1><p>Messages to Jesse</p>
-			${error ? html`<p role="alert">${error}</p>` : html``}
-			${notice ? html`<p role="status">${notice}</p>` : html``}
+			${error && html`<p role="alert">${error}</p>`}
+			${notice && html`<p role="status">${notice}</p>`}
 			${screenContent()}
 			<p role="status" aria-label="Browser features" data-browser-status></p>
 			${installControls('Jessages', 'Install this app to be notified of replies')}

@@ -27,10 +27,14 @@ function escapeHtml(s) {
 	return s.replace(HTML_ESCAPE_RE, replaceHtmlChar);
 }
 
+/** @typedef {string | number | boolean | null | undefined | Raw} HtmlValue */
+
 /**
  * Auto-escaping HTML tagged template. Returns a Raw so templates can nest.
+ * Treats null, undefined, and false as empty so conditional interpolations
+ * can omit empty fallbacks.
  * @param {TemplateStringsArray} strings
- * @param {...(string | number | Raw | Array<string | number | Raw>)} values
+ * @param {...(HtmlValue | Array<HtmlValue>)} values
  * @returns {Raw}
  */
 export function html(strings, ...values) {
@@ -40,10 +44,16 @@ export function html(strings, ...values) {
 		const v = values[i];
 		if (v instanceof Raw) {
 			out += v.value;
+		} else if (v === null || v === undefined || v === false) {
+			// Empty conditional interpolation.
 		} else if (Array.isArray(v)) {
 			for (let j = 0; j < v.length; j++) {
 				const item = v[j];
-				out += item instanceof Raw ? item.value : escapeHtml(String(item));
+				if (item instanceof Raw) {
+					out += item.value;
+				} else if (item !== null && item !== undefined && item !== false) {
+					out += escapeHtml(String(item));
+				}
 			}
 		} else {
 			out += escapeHtml(String(v));

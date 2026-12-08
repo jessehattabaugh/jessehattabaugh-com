@@ -32,8 +32,8 @@ export function lightsHref(f, changes = {}) {
 
 /** @param {string} chosen */
 function holidayOptions(chosen) {
-	return html`${chosen.startsWith('custom:') ? html`<option selected value="${chosen}">🏮 ${chosen.slice(7)}</option>` : html``}${holidays.map((h) => {
-		return html`<option value="${h.id}" ${h.id === chosen ? html`selected` : html``}>${h.icon} ${h.name}</option>`;
+	return html`${chosen.startsWith('custom:') && html`<option selected value="${chosen}">🏮 ${chosen.slice(7)}</option>`}${holidays.map((h) => {
+		return html`<option value="${h.id}" ${h.id === chosen && html`selected`}>${h.icon} ${h.name}</option>`;
 	})}`;
 }
 
@@ -74,7 +74,7 @@ function renderMap(data) {
 			<title>Holiday lights near ${f.lat.toFixed(3)}, ${f.lon.toFixed(3)}</title>
 			<g data-map-tiles>${tiles}</g>
 			<g data-map-features>
-				${points ? html`<polyline points="${points}" fill="none" stroke="#7433af" stroke-width="5" stroke-linejoin="round" />` : html``}
+				${points && html`<polyline points="${points}" fill="none" stroke="#7433af" stroke-width="5" stroke-linejoin="round" />`}
 				<circle cx="384" cy="256" r="10" fill="#fff" stroke="#332445" stroke-width="4" />
 				<circle cx="384" cy="256" r="3" fill="#332445" />
 				${data.posts.map((p, i) => {
@@ -117,7 +117,7 @@ function renderSearchForm(data) {
 		<input type="hidden" name="lat" value="${f.lat}" />
 		<input type="hidden" name="lon" value="${f.lon}" />
 		<input type="hidden" name="zoom" value="${f.zoom}" />
-		<label data-check><input name="history" type="checkbox" value="1" ${f.history ? html`checked` : html``} /> Include likely spots from the last 3 seasons</label>
+		<label data-check><input name="history" type="checkbox" value="1" ${f.history && html`checked`} /> Include likely spots from the last 3 seasons</label>
 		<button type="submit">Find the glow ↗</button>
 	</form>`;
 }
@@ -142,14 +142,14 @@ function renderCard(p, data, detail = false) {
 			<p>${p.address}</p>
 			<p>${p.description}</p>
 			<p data-rating>★ ${p.votes ? p.average.toFixed(1) : 'New'} <span>· ${p.votes} ratings · Seen ${p.observed}</span></p>
-			${detail ? html`
+			${detail && html`
 				<p>${p.county} · ${p.state} · ${p.country}</p>
 				<p>Expected through ${p.ends}. Public viewing only; do not enter private property.</p>
 				<p><a href="https://www.openstreetmap.org/?mlat=${p.lat}&amp;mlon=${p.lon}#map=18/${p.lat}/${p.lon}">Open this location</a></p>
 				<button type="button" data-share hidden>Share this sighting</button>
 				<p role="status" data-share-status></p>
 				${user ? html`
-					${active && user.id !== p.user_id ? html`<form method="post" action="${lightsHref(f)}" aria-label="Rate ${p.title}">
+					${active && user.id !== p.user_id && html`<form method="post" action="${lightsHref(f)}" aria-label="Rate ${p.title}">
 						<input type="hidden" name="action" value="rate" />
 						<input type="hidden" name="id" value="${p.id}" />
 						<label>Your rating<select name="score">
@@ -160,7 +160,7 @@ function renderCard(p, data, detail = false) {
 							<option value="1">1 — Disappointing</option>
 						</select></label>
 						<button>Save rating</button>
-					</form>` : html``}
+					</form>`}
 					<form method="post" action="${lightsHref(f)}" aria-label="Report ${p.title}">
 						<input type="hidden" name="action" value="report" />
 						<input type="hidden" name="id" value="${p.id}" />
@@ -171,7 +171,7 @@ function renderCard(p, data, detail = false) {
 						<button data-secondary>Send report</button>
 					</form>
 				` : signInLink({ returnTo: paths.lightsfinder, label: 'Sign in to rate or report' })}
-			` : html``}
+			`}
 		</div>
 	</article>`;
 }
@@ -187,12 +187,12 @@ function renderShareForm(data) {
 		${!data.user ? signInLink({ returnTo: paths.lightsfinder, label: 'Sign in to share lights ↗', button: true }) : html`
 			<form method="post" action="${lightsHref(f)}" enctype="multipart/form-data" aria-label="Share a sighting" data-location-form>
 				<input type="hidden" name="action" value="publish" />
-				${v.photoId ? html`
+				${v.photoId && html`
 					<input type="hidden" name="photoId" value="${v.photoId}" />
 					<img data-preview src="${paths.lightsfinder}?photo=${v.photoId}" alt="Your saved photo, ready to publish" width="320" height="210" />
 					<p>Your photo is saved for 24 hours while you finish this form.</p>
-				` : html``}
-				<label>Photo<input type="file" name="photo" accept="image/jpeg,image/png,image/webp" capture="environment" ${v.photoId ? html`` : html`required`} /></label>
+				`}
+				<label>Photo<input type="file" name="photo" accept="image/jpeg,image/png,image/webp" capture="environment" ${!v.photoId && html`required`} /></label>
 				<p>JPEG, PNG, or WebP, up to 750 KB. Supported browsers resize camera photos before upload.</p>
 				<label>Display title<input name="title" maxlength="100" required value="${v.title ?? ''}" placeholder="The pumpkin house on the corner" /></label>
 				<label>What makes it special?<textarea name="description" maxlength="1000" rows="3">${v.description ?? ''}</textarea></label>
@@ -217,7 +217,7 @@ function renderShareForm(data) {
 					<label>Date seen<input name="observed" type="date" max="${data.today}" required value="${v.observed ?? data.today}" /></label>
 					<label>Expected last night<input name="ends" type="date" required value="${v.ends ?? ''}" /></label>
 				</div>
-				<label data-check><input type="checkbox" name="consent" value="yes" required ${v.consent === 'yes' ? html`checked` : html``} /> I took this photo, may share it, and confirm this is a public viewing location.</label>
+				<label data-check><input type="checkbox" name="consent" value="yes" required ${v.consent === 'yes' && html`checked`} /> I took this photo, may share it, and confirm this is a public viewing location.</label>
 				<button>Publish sighting ✦</button>
 				<p role="status" data-upload-status></p>
 			</form>
@@ -249,8 +249,8 @@ function renderRouteForm(data) {
 				<label>Maximum driving time (minutes)<input name="minutes" type="number" min="5" max="240" required value="${v.minutes ?? '45'}" /></label>
 			</div>
 			<label>My kind of adventure<select name="preference">
-				<option value="most" ${v.preference !== 'best' ? html`selected` : html``}>As many lights as possible</option>
-				<option value="best" ${v.preference === 'best' ? html`selected` : html``}>Highest rated lights first</option>
+				<option value="most" ${v.preference !== 'best' && html`selected`}>As many lights as possible</option>
+				<option value="best" ${v.preference === 'best' && html`selected`}>Highest rated lights first</option>
 			</select></label>
 			<button>Make my lights loop ↗</button>
 		</form>
@@ -296,7 +296,7 @@ function renderAwards(data) {
 				<label>Holiday<select name="holiday" aria-label="Holiday">${holidayOptions(f.holiday)}</select></label>
 				<label>Season<input name="season" type="number" min="2000" max="${new Date(data.today).getUTCFullYear() + 1}" value="${f.season}" required /></label>
 				<label>Award scope<select name="scope">${['county', 'state', 'country'].map((s) => {
-					return html`<option value="${s}" ${s === f.scope ? html`selected` : html``}>${s}</option>`;
+					return html`<option value="${s}" ${s === f.scope && html`selected`}>${s}</option>`;
 				})}</select></label>
 			</div>
 			<label>Other holiday name (optional)<input name="customHoliday" maxlength="100" /></label>
@@ -384,7 +384,7 @@ function renderExplorer(data, holiday) {
 				<h2>${data.selected ? 'A closer look' : 'Follow the glow'}</h2>
 				<p>Fresh sightings &amp; neighborhood favorites</p>
 			</div>
-			${data.truncated ? html`<p role="status">Showing the first 500 sightings. Narrow your radius to see more.</p>` : html``}
+			${data.truncated && html`<p role="status">Showing the first 500 sightings. Narrow your radius to see more.</p>`}
 			${sightings}
 		</section>
 	`;
@@ -410,9 +410,9 @@ export function lightsfinderFragment(data) {
 		<nav aria-label="Lightsfinder navigation">
 			<a href="${paths.lightsfinder}" data-brand>✦ lightsfinder<span>take the scenic route</span></a>
 			<div>
-				<a href="${lightsHref(f, { view: 'explore' })}" ${f.view === 'explore' ? html`aria-current="page"` : html``}>Explore</a>
-				<a href="${lightsHref(f, { view: 'route' })}" ${f.view === 'route' ? html`aria-current="page"` : html``}>Plan a drive</a>
-				<a href="${lightsHref(f, { view: 'awards' })}" ${f.view === 'awards' ? html`aria-current="page"` : html``}>Season awards</a>
+				<a href="${lightsHref(f, { view: 'explore' })}" ${f.view === 'explore' && html`aria-current="page"`}>Explore</a>
+				<a href="${lightsHref(f, { view: 'route' })}" ${f.view === 'route' && html`aria-current="page"`}>Plan a drive</a>
+				<a href="${lightsHref(f, { view: 'awards' })}" ${f.view === 'awards' && html`aria-current="page"`}>Season awards</a>
 				<a href="${lightsHref(f, { view: 'share' })}" data-button>＋ Share lights</a>
 			</div>
 		</nav>
@@ -438,9 +438,9 @@ export function lightsfinderFragment(data) {
 				<p>big lights. little adventures.</p>
 			</div>
 		</header>
-		${data.error ? html`<p role="alert">${data.error}</p>` : html``}
-		${data.notice ? html`<p role="status">${data.notice}</p>` : html``}
-		${data.user ? html`<p data-account>${data.user.is_owner ? html`<a href="${lightsHref(f, { view: 'moderation' })}">Review reports</a>` : html``}</p>` : html``}
+		${data.error && html`<p role="alert">${data.error}</p>`}
+		${data.notice && html`<p role="status">${data.notice}</p>`}
+		${data.user && html`<p data-account>${Boolean(data.user.is_owner) && html`<a href="${lightsHref(f, { view: 'moderation' })}">Review reports</a>`}</p>`}
 		${content}
 		<footer>
 			<p>✦ A brighter neighborhood starts with you.</p>

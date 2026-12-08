@@ -96,7 +96,7 @@ npx cem analyze --globs "vendor/disclosure-panel/**/*.js"`,
 				return html`<section aria-label="${component.tag}">
 					<h3><a href="${component.path}">${component.name ?? component.tag}</a></h3>
 					<p>${component.description}</p>
-					${showcase ? html`<div data-live-example>${showcase(social)}</div>` : html``}
+					${showcase && html`<div data-live-example>${showcase(social)}</div>`}
 					<p>
 						<a href="${component.path}">Documentation and examples</a> ·
 						<a href="${component.source}">Source on GitHub</a> ·

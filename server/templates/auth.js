@@ -56,8 +56,8 @@ function content(data) {
 export function authFragment(data = {}) {
 	return html`<article>
 		<h1>${heading(data)}</h1>
-		${data.error ? html`<p role="alert">${data.error}</p>` : html``}
-		${data.notice ? html`<p role="status">${data.notice}</p>` : html``}
+		${data.error && html`<p role="alert">${data.error}</p>`}
+		${data.notice && html`<p role="status">${data.notice}</p>`}
 		${content(data)}
 	</article>`;
 }

@@ -25,7 +25,7 @@ export function analyticsFragment({ days, notice, report, views = 0 }) {
 			<form action="${paths.analytics}" method="get" data-target="#main">
 				<label for="analytics-days">Date range</label>
 				<select id="analytics-days" name="days">
-					${[7, 30].map((value) => { return html`<option value="${value}" ${value === days ? html`selected` : html``}>Last ${value} days</option>`; })}
+					${[7, 30].map((value) => { return html`<option value="${value}" ${value === days && html`selected`}>Last ${value} days</option>`; })}
 				</select>
 				<button type="submit" class="btn">Apply</button>
 			</form>

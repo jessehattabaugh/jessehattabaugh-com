@@ -10,8 +10,8 @@ export function crunchFragment(data) {
 	const mood = data.reps === 0 ? 'Ready to meet you' : 'Happy to be your workout buddy';
 	return html`<article aria-label="Crunch Time">
 		<header><a href="${paths.apps}">← All apps</a><span>SMALL REPS. BIG FRIENDSHIP.</span><h1>Crunch Time</h1><p>A little stronger. A little happier. Together.</p></header>
-		${data.error ? html`<p role="alert">${data.error}</p>` : html``}
-		${data.notice ? html`<p role="status">${data.notice}</p>` : html``}
+		${data.error && html`<p role="alert">${data.error}</p>`}
+		${data.notice && html`<p role="status">${data.notice}</p>`}
 		<div data-dashboard>
 			<section aria-labelledby="pet-heading" data-mood="${data.reps > 0 ? 'happy' : 'ready'}">
 				<div data-pet-title><h2 id="pet-heading">Meet Mochi</h2><span>YOUR POCKET POWERHOUSE</span></div>
@@ -28,7 +28,7 @@ export function crunchFragment(data) {
 				<p data-storage-status role="status" hidden></p>
 				<form action="${paths.crunch}" method="post" data-workout data-no-enhance>
 					<input type="hidden" name="action" value="workout" /><input type="hidden" name="id" value="${data.workoutId}" />
-					<label for="workout-style">Workout style</label><select id="workout-style" name="style"><option value="standard" ${data.values.style === 'standard' ? html`selected` : html``}>Standard situps</option><option value="twist" ${data.values.style === 'twist' ? html`selected` : html``}>Situps with a twist</option></select>
+					<label for="workout-style">Workout style</label><select id="workout-style" name="style"><option value="standard" ${data.values.style === 'standard' && html`selected`}>Standard situps</option><option value="twist" ${data.values.style === 'twist' && html`selected`}>Situps with a twist</option></select>
 					<div data-motion-controls hidden>
 						<p data-calibration>Train Mochi with 3 example situps before automatic counting.</p>
 						<button type="button" data-calibrate>Teach Mochi my situp</button><button type="button" data-start>Start workout</button><button type="button" data-pause disabled>Pause workout</button><button type="button" data-stop disabled>Finish workout</button>

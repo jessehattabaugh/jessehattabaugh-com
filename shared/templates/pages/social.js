@@ -10,8 +10,8 @@ export function date(value) { return new Date(value).toLocaleDateString('en-US',
 export function profileSummary(social) {
 	if (!social) { return html`<p><a href="${paths.bluesky}" rel="me">Find me on Bluesky</a></p>`; }
 	return html`<aside aria-label="Bluesky profile">
-		<p><a href="${social.profileUrl}" rel="me">@${social.handle}</a>${social.profile?.displayName ? html` · ${social.profile.displayName}` : html``}</p>
-		${social.profile?.description ? html`<p>${social.profile.description}</p>` : html``}
+		<p><a href="${social.profileUrl}" rel="me">@${social.handle}</a>${social.profile?.displayName && html` · ${social.profile.displayName}`}</p>
+		${social.profile?.description && html`<p>${social.profile.description}</p>`}
 		${social.profile ? html`<p>${social.profile.followers} followers · ${social.profile.following} following · ${social.profile.posts} posts</p>` : html`<p>My profile is temporarily unavailable. You can still visit me on Bluesky.</p>`}
 	</aside>`;
 }
@@ -36,7 +36,7 @@ function richText(text, facets) {
 
 /** @param {Social | undefined} social */
 export function freshness(social) {
-	return social?.updatedAt ? html`<p><small>${social.stale ? 'Showing saved data from' : 'Updated'} <time datetime="${social.updatedAt}">${date(social.updatedAt)}</time>. Availability and profile details can change.</small></p>` : html``;
+	return social?.updatedAt && html`<p><small>${social.stale ? 'Showing saved data from' : 'Updated'} <time datetime="${social.updatedAt}">${date(social.updatedAt)}</time>. Availability and profile details can change.</small></p>`;
 }
 
 /** @param {Social | undefined} social */
@@ -47,8 +47,8 @@ export function postsFragment(social) {
 			postsMarkup = html`<ol>${social.posts.map((post) => {return html`<li><article>
 				<p><a href="${post.url}"><time datetime="${post.createdAt}">${date(post.createdAt)}</time></a></p>
 				<p>${richText(post.text, post.facets)}</p>
-				${post.images.length ? html`<div data-photos>${post.images.map((image) => {return html`<a href="${post.url}" aria-label="View post on Bluesky"><img src="${blobPath(image.cid)}" alt="${image.alt}" width="640" height="480" loading="lazy" /></a>`})}</div>` : html``}
-				${post.external.url ? html`<p><a href="${post.external.url}">${post.external.title || post.external.url}</a></p>` : html``}
+				${post.images.length > 0 && html`<div data-photos>${post.images.map((image) => {return html`<a href="${post.url}" aria-label="View post on Bluesky"><img src="${blobPath(image.cid)}" alt="${image.alt}" width="640" height="480" loading="lazy" /></a>`})}</div>`}
+				${post.external.url && html`<p><a href="${post.external.url}">${post.external.title || post.external.url}</a></p>`}
 				<p><a href="${post.url}">Read and reply on Bluesky</a></p>
 			</article></li>`})}</ol>`;
 		} else {
@@ -86,7 +86,7 @@ export function actorSprite(social, state = {}) {
 	const fallbackCid = selected || sprite?.cid;
 	// The parser creates the shadow root before the module runs. The slotted
 	// portrait can paint before the shadow stylesheet and works without scripting.
-	return html`<rpg-actor ${handle ? html`handle="${handle}"` : html``} ${sprite ? html`src="${blobPath(sprite.cid)}" columns="${sprite.columns}" rows="${sprite.rows}" emotes="${JSON.stringify(emotes)}"` : html``} animation="${state.animation ?? 'walk'}" direction="${direction}" expression="${expression}" ${state.showcase === true ? html`showcase` : html``} ${state.talking ? html`talking` : html``} ${state.paused ? html`paused` : html``} label="${label}">
+	return html`<rpg-actor ${handle && html`handle="${handle}"`} ${sprite && html`src="${blobPath(sprite.cid)}" columns="${sprite.columns}" rows="${sprite.rows}" emotes="${JSON.stringify(emotes)}"`} animation="${state.animation ?? 'walk'}" direction="${direction}" expression="${expression}" ${state.showcase === true && html`showcase`} ${state.talking && html`talking`} ${state.paused && html`paused`} label="${label}">
 		<template shadowrootmode="open">
 			<link rel="stylesheet" href="${actorPackage}styles.css">
 			<slot></slot>
@@ -99,7 +99,7 @@ export function actorSprite(social, state = {}) {
 			<div style="width:var(--rpg-actor-size, 144px);aspect-ratio:1;overflow:hidden;position:relative">
 				<img src="${fallbackCid ? blobPath(fallbackCid) : genericActor}" alt="${label}" loading="lazy" style="position:absolute;inset:0 auto auto 0;display:block;max-width:none;width:calc(100% * ${columns});height:calc(100% * ${rows});transform:translate(${(-column * 100) / columns}%,${(-row * 100) / rows}%)" />
 			</div>
-			${!state.handle ? html`<figcaption>My rpg.actor sprite</figcaption>` : html``}
+			${!state.handle && html`<figcaption>My rpg.actor sprite</figcaption>`}
 		</figure>
 	</rpg-actor>`;
 }
