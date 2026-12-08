@@ -17,7 +17,7 @@ import { componentCatalog, kitCatalog } from './component-catalog.js';
 const out = join(ROOT, 'dist', 'client');
 await fs.rm(out, { recursive: true, force: true });
 await fs.mkdir(out, { recursive: true });
-const { social, origin, icon } = await prepareInputs(ROOT);
+const { origin, icon } = await prepareInputs(ROOT);
 
 /** Fail on output collisions rather than silently overwriting an authored file.
  * @param {string} path @param {string | Uint8Array} content */
@@ -81,7 +81,7 @@ await Promise.all(staticRoutes.map(async (route) => {
 	const template = (await import(new URL(`../${module}`, import.meta.url).href))[name];
 	if (typeof template !== 'function') { throw new Error(`Missing template ${module}#${name}`); }
 	site.get(route.path, (context) => {
-		return context.html(render(template({ social, query: new URLSearchParams(), origin, route })));
+		return context.html(render(template({ query: new URLSearchParams(), origin, route })));
 	});
 }));
 const generated = await toSSG(site, fs, { dir: out });
@@ -110,7 +110,6 @@ const publicManifest = `${JSON.stringify(projectManifest(rootManifest, 'client')
 await Promise.all([
 	publish('_headers', staticHeaders),
 	publish('custom-elements.json', publicManifest),
-	publish('atproto/snapshot.json', JSON.stringify(social)),
 	publish('components/catalog.json', JSON.stringify({ components: componentCatalog, kits: kitCatalog })),
 	publish('sitemap.xml', sitemap.xml), publish('robots.txt', sitemap.robots),
 	publish('branding/icon.svg', icon),

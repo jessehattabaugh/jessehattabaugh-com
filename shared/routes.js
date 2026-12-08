@@ -3,7 +3,7 @@
  * loads them; browsers and Workers never import build-only template modules.
  * A new page needs its template plus one entry here, not a second renderer map.
  * @typedef {'GET' | 'POST'} HttpMethod
- * @typedef {'social' | 'lightsfinder' | 'crunch' | 'analytics' | 'auth' | 'messages' | 'rainbow'} HandlerName
+ * @typedef {'lightsfinder' | 'crunch' | 'analytics' | 'auth' | 'messages' | 'rainbow'} HandlerName
  * @typedef {object} RouteDefinition
  * @property {string} path
  * @property {HttpMethod[]} [methods] Defaults to GET (and HEAD).
@@ -38,15 +38,13 @@ export const routes = {
 	// Main site.
 	home: {
 		path: '/',
-		template: ['shared/templates/pages/home.js', 'home'],
-		handler: 'social',
+		template: ['build/templates/home.js', 'home'],
 		heading: 'Useful tools and web experiments',
 		sitemap: true,
 	},
 	about: {
 		path: '/about',
-		template: ['shared/templates/pages/about.js', 'about'],
-		handler: 'social',
+		template: ['build/templates/about.js', 'about'],
 		heading: 'About Me',
 		sitemap: true,
 		navigation: 'About',
@@ -132,13 +130,6 @@ export const routes = {
 		heading: 'Code Block',
 		sitemap: true,
 	},
-	rpgActor: {
-		path: '/components/rpg-actor/',
-		template: ['shared/templates/pages/rpg-actor.js', 'rpgActor'],
-		handler: 'social',
-		heading: 'rpg-actor',
-		sitemap: true,
-	},
 	disclosurePanel: {
 		path: '/components/disclosure-panel/',
 		template: ['build/templates/components.js', 'disclosurePanel'],
@@ -169,10 +160,7 @@ export const routes = {
 	loginComplete: { path: '/auth/login/complete', handler: 'auth', methods: ['POST'] },
 	analytics: { path: '/admin/analytics/', handler: 'analytics' },
 
-	// Public identity services.
-	bluesky: { path: '/bluesky', handler: 'social' },
-	atAvatar: { path: '/atproto/avatar', handler: 'social' },
-	atBlob: { path: '/atproto/blob', handler: 'social' },
+	// Public identity assets.
 	avatar: { path: '/branding/avatar-96.png' },
 
 	// Errors and redirects.
@@ -185,7 +173,6 @@ export const routes = {
 /** @typedef {Omit<RouteDefinition, 'redirect'> & { redirect?: RouteName }} Route */
 /**
  * @typedef {object} PageContext
- * @property {import('./data/atproto.js').Social} [social]
  * @property {URLSearchParams} [query]
  * @property {string} [origin]
  * @property {Route & { name: string }} [route]

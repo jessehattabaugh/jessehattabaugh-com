@@ -20,53 +20,25 @@ Hono handles Worker routing and Node static rendering.
 - `client/apps/rainbow-hour/storage.js`: browser/service-worker location storage.
 - `test/`: functional browser flows against an isolated deployed preview.
 
-Home, About, Apps, Components, and Colophon have static builds. About
-and `/components/rpg-actor/` also render fresh public AT Protocol data
-in the Worker, using the same templates. Home renders its RPG Actor sprite from the
-build snapshot without upstream latency. They use the site navigation and
-branding; app pages load the shared app shell and their own stylesheet, with the
-site icon and signed account status in the top right. Rainbow Hour uses its icon’s
-bright sky, sunshine, and rainbow colors. `/contact` redirects to `/apps/messages/`.
+Home, About, Apps, Games, Components, and Colophon are statically built.
+They use the site navigation and branding; app pages load the shared app shell
+and their own stylesheet, with the site icon and signed account status in the
+top right. Rainbow Hour uses its icon’s bright sky, sunshine, and rainbow
+colors. `/contact` redirects to `/apps/messages/`.
 
-The shared site header always shows the owner's Bluesky portrait, including on
-Home, errors, and app pages. `build/branding.js` refreshes it during each build;
-`build/artwork/avatar.png` is a bundled fallback when public profile/image
-services are unavailable. The portrait supplies the main site's favicon, Apple
-touch icon, and site manifest's 192/512 PNG icons. Each app retains its own
-original SVG artwork and has its own favicon, touch icon, and install icons.
-All identity assets are self-contained and served from this origin, so rendering
-headings never waits on Bluesky. Changes to the profile photo reach these assets
-on the next build. Existing installed apps may refresh OS-cached icons later.
+The shared site header always shows the owner's portrait, including on
+Home, errors, and app pages. `build/branding.js` generates icon variants from
+`build/artwork/avatar.png` during each build. The portrait supplies the main
+site's favicon, Apple touch icon, and site manifest's 192/512 PNG icons. Each
+app retains its own original SVG artwork and has its own favicon, touch icon,
+and install icons. All identity assets are self-contained and served from this
+origin.
 
 Build dependency justification: `sharp` is explicitly declared as a development
-dependency to resize the public portrait and render real PNG icon sizes from the
+dependency to resize the portrait and render real PNG icon sizes from the
 existing app SVGs. It was already used transitively by the tooling; this avoids
 depending on an undeclared package. No image library is shipped to the Worker or
 browser, and app artwork is not replaced by the owner's portrait.
-
-`ATPROTO_HANDLE` selects the public owner identity (default documented in
-`.dev.vars.example`). The home page introduces the site and links to its apps,
-About, Colophon, and contact; it renders without an AT Protocol lookup.
-About shows five original Bluesky posts, excluding
-replies, reposts, and labelled posts; UTF-8 facets preserve links and mentions.
-It also displays the Bluesky bio and counts, the RPG Actor sprite, and D&D/DCC
-character sheets. No authentication or new dependency is needed.
-
-The build saves a public snapshot; runtime data is cached for five minutes and
-each failed source falls back independently to the build snapshot, with a saved
-date shown. Empty and unavailable states differ. Snapshot data can become stale. Cache keys include the host,
-handle, and snapshot timestamp to isolate versions and previews. Images stream
-through same-origin endpoints restricted to CIDs referenced by the owner's current
-records; photo/avatar thumbnails come from Bluesky's CDN and sprites retain
-their original pixels. CSP needs no new origins.
-RPG Actor sprites are cropped to their selected pose with CSS without JS, and
-enhanced by the `rpg-actor` Custom Element with walking, nine expressions, talking,
-and showcase playback when optional `emotes` blobs exist on `actor.rpg.sprite/self`.
-`build/branding.js` renders `/components/rpg-actor/social.png` from the
-owner's sprite during the build.
-PDS discovery currently supports `did:plc` identities on Bluesky-hosted servers
-only; a move to a custom PDS needs an explicit host-policy update. RPG Actor's
-per-system records take priority over its legacy `self` stats record.
 
 **Jessages — Messages to Jesse** uses email confirmation and signed cookies. Visitors can send
 messages, sign in on another device, read history, and refresh replies without

@@ -22,8 +22,6 @@ VAPID_CONTACT=mailto:notifications@jessehattabaugh.com
 # Optional OSRM-compatible HTTPS endpoint; empty uses public OSRM.
 OSRM_URL=
 
-# Public identity only; no app password or AT Protocol token is needed.
-ATPROTO_HANDLE=jessehattabaugh.com
 # Canonical production origin for sitemap and document canonical links, even on previews.
 SITE_ORIGIN=https://jessehattabaugh.com
 

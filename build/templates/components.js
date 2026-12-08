@@ -1,5 +1,4 @@
 import { codeBlockHead, codeExample } from '../../shared/templates/code-example.js';
-import { actorSprite } from '../../shared/templates/pages/social.js';
 import { html } from '../../shared/html.js';
 import { layout } from '../../shared/templates/layout.js';
 import { webCounter } from '../../shared/templates/web-counter.js';
@@ -21,18 +20,15 @@ function demo(summary = 'Try the disclosure') {
 }
 
 /** Component-specific showcases; add a renderer alongside each new catalog entry.
- * @type {Map<string, (social?: import('../../shared/data/atproto.js').Social) => import('../../shared/html.js').Raw>} */
+ * @type {Map<string, () => import('../../shared/html.js').Raw>} */
 const showcases = new Map([
 	['disclosure-panel', () => { return demo(); }],
-	['rpg-actor', actorSprite],
 	['code-block', () => { return code('Sample markup', 'HTML', '<button type="button">Save</button>'); }],
 	['web-counter', () => { return html`${webCounter(1234)}`; }],
 ]);
 
-/** @param {import('../../shared/routes.js').PageContext} [context] */
-export function components({ social } = {}) {
+export function components() {
 	return layout({
-		social,
 		head: codeBlockHead,
 		title: 'Components',
 		path: '/components/',
@@ -96,7 +92,7 @@ npx cem analyze --globs "vendor/disclosure-panel/**/*.js"`,
 				return html`<section aria-label="${component.tag}">
 					<h3><a href="${component.path}">${component.name ?? component.tag}</a></h3>
 					<p>${component.description}</p>
-					${showcase && html`<div data-live-example>${showcase(social)}</div>`}
+					${showcase && html`<div data-live-example>${showcase()}</div>`}
 					<p>
 						<a href="${component.path}">Documentation and examples</a> ·
 						<a href="${component.source}">Source on GitHub</a> ·
@@ -140,10 +136,9 @@ npx cem analyze --globs "vendor/disclosure-panel/**/*.js"`,
 	});
 }
 
-/** @param {import('../../shared/routes.js').PageContext} [context] */
-export function disclosurePanel({ social } = {}) {
+export function disclosurePanel() {
 	const [component] = componentCatalog;
-	return layout({ social, head: codeBlockHead, title: 'disclosure-panel', path: component.path,
+	return layout({ head: codeBlockHead, title: 'disclosure-panel', path: component.path,
 		description: 'Documentation, live examples, attributes, events, and GitHub installation for the disclosure-panel Custom Element.',
 		body: html`<article data-components>
 			<p><a href="/components/">All components</a> / Disclosure</p>
@@ -230,9 +225,8 @@ customElements.define('disclosure-panel', DisclosurePanel);`)}
 		</article>`, scripts: html`<script type="module" src="/components/disclosure-panel/docs/demo.js"></script>` });
 }
 
-/** @param {import('../../shared/routes.js').PageContext} [context] */
-export function webCounterPage({ social } = {}) {
-	return layout({ social, head: codeBlockHead, title: 'Web Counter', path: paths.webCounter,
+export function webCounterPage() {
+	return layout({ head: codeBlockHead, title: 'Web Counter', path: paths.webCounter,
 		description: 'Display a page view count with a reusable custom element and native HTML fallback.',
 		body: html`<article data-components>
 			<h1>Web Counter</h1>
@@ -247,9 +241,8 @@ export function webCounterPage({ social } = {}) {
 		</article>` });
 }
 
-/** @param {import('../../shared/routes.js').PageContext} [context] */
-export function codeBlockPage({ social } = {}) {
-	return layout({ social, head: codeBlockHead, title: 'Code Block', path: paths.codeBlock,
+export function codeBlockPage() {
+	return layout({ head: codeBlockHead, title: 'Code Block', path: paths.codeBlock,
 		description: 'Display syntax-highlighted source with the code-block custom element.',
 		body: html`<article data-components>
 			<p><a href="${paths.components}">All components</a> / Code Block</p>

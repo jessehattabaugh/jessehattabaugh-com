@@ -11,7 +11,7 @@ for (const [path, root] of [
 ]) {
 	test(`${path} uses its own favicon and install icons with the shared site portrait`, async ({ page }) => {
 		await page.goto(path);
-		await expect(page.getByRole('img', { name: 'Bluesky avatar', exact: true })).toBeVisible();
+		await expect(page.getByRole('img', { name: 'Jesse Hattabaugh portrait', exact: true })).toBeVisible();
 		// Head metadata has no semantic/ARIA selector. Read the native link controls
 		// and decode their actual images in the deployed browser, without mocks.
 		const links = await page.evaluate(() => {

@@ -8,17 +8,11 @@ import { messagesHandlers } from './apps/messages/worker.js';
 import { rainbowHandlers } from './apps/rainbow-hour/worker.js';
 import { handleLightsfinder } from './apps/lightsfinder/worker.js';
 import { rainbowWakeCron } from './apps/rainbow-hour/cron.js';
-import { buildCsp, SECURITY_HEADERS } from '../shared/security-headers.js';
+import { SECURITY_HEADERS } from '../shared/security-headers.js';
 import { isSameOriginRequest, RequestBodyError, ServiceError } from './http/request.js';
-import { socialHandlers } from './pages/worker.js';
 import { addAnalytics, handleAnalytics } from './analytics/worker.js';
 
 const securityHeaderEntries = Object.entries(SECURITY_HEADERS);
-// Only the handle demo needs to read public records from Bluesky-hosted PDSs.
-const actorDemoCsp = buildCsp({
-	'img-src': ['https://*.host.bsky.network'],
-	'connect-src': ['https://public.api.bsky.app', 'https://plc.directory', 'https://*.host.bsky.network'],
-});
 
 /** Requests normalized from HEAD to GET before dispatch so middleware can strip bodies and skip analytics.
  * @type {WeakSet<Request>} */
@@ -26,8 +20,8 @@ const headRequests = new WeakSet();
 
 /** Apply cache, preview, security, and HEAD semantics once to every Worker response.
  * @param {Response} response @param {import('./types.js').Env} env
- * @param {{ head?: boolean, actorDemo?: boolean, noStore?: boolean }} [options] */
-function finalize(response, env, { head = false, actorDemo = false, noStore = false } = {}) {
+ * @param {{ head?: boolean, noStore?: boolean }} [options] */
+function finalize(response, env, { head = false, noStore = false } = {}) {
 	const headers = new Headers(response.headers);
 	if (noStore && !headers.has('Cache-Control')) { headers.set('Cache-Control', 'no-store'); }
 	if (env.PREVIEW_BRANCH && env.PREVIEW_DB_NAME) {
@@ -35,7 +29,6 @@ function finalize(response, env, { head = false, actorDemo = false, noStore = fa
 		headers.set('X-Preview-Database', env.PREVIEW_DB_NAME);
 	}
 	for (const [name, value] of securityHeaderEntries) { headers.set(name, value); }
-	if (actorDemo) { headers.set('Content-Security-Policy', actorDemoCsp); }
 	if (head && response.body) { response.body.cancel().catch(() => { return undefined; }); }
 	return new Response(head ? null : response.body, { status: response.status, headers });
 }
@@ -73,7 +66,6 @@ function errorResponse(error, env, request, url) {
 /** Bind each catalog route directly to its handler. Hono owns path and method dispatch.
  * @type {Record<string, (context: { request: Request, env: import('./types.js').Env, ctx: ExecutionContext, url: URL }) => Promise<Response>>} */
 const routeHandlers = {
-	...socialHandlers,
 	...authHandlers,
 	...messagesHandlers,
 	...rainbowHandlers,
@@ -116,7 +108,6 @@ router.use('*', async (context, next) => {
 	const decorated = head ? current : addAnalytics(request, current, context.env, execution, url);
 	replaceResponse(context, finalize(decorated, context.env, {
 		head,
-		actorDemo: url.pathname === paths.rpgActor,
 		noStore: context.get('noStore') === true,
 	}));
 });
@@ -142,7 +133,7 @@ for (const route of dynamicRoutes) {
 				return failure(403);
 			}
 			const response = await handle({ request, env: context.env, ctx: context.get('execution'), url });
-			if (route.handler !== 'social') { context.set('noStore', true); }
+			context.set('noStore', true);
 			return response;
 		});
 	}

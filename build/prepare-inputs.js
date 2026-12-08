@@ -1,12 +1,11 @@
-/** Generate artwork and the public-data snapshot separately from authored assets. */
+/** Generate artwork separately from authored assets. */
 import { globSync, existsSync } from 'node:fs';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import sharp from 'sharp';
-import { loadSocial } from '../shared/data/atproto.js';
 import { workerVariables } from './shared/environment.js';
 import { imageVariants } from './shared/public-assets.js';
-import { avatarSource, portraitIcon, actorCard } from './branding.js';
+import { avatarSource, portraitIcon } from './branding.js';
 
 /** @param {string} root */
 export async function prepareInputs(root) {
@@ -14,7 +13,6 @@ export async function prepareInputs(root) {
 	await rm(out, { recursive: true, force: true });
 	await mkdir(out, { recursive: true });
 	const variables = workerVariables();
-	if (!variables.ATPROTO_HANDLE) { throw new Error('ATPROTO_HANDLE must be configured'); }
 
 	const manifests = globSync('client/apps/*/manifest.webmanifest', { cwd: root });
 	const apps = manifests.map((path) => { return basename(dirname(path)); });
@@ -38,7 +36,7 @@ export async function prepareInputs(root) {
 		}));
 	}
 
-	// Rasterize only app SVGs that have unauthored PNG variants, concurrently with AT Protocol fetches.
+	// Rasterize only app SVGs that have unauthored PNG variants.
 	const appWork = Promise.all(manifests.map(async (manifest, index) => {
 		const variants = variantsBySource.get(apps[index]);
 		if (!variants?.length) { return; }
@@ -49,30 +47,20 @@ export async function prepareInputs(root) {
 		await writeVariants(raster, variants);
 	}));
 
-	const socialWork = (async () => {
-		const social = await loadSocial(variables.ATPROTO_HANDLE);
-		const cardPath = join(out, 'images', 'components', 'rpg-actor', 'social.png');
-		const [, icon] = await Promise.all([
-			mkdir(dirname(cardPath), { recursive: true }).then(async () => {
-				await writeFile(cardPath, await actorCard(social));
-			}),
-			(async () => {
-				const avatar = await avatarSource(social);
-				const portrait = await portraitIcon(avatar);
-				const avatarVariants = variantsBySource.get('avatar') ?? [];
-				const iconVariants = variantsBySource.get('icon') ?? [];
-				await Promise.all([
-					avatarVariants.length ? writeVariants(avatar, avatarVariants) : Promise.resolve(),
-					iconVariants.length
-						? sharp(Buffer.from(portrait)).png().toBuffer().then((buffer) => { return writeVariants(buffer, iconVariants); })
-						: Promise.resolve(),
-				]);
-				return portrait;
-			})(),
+	const brandingWork = (async () => {
+		const avatar = await avatarSource();
+		const portrait = await portraitIcon(avatar);
+		const avatarVariants = variantsBySource.get('avatar') ?? [];
+		const iconVariants = variantsBySource.get('icon') ?? [];
+		await Promise.all([
+			avatarVariants.length ? writeVariants(avatar, avatarVariants) : Promise.resolve(),
+			iconVariants.length
+				? sharp(Buffer.from(portrait)).png().toBuffer().then((buffer) => { return writeVariants(buffer, iconVariants); })
+				: Promise.resolve(),
 		]);
-		return { social, icon };
+		return portrait;
 	})();
 
-	const [, { social, icon }] = await Promise.all([appWork, socialWork]);
-	return { social, apps, origin: variables.SITE_ORIGIN, icon };
+	const [, icon] = await Promise.all([appWork, brandingWork]);
+	return { apps, origin: variables.SITE_ORIGIN, icon };
 }

@@ -64,18 +64,6 @@
 		text-align: center;
 		color: var(--color-text-muted);
 		font-size: 0.875rem;
-
-		a[rel='me']::before {
-			content: '';
-			display: inline-block;
-			inline-size: 1em;
-			block-size: 1em;
-			margin-inline-end: 0.35em;
-			vertical-align: -0.15em;
-			background-color: currentColor;
-			-webkit-mask: url('/branding/bluesky.svg') center / contain no-repeat;
-			mask: url('/branding/bluesky.svg') center / contain no-repeat;
-		}
 	}
 }
 
@@ -108,7 +96,6 @@
 			margin: var(--space-lg) 0;
 			figcaption { font-size: .875rem; color: var(--color-text-muted); }
 		}
-		&:has(> section[aria-label='Sprite playground']) > p:first-of-type + h1 + p { font-size: clamp(1.5rem, 4vw, 2.25rem); line-height: 1.2; }
 		/* A solar-cell grid and a gradient edge mark the interactive examples. */
 		[data-live-example] {
 			--example-surface: light-dark(#f1e5fc, #28163a);
@@ -134,20 +121,6 @@
 			> :is(figure, p):last-child { margin-block-end: 0; }
 			> disclosure-panel { background: var(--color-surface); }
 		}
-
-		section[aria-label='Sprite playground'] {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-			gap: var(--space-lg);
-			> div { display: grid; place-items: center; min-block-size: 250px; min-inline-size: 0; }
-			> [role='status'] { grid-column: 1 / -1; margin-block: 0; }
-			rpg-actor { margin: 0; }
-			form { display: grid; gap: var(--space-sm); }
-			label { display: block; }
-			select { inline-size: 100%; }
-			label:has(input[type="checkbox"]) { display: flex; align-items: center; gap: .6rem; min-block-size: 44px; }
-			input[type="checkbox"] { inline-size: 1.2rem; block-size: 1.2rem; margin: 0; }
-		}
 	}
 	/* Home page introduction. */
 	main > section:first-child {
@@ -168,68 +141,7 @@
 		}
 	}
 
-	aside[aria-label='Bluesky profile'] {
-		margin-block: var(--space-md);
-		p { white-space: pre-line; }
-	}
-
-	section[aria-labelledby='bluesky-heading'] {
-		ol { list-style: none; padding: 0; }
-		li { margin-block: var(--space-lg); }
-		li > article { padding-block: var(--space-md); border-block-start: 1px solid var(--color-border); }
-		p { overflow-wrap: anywhere; white-space: pre-line; }
-	}
-	[data-photos] {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
-		gap: var(--space-sm);
-		margin-block: var(--space-md);
-		img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: contain; border-radius: var(--radius); background: var(--color-surface); }
-	}
 	details > summary { cursor: pointer; color: var(--color-accent); }
-	rpg-actor {
-		display: inline-flex;
-		flex-direction: column;
-		align-items: center;
-		margin-block: var(--space-lg);
-		min-height: 196px;
-	}
-	figure[data-sprite] {
-		margin: 0;
-		img { image-rendering: pixelated; }
-		figcaption { font-size: 0.875rem; color: var(--color-text-muted); }
-	}
-	section[aria-labelledby='actor-heading'] {
-		container-type: inline-size;
-		[data-actor-body] {
-			display: grid;
-			gap: var(--space-lg);
-			align-items: start;
-			margin-block: var(--space-md);
-		}
-		rpg-actor {
-			--rpg-actor-size: 100%;
-			width: 100%;
-			min-height: 0;
-			margin-block: 0;
-		}
-		figure[data-sprite] { width: 100%; }
-		dl {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(95px, 1fr));
-			gap: var(--space-sm);
-			margin-block: var(--space-md);
-			> div { padding: var(--space-sm); border: 1px solid var(--color-border); border-radius: var(--radius); }
-			dt { font-size: 0.8rem; color: var(--color-text-muted); }
-			dd { font-weight: 600; }
-		}
-	}
-	@container (width >= 34rem) {
-		section[aria-labelledby='actor-heading'] {
-			[data-actor-body] { grid-template-columns: auto minmax(0, 1fr); }
-			rpg-actor { --rpg-actor-size: 288px; inline-size: auto; }
-		}
-	}
 
 	article {
 		h1 {

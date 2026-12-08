@@ -2,13 +2,11 @@ import { html } from '../../shared/html.js';
 import { layout } from '../../shared/templates/layout.js';
 
 /**
- * @param {import('../../shared/routes.js').PageContext} [context]
  * @returns {import('../../shared/html.js').Raw}
  */
-export const notFound = ({ social } = {}) => {
+export const notFound = () => {
 	return layout({
 		title: '404 Not Found',
-		social,
 		body: html`
 			<article>
 				<h1>Page not found</h1>

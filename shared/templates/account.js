@@ -6,7 +6,7 @@ import { paths } from '../routes.js';
  */
 export function siteAccount({ user, returnTo = paths.messages }) {
 	return html`<site-account><nav aria-label="Site account">
-		<a href="${paths.home}" aria-label="Jesse Hattabaugh home" title="Jesse Hattabaugh"><img src="${paths.avatar}" alt="Bluesky avatar" width="36" height="36" /></a>
+		<a href="${paths.home}" aria-label="Jesse Hattabaugh home" title="Jesse Hattabaugh"><img src="${paths.avatar}" alt="Jesse Hattabaugh portrait" width="36" height="36" /></a>
 		${user ? html`<p>Signed in as ${user.display_name}.</p><a href="${paths.profile}?returnTo=${encodeURIComponent(returnTo)}">Your account</a><form method="post" action="${paths.logout}" data-no-enhance><input type="hidden" name="returnTo" value="${returnTo}" /><button type="submit">Sign out</button></form>` : html`<span>Signed out</span><a href="${paths.login}?returnTo=${encodeURIComponent(returnTo)}">Sign in</a>`}
 	</nav></site-account>`;
 }

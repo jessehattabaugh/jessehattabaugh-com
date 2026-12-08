@@ -11,14 +11,6 @@ export const componentCatalog = [{
 	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/disclosure-panel',
 	description: 'Native disclosure, coordinated with attributes and events. Useful for help, installation instructions, and expandable documentation.',
 }, {
-	tag: 'rpg-actor',
-	path: paths.rpgActor,
-	module: `${paths.rpgActor}index.js`,
-	manifest: `${paths.rpgActor}custom-elements.json`,
-	package: `${paths.rpgActor}package.json`,
-	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/rpg-actor',
-	description: 'A portable pixel character. Four directions, nine expressions, talking, and attribute-driven playback with an HTML fallback.',
-}, {
 	tag: 'code-block',
 	name: 'Code Block',
 	path: paths.codeBlock,

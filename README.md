@@ -17,14 +17,14 @@ client using cutting edge web apis.
 | `build/` | Node.js: HTML/assets, branding, deployment and secrets tooling; common tooling in `build/shared/` |
 | `server/` | Cloudflare Worker handlers, auth, HTTP, persistence, templates, and D1 schema/migrations |
 | `client/` | Browser apps and their service workers, components, styles and enhancements. App helpers stay with their owning app |
-| `shared/` | Cross-runtime modules: build/server rendering and social reads, routes, server/browser solar/weather logic |
+| `shared/` | Cross-runtime modules: build/server rendering, routes, server/browser solar/weather logic |
 | `test/` | Deployed-preview Playwright suites; fixtures and audit helpers in `test/shared/` |
 
 `npm run build` uses Node and Hono to render the pages registered in
 `shared/routes.js`, then publishes them with assets in `dist/client/`. Browser
 files are copied byte-for-byte: native ES module imports, CSS imports, JSON,
 images, manifests and service workers remain exactly as authored. Wrangler still
-bundles/minifies server code. Sharp generates icons and social artwork separately. Documentation examples use
+bundles/minifies server code. Sharp generates icons separately. Documentation examples use
 Highlight.js on the server. Client-created code blocks load the same self-hosted
 ES modules on demand.
 
@@ -145,14 +145,3 @@ The map supports mouse, pen, touch dragging, pinch/wheel zoom, and keyboard navi
 Location permission is optional: native map links also work without JavaScript.
 Searches, shared sightings, and drive starting points use browser location or the
 selected map center; coordinates are carried in hidden fields, never typed.
-
-`rpg-actor` renders the home/About sprite and has a playground at
-`/components/rpg-actor/`. The portable element accepts a Bluesky `handle` and
-loads public sprite and expression sheets, with a bundled courier for missing
-sprites. Site pages render a static portrait using declarative shadow DOM.
-See the [component README](client/components/rpg-actor/README.md) for embedding
-and explicit sheet overrides.
-
-About opts into `showcase` cycling; home actors keep their selected pose. Set
-`showcase-duration="3000"` for three seconds per idle/walking/talking pose,
-independently of the `interval` frame speed. Pause and reduced motion stop cycling.

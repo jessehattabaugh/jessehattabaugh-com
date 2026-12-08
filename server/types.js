@@ -7,7 +7,6 @@
  *   VAPID_CONTACT?: string,
  *   OWNER_SETUP_TOKEN?: string,
  *   OSRM_URL?: string,
- *   ATPROTO_HANDLE?: string,
  *   SITE_ORIGIN?: string,
  *   WEB_COUNTER_ACCOUNT_ID?: string,
  *   WEB_COUNTER_SITE_TAG?: string,

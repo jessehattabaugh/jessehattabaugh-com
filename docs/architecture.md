@@ -5,11 +5,10 @@
 | Source | Execution context | Responsibility |
 | --- | --- | --- |
 | `build/` | Node.js | Static generation, asset publishing, branding, deployment and secret-management commands |
-| `build/templates/` | Node.js | Static-only Apps, Colophon, component documentation and 404 rendering |
+| `build/templates/` | Node.js | Static-only Home, About, Apps, Colophon, component documentation and 404 rendering |
 | `build/shared/` | Node.js | Dependencies used by multiple build tools, including environment, preview, and public asset helpers |
 | `server/index.js` | Cloudflare Worker | HTTP dispatch, error handling, security headers, static asset fallback, scheduled dispatch |
 | `server/apps/<app>/` | Cloudflare Worker | App handlers, D1 persistence, server-rendered templates and app-specific helpers |
-| `server/pages/` | Cloudflare Worker | Dynamic public pages, social-data caching and image proxying |
 | `server/auth/`, `server/analytics/`, `server/data/`, `server/http/`, `server/crypto/`, `server/push/`, `server/templates/` | Cloudflare Worker | Auth, analytics, identity persistence, HTTP policy, cryptography, push, and server-only views |
 | `server/db/` | D1, applied by Node deployment tooling | Canonical schema and ordered additive migrations |
 | `client/apps/<app>/` | Browser | App enhancements, manifests, images, offline pages and colocated `sw.js` service workers |
@@ -36,9 +35,7 @@ reports and dependencies are generated, ignored output rather than source domain
 
 - `shared/html.js`: escaped HTML primitives used by Node generation and Cloudflare rendering.
 - `shared/routes.js`: URL vocabulary and static/dynamic route registry used by build/server.
-- `shared/templates/pages/`: pure public-page/fragment templates rendered by build/server.
 - `shared/templates/`: layout, account affordances, web counter, and error views reused by build/server rendering.
-- `shared/data/atproto.js`: public social-data reads and normalized values used by build/server, with no credentials or D1 access.
 - `shared/rainbow-hour/`: solar, rainbow and weather logic executed on Cloudflare and in browser contexts.
 
 Root shared modules cannot import build, server, client or test implementations.
@@ -56,7 +53,7 @@ The route catalog in `shared/routes.js` names each static template module and ex
 ## Follow a request
 
 `server/index.js` applies origin/method checks, dispatches registered routes to
-`server/pages/worker.js`, `server/apps/<app>/worker.js` or the auth handler, then
+`server/apps/<app>/worker.js`, the auth handler, or analytics, then
 adds security/cache headers. Unhandled data errors become the standard error
 page; missing static assets become the custom 404 with status 404.
 
@@ -68,7 +65,7 @@ validation responses retain entered values. Browser enhancement follows existing
 HTML controls and falls back to native submission/navigation on errors.
 
 The Node build registers catalog templates with Hono and uses its SSG helper
-to render the same public-page templates and publish the prepared snapshot and branding.
+to render the static pages and publish generated branding.
 No server handlers, secrets, D1 queries or template JavaScript are published.
 
 ## Source paths and public URLs

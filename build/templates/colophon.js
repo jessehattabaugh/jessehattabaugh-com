@@ -3,12 +3,10 @@ import { paths } from '../../shared/routes.js';
 import { layout } from '../../shared/templates/layout.js';
 
 /**
- * @param {import('../../shared/routes.js').PageContext} [context]
  * @returns {import('../../shared/html.js').Raw}
  */
-export const colophon = ({ social } = {}) => {
+export const colophon = () => {
 	return layout({
-		social,
 		title: 'Colophon',
 		path: paths.colophon,
 		description: 'How jessehattabaugh.com is built.',

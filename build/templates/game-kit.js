@@ -6,7 +6,6 @@ import { gameKitCatalog } from '../component-catalog.js';
 import { lessons } from './game-kit-examples.js';
 
 /** @import { Raw } from '../../shared/html.js' */
-/** @import { Social } from '../../shared/data/atproto.js' */
 /** @import { Example } from './game-kit-examples.js' */
 /** @typedef {{ name: string, description?: string, type?: { text: string } | string, default?: string }} ApiEntry */
 /** @typedef {{ tagName: string, description: string, attributes?: ApiEntry[], events?: ApiEntry[], cssProperties?: ApiEntry[], 'x-listens'?: ApiEntry[], 'x-markup'?: ApiEntry[] }} Declaration */
@@ -49,10 +48,9 @@ function apiTable(label, entries) {
 const imports = html`<link rel="stylesheet" href="./game-kit/styles.css">
 <script type="module" src="./game-kit/index.js"></script>`;
 
-/** @param {import('../../shared/routes.js').PageContext} [context] */
-export function gameKit({ social } = {}) {
+export function gameKit() {
 	return layout({
-		social, head, scripts, title: 'Game Kit', path: paths.gameKit,
+		head, scripts, title: 'Game Kit', path: paths.gameKit,
 		description: 'Build Aether Wing step by step with Game Kit. Try live HTML examples and read the reference for every element.',
 		body: html`<article data-components data-game-kit-docs>
 			<nav aria-label="Breadcrumb"><a href="${paths.components}#kits">Kits</a></nav>
@@ -97,11 +95,11 @@ export function gameKit({ social } = {}) {
 	});
 }
 
-/** @param {typeof gameKitElements[number]} tag @param {Declaration} api @param {Social} [social] */
-export function gameKitElement(tag, api, social) {
+/** @param {typeof gameKitElements[number]} tag @param {Declaration} api */
+export function gameKitElement(tag, api) {
 	const lesson = lessons[tag];
 	return layout({
-		social, head, scripts, title: tag, path: gameKitReference(tag),
+		head, scripts, title: tag, path: gameKitReference(tag),
 		description: `${tag} reference with live examples, attributes, events, and CSS properties.`,
 		body: html`<article data-components data-game-kit-docs>
 			<nav aria-label="Breadcrumb"><a href="${paths.components}#kits">Kits</a> / <a href="${paths.gameKit}">Game Kit</a></nav>

@@ -1,10 +1,7 @@
-import { html } from '../../html.js';
-import { paths } from '../../routes.js';
-import { layout } from '../layout.js';
-import { actorFragment, profileSummary, postsFragment } from './social.js';
+import { html } from '../../shared/html.js';
+import { layout } from '../../shared/templates/layout.js';
 
-/** @param {import('../../data/atproto.js').Social} [social] */
-export function aboutFragment(social) {
+export function aboutFragment() {
 	return html`
 		<article>
 			<h1>About Me</h1>
@@ -28,23 +25,18 @@ export function aboutFragment(social) {
 					>
 				</li>
 			</ul>
-			<h2>Find me on the Atmosphere</h2>
-			<p>My name on Bluesky is <a href="${social?.profileUrl ?? paths.bluesky}" rel="me">@jessehattabaugh.com</a> and I experiment with ATProto there.</p>
-			${profileSummary(social)} ${actorFragment(social, true)} ${postsFragment(social)}
 		</article>
 	`;
 }
 
 /**
- * @param {import('../../routes.js').PageContext} [context]
- * @returns {import('../../html.js').Raw}
+ * @returns {import('../../shared/html.js').Raw}
  */
-export const about = ({ social } = {}) => {
+export const about = () => {
 	return layout({
 		title: 'About Me',
 		path: '/about',
 		description: 'About Jesse Hattabaugh — software engineer and web developer.',
-		social,
-		body: aboutFragment(social),
+		body: aboutFragment(),
 	});
 };

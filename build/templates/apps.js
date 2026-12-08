@@ -29,10 +29,9 @@ const gallery = [
 	},
 ];
 
-/** @param {import('../../shared/routes.js').PageContext} [context] @returns {import('../../shared/html.js').Raw} */
-export const apps = ({ social } = {}) => {
+/** @returns {import('../../shared/html.js').Raw} */
+export const apps = () => {
 	return layout({
-		social,
 		title: 'Apps',
 		path: paths.apps,
 		description: 'Standalone progressive web apps by Jesse Hattabaugh.',

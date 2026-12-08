@@ -15,6 +15,7 @@ const privateSourcePaths = [
 const retiredPaths = [
 	'/giving', '/giving/', '/apps/messages/verify', '/apps/messages/logout',
 	'/apps/messages/profile', '/components/page-counter/', '/components/retro-game/',
+	'/components/rpg-actor/', '/bluesky', '/atproto/snapshot.json',
 	'/components/demo.js', '/components/rpg-actor-demo.js', '/components/site-auth.js',
 	'/components/webauthn.js', '/shared/rainbow-hour/storage.js', '/icon.svg',
 	'/client/shared/styles/main.css', '/client/shared/enhance/index.js',
@@ -29,7 +30,7 @@ for (const { path, heading } of pages) {
 		await expect(page.getByRole('heading', { name: heading, level: 1, exact: true })).toBeVisible();
 		const footer = page.getByRole('contentinfo');
 		await expect(footer.getByRole('status', { name: 'Page views' })).toBeVisible();
-		const portrait = page.getByRole('img', { name: 'Bluesky avatar', exact: true });
+		const portrait = page.getByRole('img', { name: 'Jesse Hattabaugh portrait', exact: true });
 		await expect(portrait).toBeVisible();
 		await expect.poll(() => { return portrait.evaluate((img) => { return img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0; }); }).toBe(true);
 		if ((path.startsWith('/apps/') && path !== paths.apps)) {
@@ -51,8 +52,6 @@ for (const { path, heading } of pages) {
 			const main = page.getByRole('main');
 			await expect(main.getByRole('link', { name: 'Explore the apps', exact: true })).toBeVisible();
 			await expect(main.getByRole('link', { name: 'Contact', exact: true })).toHaveAttribute('href', paths.messages);
-			await expect(main.getByRole('complementary', { name: 'Bluesky profile' })).toHaveCount(0);
-			await expect(main.getByRole('region', { name: 'Latest from Bluesky' })).toHaveCount(0);
 		}
 	});
 	test(`${path} scores at least 90 in every Lighthouse category`, async ({ baseURL }, testInfo) => {
@@ -66,7 +65,7 @@ test('unknown URLs show the site’s 404 page', async ({ page }) => {
 	const response = await page.goto(`/missing-${crypto.randomUUID()}/nested/page`);
 	expect(response?.status()).toBe(404);
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('Page not found');
-	await expect.poll(() => { return page.getByRole('img', { name: 'Bluesky avatar', exact: true }).evaluate((image) => { return image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0; }); }).toBe(true);
+	await expect.poll(() => { return page.getByRole('img', { name: 'Jesse Hattabaugh portrait', exact: true }).evaluate((image) => { return image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0; }); }).toBe(true);
 });
 
 test('private source URLs return the standard 404 page', async ({ request }, testInfo) => {

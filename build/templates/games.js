@@ -2,7 +2,6 @@ import { html } from '../../shared/html.js';
 import { layout } from '../../shared/templates/layout.js';
 import { gameTiles } from '../game-tiles.js';
 import { paths } from '../../shared/routes.js';
-/** @import { Social } from '../../shared/data/atproto.js' */
 export const aetherWingArt = paths.aetherWing.slice(0, -1);
 const assets = aetherWingArt;
 export const runway = { src: `${assets}/citadel-runway.png`, width: 64, height: 24 };
@@ -192,9 +191,8 @@ export function worldMarkup(demonstration = false, secondStage = false) {
 </game-world>`;
 }
 
-/** @param {import('../../shared/routes.js').PageContext} [context] */
-export function games({ social } = {}) {
-	return layout({ social, head, path: paths.games, title: 'Games',
+export function games() {
+	return layout({ head, path: paths.games, title: 'Games',
 		description: 'Original browser games built with Game Kit.',
 		body: html`<article data-games>
 			<p>Made with Game Kit</p><h1>Games</h1>
@@ -209,9 +207,8 @@ export function games({ social } = {}) {
 		</article>` });
 }
 
-/** @param {import('../../shared/routes.js').PageContext} [context] */
-export function aetherWing({ social } = {}) {
-	return layout({ social, head, path: paths.aetherWing, title: 'Aether Wing',
+export function aetherWing() {
+	return layout({ head, path: paths.aetherWing, title: 'Aether Wing',
 		description: 'An original faux 3D arcade shooter with palette-cycled ground, rotating sprites, and three HTML-authored stages.',
 		scripts: html`<script type="module" src="/components/game-kit/index.js"></script>`,
 		body: html`<article data-aether-wing>

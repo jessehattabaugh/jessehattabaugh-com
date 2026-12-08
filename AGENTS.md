@@ -36,7 +36,7 @@ Top-level directories identify execution domains:
 
 A module can be any file type used as a dependency by other code. Use a `shared/` directory only for actual reuse across its defined contexts. Pages and apps in the same context can import from the owning feature directory. Keep app-specific server code under `server/apps/<app>/` and client code under `client/apps/<app>/`. Keep public URLs and service-worker scopes stable when moving source files. Do not recreate top-level `apps/`, `site/`, `worker/`, `scripts/`, or `db/` directories. Root tool configuration remains at the root for automatic discovery; `wrangler.jsonc` points to `server/index.js` and `server/db/migrations`.
 
-Templates execute where they render, rather than in the browser: public page templates used by Node and Cloudflare live in `shared/templates/pages/`; server-only app templates live in `server/apps/<app>/templates.js` and auth/install templates in `server/templates/`. Static-only Apps, Colophon, component documentation, and 404 templates live in `build/templates/`. Browser assets formerly described as site/static/public assets belong in `client/`.
+Templates execute where they render, rather than in the browser: shared layout and error templates used by Node and Cloudflare live in `shared/templates/`; server-only app templates live in `server/apps/<app>/templates.js` and auth/install templates in `server/templates/`. Static-only Home, About, Apps, Colophon, component documentation, and 404 templates live in `build/templates/`. Browser assets formerly described as site/static/public assets belong in `client/`.
 
 `build/build.js` prepares public data/artwork under private `dist/inputs/`, uses Hono SSG to render catalog pages, and copies authored browser files unchanged to `dist/client/`. Never bundle, minify, transpile or rewrite browser assets. The client directory mirrors public URLs with the `client/` prefix removed; exclude agent instructions and TypeScript configuration from publishing. Native module imports and stylesheet/image URLs declare dependencies. Baseline styles must load without JavaScript. Wrangler may bundle/minify Worker code. `shared/routes.js` is the authoritative catalog for URLs, methods, feature handlers, template modules/exports, navigation, sitemap and smoke-test headings; derive lists from it instead of maintaining parallel registries. Keep Rainbow Hour browser helpers with its app; publish only the explicitly browser-safe `shared/rainbow-hour/` modules unchanged at `/shared/rainbow-hour/`. Publish the browser-safe `shared/code-highlight.js` module and its selected upstream Highlight.js ES modules unchanged. Other shared modules remain private. The Worker uses Hono for dynamic routes and falls through to `env.ASSETS`. If `env.ASSETS.fetch()` returns a `404`, return the static `dist/client/404.html` page with status `404`.
 
@@ -179,12 +179,3 @@ Interactive flows (forms) get a full happy-path submission test in all four conf
 ## Cloudflare docs
 
 The platform moves fast. Before relying on any wrangler config key, binding behavior, or quota, fetch `https://developers.cloudflare.com/llms.txt` and the relevant product-specific `llms.txt`. Request doc pages in Markdown form (append `index.md` to the URL). For Cloudflare platform/API behavior, docs win — flag the discrepancy in your PR. For repository architecture and workflow rules in this file, this file remains authoritative.
-
-## RPG Actor integration
-
-Always consult https://rpg.actor/dev-guide when implementing, changing, or
-reviewing the RPG Actor integration. It is the authoritative source for sprite
-records, grid/frame order, emote and talk sheets, and API behavior. Do not rely
-on remembered formats or this repository's documentation when they disagree
-with the current guide. Keep the component manifest, examples, and deployed
-browser coverage aligned with that guide.

@@ -3,7 +3,7 @@ import { gameKitElements } from '../shared/routes.js';
 import { gameKitElement } from './templates/game-kit.js';
 
 /** @param {import('../shared/routes.js').PageContext} [context] */
-export function reference({ social, route } = {}) {
+export function reference({ route } = {}) {
 	if (!route) { throw new Error('Missing Game Kit reference route'); }
 	const tag = gameKitElements.find((name) => { return name === route.name; });
 	if (!tag) { throw new Error(`Unknown Game Kit element: ${route.name}`); }
@@ -11,5 +11,5 @@ export function reference({ social, route } = {}) {
 	const declaration = modules.flatMap(({ declarations = [] }) => { return declarations; })
 		.find((item) => { return item.tagName === route.name; });
 	if (!declaration) { throw new Error(`Game Kit manifest lacks ${route.name}`); }
-	return gameKitElement(tag, declaration, social);
+	return gameKitElement(tag, declaration);
 }

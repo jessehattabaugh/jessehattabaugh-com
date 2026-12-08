@@ -20,9 +20,7 @@ const speculationRules = new Raw(
 									paths.profile,
 									'/auth/*',
 									'/admin/*',
-									paths.bluesky,
 									paths.contact,
-									'/atproto/*',
 									'/apps/*/push',
 									'/apps/*/setup',
 									'/*\\?(.+)',
@@ -57,7 +55,6 @@ const speculationRules = new Raw(
  * @param {Raw} [opts.scripts]
  * @param {string} [opts.app] App identity; omitting it selects the site layout.
  * @param {{ display_name: string } | null} [opts.user]
- * @param {{ profileUrl: string, handle: string }} [opts.social]
  * @returns {Raw}
  */
 export const layout = ({
@@ -70,7 +67,6 @@ export const layout = ({
 	scripts = html``,
 	app,
 	user,
-	social,
 }) => {
 	const normalizedPath = path !== '/' && path.endsWith('/') ? path.slice(0, -1) : path;
 	const iconRoot = app ? '.' : '/branding';
@@ -108,7 +104,7 @@ export const layout = ({
 				</header>` : html`<header>
 					<nav aria-label="Main navigation">
 						<a href="/" aria-label="Jesse Hattabaugh"${normalizedPath === '/' && html` aria-current="page"`}
-							><img src="${paths.avatar}" alt="Bluesky avatar" width="36" height="36" />Jesse Hattabaugh</a
+							><img src="${paths.avatar}" alt="Jesse Hattabaugh portrait" width="36" height="36" />Jesse Hattabaugh</a
 						>
 						<ul>
 							${navigationRoutes.map((route) => {
@@ -123,7 +119,6 @@ export const layout = ({
 					${app ? html`` : html`<p>
 						&copy; Jesse Hattabaugh &middot;
 						<a href="${paths.colophon}">Colophon</a>
-						&middot; <a href="${social?.profileUrl ?? paths.bluesky}" rel="me">Bluesky</a>
 					</p>`}
 					${webCounter()}
 				</footer>

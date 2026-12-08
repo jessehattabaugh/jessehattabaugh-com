@@ -4,9 +4,6 @@ import { swapFragment } from './fragments.js';
 
 /** Load custom-element definitions only when matching markup is in the document. */
 function upgradeElements() {
-	if (document.querySelector('rpg-actor')) {
-		import('../components/rpg-actor/index.js').catch((error) => { console.error('RPG Actor unavailable', error); });
-	}
 	if (document.querySelector('web-counter')) {
 		import('../components/web-counter/index.js').catch((error) => { console.error('Web Counter unavailable', error); });
 	}

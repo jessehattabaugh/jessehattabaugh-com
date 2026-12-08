@@ -1,14 +1,11 @@
-import { actorSprite } from './social.js';
-import { html } from '../../html.js';
-import { layout } from '../layout.js';
-import { paths } from '../../routes.js';
+import { html } from '../../shared/html.js';
+import { layout } from '../../shared/templates/layout.js';
+import { paths } from '../../shared/routes.js';
 
-/** @param {import('../../data/atproto.js').Social} [social] */
-export function homeFragment(social) {
+export function homeFragment() {
 	return html`
 			<section>
 				<h1>Useful tools and web experiments</h1>
-				${actorSprite(social)}
 				<p>Small apps, practical tools, and things to share.</p>
 				<p>
 					This site is a home for experiments with the open web. Explore apps you can
@@ -29,7 +26,7 @@ export function homeFragment(social) {
 					</li>
 					<li>
 						<h3><a href="${paths.about}">About</a></h3>
-						<p>Meet the person behind the site and catch up on recent Bluesky posts.</p>
+						<p>Meet the person behind the site.</p>
 					</li>
 					<li>
 						<h3><a href="${paths.colophon}">How this site works</a></h3>
@@ -41,15 +38,13 @@ export function homeFragment(social) {
 }
 
 /**
- * @param {import('../../routes.js').PageContext} [context]
- * @returns {import('../../html.js').Raw}
+ * @returns {import('../../shared/html.js').Raw}
  */
-export const home = ({ social } = {}) => {
+export const home = () => {
 	return layout({
 		title: 'Home',
 		path: '/',
 		description: 'Explore small web apps, useful tools, and open web experiments.',
-		social,
-		body: homeFragment(social),
+		body: homeFragment(),
 	});
 };
