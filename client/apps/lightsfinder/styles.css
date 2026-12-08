@@ -88,7 +88,7 @@
 		> footer { color: var(--ink); margin: 3rem 0 0; text-align: center; padding: 2rem 0; border-top: 1px solid var(--color-border); > p:first-child { font-family: Georgia, serif; font-size: 1.5rem; } > p { font-size: .8rem; } }
 		&[data-theme="pride"] [data-hero] { border-bottom: 6px solid transparent; border-image: linear-gradient(90deg, #db5353, #eb9747, #efce61, #58a96d, #4b82bc, #915cc1) 1; margin-bottom: 2rem; }
 	}
-	@media (max-width: 800px) {
+	@media (width <= 800px) {
 		body:has([data-lightsfinder]) > main { padding-inline: 1rem; }
 		[data-lightsfinder] {
 			> nav { align-items: flex-start; flex-direction: column; gap: 1rem; > div { gap: 1rem; width: 100%; } [data-button] { margin-left: auto; } }
@@ -100,7 +100,7 @@
 			[data-tip] { display: none; }
 		}
 	}
-	@media (max-width: 480px) {
+	@media (width <= 480px) {
 		[data-lightsfinder] {
 			[data-hero] { grid-template-columns: 1fr; [data-illustration] { display: none; } }
 			[data-sightings] { grid-template-columns: 1fr; }

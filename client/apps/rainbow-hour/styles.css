@@ -63,7 +63,7 @@
 		[data-pass='true'] { color: var(--color-success); }
 		[role='status']:empty { display: none; }
 	}
-	@media (max-width: 42rem) {
+	@media (width <= 42rem) {
 		[data-rainbow] {
 			grid-template-columns: minmax(0, 1fr);
 			> header { align-items: flex-start; gap: 1rem; img { width: 72px; height: 72px; } }

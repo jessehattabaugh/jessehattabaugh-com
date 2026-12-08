@@ -61,16 +61,17 @@
 
 	/* Keep account chrome on the site palette even when an app overrides :root. */
 	:root, nav[aria-label='Site account'] {
-		--color-bg: #faf9f7;
-		--color-surface: #ffffff;
-		--color-text: #1a1a1a;
-		--color-text-muted: #555;
-		--color-accent: #2563eb;
-		--color-accent-hover: #1d4ed8;
-		--color-on-accent: #fff;
-		--color-border: #e2e0dc;
-		--color-error: #dc2626;
-		--color-success: #059669;
+		color-scheme: light dark;
+		--color-bg: light-dark(#faf9f7, #111110);
+		--color-surface: light-dark(#ffffff, #1c1c1b);
+		--color-text: light-dark(#1a1a1a, #e8e6e1);
+		--color-text-muted: light-dark(#555, #999);
+		--color-accent: light-dark(#2563eb, #60a5fa);
+		--color-accent-hover: light-dark(#1d4ed8, #93c5fd);
+		--color-on-accent: light-dark(#fff, #111110);
+		--color-border: light-dark(#e2e0dc, #2e2d2a);
+		--color-error: light-dark(#dc2626, #f87171);
+		--color-success: light-dark(#059669, #34d399);
 		--font-sans: system-ui, -apple-system, sans-serif;
 		--font-mono: ui-monospace, 'Cascadia Code', monospace;
 		--space-xs: 0.25rem;
@@ -83,21 +84,6 @@
 		--max-width: 65ch;
 	}
 
-	@media (prefers-color-scheme: dark) {
-		:root, nav[aria-label='Site account'] {
-			--color-bg: #111110;
-			--color-surface: #1c1c1b;
-			--color-text: #e8e6e1;
-			--color-text-muted: #999;
-			--color-accent: #60a5fa;
-			--color-accent-hover: #93c5fd;
-			--color-on-accent: #111110;
-			--color-border: #2e2d2a;
-			--color-error: #f87171;
-			--color-success: #34d399;
-		}
-	}
-
 	html {
 		font-family: var(--font-sans);
 		font-size: 1rem;
@@ -108,7 +94,7 @@
 	}
 
 	body {
-		min-height: 100dvh;
+		min-block-size: 100dvh;
 		display: flex;
 		flex-direction: column;
 	}
@@ -124,18 +110,18 @@
 	}
 	h2 {
 		font-size: clamp(1.25rem, 3vw, 1.75rem);
-		margin-top: var(--space-lg);
+		margin-block-start: var(--space-lg);
 	}
 	h3 {
 		font-size: 1.125rem;
-		margin-top: var(--space-md);
+		margin-block-start: var(--space-md);
 	}
 
 	p {
-		max-width: var(--max-width);
+		max-inline-size: var(--max-width);
 	}
 	p + p {
-		margin-top: var(--space-md);
+		margin-block-start: var(--space-md);
 	}
 
 	a {
@@ -155,7 +141,7 @@
 		margin-block: var(--space-md);
 		label { font-weight: 600; }
 		input, textarea, select {
-			width: 100%;
+			inline-size: 100%;
 			padding: var(--space-sm);
 			background: var(--color-surface);
 			color: var(--color-text);
@@ -168,11 +154,11 @@
 
 	ul,
 	ol {
-		padding-left: var(--space-lg);
-		max-width: var(--max-width);
+		padding-inline-start: var(--space-lg);
+		max-inline-size: var(--max-width);
 	}
 	li + li {
-		margin-top: var(--space-xs);
+		margin-block-start: var(--space-xs);
 	}
 
 	code {
