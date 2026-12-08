@@ -17,7 +17,37 @@
 		> install {
 			display: inline-flex;
 			align-items: center;
-			> button[data-install] { min-height: 44px; }
+			font-family: var(--font-sans);
+			font-size: .875rem;
+			font-weight: 600;
+			line-height: 1.25;
+			border-radius: var(--radius);
+			transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+			&:not(:has(> [data-install]:not([hidden]))) {
+				min-height: 44px;
+				padding: .5rem 1rem;
+				background-color: var(--color-surface);
+				color: var(--color-accent);
+				border: 2px solid var(--color-accent);
+				cursor: pointer;
+				&:hover {
+					background-color: var(--color-accent);
+					color: var(--color-on-accent);
+				}
+				&:focus-visible {
+					outline: 2px solid var(--color-accent);
+					outline-offset: 3px;
+				}
+			}
+			> [data-install] {
+				min-height: 44px;
+				padding: .5rem 1rem;
+				font-size: .875rem;
+				background-color: var(--color-surface);
+			}
+			> [data-install]:hover {
+				background-color: var(--color-accent);
+			}
 		}
 	}
 	@media (display-mode: standalone), (display-mode: minimal-ui), (display-mode: window-controls-overlay) {

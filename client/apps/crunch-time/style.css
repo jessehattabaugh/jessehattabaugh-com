@@ -5,7 +5,9 @@
 		--color-text: #3d3930;
 		--color-muted: #686357;
 		--color-accent: #385f49;
+		--color-on-accent: #fff9ee;
 		--color-border: #dbcfb9;
+		--radius: .8rem;
 		color-scheme: light;
 	}
 }

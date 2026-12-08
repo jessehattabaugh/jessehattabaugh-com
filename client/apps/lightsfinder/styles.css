@@ -5,6 +5,8 @@
 		--color-bg: #17121e; --color-surface: #241c2e; --color-text: #f5edf8;
 		--color-text-muted: #c3b4cc; --color-border: #51415e;
 		--color-accent: #d5aff5; --color-accent-hover: #f5edf8; --color-on-accent: #211529;
+		--font-sans: ui-rounded, 'Trebuchet MS', system-ui, sans-serif;
+		--radius: 100px;
 	}
 	body:has([data-lightsfinder]) > main { max-width: 1280px; padding: 0 2rem; }
 	[data-lightsfinder] {
