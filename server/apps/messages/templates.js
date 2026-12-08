@@ -2,7 +2,6 @@ import { html } from '../../../shared/html.js';
 import { layout } from '../../../shared/templates/layout.js';
 import { paths } from '../../../shared/routes.js';
 import { accountSettings, signInLink } from '../../../shared/templates/account.js';
-import { installControls } from '../../templates/install.js';
 
 /**
  * @typedef {object} MessagesData
@@ -90,7 +89,6 @@ export function messagesFragment(data = {}) {
 			${notice && html`<p role="status">${notice}</p>`}
 			${screenContent()}
 			<p role="status" aria-label="Browser features" data-browser-status></p>
-			${installControls('Jessages', 'Install this app to be notified of replies')}
 		</article>`;
 }
 

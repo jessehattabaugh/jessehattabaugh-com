@@ -1,7 +1,6 @@
 import { html } from '../../../shared/html.js';
 import { layout } from '../../../shared/templates/layout.js';
 import { paths } from '../../../shared/routes.js';
-import { installControls } from '../../templates/install.js';
 
 /**
  * @typedef {object} RainbowData
@@ -74,7 +73,6 @@ export function rainbowHourFragment(data = {}) {
 			<button type="submit" class="btn btn--outline" aria-pressed="false">Enable rainbow alerts</button>
 		</form>`}
 		<p role="status" aria-label="Browser features" data-browser-status></p>
-		${installControls('Rainbow Hour')}
 		<p>Alerts use rounded coordinates (about 1 km precision) to time checks. Disable alerts to remove your subscription. Manual sky checks send your coordinates to the weather service through this server; automatic alert checks run on your device.</p>
 	</article>`;
 }

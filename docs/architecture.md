@@ -41,7 +41,7 @@ reports and dependencies are generated, ignored output rather than source domain
 Root shared modules cannot import build, server, client or test implementations.
 Server-specific types stay in `server/types.js`; app record contracts stay
 with their server app. Server-only app templates have one source in
-`server/apps/<app>/templates.js`; auth, install, and analytics views live in `server/templates/`.
+`server/apps/<app>/templates.js`; auth and analytics views live in `server/templates/`.
 Static-only Apps, Colophon, component documentation, and 404 templates live in
 `build/templates/`; their catalog is in `build/component-catalog.js`.
 Templates execute on the machine rendering HTML. They are not browser scripts.

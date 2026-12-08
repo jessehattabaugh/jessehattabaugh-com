@@ -101,6 +101,7 @@ export const layout = ({
 				<a class="skip-link" href="#main">Skip to content</a>
 				${app ? html`<header>
 					${siteAccount({ user, returnTo: path })}
+					<install><button type="button" class="btn btn--outline" data-install hidden>Install app</button></install>
 				</header>` : html`<header>
 					<nav aria-label="Main navigation">
 						<a href="/" aria-label="Jesse Hattabaugh"${normalizedPath === '/' && html` aria-current="page"`}

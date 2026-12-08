@@ -2,7 +2,6 @@ import { html } from '../../../shared/html.js';
 import { layout } from '../../../shared/templates/layout.js';
 import { paths } from '../../../shared/routes.js';
 import { holidays, project } from './model.js';
-import { installControls } from '../../templates/install.js';
 import { signInLink } from '../../../shared/templates/account.js';
 
 /** @typedef {import('./types.js').LightPost} Post */
@@ -445,7 +444,6 @@ export function lightsfinderFragment(data) {
 		<footer>
 			<p>✦ A brighter neighborhood starts with you.</p>
 			<p>View from public streets. Respect neighbors. Historical spots are guesses, not confirmed displays.</p>
-			${installControls('Lightsfinder')}
 			<p><a href="${paths.apps}">All apps</a> · <a href="${paths.lightsfinder}">Upcoming holiday</a></p>
 		</footer>
 	</article>`;

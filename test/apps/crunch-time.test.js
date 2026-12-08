@@ -130,10 +130,9 @@ test('an unfinished manual count is recovered after reload before saving', async
 	await expect(page.getByLabel('Situps completed', { exact: true })).toHaveValue('');
 });
 
-test('installation and privacy instructions remain available without device capabilities', async ({ page }) => {
+test('privacy instructions remain available without device capabilities', async ({ page }) => {
 	await page.goto(paths.crunch);
-	await page.getByText('Install & privacy', { exact: true }).click();
-	await expect(page.getByText(/On iPhone, open in Safari/)).toBeVisible();
+	await page.getByText('Privacy & device support', { exact: true }).click();
 	await expect(page.getByText(/Raw motion samples are never uploaded/)).toBeVisible();
 });
 

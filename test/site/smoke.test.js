@@ -15,7 +15,7 @@ const privateSourcePaths = [
 const retiredPaths = [
 	'/giving', '/giving/', '/apps/messages/verify', '/apps/messages/logout',
 	'/apps/messages/profile', '/components/page-counter/', '/components/retro-game/',
-	'/components/rpg-actor/', '/bluesky', '/atproto/snapshot.json',
+	'/components/rpg-actor/', '/components/disclosure-panel/', '/bluesky', '/atproto/snapshot.json',
 	'/components/demo.js', '/components/rpg-actor-demo.js', '/components/site-auth.js',
 	'/components/webauthn.js', '/shared/rainbow-hour/storage.js', '/icon.svg',
 	'/client/shared/styles/main.css', '/client/shared/enhance/index.js',
@@ -104,7 +104,6 @@ test('apps gallery links open the apps', async ({ page }) => {
 test('Jessages explains email verification and offers sign-in beneath the form', async ({ page }) => {
 	await page.goto(paths.messages);
 	await expect(page.getByText('Messages to Jesse', { exact: true })).toBeVisible();
-	await expect(page.getByText('Install this app to be notified of replies', { exact: true })).toBeVisible();
 	const form = page.getByRole('form', { name: 'Send message', exact: true });
 	const link = page.getByRole('link', { name: 'Sign in to your conversation', exact: true });
 	const [linkBox, formBox] = await Promise.all([link.boundingBox(), form.boundingBox()]);
@@ -114,3 +113,22 @@ test('Jessages explains email verification and offers sign-in beneath the form',
 	await expect(page.getByRole('navigation', { name: 'Main navigation', exact: true })).toBeVisible();
 	await expect(page.getByRole('contentinfo')).toBeVisible();
 });
+
+for (const appPath of [paths.crunch, paths.lightsfinder, paths.messages, paths.rainbow]) {
+	test(`${appPath} hides its install button unless the browser can install it`, async ({ page, javaScriptEnabled }) => {
+		await page.goto(appPath);
+		const installButton = page.getByRole('button', { name: 'Install app', exact: true });
+		await expect(installButton).toBeHidden();
+		if (!javaScriptEnabled) { return; }
+		const hasNative = await page.evaluate(() => { return 'HTMLInstallElement' in window; });
+		if (hasNative) { return; }
+		await page.evaluate(() => {
+			const event = new Event('beforeinstallprompt', { cancelable: true });
+			Object.assign(event, { prompt: () => { return Promise.resolve(); }, userChoice: Promise.resolve({ outcome: 'accepted' }) });
+			window.dispatchEvent(event);
+		});
+		await expect(installButton).toBeVisible();
+		await page.evaluate(() => { window.dispatchEvent(new Event('appinstalled')); });
+		await expect(installButton).toBeHidden();
+	});
+}

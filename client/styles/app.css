@@ -10,7 +10,18 @@
 	body > header {
 		padding: 1rem clamp(1rem, 4vw, 2rem);
 		display: flex;
-		justify-content: flex-start;
+		align-items: center;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: .75rem;
+		> install {
+			display: inline-flex;
+			align-items: center;
+			> button[data-install] { min-height: 44px; }
+		}
+	}
+	@media (display-mode: standalone), (display-mode: minimal-ui), (display-mode: window-controls-overlay) {
+		install { display: none; }
 	}
 	nav[aria-label='Site account'] {
 		display: flex;

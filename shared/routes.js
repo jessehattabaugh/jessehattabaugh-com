@@ -130,12 +130,6 @@ export const routes = {
 		heading: 'Code Block',
 		sitemap: true,
 	},
-	disclosurePanel: {
-		path: '/components/disclosure-panel/',
-		template: ['build/templates/components.js', 'disclosurePanel'],
-		heading: 'disclosure-panel',
-		sitemap: true,
-	},
 	gameKit: {
 		path: '/components/game-kit/',
 		template: ['build/templates/game-kit.js', 'gameKit'],

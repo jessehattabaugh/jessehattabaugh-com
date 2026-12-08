@@ -10,13 +10,6 @@ function upgradeElements() {
 	if (document.querySelector('site-account, account-settings, email-sign-in')) {
 		import('./auth.js').catch((error) => { console.error('Account enhancement unavailable', error); });
 	}
-	// Showcase pages install their event listener before registering the element.
-	// Other pages only need the portable registration entry for installation help.
-	if (document.getElementById('demo-panel')) {
-		import('../components/disclosure-panel/docs/demo.js').catch((error) => { console.error('Disclosure panel demo unavailable', error); });
-	} else if (document.querySelector('disclosure-panel')) {
-		import('../components/disclosure-panel/index.js').catch((error) => { console.error('Disclosure panel unavailable', error); });
-	}
 	// Server-rendered examples already have their syntax colors.
 	if (document.querySelector('code-block:not([data-highlighted])')) {
 		import('../components/code-block/index.js').catch((error) => { console.error('Syntax highlighting unavailable', error); });

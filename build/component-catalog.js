@@ -3,14 +3,6 @@ import { paths } from '../shared/routes.js';
 
 /** Catalog metadata. Add a component here, its page/route, and its browser tests. */
 export const componentCatalog = [{
-	tag: 'disclosure-panel',
-	path: paths.disclosurePanel,
-	module: `${paths.disclosurePanel}index.js`,
-	manifest: `${paths.disclosurePanel}custom-elements.json`,
-	package: `${paths.disclosurePanel}package.json`,
-	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/disclosure-panel',
-	description: 'Native disclosure, coordinated with attributes and events. Useful for help, installation instructions, and expandable documentation.',
-}, {
 	tag: 'code-block',
 	name: 'Code Block',
 	path: paths.codeBlock,

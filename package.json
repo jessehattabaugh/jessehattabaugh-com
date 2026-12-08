@@ -43,8 +43,6 @@
 	"private": true,
 	"exports": {
 		"./components/web-counter": "./client/components/web-counter/index.js",
-		"./components/disclosure-panel": "./client/components/disclosure-panel/index.js",
-		"./components/disclosure-panel/element": "./client/components/disclosure-panel/disclosure-panel.js",
 		"./components/game-kit": "./client/components/game-kit/index.js",
 		"./components/game-kit/world-data": "./client/components/game-kit/world-data.js",
 		"./components/game-kit/game-input": "./client/components/game-kit/game-input.js",
