@@ -31,24 +31,30 @@ export function validEmail(email) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ema
  * No raw binding errors are shown to the user; the outer Worker renders 500.
  * @param {import('../types.js').Env} env
  * @param {Request} request
- * @param {{ userId: string, email: string, purpose: string, message?: string, conversationId?: string, returnTo?: string, name: string }} data
+ * @param {{ userId: string, email: string, purpose: string, message?: string, conversationId?: string, returnTo?: string, name: string, passkey?: { id: string, publicKey: string, counter: number, transports: string[], backedUp: boolean } }} data
  */
 export async function emailVerification(env, request, data) {
 	if (!env.EMAIL) { throw new ServiceError('EMAIL_BINDING_MISSING'); }
 	if (!env.EMAIL_FROM) { throw new ServiceError('EMAIL_SENDER_MISSING'); }
 	if (!env.SESSION_SECRET) { throw new ServiceError('SESSION_SECRET_MISSING'); }
 	const token = crypto.randomUUID();
+	const payload = data.passkey
+		? { returnTo: returnTarget(data.returnTo), passkey: data.passkey }
+		: { returnTo: returnTarget(data.returnTo) };
 	await createEmailVerification(env.DB, {
 		id: token, userId: data.userId, email: data.email, purpose: data.purpose,
-		payload: JSON.stringify({ returnTo: returnTarget(data.returnTo) }),
+		payload: JSON.stringify(payload),
 		message: data.message && data.conversationId ? { id: crypto.randomUUID(), conversationId: data.conversationId, content: data.message } : undefined,
 	});
 	const link = new URL(paths.verify, request.url);
 	link.searchParams.set('token', token);
+	let subject = 'Sign in to Jesse Hattabaugh’s apps';
+	if (data.message) { subject = 'Verify your email for Jessages'; }
+	else if (data.passkey) { subject = 'Confirm your passkey for Jesse Hattabaugh’s apps'; }
 	try {
 		await env.EMAIL.send({
 			to: data.email, from: env.EMAIL_FROM,
-			subject: data.message ? 'Verify your email for Jessages' : 'Sign in to Jesse Hattabaugh’s apps',
+			subject,
 			text: `Hi ${data.name},\n\nVerify your email to sign in to all apps, read replies, and notify Jesse of your message: ${link}\n\nThis link expires in 15 minutes and can be used once. Ignore it if you did not make this request.`,
 			html: html`<p>Hi ${data.name},</p><p><a href="${link.toString()}">Confirm your email</a></p><p>This link expires in 15 minutes and can be used once. Ignore it if you did not make this request.</p>`.value,
 		});

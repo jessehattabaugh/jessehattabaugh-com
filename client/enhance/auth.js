@@ -1,3 +1,33 @@
+import { swapFragment } from './fragments.js';
+
+/** @param {Response} response @param {string} fallbackMessage */
+async function errorMessage(response, fallbackMessage) {
+	if (response.headers.get('Content-Type')?.includes('application/json')) {
+		try {
+			const data = await response.json();
+			if (data && typeof data === 'object' && typeof data.error === 'string' && data.error) {
+				return data.error;
+			}
+		} catch { /* fall back to default message */ }
+	}
+	return fallbackMessage;
+}
+
+/** @param {HTMLFormElement} form */
+async function openFallback(form) {
+	const fallback = form.getAttribute('data-fallback');
+	if (!fallback) { return false; }
+	const target = document.querySelector('#main');
+	if (target && 'startViewTransition' in document) {
+		try {
+			await swapFragment(fallback, { target, pushState: true, focusHeading: true });
+			return true;
+		} catch { /* fall back to native navigation */ }
+	}
+	location.assign(fallback);
+	return true;
+}
+
 /** @param {HTMLFormElement} form */
 async function passkey(form) {
 	const registering = form.dataset.passkey === 'register';
@@ -6,12 +36,21 @@ async function passkey(form) {
 		fetch(form.action, { method: form.method, headers: { Accept: 'application/json' }, body: new FormData(form) }),
 	]);
 	if (response.redirected) { location.assign(response.url); return; }
-	if (!response.ok) { throw new Error('Could not start the passkey request. Use email sign-in instead.'); }
+	if (!response.ok) { throw new Error(await errorMessage(response, 'Could not start the passkey request. Use email sign-in instead.')); }
 	const { options, challengeId, returnTo } = await response.json();
-	const credential = registering
-		? await navigator.credentials.create({ publicKey: webauthn.parseRegistrationOptions(options) })
-		: await navigator.credentials.get({ publicKey: webauthn.parseAuthenticationOptions(options) });
-	if (!(credential instanceof window.PublicKeyCredential)) { throw new Error('No passkey was selected.'); }
+	let credential;
+	try {
+		credential = registering
+			? await navigator.credentials.create({ publicKey: webauthn.parseRegistrationOptions(options) })
+			: await navigator.credentials.get({ publicKey: webauthn.parseAuthenticationOptions(options) });
+	} catch (error) {
+		if (!registering && await openFallback(form)) { return; }
+		throw error;
+	}
+	if (!(credential instanceof window.PublicKeyCredential)) {
+		if (!registering && await openFallback(form)) { return; }
+		throw new Error('No passkey was selected.');
+	}
 	const complete = form.getAttribute('data-complete');
 	if (!complete) { throw new Error('Missing credential control'); }
 	const result = await fetch(complete, {
@@ -25,7 +64,8 @@ async function passkey(form) {
 	});
 	if (result.redirected) { location.assign(result.url); return; }
 	if (!result.ok || !result.headers.get('Content-Type')?.includes('application/json')) {
-		throw new Error('The passkey request failed. Try again or use email sign-in.');
+		if (!registering && result.status === 422 && await openFallback(form)) { return; }
+		throw new Error(await errorMessage(result, 'The passkey request failed. Try again or use email sign-in.'));
 	}
 	const data = await result.json();
 	location.assign(data.location);
@@ -64,8 +104,9 @@ class AccountSettings extends AccountControl {}
 
 /**
  * Hosts the email sign-in link or form. Reveals optional passkey sign-in when supported.
- * @markup data-passkey - Mark the sign-in form with login.
+ * @markup data-passkey - Mark the sign-in form with login or register.
  * @markup data-complete - Server-supplied completion URL on the passkey form.
+ * @markup data-fallback - Optional URL to open when no valid passkey is found.
  * @markup data-auth-status - Status element that announces passkey errors. Email remains available.
  */
 class EmailSignIn extends AccountControl {}

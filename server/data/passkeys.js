@@ -47,18 +47,18 @@ export function cleanExpiredChallenges(db) {
 
 /**
  * @param {D1Database} db
- * @param {{ id: string, challenge: string, userId?: string | null, type?: string }} opts
+ * @param {{ id: string, challenge: string, userId?: string | null, type?: string, payload?: string | null }} opts
  */
-export async function createChallenge(db, { id, challenge, userId = null, type = 'register' }) {
+export async function createChallenge(db, { id, challenge, userId = null, type = 'register', payload = null }) {
 	// Canceled WebAuthn prompts never complete their challenges. Reclaim only
 	// expired records before starting another ceremony, without relying on cron.
 	await cleanExpiredChallenges(db);
 	const expiresAt = Date.now() + 5 * 60 * 1000;
 	await db
 		.prepare(
-			'INSERT INTO auth_challenges (id, challenge, user_id, type, expires_at) VALUES (?, ?, ?, ?, ?)',
+			'INSERT INTO auth_challenges (id, challenge, user_id, type, payload, expires_at) VALUES (?, ?, ?, ?, ?, ?)',
 		)
-		.bind(id, challenge, userId, type, expiresAt)
+		.bind(id, challenge, userId, type, payload, expiresAt)
 		.run();
 }
 
@@ -66,16 +66,16 @@ export async function createChallenge(db, { id, challenge, userId = null, type =
  * Single-use atomic consume.
  * @param {D1Database} db
  * @param {string} id
- * @returns {Promise<{ id: string, challenge: string, user_id: string | null, type: string, expires_at: number } | null>}
+ * @returns {Promise<{ id: string, challenge: string, user_id: string | null, type: string, payload: string | null, expires_at: number } | null>}
  */
 export async function consumeChallenge(db, id) {
 	const row = await db
 		.prepare(
-			'DELETE FROM auth_challenges WHERE id = ? RETURNING id, challenge, user_id, type, expires_at',
+			'DELETE FROM auth_challenges WHERE id = ? RETURNING id, challenge, user_id, type, payload, expires_at',
 		)
 		.bind(id)
 		.first();
-	return /** @type {{ id: string, challenge: string, user_id: string | null, type: string, expires_at: number } | null} */ (
+	return /** @type {{ id: string, challenge: string, user_id: string | null, type: string, payload: string | null, expires_at: number } | null} */ (
 		row
 	);
 }

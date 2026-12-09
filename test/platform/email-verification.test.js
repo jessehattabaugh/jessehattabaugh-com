@@ -40,10 +40,13 @@ test.describe('real email delivery and verification', () => {
 		await page.goto('/apps/rainbow-hour/');
 		await page.getByRole('navigation', { name: 'Site account' }).getByRole('link', { name: 'Sign in', exact: true }).click();
 		await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
-		await page.getByLabel('Name', { exact: true }).fill(visitor.name);
+		await expect(page.getByLabel('Name', { exact: true })).toHaveCount(0);
 		await page.getByLabel('Email', { exact: true }).fill(visitor.email);
 		await page.getByRole('button', { name: 'Email me a sign-in link', exact: true }).click();
+		await page.getByLabel('Name', { exact: true }).fill(visitor.name);
+		await page.getByRole('button', { name: 'Email me a sign-in link', exact: true }).click();
 		await expect(page.getByRole('status').filter({ hasText: 'Check your email' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Email me a sign-in link', exact: true })).toHaveCount(0);
 		await page.goto(await confirmationLink(page, visitor.email));
 		await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
 		await expect(page.getByRole('heading', { name: 'Rainbow Hour', exact: true })).toBeVisible();
@@ -100,7 +103,6 @@ test.describe('real email delivery and verification', () => {
 		// A new email request performs expired-proof maintenance. A submitted
 		// message still cannot be verified after that cleanup, in JS/no-JS browsers.
 		await page.goto('/login');
-		await page.getByLabel('Name', { exact: true }).fill(identity.name);
 		await page.getByLabel('Email', { exact: true }).fill(identity.email);
 		await page.getByRole('button', { name: 'Email me a sign-in link', exact: true }).click();
 		await expect(page.getByRole('status').filter({ hasText: 'Check your email' })).toBeVisible();
@@ -134,13 +136,72 @@ test.describe('real email delivery and verification', () => {
 		const identity = identities.create();
 		await page.goto(`${paths.lightsfinder}?view=share`);
 		await page.getByRole('link', { name: 'Sign in to share lights' }).click();
-		await page.getByLabel('Name', { exact: true }).fill(identity.name);
 		await page.getByLabel('Email', { exact: true }).fill(identity.email);
+		await page.getByRole('button', { name: 'Email me a sign-in link', exact: true }).click();
+		await page.getByLabel('Name', { exact: true }).fill(identity.name);
 		await page.getByRole('button', { name: 'Email me a sign-in link', exact: true }).click();
 		await expect(page.getByRole('status').filter({ hasText: 'Check your email' })).toBeVisible();
 		await page.goto(await confirmationLink(page, identity.email));
 		await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
 		await expect(page.getByRole('heading', { name: 'Lightsfinder', exact: true })).toBeVisible();
+		await expect(page.getByText(`Signed in as ${identity.name}.`, { exact: true })).toBeVisible();
+	});
+
+	test('passkey signup requires email verification before sending messages, then signs in directly', async ({ page, context, identities, javaScriptEnabled }) => {
+		test.skip(!javaScriptEnabled, 'WebAuthn requires JavaScript.');
+		const cdp = await context.newCDPSession(page);
+		await cdp.send('WebAuthn.enable');
+		await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true } });
+		const identity = identities.create();
+		await page.goto('/login');
+		await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
+		await expect(page.getByText(/No valid passkey was found/)).toBeVisible();
+		await page.getByLabel('Email', { exact: true }).fill(identity.email);
+		await page.getByRole('button', { name: 'Continue', exact: true }).click();
+		await page.getByLabel('Name', { exact: true }).fill(identity.name);
+		await page.getByRole('button', { name: 'Create passkey', exact: true }).click();
+		await expect(page.getByRole('status').filter({ hasText: 'Check your email' })).toBeVisible();
+		// Before confirming email, the account cannot send messages.
+		await page.goto('/apps/messages/');
+		await expect(page.getByRole('status').filter({ hasText: 'Verify your email address' })).toBeVisible();
+		await expect(page.getByRole('form', { name: 'Send message' })).toHaveCount(0);
+		// Confirm the email sign-in link.
+		await page.goto(await confirmationLink(page, identity.email));
+		await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
+		const message = `Verified passkey message ${randomUUID()}`;
+		await page.getByLabel('Message', { exact: true }).fill(message);
+		await page.getByRole('button', { name: 'Send', exact: true }).click();
+		await expect(page.getByText(message, { exact: true })).toBeVisible();
+		// Subsequent sign-in uses the passkey directly without an email link.
+		await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+		await page.goto('/login');
+		await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
+		await expect(page.getByText(`Signed in as ${identity.name}.`, { exact: true })).toBeVisible();
+		await expect(page.getByText(message, { exact: true })).toBeVisible();
+	});
+
+	test('an existing email account can later create a passkey and associate it after confirming the email link', async ({ page, context, identities, javaScriptEnabled }) => {
+		test.skip(!javaScriptEnabled, 'WebAuthn requires JavaScript.');
+		const cdp = await context.newCDPSession(page);
+		await cdp.send('WebAuthn.enable');
+		await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true } });
+		const identity = identities.create();
+		await emailSignIn(page, identity);
+		await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+		await page.goto('/login');
+		await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
+		await expect(page.getByText(/No valid passkey was found/)).toBeVisible();
+		await page.getByLabel('Email', { exact: true }).fill(identity.email);
+		await page.getByRole('button', { name: 'Continue', exact: true }).click();
+		await expect(page.getByLabel('Name', { exact: true })).toHaveCount(0);
+		await page.getByRole('button', { name: 'Create passkey', exact: true }).click();
+		await expect(page.getByRole('status').filter({ hasText: 'Check your email' })).toBeVisible();
+		await page.goto(await confirmationLink(page, identity.email));
+		await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
+		await expect(page.getByText(`Signed in as ${identity.name}.`, { exact: true })).toBeVisible();
+		await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+		await page.goto('/login');
+		await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
 		await expect(page.getByText(`Signed in as ${identity.name}.`, { exact: true })).toBeVisible();
 	});
 });

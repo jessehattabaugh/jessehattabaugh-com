@@ -1,4 +1,4 @@
-import { getOrCreateUserByEmail, getUserById, getUserByEmailAny, normalizeEmail } from '../data/accounts.js';
+import { createUser, getOrCreateUserByEmail, getUserById, getUserByEmailAny, normalizeEmail } from '../data/accounts.js';
 import { createPasskey, getPasskeyById, updatePasskeyCounter, createChallenge, consumeChallenge } from '../data/passkeys.js';
 import { getOrCreateConversation } from '../apps/messages/data.js';
 import { getEmailVerification, completeEmailVerification } from '../data/email-verification.js';
@@ -29,10 +29,51 @@ async function completePasskey(request, env, url, registration) {
 	}
 	const body = /** @type {Record<string, unknown>} */ (rawBody);
 	const stored = await consumeChallenge(env.DB, String(body.challengeId ?? ''));
-	if (!stored || stored.expires_at < Date.now() || stored.type !== (registration ? 'register' : 'login')) {
+	const validType = registration
+		? stored?.type === 'register' || stored?.type === 'register-signup' || stored?.type === 'register-link'
+		: stored?.type === 'login';
+	if (!stored || stored.expires_at < Date.now() || !validType) {
 		return json({ error: 'The credential request expired. Please try again.' }, 422);
 	}
 	const { hostname: rpId, origin } = url;
+	if (registration && (stored.type === 'register-signup' || stored.type === 'register-link')) {
+		let info;
+		try {
+			info = await verifyRegistration({ credential: body.credential, expectedChallenge: stored.challenge, expectedOrigin: origin, expectedRPID: rpId });
+		} catch (error) {
+			console.error(error);
+			return json({ error: 'The passkey could not be verified.' }, 422);
+		}
+		const payload = JSON.parse(stored.payload ?? '{}');
+		const returnTo = returnTarget(payload.returnTo ?? body.returnTo);
+		const checkEmailUrl = `${paths.login}?checkEmail=1&returnTo=${encodeURIComponent(returnTo)}`;
+		const passkeyData = { id: info.credentialId, publicKey: info.publicKey, counter: info.counter, transports: info.transports, backedUp: info.backedUp };
+		if (stored.type === 'register-signup') {
+			const email = normalizeEmail(String(payload.email ?? ''));
+			const displayName = String(payload.displayName ?? '').trim();
+			const userId = String(payload.userId ?? '');
+			if (!userId || !displayName || !validEmail(email)) {
+				return json({ error: 'The credential request is invalid. Please try again.' }, 422);
+			}
+			const existing = await getUserByEmailAny(env.DB, email);
+			if (!existing) {
+				await createUser(env.DB, { id: userId, displayName, email });
+				await createPasskey(env.DB, { ...passkeyData, userId });
+				await getOrCreateConversation(env.DB, userId);
+				await emailVerification(env, request, { userId, email, name: displayName, returnTo, purpose: 'login' });
+				return json({ location: checkEmailUrl }, 200, { 'Set-Cookie': sessionCookieHeader(await createSession(env.SESSION_SECRET, userId)) });
+			}
+			await emailVerification(env, request, { userId: existing.id, email: existing.email ?? email, name: existing.display_name, returnTo, purpose: 'passkey-link', passkey: passkeyData });
+			return json({ location: checkEmailUrl }, 200);
+		}
+		const user = stored.user_id ? await getUserById(env.DB, stored.user_id) : null;
+		const email = normalizeEmail(String(payload.email ?? ''));
+		if (!user || user.email !== email) {
+			return json({ error: 'The account could not be found.' }, 422);
+		}
+		await emailVerification(env, request, { userId: user.id, email, name: user.display_name, returnTo, purpose: 'passkey-link', passkey: passkeyData });
+		return json({ location: checkEmailUrl }, 200);
+	}
 	let authenticatedUser;
 	if (registration) {
 		const user = await sessionUser(request, env);
@@ -74,14 +115,40 @@ export const authHandlers = {
 	/** @param {RouteContext} context */
 	async login({ request, env, url }) {
 		if (request.method === 'GET') {
-			return authResponse(request, { user: await sessionUser(request, env), returnTo: returnTarget(url.searchParams.get('returnTo')), screen: 'login', notice: url.searchParams.has('checkEmail') ? 'Check your email to confirm your request.' : undefined });
+			const returnTo = returnTarget(url.searchParams.get('returnTo'));
+			if (url.searchParams.has('checkEmail')) {
+				return authResponse(request, { user: await sessionUser(request, env), returnTo, screen: 'login', step: 'check-email', notice: 'Check your email and click the sign-in link to continue.' });
+			}
+			if (url.searchParams.get('mode') === 'passkey') {
+				return authResponse(request, { user: await sessionUser(request, env), returnTo, screen: 'login', step: 'passkey-email' });
+			}
+			return authResponse(request, { user: await sessionUser(request, env), returnTo, screen: 'login', step: 'email' });
 		}
 		const form = await readForm(request);
 		const returnTo = returnTarget(form.get('returnTo'));
-		const name = String(form.get('name') ?? '').trim();
+		const mode = String(form.get('mode') ?? '');
 		const email = normalizeEmail(String(form.get('email') ?? ''));
-		if (!name || name.length > 100 || !validEmail(email)) {
-			return authResponse(request, { user: await sessionUser(request, env), screen: 'login', returnTo, error: 'Enter your name and a valid email address.', values: { name, email } }, 422);
+		if (mode === 'passkey') {
+			if (!validEmail(email)) {
+				return authResponse(request, { user: await sessionUser(request, env), screen: 'login', step: 'passkey-email', returnTo, error: 'Enter a valid email address.', values: { email } }, 422);
+			}
+			const existing = await getUserByEmailAny(env.DB, email);
+			return authResponse(request, { user: await sessionUser(request, env), screen: 'login', step: existing ? 'passkey-register-existing' : 'passkey-register-new', returnTo, values: { email } });
+		}
+		if (!validEmail(email)) {
+			return authResponse(request, { user: await sessionUser(request, env), screen: 'login', step: 'email', returnTo, error: 'Enter a valid email address.', values: { email } }, 422);
+		}
+		const existing = await getUserByEmailAny(env.DB, email);
+		if (existing) {
+			await emailVerification(env, request, { userId: existing.id, email: existing.email ?? email, name: existing.display_name, returnTo, purpose: 'login' });
+			return redirect(`${paths.login}?checkEmail=1&returnTo=${encodeURIComponent(returnTo)}`);
+		}
+		if (!form.has('name')) {
+			return authResponse(request, { user: await sessionUser(request, env), screen: 'login', step: 'email-name', returnTo, values: { email } });
+		}
+		const name = String(form.get('name') ?? '').trim();
+		if (!name || name.length > 100) {
+			return authResponse(request, { user: await sessionUser(request, env), screen: 'login', step: 'email-name', returnTo, error: 'Enter your name (up to 100 characters).', values: { email, name } }, 422);
 		}
 		const user = await getOrCreateUserByEmail(env.DB, { displayName: name, email });
 		await emailVerification(env, request, { userId: user.id, email, name, returnTo, purpose: 'login' });
@@ -154,12 +221,32 @@ export const authHandlers = {
 	// WebAuthn exchanges return protocol JSON; email sign-in remains the no-JS baseline.
 	/** @param {RouteContext} context */
 	async registerBegin({ request, env, url }) {
+		const form = await readForm(request);
+		const returnTo = returnTarget(form.get('returnTo'));
+		if (form.has('email')) {
+			const email = normalizeEmail(String(form.get('email') ?? ''));
+			if (!validEmail(email)) { return json({ error: 'Enter a valid email address.' }, 422); }
+			const existing = await getUserByEmailAny(env.DB, email);
+			if (existing) {
+				const { challenge, options } = createRegistrationOptions({ rpName: 'Jesse Hattabaugh', rpId: url.hostname, userId: existing.id, displayName: existing.display_name });
+				const challengeId = crypto.randomUUID();
+				await createChallenge(env.DB, { id: challengeId, challenge, userId: existing.id, type: 'register-link', payload: JSON.stringify({ email: existing.email ?? email, returnTo }) });
+				return json({ challengeId, options, returnTo });
+			}
+			const name = String(form.get('name') ?? '').trim();
+			if (!name || name.length > 100) { return json({ error: 'Enter your name (up to 100 characters).' }, 422); }
+			const userId = crypto.randomUUID();
+			const { challenge, options } = createRegistrationOptions({ rpName: 'Jesse Hattabaugh', rpId: url.hostname, userId, displayName: name });
+			const challengeId = crypto.randomUUID();
+			await createChallenge(env.DB, { id: challengeId, challenge, userId: null, type: 'register-signup', payload: JSON.stringify({ userId, email, displayName: name, returnTo }) });
+			return json({ challengeId, options, returnTo });
+		}
 		const user = await sessionUser(request, env);
 		if (!user) { return redirect(paths.login, {}, 302); }
 		const { challenge, options } = createRegistrationOptions({ rpName: 'Jesse Hattabaugh', rpId: url.hostname, userId: user.id, displayName: user.display_name });
 		const challengeId = crypto.randomUUID();
 		await createChallenge(env.DB, { id: challengeId, challenge, userId: user.id, type: 'register' });
-		return json({ challengeId, options, returnTo: returnTarget((await readForm(request)).get('returnTo')) });
+		return json({ challengeId, options, returnTo });
 	},
 	/** @param {RouteContext} context */
 	async loginBegin({ request, env, url }) {
