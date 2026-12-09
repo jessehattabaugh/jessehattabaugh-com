@@ -87,7 +87,8 @@ export const authHandlers = {
 		await emailVerification(env, request, { userId: user.id, email, name, returnTo, purpose: 'login' });
 		return redirect(`${paths.login}?checkEmail=1&returnTo=${encodeURIComponent(returnTo)}`);
 	},
-	/** @param {RouteContext} context */
+	/** GET displays a confirmation form; only POST consumes the token so mail-scanner prefetches cannot burn links.
+	 * @param {RouteContext} context */
 	async verify({ request, env, ctx, url }) {
 		const token = request.method === 'GET' ? url.searchParams.get('token') : String((await readForm(request)).get('token') ?? '');
 		const verification = token ? await getEmailVerification(env.DB, token) : null;
@@ -150,7 +151,7 @@ export const authHandlers = {
 		await emailVerification(env, request, { userId: user.id, email, name: user.display_name, returnTo, purpose: 'profile' });
 		return redirect(`${paths.profile}?checkEmail=1&returnTo=${encodeURIComponent(returnTo)}`);
 	},
-	// Credential APIs are protocol exchanges; every sign-in also has the email-form path.
+	// WebAuthn exchanges return protocol JSON; email sign-in remains the no-JS baseline.
 	/** @param {RouteContext} context */
 	async registerBegin({ request, env, url }) {
 		const user = await sessionUser(request, env);

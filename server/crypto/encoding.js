@@ -1,4 +1,3 @@
-/** Convert Uint8Array to base64url string (no padding). */
 /** @param {Uint8Array} bytes */
 export function toBase64url(bytes) {
 	let binary = '';
@@ -9,7 +8,6 @@ export function toBase64url(bytes) {
 	return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
 }
 
-/** Convert base64url string to Uint8Array. */
 /** @param {string} b64 */
 export function fromBase64url(b64) {
 	const padded =
@@ -20,9 +18,8 @@ export function fromBase64url(b64) {
 }
 
 /**
- * Convert a DER-encoded ECDSA signature to raw r||s bytes.
  * @param {Uint8Array} der
- * @param {number} scalarSize  Size in bytes of each ECDSA scalar (32 for P-256)
+ * @param {number} scalarSize Size in bytes of each ECDSA scalar (32 for P-256)
  * @returns {Uint8Array}
  */
 export function ecdsaDerToRaw(der, scalarSize = 32) {

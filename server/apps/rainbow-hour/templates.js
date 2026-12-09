@@ -74,6 +74,7 @@ export function rainbowHourFragment(data = {}) {
 		</form>`}
 		<p role="status" aria-label="Browser features" data-browser-status></p>
 		<p>Alerts use rounded coordinates (about 1 km precision) to time checks. Disable alerts to remove your subscription. Manual sky checks send your coordinates to the weather service through this server; automatic alert checks run on your device.</p>
+		<p><a href="${paths.apps}">All apps</a> · <a href="${paths.rainbowDocs}">About Rainbow Hour</a></p>
 	</article>`;
 }
 

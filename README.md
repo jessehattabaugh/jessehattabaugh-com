@@ -1,147 +1,68 @@
 # jessehattabaugh.com
 
-A personal site and gallery of progressive web apps built with JavaScript ES modules,
-JSDoc, native CSS, and Cloudflare Workers/D1. HATEOAS (Hypertext As The Engine Of
-Application State) is the overall architectural goal; Progressive Enhancement in the
-client using cutting edge web apis.
+Personal website, progressive web app gallery, and portable Web Component collection built directly on web standards and Cloudflare Workers + D1.
 
-## Start here
+## Engineering highlights
 
-1. Read [the architecture](docs/architecture.md) for ownership and request flow.
-2. Follow one feature from `server/apps/<name>/worker.js` through `data.js` and
-	`templates.js`, then its browser flows in `test/apps/`.
-3. [AGENTS.md](AGENTS.md) defines contribution rules.
+- **HATEOAS hypermedia architecture:** Server responses emit semantic `<a href>` navigation and `<form>` mutation affordances from a single shared template source (`shared/html.js`) used by both Node SSG (`build/build.js`) and the Cloudflare Worker (`server/index.js`).
+- **Zero-JS baseline with progressive enhancement:** Every core flow works with JavaScript disabled. JavaScript layers on `X-Fragment` view-transition swaps, Speculation Rules, Custom Elements, Declarative Shadow DOM, WebAuthn passkeys, Web Push, Service Workers, Geolocation, and DeviceMotion via feature detection.
+- **No bundler or UI framework:** Client JavaScript (native ES modules + import attributes) and CSS (`@layer`, native nesting, custom properties, `light-dark()`) are authored and published byte-for-byte.
+- **Type safety without a transpile step:** Plain ES modules are strictly checked across Node, Worker, browser main-thread, service-worker, and test TypeScript projects (`tsc -b`) via JSDoc annotations, alongside generated Custom Elements Manifests (`custom-elements.json`).
+- **Real-browser E2E & Lighthouse verification:** Every branch deploys to an isolated Cloudflare Worker version with a disposable per-branch D1 database and runs Playwright tests across Desktop/Mobile Chrome (JS on and JS off) plus Lighthouse >= 90 audits.
 
-| Directory | Runs in / contains |
+## Explore on the live site
+
+- [Apps](/apps/) — **Crunch Time**, **Lightsfinder**, **Jessages**, and **Rainbow Hour**, each with a dedicated `/apps/<slug>/about/` documentation page.
+- [Components](/components/) — Standalone Custom Elements (**Code Block**, **Web Counter**) and **Game Kit**, with live examples and CEM-driven API tables.
+- [Games](/games/) — **Aether Wing**, a faux-3D arcade shooter authored in HTML/CSS with Game Kit.
+- [Colophon](/colophon/) — Architectural notes and live source links.
+
+## Project layout
+
+| Directory | Execution domain |
 | --- | --- |
-| `build/` | Node.js: HTML/assets, branding, deployment and secrets tooling; common tooling in `build/shared/` |
-| `server/` | Cloudflare Worker handlers, auth, HTTP, persistence, templates, and D1 schema/migrations |
-| `client/` | Browser apps and their service workers, components, styles and enhancements. App helpers stay with their owning app |
-| `shared/` | Cross-runtime modules: build/server rendering, routes, server/browser solar/weather logic |
-| `test/` | Deployed-preview Playwright suites; fixtures and audit helpers in `test/shared/` |
+| `build/` | Node.js static site generation, icon rasterization, CEM generation, and deployment tooling |
+| `server/` | Cloudflare Worker HTTP/scheduled handlers, auth, D1 data access, migrations, and app templates |
+| `client/` | Browser scripts, colocated `sw.js` service workers, CSS, manifests, artwork, and Custom Elements |
+| `shared/` | Cross-runtime modules (HTML escaping, route catalog, shared layout, Rainbow Hour solar/weather logic) |
+| `test/` | Deployed-preview Playwright functional suites, fixtures, and Lighthouse audits |
 
-`npm run build` uses Node and Hono to render the pages registered in
-`shared/routes.js`, then publishes them with assets in `dist/client/`. Browser
-files are copied byte-for-byte: native ES module imports, CSS imports, JSON,
-images, manifests and service workers remain exactly as authored. Wrangler still
-bundles/minifies server code. Sharp generates icons separately. Documentation examples use
-Highlight.js on the server. Client-created code blocks load the same self-hosted
-ES modules on demand.
+## Getting started
 
-To add a page, write its template and add one entry to `shared/routes.js` with
-its URL, template module/export, heading, and optional sitemap/navigation metadata.
-That catalog drives static HTML, Worker dispatch, sitemap and route smoke tests.
-For a new dynamic feature, bind its handler once in `server/index.js`; subsequent
-URLs for that feature are declared in the catalog. Existing templates and forms
-use the derived `paths` object, so URLs are never maintained in a second list.
+**Prerequisites:** Node.js 22+ and, for preview deployments or E2E suites, Cloudflare access (`npx wrangler login` or API tokens).
 
-`client/` mirrors public asset URLs: `client/apps/foo/app.js` is served at
-`/apps/foo/app.js`. Use browser-valid imports and ordinary stylesheet/image URLs;
-there is no build rewriting. Tool configurations and agent instructions are not
-published. Rainbow Hour's browser storage stays in its app directory; its pure
-server/browser calculations remain in `shared/rainbow-hour/` and are published
-unchanged at that same path. Other shared/server/build modules remain private.
-
-Web app manifests are named `manifest.webmanifest`. Baseline styles use native
-stylesheet links and work without JavaScript. Navigation follows server-rendered
-links and forms; Hono is a server/build dependency, never a browser dependency.
-`SITE_ORIGIN` configures the canonical origin for `sitemap.xml` and `robots.txt`.
-Only catalog entries explicitly marked `sitemap: true` are indexed.
-
-### Web Analytics
-
-The footer’s Web Counter shows the current page’s Cloudflare Web Analytics views
-for the last 30 days. The Worker caches each URL path’s count for five minutes
-per edge location. The site owner can open **Visitor analytics** from Jessages
-to see site-wide 7- and 30-day reports.
-Cloudflare can sample counts and only measures browsers that run its beacon.
-
-Keep [Cloudflare's automatic beacon injection](https://developers.cloudflare.com/web-analytics/get-started/#sites-proxied-through-cloudflare)
-enabled with EU visitor data excluded. Set `WEB_COUNTER_ACCOUNT_ID`,
-`WEB_COUNTER_SITE_TAG`, and `WEB_COUNTER_API_TOKEN` in `.dev.vars` for local
-development. For deployed reporting, upload all three as Worker secrets using
-`npm run secrets:upload` after a production deployment. Verify the resulting
-version binds the production D1 database before promoting it. Wrangler preserves
-these bindings on subsequent deployments. The account-scoped API token needs
-**Account Analytics Read**. Reporting is disabled on branch previews.
-
-## Reusable components
-
-`/components/` showcases standalone Custom Elements and kits. Each component lives in
-`client/components/<tag>/` with ES modules, a Custom Elements Manifest, README,
-and MIT license. The root package exports Web Counter at
-`jessehattabaugh-com/components/web-counter`. Consumers can vendor a pinned
-GitHub revision or use the published files from the catalog.
-The catalog publishes kit dependencies alongside each kit’s import URLs.
-
-[Game Kit](https://jessehattabaugh.com/components/game-kit/) ships from
-`client/components/game-kit/`. Its tutorial and element references
-include runnable graphics examples that reuse art from Aether Wing at
-`/games/aether-wing/`, listed in the `/games/` showcase. Pattern banks, palettes, tilemaps, layers and
-sprite records are declared in HTML. CSS supplies projection, scrolling,
-palette and frame animations. Native controls support steering, targeting and
-sector selection without scripting. JavaScript adds continuous input,
-collision simulation and gamepad support. See the package README for the contract.
-
-See the [component guidelines](client/components/AGENTS.md) for kits.
-To add a standalone element, add its portable files under `client/components/`,
-its catalog metadata in `build/component-catalog.js`, and a showcase template and
-route entry. Cover its browser API in `test/site/`. Public files are discovered
-from the directory tree; there is no asset entry-point list to update.
-
-Edit the class JSDoc when changing a custom element's public API, then run
-`npm run cem:generate` and commit the regenerated manifests. Use
-`npm run cem:check` to validate the schema, registration links, documentation,
-and freshness without writing files. The root package points IDEs to
-`custom-elements.json`, and each portable package points to its own manifest.
-The site-wide manifest is also served at `/custom-elements.json`, with module
-paths relative to the site root.
-
-## Develop and verify
-
-Use Node.js 22+ and tabs. Copy `.dev.vars.example` to the ignored `.dev.vars`
-if it does not already exist; fill only the settings required for your work.
+1. Install dependencies and copy environment defaults:
 
 ```sh
 npm ci
+cp .dev.vars.example .dev.vars
+```
+
+   See [.dev.vars.example](.dev.vars.example) for local secrets and optional settings (for example `node build/generate-vapid-keys.js` populates local `SESSION_SECRET`, `VAPID_*`, and `OWNER_SETUP_TOKEN`).
+
+2. Run type checks, CEM validation, linting, and the static build:
+
+```sh
 npm run check
 npm run lint
 npm run build
 ```
 
-`npm run check` checks Cloudflare, Node, browser, and service-worker contexts
-separately. `dist/` is generated. `sharp` is a build-only dependency for correctly sized
-icons; `globals` supplies ESLint’s environment definitions. Verify dependency
-changes with a clean `npm ci`; do not rely on transitive packages.
+   Use `npm run dev` for local Wrangler inspection.
 
-On a non-`main` branch, authenticate Wrangler and run:
+3. Deploy and test on a non-`main` branch (Chromium installed once via `npx playwright install chromium`):
 
 ```sh
 npm run deploy:preview
 npm test
-# Or one feature across desktop/mobile, with and without JavaScript:
+# Or target a single suite:
 npm test -- test/apps/crunch-time.test.js
 ```
 
-Deployment creates/reuses a branch-isolated D1 database and uploads an unpromoted
-version. Tests derive its URL and database from the branch and check isolation.
-`PREVIEW_URL` is an optional override. Never test against production or localhost.
-Install browsers once with `npx playwright install chromium`.
+   `deploy:preview` creates/reuses an isolated `jessehattabaugh-com-preview-<branch>` D1 database (delete it after merging). Stateful E2E suites require `CLOUDFLARE_ACCOUNT_ID` and `E2E_CLOUDFLARE_API_TOKEN` in `.dev.vars`. Real email delivery tests stay disabled unless `E2E_EMAIL_FLOW=1` and `E2E_EMAIL_DOMAIN` are set.
 
-Stateful tests need `CLOUDFLARE_ACCOUNT_ID` and a D1-capable
-`E2E_CLOUDFLARE_API_TOKEN`. Routine tests send no email. Real email tests require
-explicit `E2E_EMAIL_FLOW=1` and a controlled `E2E_EMAIL_DOMAIN`; they verify binding
-acceptance and confirmation, not inbox arrival. See [operations and capability
-limitations](docs/reference.md) for secrets, deployment, app behavior and exceptions.
+## Documentation
 
-The applications are Jessages (verified messaging), Rainbow Hour (solar/weather
-alerts), Lightsfinder (community sightings and driving loops), and Crunch Time
-(manual workout tracking with optional motion sensing). Native sensors, passkeys,
-push and installation require browser support; their core alternatives remain
-usable without JavaScript. Reports are written to `playwright-report/`.
-
-Lightsfinder's map opens zoomed out; **Use my location** finds nearby decorations.
-The map supports mouse, pen, touch dragging, pinch/wheel zoom, and keyboard navigation.
-Location permission is optional: native map links also work without JavaScript.
-Searches, shared sightings, and drive starting points use browser location or the
-selected map center; coordinates are carried in hidden fields, never typed.
+- [AGENTS.md](AGENTS.md) — Coding standards and architectural rules for AI agents and contributors
+- [docs/apps.md](docs/apps.md) — Guide to adding a new progressive web app
+- [docs/components.md](docs/components.md) — Guide to adding a standalone Custom Element or kit

@@ -1,5 +1,6 @@
 /** Detect supported raster files by bytes, not a client-supplied MIME type.
- * Strip metadata on the server too: no GPS EXIF is published with the image.
+ * Strip metadata on the server so GPS EXIF is never published with the image.
+ * Photos currently live in branch-isolated D1; migrate to branch-isolated R2 before large-scale usage.
  * @param {ArrayBuffer} buffer */
 export function cleanPhoto(buffer) {
 	const bytes = new Uint8Array(buffer);

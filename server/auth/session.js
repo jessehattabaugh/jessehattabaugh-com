@@ -20,8 +20,7 @@ async function importKey(secretB64) {
 }
 
 /**
- * Create a signed session cookie value.
- * @param {string} sessionSecret  base64url
+ * @param {string} sessionSecret base64url
  * @param {string} userId
  */
 export async function createSession(sessionSecret, userId) {
@@ -35,7 +34,6 @@ export async function createSession(sessionSecret, userId) {
 }
 
 /**
- * Verify a session cookie value; returns userId or null.
  * @param {string} sessionSecret
  * @param {string} cookie
  * @returns {Promise<string | null>}
@@ -77,7 +75,6 @@ export async function verifySession(sessionSecret, cookie) {
 }
 
 /**
- * Extract and verify the session from a Request's Cookie header.
  * @param {Request} request
  * @param {string | undefined} sessionSecret
  * @returns {Promise<string | null>}
@@ -95,7 +92,6 @@ export async function getSessionUser(request, sessionSecret) {
 }
 
 /**
- * Build the Set-Cookie header value.
  * @param {string} value
  * @param {boolean} [clear]
  */

@@ -7,10 +7,7 @@ export { toBase64url, fromBase64url };
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-/**
- * Parse the binary authenticator data block.
- * @param {Uint8Array} authData
- */
+/** @param {Uint8Array} authData */
 function parseAuthData(authData) {
 	if (authData.length < 37) {
 		throw new Error('authenticatorData is too short');
@@ -80,7 +77,6 @@ export function coseToPublicKey(coseKey) {
 }
 
 /**
- * Generate registration options and a random challenge.
  * @param {{ rpName: string, rpId: string, userId: string, displayName: string }} opts
  * @returns {{ challenge: string, options: object }}
  */
@@ -107,7 +103,6 @@ export function createRegistrationOptions({ rpName, rpId, userId, displayName })
 }
 
 /**
- * Generate authentication options and a random challenge.
  * @param {{ rpId: string }} opts
  * @returns {{ challenge: string, options: object }}
  */
@@ -126,7 +121,6 @@ export function createAuthenticationOptions({ rpId }) {
 }
 
 /**
- * Verify a WebAuthn registration response.
  * @param {{ credential: unknown, expectedChallenge: string, expectedOrigin: string, expectedRPID: string }} opts
  * @returns {Promise<{ credentialId: string, publicKey: string, counter: number, backedUp: boolean, transports: string[] }>}
  */
@@ -219,7 +213,6 @@ export async function verifyRegistration({
 }
 
 /**
- * Verify a WebAuthn authentication response.
  * @param {{ credential: unknown, expectedChallenge: string, expectedOrigin: string, expectedRPID: string, storedPublicKey: string, storedCounter: number }} opts
  * @returns {Promise<{ newCounter: number, backedUp: boolean }>}
  */

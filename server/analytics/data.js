@@ -22,7 +22,11 @@ const query = (/** @type {boolean} */ details) => { return `query WebAnalytics($
 /** @typedef {{count: number, dimensions: {label: string}}} Group */
 /** @typedef {{total: {count: number}[], days?: Group[], pages?: Group[], countries?: Group[]}} Analytics */
 
-/** @param {import('../types.js').Env} env */
+/**
+ * Cloudflare Web Analytics can sample counts and only measures browsers running
+ * Cloudflare's auto-injected beacon (EU visitor data excluded). Disabled on branch previews.
+ * @param {import('../types.js').Env} env
+ */
 export function analyticsConfigured(env) {
 	return !env.PREVIEW_BRANCH && Boolean(env.WEB_COUNTER_ACCOUNT_ID && env.WEB_COUNTER_SITE_TAG && env.WEB_COUNTER_API_TOKEN);
 }

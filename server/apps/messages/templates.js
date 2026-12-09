@@ -228,6 +228,7 @@ export function messagesFragment(data = {}) {
 					<nav aria-label="Jessages links">
 						<a href="${paths.messages}" data-target="#main">Back to feed</a>
 						<a href="${paths.messagesFeed}">RSS feed</a>
+						<a href="${paths.messagesDocs}">About Jessages</a>
 					</nav>
 				</header>
 				${error && html`<p role="alert">${error}</p>`}
@@ -302,6 +303,7 @@ export function messagesFragment(data = {}) {
 				</div>
 				<nav aria-label="Jessages links">
 					<a href="${paths.messagesFeed}">RSS feed</a>
+					<a href="${paths.messagesDocs}">About Jessages</a>
 					${data.vapidPublicKey && html`
 						<form method="post" action="${paths.messagePush}" data-return="${paths.messages}" data-push data-key="${data.vapidPublicKey}" data-no-enhance hidden>
 							<button type="submit" class="btn btn--outline" aria-pressed="false">${user ? 'Enable message notifications' : 'Enable post notifications'}</button>

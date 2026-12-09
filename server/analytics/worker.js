@@ -34,7 +34,8 @@ async function publicCount(origin, pathname, env, ctx) {
 }
 
 /**
- * Stream the public count into the shared footer. Cloudflare manages the beacon.
+ * Stream the public count into the shared footer. Cloudflare's proxy injects the
+ * beacon automatically; counts are cached per edge location for 5 minutes.
  * @param {Request} request @param {Response} response
  * @param {import('../types.js').Env} env @param {ExecutionContext} ctx
  * @param {URL} [url]

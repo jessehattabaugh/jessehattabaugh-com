@@ -1,4 +1,5 @@
-/** Fill missing runtime secrets in .dev.vars; never rotate existing values.
+/** Fill missing runtime secrets in .dev.vars; never rotate existing values
+ * (rotating SESSION_SECRET signs active users out once deployed).
  * Remote secrets are updated separately using npm run secrets:upload. */
 import { webcrypto } from 'node:crypto';
 import { readFileSync, writeFileSync, chmodSync, existsSync } from 'node:fs';

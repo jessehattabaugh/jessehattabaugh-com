@@ -37,7 +37,6 @@ export async function saveRainbowSubscription(db, sub) {
 }
 
 /**
- * Remove a subscription (user disabled alerts, or the push service said 410).
  * @param {D1Database} db
  * @param {string} endpoint
  */
@@ -71,10 +70,9 @@ export function listRainbowSubscriptions(db, notifiedBeforeMs) {
 }
 
 /**
- * Record that wake pushes were delivered, for per-device rate limiting.
  * @param {D1Database} db
  * @param {string[]} endpoints
- * @param {number} atMs  Unix epoch milliseconds
+ * @param {number} atMs Unix epoch milliseconds
  */
 export async function markRainbowNotified(db, endpoints, atMs) {
 	if (endpoints.length === 0) {

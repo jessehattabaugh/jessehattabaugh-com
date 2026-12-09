@@ -8,10 +8,7 @@ let sharedBrowser = null;
 /** @type {Promise<typeof import('lighthouse')> | null} */
 let lighthouseModule = null;
 
-/**
- * Returns a free TCP port by binding to :0 momentarily.
- * @returns {Promise<number>}
- */
+/** @returns {Promise<number>} */
 export function freePort() {
 	return new Promise((resolve) => {
 		const server = net.createServer();
@@ -24,7 +21,7 @@ export function freePort() {
 	});
 }
 
-/** Launch one Chromium debugging instance per worker and reuse it across audits. */
+// Reuse one Chromium debugging instance per worker across Lighthouse audits.
 function ensureBrowser() {
 	sharedBrowser ??= (async () => {
 		const port = await freePort();
@@ -34,7 +31,6 @@ function ensureBrowser() {
 	return sharedBrowser;
 }
 
-/** Close the shared Lighthouse Chromium instance when a suite finishes. */
 export async function closeLighthouseBrowser() {
 	if (!sharedBrowser) { return; }
 	const pending = sharedBrowser;
@@ -44,8 +40,7 @@ export async function closeLighthouseBrowser() {
 }
 
 /**
- * Runs a Lighthouse audit against a URL using a shared Chromium debugging instance.
- * Returns category scores as 0–1 values (multiply by 100 for the familiar scale).
+ * Category scores are 0–1 (multiply by 100 for the familiar scale).
  * @param {string} url
  * @param {import('@playwright/test').Cookie[]} [cookies] Host-scoped cookies for a protected page.
  * @returns {Promise<Record<string, { score: number | null }>>}
@@ -84,7 +79,6 @@ export async function lighthouseAudit(url, cookies) {
 }
 
 /**
- * Run a Lighthouse audit and assert every category meets the minimum score.
  * @param {string} url
  * @param {import('@playwright/test').Cookie[]} [cookies]
  * @param {number} [minimum]

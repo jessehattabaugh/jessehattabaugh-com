@@ -1,4 +1,6 @@
-/** Generate artwork separately from authored assets. */
+/** Generate artwork separately from authored assets.
+ * `sharp` is a build-only devDependency used to rasterize the avatar and unauthored
+ * app PNG icons without shipping an image library to the Worker or browser. */
 import { globSync, existsSync } from 'node:fs';
 import { mkdir, readFile, rm } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';

@@ -7,7 +7,8 @@ import { readForm } from '../../http/request.js';
 import { htmlResponse, redirect } from '../../http/responses.js';
 
 const COOKIE = '__Host-crunch';
-/** @param {{ request: Request, env: import('../../types.js').Env, url: URL }} context */
+/** Uses a separate 30-day sliding device cookie rather than the site account so anonymous workouts work immediately.
+ * @param {{ request: Request, env: import('../../types.js').Env, url: URL }} context */
 export async function handleCrunchTime({ request, env, url }) {
 	const cookie = request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-crunch=([^;]+)/)?.[1];
 	const existing = cookie ? await verifySession(env.SESSION_SECRET, cookie) : null;

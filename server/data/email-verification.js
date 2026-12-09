@@ -13,7 +13,6 @@ export function cleanExpiredEmailVerifications(db) {
 }
 
 /**
- * Create a single-use email verification record.
  * @param {D1Database} db
  * @param {{ id: string, userId: string, email: string, purpose: string, payload?: string | null, message?: {id: string, conversationId: string, content: string}, ttlMs?: number }} opts
  */
@@ -36,7 +35,7 @@ export async function createEmailVerification(
 }
 
 /**
- * Fetch a verification record by token (does not consume it).
+ * Does not consume the token; GET verification renders a confirmation form so mail scanners cannot burn single-use links.
  * @param {D1Database} db
  * @param {string} id
  * @returns {Promise<EmailVerification | null>}
@@ -51,9 +50,11 @@ export function getEmailVerification(db, id) {
 }
 
 /**
- * Commit email proof and message verification together. Every write
- * checks the same pending token; competing submissions become no-ops. D1 batch
- * rolls back all writes on failure, keeping the original link retryable.
+ * Intentionally spans identity and messages tables in one atomic D1 batch so
+ * email proof, account verification, and held-message approval commit or roll
+ * back together (decoupling requires transactional design and replay/error tests).
+ * Every write checks the same pending token so competing POSTs become no-ops
+ * while failures keep the original link retryable.
  * @param {D1Database} db
  * @param {EmailVerification} verification
  * @param {string | null} content Legacy, pre-migration held message.
@@ -89,7 +90,6 @@ export async function completeEmailVerification(db, verification, content = null
 }
 
 /**
- * Permanently delete a verification record (single-use registration proof).
  * @param {D1Database} db
  * @param {string} id
  */

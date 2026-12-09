@@ -63,7 +63,7 @@ export async function createChallenge(db, { id, challenge, userId = null, type =
 }
 
 /**
- * Fetch and atomically delete the challenge (single-use).
+ * Single-use atomic consume.
  * @param {D1Database} db
  * @param {string} id
  * @returns {Promise<{ id: string, challenge: string, user_id: string | null, type: string, expires_at: number } | null>}

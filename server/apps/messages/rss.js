@@ -23,7 +23,6 @@ function escapeXml(value) {
  */
 
 /**
- * Render an RSS 2.0 XML document for public Jessages posts.
  * @param {RssPost[]} posts
  * @param {string} origin
  * @returns {string}

@@ -101,6 +101,30 @@ export const routes = {
 		heading: 'Crunch Time',
 		sitemap: true,
 	},
+	crunchDocs: {
+		path: '/apps/crunch-time/about/',
+		template: ['build/templates/app-docs.js', 'crunchTimeDocs'],
+		heading: 'About Crunch Time',
+		sitemap: true,
+	},
+	lightsfinderDocs: {
+		path: '/apps/lightsfinder/about/',
+		template: ['build/templates/app-docs.js', 'lightsfinderDocs'],
+		heading: 'About Lightsfinder',
+		sitemap: true,
+	},
+	messagesDocs: {
+		path: '/apps/messages/about/',
+		template: ['build/templates/app-docs.js', 'messagesDocs'],
+		heading: 'About Jessages',
+		sitemap: true,
+	},
+	rainbowDocs: {
+		path: '/apps/rainbow-hour/about/',
+		template: ['build/templates/app-docs.js', 'rainbowHourDocs'],
+		heading: 'About Rainbow Hour',
+		sitemap: true,
+	},
 
 	// Games.
 	games: {

@@ -444,7 +444,7 @@ export function lightsfinderFragment(data) {
 		<footer>
 			<p>✦ A brighter neighborhood starts with you.</p>
 			<p>View from public streets. Respect neighbors. Historical spots are guesses, not confirmed displays.</p>
-			<p><a href="${paths.apps}">All apps</a> · <a href="${paths.lightsfinder}">Upcoming holiday</a></p>
+			<p><a href="${paths.apps}">All apps</a> · <a href="${paths.lightsfinder}">Upcoming holiday</a> · <a href="${paths.lightsfinderDocs}">About Lightsfinder</a></p>
 		</footer>
 	</article>`;
 }

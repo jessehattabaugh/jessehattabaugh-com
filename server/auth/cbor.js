@@ -27,7 +27,6 @@ export function decodeCbor(bytes) {
 		return slice;
 	}
 
-	/** Read a big-endian unsigned integer of `len` bytes. */
 	/** @param {number} len */
 	function readUint(len) {
 		if (offset + len > bytes.length) {

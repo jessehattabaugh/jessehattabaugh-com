@@ -1,4 +1,7 @@
-/** Use the canonical config for every version; only DB, domains and cron differ. */
+/** Use the canonical config for every version; only DB, domains and cron differ.
+ * D1 lacks native per-branch branching, so each non-main branch gets a disposable
+ * preview database (`*-preview-<alias>`) to isolate preview state (delete on merge).
+ * Preview versions omit production routes/triggers and share production Worker secrets. */
 import { execFileSync } from 'node:child_process';
 import { writeFileSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';

@@ -24,7 +24,7 @@ const retiredPaths = [
 
 test.afterAll(closeLighthouseBrowser);
 
-for (const { path, heading } of pages) {
+for (const { path, heading, handler } of pages) {
 	test(`${path} renders its heading and navigation`, async ({ page }) => {
 		await page.goto(path);
 		await expect(page.getByRole('heading', { name: heading, level: 1, exact: true })).toBeVisible();
@@ -33,7 +33,7 @@ for (const { path, heading } of pages) {
 		const portrait = page.getByRole('img', { name: 'Jesse Hattabaugh portrait', exact: true });
 		await expect(portrait).toBeVisible();
 		await expect.poll(() => { return portrait.evaluate((img) => { return img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0; }); }).toBe(true);
-		if ((path.startsWith('/apps/') && path !== paths.apps)) {
+		if (handler && path.startsWith('/apps/')) {
 			const account = page.getByRole('navigation', { name: 'Site account', exact: true });
 			await expect(account.getByRole('link', { name: 'Jesse Hattabaugh home', exact: true })).toBeVisible();
 			await expect(account.getByText('Signed out', { exact: true })).toBeVisible();
@@ -95,9 +95,14 @@ test('contact redirects permanently to Jessages', async ({ page, request }) => {
 	await expect(page.getByRole('heading', { name: 'Jessages', level: 1, exact: true })).toBeVisible();
 });
 
-test('apps gallery links open the apps', async ({ page }) => {
+test('apps gallery links open the apps and their documentation pages', async ({ page }) => {
 	await page.goto(paths.apps);
-	await page.getByRole('link', { name: /Rainbow Hour Know when rainbows/ }).click();
+	await Promise.all(['About Crunch Time', 'About Lightsfinder', 'About Jessages', 'About Rainbow Hour'].map((label) => {
+		return expect(page.getByRole('link', { name: label, exact: true })).toBeVisible();
+	}));
+	await page.getByRole('link', { name: 'About Rainbow Hour', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'About Rainbow Hour', level: 1, exact: true })).toBeVisible();
+	await page.getByRole('link', { name: 'Open Rainbow Hour', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'Rainbow Hour', exact: true })).toBeVisible();
 });
 

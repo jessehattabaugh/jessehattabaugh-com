@@ -117,7 +117,6 @@ export function cleanRasterImage(buffer, maxBytes = MAX_IMAGE_BYTES) {
 }
 
 /**
- * Validate an MP4, QuickTime MOV, or WebM video by magic bytes.
  * @param {ArrayBuffer} buffer
  * @returns {{ kind: 'video', mime: string, bytes: Uint8Array } | null}
  */
@@ -138,7 +137,6 @@ export function validateVideo(buffer) {
 }
 
 /**
- * Validate an uploaded photo or video by bytes.
  * @param {ArrayBuffer} buffer
  * @returns {{ kind: 'image' | 'video', mime: string, bytes: Uint8Array } | null}
  */
@@ -147,7 +145,7 @@ export function validateMedia(buffer) {
 }
 
 /**
- * Split media bytes into bounded D1 chunks.
+ * Chunk into 512 KiB rows to stay below D1's per-row/statement blob limits for up to 10 MiB video.
  * @param {Uint8Array} bytes
  * @param {number} [chunkSize]
  * @returns {Uint8Array[]}
@@ -162,7 +160,6 @@ export function splitMediaChunks(bytes, chunkSize = MEDIA_CHUNK_BYTES) {
 }
 
 /**
- * Parse a single HTTP byte Range header (e.g. `bytes=0-1023`).
  * @param {string | null} header
  * @param {number} totalSize
  * @returns {{ start: number, end: number } | 'unsatisfiable' | null}

@@ -58,7 +58,6 @@ export function parseSafePublicUrl(rawUrl) {
 }
 
 /**
- * Extract up to 3 unique public HTTP(S) URLs from post text.
  * @param {string} text
  * @returns {string[]}
  */
@@ -102,7 +101,6 @@ function decodeEntities(value) {
 }
 
 /**
- * Parse OpenGraph, Twitter Card, and fallback title/description tags from HTML head.
  * @param {string} markup
  * @param {URL} baseUrl
  */
@@ -208,7 +206,6 @@ async function safeFetchBounded(startUrl, maxBytes, timeoutMs, accept) {
 }
 
 /**
- * Fetch OpenGraph metadata (and an optional sanitized preview image) for a single URL.
  * @param {string} rawUrl
  * @returns {Promise<OpenGraphPreview | null>}
  */
@@ -252,7 +249,6 @@ export async function fetchOpenGraph(rawUrl) {
 }
 
 /**
- * Extract and fetch OpenGraph previews for all public URLs in a post.
  * @param {string} text
  * @returns {Promise<OpenGraphPreview[]>}
  */

@@ -8,7 +8,7 @@ import { lessons } from './game-kit-examples.js';
 /** @import { Raw } from '../../shared/html.js' */
 /** @import { Example } from './game-kit-examples.js' */
 /** @typedef {{ name: string, description?: string, type?: { text: string } | string, default?: string }} ApiEntry */
-/** @typedef {{ tagName: string, description: string, attributes?: ApiEntry[], events?: ApiEntry[], cssProperties?: ApiEntry[], 'x-listens'?: ApiEntry[], 'x-markup'?: ApiEntry[] }} Declaration */
+/** @typedef {{ tagName?: string, description?: string, attributes?: ApiEntry[], events?: ApiEntry[], slots?: ApiEntry[], cssProperties?: ApiEntry[], cssParts?: ApiEntry[], 'x-listens'?: ApiEntry[], 'x-markup'?: ApiEntry[] }} Declaration */
 
 const head = html`${codeBlockHead}
 	<link rel="stylesheet" href="${gameKitCatalog.stylesheet}">
@@ -30,7 +30,7 @@ function live(example) {
 }
 
 /** @param {string} label @param {ApiEntry[]} [entries] */
-function apiTable(label, entries) {
+export function apiTable(label, entries) {
 	if (!entries?.length) { return html`<h3>${label}</h3><p>None.</p>`; }
 	return html`<table>
 		<caption>${label}</caption>

@@ -117,10 +117,7 @@ export function validPushKeys(p256dh, auth) {
 	}
 }
 
-/**
- * Extract VAPID configuration from Worker environment bindings, or null if unset.
- * @param {{ VAPID_PUBLIC_KEY?: string, VAPID_PRIVATE_KEY?: string, VAPID_CONTACT?: string, SITE_ORIGIN?: string }} env
- */
+/** @param {{ VAPID_PUBLIC_KEY?: string, VAPID_PRIVATE_KEY?: string, VAPID_CONTACT?: string, SITE_ORIGIN?: string }} env */
 export function vapidConfig(env) {
 	if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) {
 		return null;
@@ -160,7 +157,6 @@ async function importVapidKey(privateKeyB64) {
 }
 
 /**
- * Sign a VAPID JWT with an already-imported P-256 ECDSA signing key.
  * @param {{ audience: string, subject: string, privateKey: CryptoKey }} opts
  * @returns {Promise<{ jwt: string, exp: number }>}
  */
@@ -186,9 +182,8 @@ async function signVapidJwtWithKey({ audience, subject, privateKey }) {
 }
 
 /**
- * Sign a VAPID JWT for push service authorization.
  * @param {{ audience: string, subject: string, privateKeyB64: string }} opts
- * @returns {Promise<string>}  JWT string
+ * @returns {Promise<string>}
  */
 export async function signVapidJwt({ audience, subject, privateKeyB64 }) {
 	const privateKey = await importVapidKey(privateKeyB64);
@@ -198,7 +193,6 @@ export async function signVapidJwt({ audience, subject, privateKeyB64 }) {
 
 // ── RFC 8291 payload encryption helpers ─────────────────────────────────────
 
-/** Concatenate byte arrays. */
 /** @param {...Uint8Array} parts */
 function concat(...parts) {
 	const total = parts.reduce((sum, p) => {
@@ -213,7 +207,6 @@ function concat(...parts) {
 	return out;
 }
 
-/** 4-byte big-endian record size. */
 /** @param {number} n */
 function recordSizeBytes(n) {
 	const b = new Uint8Array(4);
@@ -312,7 +305,6 @@ export async function encryptPayload(plaintext, uaPublicKeyB64, authSecretB64) {
 }
 
 /**
- * Send a Web Push (encrypted payload per RFC 8291) to a single subscription.
  * @param {{
  *   endpoint: string,
  *   jwt: string,

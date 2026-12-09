@@ -29,8 +29,6 @@ export async function notifyNewMessage(env, data) {
 }
 
 /**
- * Broadcast a push notification to every device subscribed to Jessages when
- * the site owner publishes a new public post.
  * @param {import('../../types.js').Env} env
  * @param {{ postId: string, senderName: string, content: string, mediaKind?: 'image' | 'video' }} data
  */

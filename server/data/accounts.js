@@ -23,7 +23,6 @@ export function getUserById(db, id) {
 }
 
 /**
- * Normalize an email address (trim + lowercase) for storage and comparison.
  * @param {string} email
  * @returns {string}
  */
@@ -32,7 +31,7 @@ export function normalizeEmail(email) {
 }
 
 /**
- * Look up any user with this email, including unverified rows.
+ * Includes unverified rows.
  * @param {D1Database} db
  * @param {string} email
  * @returns {Promise<User | null>}
@@ -68,7 +67,6 @@ export async function getOrCreateUserByEmail(db, { displayName, email }) {
 }
 
 /**
- * Mark a user's email as verified.
  * @param {D1Database} db
  * @param {string} id
  */

@@ -17,6 +17,7 @@ E2E_EMAIL_FLOW=0
 E2E_EMAIL_DOMAIN=
 
 # Public Worker settings. Deployment copies only these allow-listed settings.
+# Cloudflare Email Sending uses notify.jessehattabaugh.com; root-domain incoming mail stays with Proton.
 EMAIL_FROM=no-reply@notify.jessehattabaugh.com
 VAPID_CONTACT=mailto:notifications@jessehattabaugh.com
 # Optional OSRM-compatible HTTPS endpoint; empty uses public OSRM.
