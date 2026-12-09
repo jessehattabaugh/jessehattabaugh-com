@@ -245,35 +245,60 @@ export function getUserConversation(db, userId) {
 }
 
 /**
+ * Persist a message along with its optional media attachment and OpenGraph link previews atomically.
  * @param {D1Database} db
- * @param {{ id: string, conversationId: string, senderUserId: string, content: string, verified?: boolean, verificationId?: string | null, isPublic?: boolean }} opts
+ * @param {{
+ *   id: string,
+ *   conversationId: string,
+ *   senderUserId: string,
+ *   content: string,
+ *   verified?: boolean,
+ *   verificationId?: string | null,
+ *   isPublic?: boolean,
+ *   media?: { id: string, kind: 'image' | 'video', mime: string, byteSize: number, alt: string, chunks: Uint8Array[] } | null,
+ *   previews?: Array<{ url: string, title: string, description: string, siteName: string, imageMime: string | null, imageBlob: Uint8Array | null }>,
+ * }} opts
  */
-export async function createMessage(db, { id, conversationId, senderUserId, content, verified = true, verificationId = null, isPublic = false }) {
-	await db
-		.prepare(
-			`INSERT INTO messages (id, conversation_id, sender_user_id, content, verified_at, verification_id, is_public, published_at)
-			 VALUES (?, ?, ?, ?, CASE WHEN ? THEN datetime('now') ELSE NULL END, ?, ?, CASE WHEN ? THEN datetime('now') ELSE NULL END)`,
-		)
-		.bind(id, conversationId, senderUserId, content, verified ? 1 : 0, verificationId, isPublic ? 1 : 0, isPublic ? 1 : 0)
-		.run();
-}
-
-/**
- * Store a validated media item and its bounded chunks atomically.
- * @param {D1Database} db
- * @param {{ id: string, messageId: string, kind: 'image' | 'video', mime: string, byteSize: number, alt: string, chunks: Uint8Array[] }} opts
- */
-export async function saveMessageMedia(db, { id, messageId, kind, mime, byteSize, alt, chunks }) {
+export async function createMessage(db, { id, conversationId, senderUserId, content, verified = true, verificationId = null, isPublic = false, media = null, previews = [] }) {
 	const statements = [
 		db.prepare(
-			'INSERT INTO message_media (id, message_id, kind, mime, byte_size, alt) VALUES (?, ?, ?, ?, ?, ?)',
-		).bind(id, messageId, kind, mime, byteSize, alt),
-		...chunks.map((chunk, index) => {
-			return db.prepare(
-				'INSERT INTO message_media_chunks (media_id, chunk_index, data) VALUES (?, ?, ?)',
-			).bind(id, index, chunk);
-		}),
+			`INSERT INTO messages (id, conversation_id, sender_user_id, content, verified_at, verification_id, is_public, published_at)
+			 VALUES (?, ?, ?, ?, CASE WHEN ? THEN datetime('now') ELSE NULL END, ?, ?, CASE WHEN ? THEN datetime('now') ELSE NULL END)`,
+		).bind(id, conversationId, senderUserId, content, verified ? 1 : 0, verificationId, isPublic ? 1 : 0, isPublic ? 1 : 0),
 	];
+	if (media) {
+		statements.push(
+			db.prepare(
+				'INSERT INTO message_media (id, message_id, kind, mime, byte_size, alt) VALUES (?, ?, ?, ?, ?, ?)',
+			).bind(media.id, id, media.kind, media.mime, media.byteSize, media.alt),
+			...media.chunks.map((chunk, index) => {
+				return db.prepare(
+					'INSERT INTO message_media_chunks (media_id, chunk_index, data) VALUES (?, ?, ?)',
+				).bind(media.id, index, chunk);
+			}),
+		);
+	}
+	for (const preview of previews) {
+		statements.push(
+			db.prepare(
+				`INSERT INTO message_link_previews (id, message_id, url, title, description, site_name, image_mime, image_blob)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+			).bind(
+				crypto.randomUUID(),
+				id,
+				preview.url,
+				preview.title,
+				preview.description,
+				preview.siteName,
+				preview.imageMime,
+				preview.imageBlob,
+			),
+		);
+	}
+	if (statements.length === 1) {
+		await statements[0].run();
+		return;
+	}
 	await db.batch(statements);
 }
 
@@ -319,32 +344,6 @@ export async function getMediaChunks(db, mediaId, startChunk, endChunk) {
 		.bind(mediaId, startChunk, endChunk)
 		.all();
 	return /** @type {Array<{ chunkIndex: number, data: ArrayBuffer | number[] }>} */ (results);
-}
-
-/**
- * Persist fetched OpenGraph previews for a message.
- * @param {D1Database} db
- * @param {string} messageId
- * @param {Array<{ url: string, title: string, description: string, siteName: string, imageMime: string | null, imageBlob: Uint8Array | null }>} previews
- */
-export async function saveLinkPreviews(db, messageId, previews) {
-	if (previews.length === 0) { return; }
-	const statements = previews.map((preview) => {
-		return db.prepare(
-			`INSERT INTO message_link_previews (id, message_id, url, title, description, site_name, image_mime, image_blob)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		).bind(
-			crypto.randomUUID(),
-			messageId,
-			preview.url,
-			preview.title,
-			preview.description,
-			preview.siteName,
-			preview.imageMime,
-			preview.imageBlob,
-		);
-	});
-	await db.batch(statements);
 }
 
 /**
