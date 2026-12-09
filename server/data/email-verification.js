@@ -69,10 +69,28 @@ export async function completeEmailVerification(db, verification, content = null
 		db.prepare(`INSERT INTO conversations (id, visitor_user_id) SELECT ?, id FROM users WHERE id = ? AND (is_owner = 0 OR ? IS NOT NULL) AND ${pending} ON CONFLICT(visitor_user_id) DO NOTHING`)
 			.bind(crypto.randomUUID(), verification.user_id, content, verification.id, now),
 	];
+	let legacyMessageIndex = -1;
 	if (content !== null) {
+		legacyMessageIndex = statements.length;
 		statements.push(db.prepare(`INSERT INTO messages (id, conversation_id, sender_user_id, content, verified_at)
 			SELECT ?, id, visitor_user_id, ?, datetime('now') FROM conversations WHERE visitor_user_id = ? AND ${pending} RETURNING conversation_id`)
 			.bind(crypto.randomUUID(), content, verification.user_id, verification.id, now));
+	}
+	const payload = JSON.parse(verification.payload ?? '{}');
+	if (verification.purpose === 'passkey-link' && payload?.passkey && typeof payload.passkey === 'object') {
+		const { id, publicKey, counter = 0, transports = [], backedUp = false } = payload.passkey;
+		statements.push(db.prepare(`INSERT INTO passkeys (id, user_id, public_key, counter, transports, backed_up)
+			SELECT ?, ?, ?, ?, ?, ? WHERE ${pending} ON CONFLICT(id) DO NOTHING`)
+			.bind(
+				String(id),
+				verification.user_id,
+				String(publicKey),
+				Number(counter),
+				JSON.stringify(Array.isArray(transports) ? transports : []),
+				backedUp ? 1 : 0,
+				verification.id,
+				now,
+			));
 	}
 	// Only this submission's token can approve it, even when the account was
 	// already verified. An unrelated sign-in must never approve spoofed messages.
@@ -85,7 +103,7 @@ export async function completeEmailVerification(db, verification, content = null
 		.bind(now, verification.id, verification.id, now));
 	const results = await db.batch(statements);
 	if (!results.at(-1)?.results.length) { return null; }
-	const message = /** @type {{conversation_id: string, content?: string} | undefined} */ (results[messageIndex].results[0] ?? (content === null ? undefined : results[2].results[0]));
+	const message = /** @type {{conversation_id: string, content?: string} | undefined} */ (results[messageIndex].results[0] ?? (legacyMessageIndex < 0 ? undefined : results[legacyMessageIndex].results[0]));
 	return { conversationId: message?.conversation_id ?? null, content: message?.content ?? content };
 }
 

@@ -209,6 +209,9 @@ async function submitMessage(request, env, ctx, url) {
 	if (String(form.get('mode') ?? '') === 'post') {
 		return submitOwnerPost(request, env, ctx, url, form, user);
 	}
+	if (user && user.email && user.email_verified !== 1) {
+		return renderMessagesPage(request, env, url, { error: 'Verify your email address before sending messages.' }, 403, user);
+	}
 
 	const shared = ['title', 'text', 'url'].map((name) => {
 		return String(form.get(name) ?? '').trim();
@@ -242,12 +245,11 @@ async function submitMessage(request, env, ctx, url) {
 	if (!user && (!name || name.length > 100 || !validEmail(email))) {
 		return renderMessagesPage(request, env, url, { ...draft, error: 'Enter your name and a valid email address.' }, 422, user);
 	}
-	if (!user || (user.email_verified !== 1 && user.email)) {
-		const senderEmail = user?.email ?? email;
+	if (!user) {
 		// An existing email is never sufficient to acquire its session or modify it.
-		const guest = await getOrCreateUserByEmail(env.DB, { displayName: user?.display_name ?? name, email: senderEmail });
+		const guest = await getOrCreateUserByEmail(env.DB, { displayName: name, email });
 		const conversation = await getOrCreateConversation(env.DB, guest.id);
-		await emailVerification(env, request, { userId: guest.id, email: senderEmail, name: user?.display_name ?? name, message, conversationId: conversation.id, purpose: 'guest-message' });
+		await emailVerification(env, request, { userId: guest.id, email, name, message, conversationId: conversation.id, purpose: 'guest-message' });
 		return redirect(`${paths.messages}?checkEmail=1`);
 	}
 	if (!user.is_owner) {

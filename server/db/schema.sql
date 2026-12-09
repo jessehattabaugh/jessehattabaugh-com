@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS auth_challenges (
   challenge  TEXT    NOT NULL,  -- base64url random bytes
   user_id    TEXT    REFERENCES users(id) ON DELETE CASCADE,
   type       TEXT    NOT NULL DEFAULT 'register',
+  payload    TEXT,
   expires_at INTEGER NOT NULL  -- Unix timestamp ms
 );
 

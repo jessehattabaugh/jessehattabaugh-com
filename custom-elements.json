@@ -1728,11 +1728,15 @@
 					"x-markup": [
 						{
 							"name": "data-passkey",
-							"description": "Mark the sign-in form with login."
+							"description": "Mark the sign-in form with login or register."
 						},
 						{
 							"name": "data-complete",
 							"description": "Server-supplied completion URL on the passkey form."
+						},
+						{
+							"name": "data-fallback",
+							"description": "Optional URL to open when no valid passkey is found."
 						},
 						{
 							"name": "data-auth-status",

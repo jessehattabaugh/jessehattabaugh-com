@@ -39,7 +39,7 @@ import { accountSettings, signInLink } from '../../../shared/templates/account.j
 
 /**
  * @typedef {object} MessagesData
- * @property {{ id: string, display_name: string, is_owner: number, email_verified?: number } | null} [user]
+ * @property {{ id: string, display_name: string, is_owner: number, email?: string | null, email_verified?: number } | null} [user]
  * @property {string} [origin]
  * @property {FeedPost[]} [posts]
  * @property {FeedPost} [selectedPost]
@@ -242,6 +242,9 @@ export function messagesFragment(data = {}) {
 
 	function inboxSection() {
 		if (user) {
+			const emailUnverified = Boolean(user.email && user.email_verified !== 1);
+			const unverifiedNotice = html`<p role="status">Verify your email address by clicking the sign-in link sent to ${user.email} before sending messages.</p>
+				<p><a href="${paths.login}?returnTo=${encodeURIComponent(paths.messages)}">Request a new sign-in link</a></p>`;
 			return html`
 				<section aria-label="Direct messages" data-inbox>
 					${isOwner && html`<p><a href="${paths.analytics}">Visitor analytics</a></p>`}
@@ -271,8 +274,8 @@ export function messagesFragment(data = {}) {
 									</article></li>`; })}
 							</ol>
 							${!data.messages?.length && html`<p>No messages yet.</p>`}
-							${composer(data)}
-						</section>` : html`<p>Select a conversation to read messages and reply.</p>${Boolean(data.conversations?.length) && composer(data)}`}
+							${emailUnverified ? unverifiedNotice : composer(data)}
+						</section>` : html`<p>Select a conversation to read messages and reply.</p>${Boolean(data.conversations?.length) && !emailUnverified && composer(data)}`}
 					${accountSettings({ user, email: values.email, canRegister: data.canRegister, canUpdateEmail: data.canUpdateEmail, canSetup: data.canSetup })}
 				</section>`;
 		}
