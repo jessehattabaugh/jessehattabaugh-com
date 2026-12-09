@@ -161,11 +161,11 @@ test.describe('real email delivery and verification', () => {
 		await page.getByLabel('Name', { exact: true }).fill(identity.name);
 		await page.getByRole('button', { name: 'Create passkey', exact: true }).click();
 		await expect(page.getByRole('status').filter({ hasText: 'Check your email' })).toBeVisible();
-		// Before confirming email, the account cannot send messages.
-		await page.goto('/apps/messages/');
-		await expect(page.getByRole('status').filter({ hasText: 'Verify your email address' })).toBeVisible();
-		await expect(page.getByRole('form', { name: 'Send message' })).toHaveCount(0);
-		// Confirm the email sign-in link.
+		// Before confirming email, the passkey is not yet usable to sign in.
+		await page.goto('/login');
+		await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
+		await expect(page.getByText(/No valid passkey was found/)).toBeVisible();
+		// Confirm the email sign-in link to verify the account and attach the passkey.
 		await page.goto(await confirmationLink(page, identity.email));
 		await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
 		const message = `Verified passkey message ${randomUUID()}`;

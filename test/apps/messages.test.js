@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect, signIn, pendingMessage, verifyOwnerMessageFlow, verifyRetryableMessageFailure } from '../shared/messages.js';
 import { previewDatabase } from '../shared/database.js';
+import { createEmailVerification } from '../../server/data/email-verification.js';
 
 test('an owner selects a conversation and replies; the visitor reads it', async ({ page, browser, identities }, testInfo) => {
 	const visitor = identities.create();
@@ -119,7 +120,7 @@ test('passkey sign-in without a valid passkey asks for email, then name only for
 	await expect(page.getByRole('button', { name: 'Create passkey', exact: true })).toBeVisible();
 });
 
-test('an unverified passkey account can sign in with its passkey but cannot send messages until email is verified', async ({ page, context, identities, javaScriptEnabled }) => {
+test('a pending passkey is unusable until its own email link is confirmed, and an unrelated login does not attach it', async ({ page, context, identities, javaScriptEnabled }) => {
 	test.skip(!javaScriptEnabled, 'WebAuthn is a browser JavaScript API; email sign-in is covered in all projects.');
 	const cdp = await context.newCDPSession(page);
 	await cdp.send('WebAuthn.enable');
@@ -132,18 +133,54 @@ test('an unverified passkey account can sign in with its passkey but cannot send
 		page.getByRole('button', { name: 'Add a passkey', exact: true }).click(),
 	]);
 	await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-	// Simulate an unverified email account with a passkey.
-	const db = await previewDatabase();
-	await db.prepare('UPDATE users SET email_verified = 0 WHERE email = ?').bind(identity.email).run();
 
+	// Move the passkey out of passkeys into an unconfirmed passkey-link verification,
+	// matching the state right after unverified passkey signup before mailbox confirmation.
+	const db = await previewDatabase();
+	const row = /** @type {{ id: string, user_id: string, public_key: string, counter: number, transports: string, backed_up: number } | null} */ (
+		await db.prepare('SELECT p.* FROM passkeys p JOIN users u ON u.id = p.user_id WHERE u.email = ? LIMIT 1').bind(identity.email).first()
+	);
+	if (!row) { throw new Error('Expected registered passkey'); }
+	await db.prepare('DELETE FROM passkeys WHERE id = ?').bind(row.id).run();
+	await db.prepare('UPDATE users SET email_verified = 0 WHERE id = ?').bind(row.user_id).run();
+	const passkeyToken = randomUUID();
+	await createEmailVerification(db, {
+		id: passkeyToken,
+		userId: row.user_id,
+		email: identity.email,
+		purpose: 'passkey-link',
+		payload: JSON.stringify({
+			returnTo: '/apps/messages/',
+			passkey: {
+				id: row.id,
+				publicKey: row.public_key,
+				counter: Number(row.counter),
+				transports: JSON.parse(row.transports || '[]'),
+				backedUp: Boolean(Number(row.backed_up)),
+			},
+		}),
+	});
+
+	// Before confirmation, the passkey cannot sign in.
+	await page.goto('/login');
+	await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
+	await expect(page.getByText(/No valid passkey was found/)).toBeVisible();
+
+	// If the real owner confirms a separate email sign-in link, the pending passkey stays unattached.
+	await signIn(page, identity);
+	await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+	await page.goto('/login');
+	await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
+	await expect(page.getByText(/No valid passkey was found/)).toBeVisible();
+
+	// Confirming the passkey-link email itself attaches the passkey so it can sign in directly.
+	await page.goto(`/verify?token=${passkeyToken}`);
+	await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
+	await expect(page.getByText(`Signed in as ${identity.name}.`, { exact: true })).toBeVisible();
+	await page.getByRole('button', { name: 'Sign out', exact: true }).click();
 	await page.goto('/login');
 	await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
 	await expect(page.getByText(`Signed in as ${identity.name}.`, { exact: true })).toBeVisible();
-	await expect(page.getByRole('status').filter({ hasText: 'Verify your email address' })).toBeVisible();
-	await expect(page.getByRole('form', { name: 'Send message' })).toHaveCount(0);
-
-	const blocked = await page.request.post('/apps/messages/', { form: { message: 'Should be blocked' } });
-	expect(blocked.status()).toBe(403);
 });
 
 test('passkeys provide an optional alternative to email sign-in', async ({ page, context, identities, javaScriptEnabled }) => {
