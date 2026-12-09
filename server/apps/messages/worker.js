@@ -9,10 +9,8 @@ import {
 	getPostById,
 	setMessageVisibility,
 	createMessage,
-	saveMessageMedia,
 	getMediaMetadata,
 	getMediaChunks,
-	saveLinkPreviews,
 	getPreviewImage,
 	savePushSubscription,
 	deleteUserPushSubscription,
@@ -172,6 +170,7 @@ async function submitOwnerPost(request, env, ctx, url, form, user) {
 
 	const feedConversation = await getOrCreateConversation(env.DB, user.id);
 	const postId = crypto.randomUUID();
+	const previews = content ? await fetchPostOpenGraph(content) : [];
 	await createMessage(env.DB, {
 		id: postId,
 		conversationId: feedConversation.id,
@@ -179,24 +178,16 @@ async function submitOwnerPost(request, env, ctx, url, form, user) {
 		content,
 		verified: true,
 		isPublic: true,
-	});
-	if (mediaCheck.media) {
-		await saveMessageMedia(env.DB, {
+		media: mediaCheck.media ? {
 			id: crypto.randomUUID(),
-			messageId: postId,
 			kind: mediaCheck.media.kind,
 			mime: mediaCheck.media.mime,
 			byteSize: mediaCheck.media.bytes.byteLength,
 			alt,
 			chunks: splitMediaChunks(mediaCheck.media.bytes),
-		});
-	}
-	if (content) {
-		const previews = await fetchPostOpenGraph(content);
-		if (previews.length > 0) {
-			await saveLinkPreviews(env.DB, postId, previews);
-		}
-	}
+		} : null,
+		previews,
+	});
 	ctx.waitUntil(
 		notifyNewPublicPost(env, {
 			postId,
@@ -269,6 +260,7 @@ async function submitMessage(request, env, ctx, url) {
 		return renderMessagesPage(request, env, url, { error: 'Select a conversation before sending a reply.', values }, 422, user);
 	}
 	const messageId = crypto.randomUUID();
+	const previews = message ? await fetchPostOpenGraph(message) : [];
 	await createMessage(env.DB, {
 		id: messageId,
 		conversationId,
@@ -276,24 +268,16 @@ async function submitMessage(request, env, ctx, url) {
 		content: message,
 		verified: user.email_verified === 1,
 		isPublic: false,
-	});
-	if (mediaCheck.media) {
-		await saveMessageMedia(env.DB, {
+		media: mediaCheck.media ? {
 			id: crypto.randomUUID(),
-			messageId,
 			kind: mediaCheck.media.kind,
 			mime: mediaCheck.media.mime,
 			byteSize: mediaCheck.media.bytes.byteLength,
 			alt,
 			chunks: splitMediaChunks(mediaCheck.media.bytes),
-		});
-	}
-	if (message) {
-		const previews = await fetchPostOpenGraph(message);
-		if (previews.length > 0) {
-			await saveLinkPreviews(env.DB, messageId, previews);
-		}
-	}
+		} : null,
+		previews,
+	});
 	if (user.email_verified === 1) {
 		ctx.waitUntil(
 			notifyNewMessage(env, {

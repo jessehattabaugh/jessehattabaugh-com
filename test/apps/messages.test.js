@@ -144,7 +144,7 @@ test('the owner publishes a post with a photo, OpenGraph link preview, share lin
 	const owner = await identities.owner();
 	await signIn(page, owner);
 	const marker = `Microblog ${randomUUID()}`;
-	const postText = `${marker} https://jessehattabaugh.com/about`;
+	const postText = `${marker} https://example.com/`;
 	const altText = `Alt ${randomUUID()}`;
 
 	await page.getByLabel('What’s happening?', { exact: true }).fill(postText);
@@ -164,7 +164,7 @@ test('the owner publishes a post with a photo, OpenGraph link preview, share lin
 	await expect.poll(() => {
 		return img.evaluate((el) => { return el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0; });
 	}).toBe(true);
-	await expect(item.getByRole('complementary', { name: 'Link preview', exact: true })).toContainText('About Me');
+	await expect(item.getByRole('complementary', { name: 'Link preview', exact: true })).toContainText('Example Domain');
 
 	// Verify Share links (Bluesky, Twitter / X, Threads, Permalink) work in the baseline and link back.
 	await item.getByText('Share', { exact: true }).click();
@@ -178,7 +178,8 @@ test('the owner publishes a post with a photo, OpenGraph link preview, share lin
 	const anonContext = await browser.newContext({ ...testInfo.project.use });
 	try {
 		const anonPage = await anonContext.newPage();
-		await anonPage.goto(permalinkHref ?? '');
+		const permalink = new URL(permalinkHref ?? '', page.url());
+		await anonPage.goto(`${permalink.pathname}${permalink.search}`);
 		await expect(anonPage.getByText(marker)).toBeVisible();
 		const ogUrl = await anonPage.locator('meta[property="og:url"]').getAttribute('content');
 		expect(ogUrl).toContain('?post=');
@@ -254,6 +255,7 @@ test('visitor messages stay private until the owner flags them public', async ({
 
 		// Owner can remove it from the feed again.
 		await bubble.getByRole('button', { name: 'Remove from feed', exact: true }).click();
+		await expect(bubble.getByRole('button', { name: 'Make public', exact: true })).toBeVisible();
 		await anonPage.reload();
 		await expect(anonPage.getByText(message)).toHaveCount(0);
 	} finally {
