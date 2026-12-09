@@ -1,4 +1,10 @@
-import { getConversation, getPushSubscriptionsByUser, getOwnerPushSubscriptions, deletePushSubscription } from './data.js';
+import {
+	getConversation,
+	getPushSubscriptionsByUser,
+	getOwnerPushSubscriptions,
+	getAllFeedPushSubscriptions,
+	deletePushSubscription,
+} from './data.js';
 import { notifyAll, vapidConfig } from '../../push/vapid.js';
 import { paths } from '../../../shared/routes.js';
 
@@ -22,3 +28,22 @@ export async function notifyNewMessage(env, data) {
 	}));
 }
 
+/**
+ * Broadcast a push notification to every device subscribed to Jessages when
+ * the site owner publishes a new public post.
+ * @param {import('../../types.js').Env} env
+ * @param {{ postId: string, senderName: string, content: string, mediaKind?: 'image' | 'video' }} data
+ */
+export async function notifyNewPublicPost(env, data) {
+	const vapid = vapidConfig(env);
+	if (!vapid) { return; }
+	const subscriptions = await getAllFeedPushSubscriptions(env.DB);
+	const fallback = data.mediaKind ? `Shared a ${data.mediaKind}` : 'Published a new post';
+	const previewText = data.content.trim() || fallback;
+	await notifyAll(subscriptions, vapid, (endpoint) => { return deletePushSubscription(env.DB, endpoint); }, JSON.stringify({
+		kind: 'post',
+		senderName: Array.from(data.senderName).slice(0, 100).join(''),
+		content: Array.from(previewText).slice(0, 200).join(''),
+		url: `${paths.messages}?post=${encodeURIComponent(data.postId)}`,
+	}));
+}

@@ -57,10 +57,89 @@ async function checkPushState() {
 	syncPolling();
 }
 
+/** Progressively enhance Share disclosures with the Web Share API and copy-link fallback. */
+function enhanceShareMenus() {
+	for (const details of document.querySelectorAll('details[data-share]')) {
+		if (!(details instanceof HTMLDetailsElement) || details.dataset.shareReady) { continue; }
+		details.dataset.shareReady = 'true';
+		const summary = details.querySelector('summary');
+		const copyButton = details.querySelector('button[data-copy-link]');
+		if (copyButton instanceof HTMLButtonElement && navigator.clipboard?.writeText) {
+			copyButton.hidden = false;
+			copyButton.addEventListener('click', async () => {
+				const url = copyButton.dataset.copyLink ?? '';
+				const status = document.querySelector('[data-browser-status]');
+				try {
+					await navigator.clipboard.writeText(url);
+					copyButton.setAttribute('aria-label', 'Link copied');
+					if (status) { status.textContent = 'Post link copied to clipboard.'; }
+				} catch {
+					if (status) { status.textContent = 'Could not copy link.'; }
+				}
+			});
+		}
+		if (summary && typeof navigator.share === 'function') {
+			summary.addEventListener('click', async (event) => {
+				if (details.open) { return; }
+				event.preventDefault();
+				const title = details.dataset.shareTitle ?? 'Jessages';
+				const text = details.dataset.shareText ?? '';
+				const url = details.dataset.shareUrl ?? location.href;
+				try {
+					await navigator.share({ title, text, url });
+				} catch (error) {
+					// If the user dismissed the share sheet, leave closed; otherwise fall back to links.
+					if (!(error instanceof DOMException && error.name === 'AbortError')) {
+						details.setAttribute('open', '');
+					}
+				}
+			});
+		}
+	}
+}
+
+/** Show a local preview thumbnail before uploading a photo or video. */
+function enhanceComposerPreviews() {
+	for (const form of document.querySelectorAll('form[data-composer]')) {
+		if (!(form instanceof HTMLFormElement) || form.dataset.previewReady) { continue; }
+		form.dataset.previewReady = 'true';
+		const input = form.querySelector('input[type="file"][name="media"]');
+		const container = form.querySelector('[data-media-preview]');
+		if (!(input instanceof HTMLInputElement) || !(container instanceof HTMLElement)) { continue; }
+		let objectUrl = '';
+		input.addEventListener('change', () => {
+			if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = ''; }
+			container.replaceChildren();
+			const file = input.files?.[0];
+			if (!file) { container.hidden = true; return; }
+			objectUrl = URL.createObjectURL(file);
+			if (file.type.startsWith('video/')) {
+				const video = document.createElement('video');
+				video.src = objectUrl;
+				video.controls = true;
+				video.muted = true;
+				video.playsInline = true;
+				container.append(video);
+				container.hidden = false;
+			} else if (file.type.startsWith('image/')) {
+				const img = document.createElement('img');
+				img.src = objectUrl;
+				img.alt = 'Selected media preview';
+				container.append(img);
+				container.hidden = false;
+			} else {
+				container.hidden = true;
+			}
+		});
+	}
+}
+
 function initialize() {
 	for (const form of document.querySelectorAll('form[data-push]')) {
 		if (form instanceof HTMLFormElement) { setupPushForm(form, registration); }
 	}
+	enhanceShareMenus();
+	enhanceComposerPreviews();
 	void checkPushState();
 }
 initialize();

@@ -77,6 +77,9 @@ export const routes = {
 	},
 	setup: { path: '/apps/messages/setup', handler: 'messages', methods: ['POST'] },
 	messagePush: { path: '/apps/messages/push', handler: 'messages', methods: ['POST'] },
+	messagesFeed: { path: '/apps/messages/feed.xml', handler: 'messages', methods: ['GET'] },
+	messagesMedia: { path: '/apps/messages/media', handler: 'messages', methods: ['GET'] },
+	messagesVisibility: { path: '/apps/messages/visibility', handler: 'messages', methods: ['POST'] },
 	rainbow: {
 		path: '/apps/rainbow-hour/',
 		handler: 'rainbow',

@@ -2,7 +2,7 @@
 	"id": "./",
 	"name": "Jessages — Messages to Jesse",
 	"short_name": "Jessages",
-	"description": "Messages to Jesse. Install this app to be notified of replies.",
+	"description": "Short-form posts, photos, videos, and messages with Jesse. Install to receive post notifications.",
 	"start_url": "./?pwa=1",
 	"scope": "./",
 	"display": "standalone",

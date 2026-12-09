@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { test, expect, signIn, pendingMessage } from '../shared/messages.js';
 import { previewDatabase } from '../shared/database.js';
 import { deleteRainbowSubscription } from '../../server/apps/rainbow-hour/data.js';
+import { deleteFeedPushSubscription } from '../../server/apps/messages/data.js';
 
 // Real PushManager and real push service. No forged subscriptions or API mocks.
 // Browsers expose these capabilities only with JavaScript; all core messaging
@@ -147,5 +148,40 @@ test('rainbow alerts require a location and unsubscribe cleanly', async ({ page,
 			return subscription?.endpoint;
 		});
 		if (endpoint) { await deleteRainbowSubscription(await previewDatabase(), endpoint); }
+	}
+});
+
+test('publishing an owner post pushes a notification to anonymous Jessages subscribers', async ({ page, context, browser, identities, javaScriptEnabled }, testInfo) => {
+	test.skip(!javaScriptEnabled, 'Web Push is a browser JavaScript API.');
+	test.setTimeout(90000);
+	const owner = await identities.owner();
+	const marker = `Broadcast ${randomUUID()}`;
+	await context.grantPermissions(['notifications']);
+	await page.goto('/apps/messages/');
+	const enable = page.getByRole('button', { name: 'Enable post notifications', exact: true });
+	await expect(enable).toBeVisible();
+	const ownerContext = await browser.newContext({ ...testInfo.project.use });
+	try {
+		await enable.click();
+		await expect(page.getByRole('button', { name: 'Disable notifications', exact: true })).toBeVisible({ timeout: 30000 });
+		const ownerPage = await ownerContext.newPage();
+		await signIn(ownerPage, owner);
+		await ownerPage.getByLabel('What’s happening?', { exact: true }).fill(marker);
+		await ownerPage.getByRole('button', { name: 'Post', exact: true }).click();
+		await expect.poll(() => { return page.evaluate(async (prefix) => {
+			const registration = await navigator.serviceWorker.getRegistration();
+			const notifications = await registration?.getNotifications() ?? [];
+			return notifications.some((notification) => { return notification.title === 'Jessages' && notification.body.includes(prefix); });
+		}, marker); }, { timeout: 30000 }).toBe(true);
+	} finally {
+		await ownerContext.close();
+		const endpoint = await page.evaluate(async () => {
+			const registration = await navigator.serviceWorker.getRegistration();
+			for (const notification of await registration?.getNotifications() ?? []) { notification.close(); }
+			const subscription = await registration?.pushManager.getSubscription();
+			if (subscription) { await subscription.unsubscribe(); }
+			return subscription?.endpoint;
+		});
+		if (endpoint) { await deleteFeedPushSubscription(await previewDatabase(), endpoint); }
 	}
 });
