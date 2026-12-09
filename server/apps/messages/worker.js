@@ -230,6 +230,14 @@ async function submitMessage(request, env, ctx, url) {
 	let conversationId = String(form.get('conversationId') ?? '');
 	const draft = { values, conversationId: conversationId || undefined };
 
+	const uploadedFile = form.get('media');
+	const hasUploadedFile = Boolean(uploadedFile && typeof uploadedFile !== 'string' && uploadedFile.size > 0);
+	if (hasUploadedFile && (!user || user.email_verified !== 1)) {
+		return renderMessagesPage(request, env, url, {
+			...draft,
+			error: 'Verify your email address before attaching photos or videos.',
+		}, 422, user);
+	}
 	const mediaCheck = user && user.email_verified === 1 ? await readOptionalMedia(form) : { valid: true, media: null };
 	if (!mediaCheck.valid) {
 		return renderMessagesPage(request, env, url, {
