@@ -57,7 +57,7 @@ CREATE TABLE IF NOT EXISTS messages (
   content         TEXT NOT NULL,
   verified_at     TEXT, -- NULL until the sender proves ownership
   verification_id TEXT, -- anonymous submission's email proof (not an identity)
-  is_public       INTEGER NOT NULL DEFAULT 0,
+  is_public       INTEGER DEFAULT 0,
   published_at    TEXT,
   created_at      TEXT NOT NULL DEFAULT (datetime('now'))
 );
