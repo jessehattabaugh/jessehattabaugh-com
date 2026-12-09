@@ -1,7 +1,7 @@
 -- Jessages microblogging: public feed flags, chunked photo/video media,
 -- OpenGraph link previews, and anonymous feed push subscriptions.
 
-ALTER TABLE messages ADD COLUMN is_public INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE messages ADD COLUMN is_public INTEGER DEFAULT 0;
 ALTER TABLE messages ADD COLUMN published_at TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_messages_public
