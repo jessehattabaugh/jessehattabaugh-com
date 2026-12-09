@@ -1,4 +1,4 @@
-import { createUser, getOrCreateUserByEmail, getUserById, getUserByEmailAny, normalizeEmail } from '../data/accounts.js';
+import { getOrCreateUserByEmail, getUserById, getUserByEmailAny, normalizeEmail } from '../data/accounts.js';
 import { createPasskey, getPasskeyById, updatePasskeyCounter, createChallenge, consumeChallenge } from '../data/passkeys.js';
 import { getOrCreateConversation } from '../apps/messages/data.js';
 import { getEmailVerification, completeEmailVerification } from '../data/email-verification.js';
@@ -51,19 +51,11 @@ async function completePasskey(request, env, url, registration) {
 		if (stored.type === 'register-signup') {
 			const email = normalizeEmail(String(payload.email ?? ''));
 			const displayName = String(payload.displayName ?? '').trim();
-			const userId = String(payload.userId ?? '');
-			if (!userId || !displayName || !validEmail(email)) {
+			if (!displayName || !validEmail(email)) {
 				return json({ error: 'The credential request is invalid. Please try again.' }, 422);
 			}
-			const existing = await getUserByEmailAny(env.DB, email);
-			if (!existing) {
-				await createUser(env.DB, { id: userId, displayName, email });
-				await createPasskey(env.DB, { ...passkeyData, userId });
-				await getOrCreateConversation(env.DB, userId);
-				await emailVerification(env, request, { userId, email, name: displayName, returnTo, purpose: 'login' });
-				return json({ location: checkEmailUrl }, 200, { 'Set-Cookie': sessionCookieHeader(await createSession(env.SESSION_SECRET, userId)) });
-			}
-			await emailVerification(env, request, { userId: existing.id, email: existing.email ?? email, name: existing.display_name, returnTo, purpose: 'passkey-link', passkey: passkeyData });
+			const user = await getOrCreateUserByEmail(env.DB, { displayName, email });
+			await emailVerification(env, request, { userId: user.id, email: user.email ?? email, name: user.display_name, returnTo, purpose: 'passkey-link', passkey: passkeyData });
 			return json({ location: checkEmailUrl }, 200);
 		}
 		const user = stored.user_id ? await getUserById(env.DB, stored.user_id) : null;
@@ -103,6 +95,9 @@ async function completePasskey(request, env, url, registration) {
 	}
 	if (!authenticatedUser) {
 		return json({ error: 'The account could not be found.' }, 422);
+	}
+	if (!registration && authenticatedUser.email && authenticatedUser.email_verified !== 1) {
+		return json({ error: 'Verify your email address before signing in with a passkey.' }, 422);
 	}
 	if (!authenticatedUser.is_owner) { await getOrCreateConversation(env.DB, authenticatedUser.id); }
 	return json({ location: returnTarget(body.returnTo) }, 200, { 'Set-Cookie': sessionCookieHeader(await createSession(env.SESSION_SECRET, authenticatedUser.id)) });
@@ -243,6 +238,9 @@ export const authHandlers = {
 		}
 		const user = await sessionUser(request, env);
 		if (!user) { return redirect(paths.login, {}, 302); }
+		if (user.email && user.email_verified !== 1) {
+			return json({ error: 'Verify your email address before adding a passkey.' }, 403);
+		}
 		const { challenge, options } = createRegistrationOptions({ rpName: 'Jesse Hattabaugh', rpId: url.hostname, userId: user.id, displayName: user.display_name });
 		const challengeId = crypto.randomUUID();
 		await createChallenge(env.DB, { id: challengeId, challenge, userId: user.id, type: 'register' });
