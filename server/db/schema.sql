@@ -128,7 +128,7 @@ CREATE INDEX IF NOT EXISTS idx_messages_conversation
   ON messages(conversation_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_messages_verification ON messages(verification_id);
 CREATE INDEX IF NOT EXISTS idx_messages_public
-  ON messages(is_public, created_at DESC);
+  ON messages(is_public, published_at DESC, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_message_media_message
   ON message_media(message_id);
 CREATE INDEX IF NOT EXISTS idx_message_link_previews_message

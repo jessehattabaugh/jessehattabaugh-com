@@ -29,6 +29,7 @@ import { accountSettings, signInLink } from '../../../shared/templates/account.j
  * @property {string} senderName
  * @property {number} [senderIsOwner]
  * @property {string} createdAt
+ * @property {string | null} [publishedAt]
  * @property {number} verified
  * @property {number} [isPublic]
  * @property {boolean} [sent]
@@ -145,6 +146,7 @@ function shareControls(post, origin) {
 function postCard(post, { origin, isOwner, single = false }) {
 	const initial = Array.from(post.senderName.trim())[0]?.toUpperCase() ?? '?';
 	const permalink = `${paths.messages}?post=${encodeURIComponent(post.id)}`;
+	const displayTime = post.publishedAt ?? post.createdAt;
 	return html`<article data-post="${post.id}">
 		<header>
 			${post.senderIsOwner
@@ -153,7 +155,7 @@ function postCard(post, { origin, isOwner, single = false }) {
 			<div>
 				<strong>${post.senderName}</strong>
 				${Boolean(post.senderIsOwner) && html`<span>Admin</span>`}
-				<a href="${permalink}" data-target="#main"><time datetime="${post.createdAt}">${formatTimestamp(post.createdAt)}</time></a>
+				<a href="${permalink}" data-target="#main"><time datetime="${displayTime}">${formatTimestamp(displayTime)}</time></a>
 			</div>
 		</header>
 		${post.content && html`<p data-post-body>${linkify(post.content)}</p>`}
