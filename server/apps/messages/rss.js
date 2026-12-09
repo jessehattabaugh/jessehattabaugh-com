@@ -17,6 +17,7 @@ function escapeXml(value) {
  * @property {string} content
  * @property {string} senderName
  * @property {string} createdAt
+ * @property {string | null} [publishedAt]
  * @property {Array<{ id: string, kind: 'image' | 'video', mime: string, byteSize: number, alt: string }>} media
  * @property {Array<{ id: string, url: string, title: string, description: string, siteName: string }>} previews
  */
@@ -30,11 +31,12 @@ function escapeXml(value) {
 export function renderRssFeed(posts, origin) {
 	const feedUrl = `${origin}${paths.messagesFeed}`;
 	const siteUrl = `${origin}${paths.messages}`;
-	const lastBuild = posts[0]?.createdAt ? new Date(posts[0].createdAt).toUTCString() : new Date().toUTCString();
+	const lastBuildSource = posts[0]?.publishedAt ?? posts[0]?.createdAt;
+	const lastBuild = lastBuildSource ? new Date(lastBuildSource).toUTCString() : new Date().toUTCString();
 
 	const items = posts.map((post) => {
 		const postUrl = `${siteUrl}?post=${encodeURIComponent(post.id)}`;
-		const pubDate = new Date(post.createdAt).toUTCString();
+		const pubDate = new Date(post.publishedAt ?? post.createdAt).toUTCString();
 		const firstLine = post.content.split(/\r?\n/).find((line) => { return line.trim().length > 0; }) ?? '';
 		const summary = firstLine ? Array.from(firstLine).slice(0, 80).join('') : `${post.senderName} shared ${post.media[0]?.kind ?? 'a post'}`;
 		const title = firstLine.length > 80 ? `${summary}…` : summary;

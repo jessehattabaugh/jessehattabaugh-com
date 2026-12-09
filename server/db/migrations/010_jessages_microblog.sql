@@ -5,7 +5,7 @@ ALTER TABLE messages ADD COLUMN is_public INTEGER DEFAULT 0;
 ALTER TABLE messages ADD COLUMN published_at TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_messages_public
-  ON messages(is_public, created_at DESC);
+  ON messages(is_public, published_at DESC, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS message_media (
   id         TEXT PRIMARY KEY,
