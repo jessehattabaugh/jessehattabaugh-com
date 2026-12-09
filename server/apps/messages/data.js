@@ -1,6 +1,94 @@
 /** @import { D1Database } from '@cloudflare/workers-types' */
 
 /**
+ * @typedef {object} MessageMediaItem
+ * @property {string} id
+ * @property {string} messageId
+ * @property {'image' | 'video'} kind
+ * @property {string} mime
+ * @property {number} byteSize
+ * @property {string} alt
+ */
+
+/**
+ * @typedef {object} MessageLinkPreview
+ * @property {string} id
+ * @property {string} messageId
+ * @property {string} url
+ * @property {string} title
+ * @property {string} description
+ * @property {string} siteName
+ * @property {boolean} hasImage
+ */
+
+/**
+ * @typedef {object} HydratedMessage
+ * @property {string} id
+ * @property {string} conversationId
+ * @property {string} sender_user_id
+ * @property {string} content
+ * @property {string} senderName
+ * @property {number} senderIsOwner
+ * @property {string} createdAt
+ * @property {number} verified
+ * @property {number} isPublic
+ * @property {MessageMediaItem[]} media
+ * @property {MessageLinkPreview[]} previews
+ */
+
+/**
+ * Attach media and OpenGraph link previews to a list of message rows in two queries.
+ * @param {D1Database} db
+ * @param {Array<Omit<HydratedMessage, 'media' | 'previews'>>} rows
+ * @returns {Promise<HydratedMessage[]>}
+ */
+async function hydrateMessages(db, rows) {
+	if (rows.length === 0) { return []; }
+	const ids = rows.map((row) => { return row.id; });
+	const placeholders = ids.map(() => { return '?'; }).join(', ');
+
+	const [mediaResult, previewResult] = await Promise.all([
+		db.prepare(
+			`SELECT id, message_id AS messageId, kind, mime, byte_size AS byteSize, alt
+			 FROM message_media
+			 WHERE message_id IN (${placeholders})
+			 ORDER BY created_at ASC, rowid ASC`,
+		).bind(...ids).all(),
+		db.prepare(
+			`SELECT id, message_id AS messageId, url, title, description, site_name AS siteName,
+			   (image_blob IS NOT NULL) AS hasImage
+			 FROM message_link_previews
+			 WHERE message_id IN (${placeholders})
+			 ORDER BY created_at ASC, rowid ASC`,
+		).bind(...ids).all(),
+	]);
+
+	/** @type {Map<string, MessageMediaItem[]>} */
+	const mediaByMessage = new Map();
+	for (const raw of /** @type {MessageMediaItem[]} */ (mediaResult.results)) {
+		const list = mediaByMessage.get(raw.messageId) ?? [];
+		list.push(raw);
+		mediaByMessage.set(raw.messageId, list);
+	}
+
+	/** @type {Map<string, MessageLinkPreview[]>} */
+	const previewsByMessage = new Map();
+	for (const raw of /** @type {Array<Omit<MessageLinkPreview, 'hasImage'> & { hasImage: number }>} */ (previewResult.results)) {
+		const list = previewsByMessage.get(raw.messageId) ?? [];
+		list.push({ ...raw, hasImage: Boolean(raw.hasImage) });
+		previewsByMessage.set(raw.messageId, list);
+	}
+
+	return rows.map((row) => {
+		return {
+			...row,
+			media: mediaByMessage.get(row.id) ?? [],
+			previews: previewsByMessage.get(row.id) ?? [],
+		};
+	});
+}
+
+/**
  * @param {D1Database} db
  * @param {string} visitorUserId
  * @returns {Promise<{ id: string, visitor_user_id: string, created_at: string }>}
@@ -38,6 +126,7 @@ export async function getAllConversations(db) {
       FROM conversations c
       JOIN users u ON c.visitor_user_id = u.id
       LEFT JOIN latest l ON l.conversation_id = c.id AND l.rn = 1
+      WHERE u.is_owner = 0
       ORDER BY l.created_at DESC`,
 		)
 		.all();
@@ -49,18 +138,95 @@ export async function getAllConversations(db) {
 /**
  * @param {D1Database} db
  * @param {string} conversationId
- * @returns {Promise<Array<{ id: string, sender_user_id: string, content: string, senderName: string, createdAt: string, verified: number }>>}
+ * @returns {Promise<HydratedMessage[]>}
  */
 export async function getMessages(db, conversationId) {
 	const { results } = await db
 		.prepare(
-			"SELECT m.id, m.sender_user_id, m.content, (m.verified_at IS NOT NULL) AS verified, u.display_name AS senderName, strftime('%Y-%m-%dT%H:%M:%fZ', m.created_at) AS createdAt FROM messages m JOIN users u ON u.id = m.sender_user_id WHERE m.conversation_id = ? ORDER BY m.created_at ASC, m.rowid ASC",
+			`SELECT m.id, m.conversation_id AS conversationId, m.sender_user_id, m.content,
+			   (m.verified_at IS NOT NULL) AS verified, m.is_public AS isPublic,
+			   u.display_name AS senderName, u.is_owner AS senderIsOwner,
+			   strftime('%Y-%m-%dT%H:%M:%fZ', m.created_at) AS createdAt
+			 FROM messages m
+			 JOIN users u ON u.id = m.sender_user_id
+			 WHERE m.conversation_id = ?
+			 ORDER BY m.created_at ASC, m.rowid ASC`,
 		)
 		.bind(conversationId)
 		.all();
-	return /** @type {Array<{ id: string, sender_user_id: string, content: string, senderName: string, createdAt: string, verified: number }>} */ (
-		results
-	);
+	return hydrateMessages(db, /** @type {Array<Omit<HydratedMessage, 'media' | 'previews'>>} */ (results));
+}
+
+/**
+ * Fetch chronological public posts (newest first) for the microblog feed and RSS.
+ * @param {D1Database} db
+ * @param {number} [limit]
+ * @returns {Promise<HydratedMessage[]>}
+ */
+export async function getPublicPosts(db, limit = 50) {
+	const { results } = await db
+		.prepare(
+			`SELECT m.id, m.conversation_id AS conversationId, m.sender_user_id, m.content,
+			   (m.verified_at IS NOT NULL) AS verified, m.is_public AS isPublic,
+			   u.display_name AS senderName, u.is_owner AS senderIsOwner,
+			   strftime('%Y-%m-%dT%H:%M:%fZ', m.created_at) AS createdAt
+			 FROM messages m
+			 JOIN users u ON u.id = m.sender_user_id
+			 WHERE m.is_public = 1
+			 ORDER BY m.created_at DESC, m.rowid DESC
+			 LIMIT ?`,
+		)
+		.bind(limit)
+		.all();
+	return hydrateMessages(db, /** @type {Array<Omit<HydratedMessage, 'media' | 'previews'>>} */ (results));
+}
+
+/**
+ * Fetch a single post if it is public or visible to the requesting user.
+ * @param {D1Database} db
+ * @param {string} postId
+ * @param {{ id: string, is_owner: number } | null} viewer
+ * @returns {Promise<HydratedMessage | null>}
+ */
+export async function getPostById(db, postId, viewer) {
+	const row = await db
+		.prepare(
+			`SELECT m.id, m.conversation_id AS conversationId, m.sender_user_id, m.content,
+			   (m.verified_at IS NOT NULL) AS verified, m.is_public AS isPublic,
+			   u.display_name AS senderName, u.is_owner AS senderIsOwner,
+			   strftime('%Y-%m-%dT%H:%M:%fZ', m.created_at) AS createdAt
+			 FROM messages m
+			 JOIN users u ON u.id = m.sender_user_id
+			 JOIN conversations c ON c.id = m.conversation_id
+			 WHERE m.id = ?
+			   AND (m.is_public = 1 OR ? = 1 OR c.visitor_user_id = ?)`,
+		)
+		.bind(postId, viewer?.is_owner ? 1 : 0, viewer?.id ?? '')
+		.first();
+	if (!row) { return null; }
+	const [hydrated] = await hydrateMessages(db, [/** @type {Omit<HydratedMessage, 'media' | 'previews'>} */ (row)]);
+	return hydrated ?? null;
+}
+
+/**
+ * Flag a message public or private (owner moderation action).
+ * @param {D1Database} db
+ * @param {string} messageId
+ * @param {boolean} isPublic
+ * @returns {Promise<{ id: string, conversationId: string } | null>}
+ */
+export async function setMessageVisibility(db, messageId, isPublic) {
+	const row = await db
+		.prepare(
+			`UPDATE messages
+			 SET is_public = ?,
+			     published_at = CASE WHEN ? = 1 THEN COALESCE(published_at, datetime('now')) ELSE NULL END
+			 WHERE id = ?
+			 RETURNING id, conversation_id AS conversationId`,
+		)
+		.bind(isPublic ? 1 : 0, isPublic ? 1 : 0, messageId)
+		.first();
+	return /** @type {{ id: string, conversationId: string } | null} */ (row ?? null);
 }
 
 /** @param {D1Database} db @param {string} id @returns {Promise<{ id: string, visitor_user_id: string } | null>} */
@@ -74,6 +240,132 @@ export function getUserConversation(db, userId) {
 	return db.prepare('SELECT id, visitor_user_id FROM conversations WHERE visitor_user_id = ?').bind(userId).first();
 }
 
+/**
+ * @param {D1Database} db
+ * @param {{ id: string, conversationId: string, senderUserId: string, content: string, verified?: boolean, verificationId?: string | null, isPublic?: boolean }} opts
+ */
+export async function createMessage(db, { id, conversationId, senderUserId, content, verified = true, verificationId = null, isPublic = false }) {
+	await db
+		.prepare(
+			`INSERT INTO messages (id, conversation_id, sender_user_id, content, verified_at, verification_id, is_public, published_at)
+			 VALUES (?, ?, ?, ?, CASE WHEN ? THEN datetime('now') ELSE NULL END, ?, ?, CASE WHEN ? THEN datetime('now') ELSE NULL END)`,
+		)
+		.bind(id, conversationId, senderUserId, content, verified ? 1 : 0, verificationId, isPublic ? 1 : 0, isPublic ? 1 : 0)
+		.run();
+}
+
+/**
+ * Store a validated media item and its bounded chunks atomically.
+ * @param {D1Database} db
+ * @param {{ id: string, messageId: string, kind: 'image' | 'video', mime: string, byteSize: number, alt: string, chunks: Uint8Array[] }} opts
+ */
+export async function saveMessageMedia(db, { id, messageId, kind, mime, byteSize, alt, chunks }) {
+	const statements = [
+		db.prepare(
+			'INSERT INTO message_media (id, message_id, kind, mime, byte_size, alt) VALUES (?, ?, ?, ?, ?, ?)',
+		).bind(id, messageId, kind, mime, byteSize, alt),
+		...chunks.map((chunk, index) => {
+			return db.prepare(
+				'INSERT INTO message_media_chunks (media_id, chunk_index, data) VALUES (?, ?, ?)',
+			).bind(id, index, chunk);
+		}),
+	];
+	await db.batch(statements);
+}
+
+/**
+ * Look up media metadata if the viewer is authorized to access its parent message.
+ * @param {D1Database} db
+ * @param {string} mediaId
+ * @param {string | null} viewerUserId
+ * @param {boolean} viewerIsOwner
+ * @returns {Promise<{ id: string, kind: string, mime: string, byteSize: number, isPublic: number } | null>}
+ */
+export async function getMediaMetadata(db, mediaId, viewerUserId, viewerIsOwner) {
+	const row = await db
+		.prepare(
+			`SELECT mm.id, mm.kind, mm.mime, mm.byte_size AS byteSize, m.is_public AS isPublic
+			 FROM message_media mm
+			 JOIN messages m ON m.id = mm.message_id
+			 JOIN conversations c ON c.id = m.conversation_id
+			 WHERE mm.id = ?
+			   AND (m.is_public = 1 OR ? = 1 OR c.visitor_user_id = ?)`,
+		)
+		.bind(mediaId, viewerIsOwner ? 1 : 0, viewerUserId ?? '')
+		.first();
+	return /** @type {{ id: string, kind: string, mime: string, byteSize: number, isPublic: number } | null} */ (row ?? null);
+}
+
+/**
+ * Fetch a range of chunks for a media item.
+ * @param {D1Database} db
+ * @param {string} mediaId
+ * @param {number} startChunk
+ * @param {number} endChunk
+ * @returns {Promise<Array<{ chunkIndex: number, data: ArrayBuffer | number[] }>>}
+ */
+export async function getMediaChunks(db, mediaId, startChunk, endChunk) {
+	const { results } = await db
+		.prepare(
+			`SELECT chunk_index AS chunkIndex, data
+			 FROM message_media_chunks
+			 WHERE media_id = ? AND chunk_index BETWEEN ? AND ?
+			 ORDER BY chunk_index ASC`,
+		)
+		.bind(mediaId, startChunk, endChunk)
+		.all();
+	return /** @type {Array<{ chunkIndex: number, data: ArrayBuffer | number[] }>} */ (results);
+}
+
+/**
+ * Persist fetched OpenGraph previews for a message.
+ * @param {D1Database} db
+ * @param {string} messageId
+ * @param {Array<{ url: string, title: string, description: string, siteName: string, imageMime: string | null, imageBlob: Uint8Array | null }>} previews
+ */
+export async function saveLinkPreviews(db, messageId, previews) {
+	if (previews.length === 0) { return; }
+	const statements = previews.map((preview) => {
+		return db.prepare(
+			`INSERT INTO message_link_previews (id, message_id, url, title, description, site_name, image_mime, image_blob)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		).bind(
+			crypto.randomUUID(),
+			messageId,
+			preview.url,
+			preview.title,
+			preview.description,
+			preview.siteName,
+			preview.imageMime,
+			preview.imageBlob,
+		);
+	});
+	await db.batch(statements);
+}
+
+/**
+ * Look up a cached OpenGraph preview image if the viewer can access its parent message.
+ * @param {D1Database} db
+ * @param {string} previewId
+ * @param {string | null} viewerUserId
+ * @param {boolean} viewerIsOwner
+ * @returns {Promise<{ mime: string, image: ArrayBuffer | number[], isPublic: number } | null>}
+ */
+export async function getPreviewImage(db, previewId, viewerUserId, viewerIsOwner) {
+	const row = await db
+		.prepare(
+			`SELECT lp.image_mime AS mime, lp.image_blob AS image, m.is_public AS isPublic
+			 FROM message_link_previews lp
+			 JOIN messages m ON m.id = lp.message_id
+			 JOIN conversations c ON c.id = m.conversation_id
+			 WHERE lp.id = ? AND lp.image_blob IS NOT NULL AND lp.image_mime IS NOT NULL
+			   AND (m.is_public = 1 OR ? = 1 OR c.visitor_user_id = ?)`,
+		)
+		.bind(previewId, viewerIsOwner ? 1 : 0, viewerUserId ?? '')
+		.first();
+	return /** @type {{ mime: string, image: ArrayBuffer | number[], isPublic: number } | null} */ (row ?? null);
+}
+
 /** @param {D1Database} db @param {string} endpoint @param {string} userId */
 export function deleteUserPushSubscription(db, endpoint, userId) {
 	return db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ? AND user_id = ?').bind(endpoint, userId).run();
@@ -82,19 +374,6 @@ export function deleteUserPushSubscription(db, endpoint, userId) {
 /** @param {D1Database} db @param {string} endpoint @param {string} userId */
 export async function hasUserPushSubscription(db, endpoint, userId) {
 	return !!(await db.prepare('SELECT 1 FROM push_subscriptions WHERE endpoint = ? AND user_id = ?').bind(endpoint, userId).first());
-}
-
-/**
- * @param {D1Database} db
- * @param {{ id: string, conversationId: string, senderUserId: string, content: string, verified?: boolean, verificationId?: string | null }} opts
- */
-export async function createMessage(db, { id, conversationId, senderUserId, content, verified = true, verificationId = null }) {
-	await db
-		.prepare(
-			"INSERT INTO messages (id, conversation_id, sender_user_id, content, verified_at, verification_id) VALUES (?, ?, ?, ?, CASE WHEN ? THEN datetime('now') ELSE NULL END, ?)",
-		)
-		.bind(id, conversationId, senderUserId, content, verified ? 1 : 0, verificationId)
-		.run();
 }
 
 /**
@@ -113,6 +392,33 @@ export async function savePushSubscription(db, { id, userId, endpoint, p256dh, a
 		)
 		.bind(id, userId, endpoint, p256dh, auth)
 		.run();
+}
+
+/**
+ * @param {D1Database} db
+ * @param {{ id: string, endpoint: string, p256dh: string, auth: string }} opts
+ */
+export async function saveFeedPushSubscription(db, { id, endpoint, p256dh, auth }) {
+	await db
+		.prepare(
+			`INSERT INTO jessages_feed_subscriptions (id, endpoint, p256dh, auth)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT(endpoint) DO UPDATE SET
+         p256dh = excluded.p256dh,
+         auth   = excluded.auth`,
+		)
+		.bind(id, endpoint, p256dh, auth)
+		.run();
+}
+
+/** @param {D1Database} db @param {string} endpoint */
+export function deleteFeedPushSubscription(db, endpoint) {
+	return db.prepare('DELETE FROM jessages_feed_subscriptions WHERE endpoint = ?').bind(endpoint).run();
+}
+
+/** @param {D1Database} db @param {string} endpoint */
+export async function hasFeedPushSubscription(db, endpoint) {
+	return !!(await db.prepare('SELECT 1 FROM jessages_feed_subscriptions WHERE endpoint = ?').bind(endpoint).first());
 }
 
 /**
@@ -149,9 +455,36 @@ export async function getOwnerPushSubscriptions(db) {
 }
 
 /**
+ * Fetch all devices subscribed to Jessages (authenticated non-owner users plus
+ * anonymous feed subscribers), deduplicated by endpoint.
+ * @param {D1Database} db
+ * @returns {Promise<Array<{ endpoint: string, p256dh: string, auth: string }>>}
+ */
+export async function getAllFeedPushSubscriptions(db) {
+	const [userSubs, anonSubs] = await Promise.all([
+		db.prepare(
+			`SELECT ps.endpoint, ps.p256dh, ps.auth
+			 FROM push_subscriptions ps
+			 JOIN users u ON ps.user_id = u.id
+			 WHERE u.is_owner = 0`,
+		).all(),
+		db.prepare('SELECT endpoint, p256dh, auth FROM jessages_feed_subscriptions').all(),
+	]);
+	/** @type {Map<string, { endpoint: string, p256dh: string, auth: string }>} */
+	const byEndpoint = new Map();
+	for (const sub of /** @type {Array<{ endpoint: string, p256dh: string, auth: string }>} */ ([...userSubs.results, ...anonSubs.results])) {
+		byEndpoint.set(sub.endpoint, sub);
+	}
+	return [...byEndpoint.values()];
+}
+
+/**
  * @param {D1Database} db
  * @param {string} endpoint
  */
-export function deletePushSubscription(db, endpoint) {
-	return db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').bind(endpoint).run();
+export async function deletePushSubscription(db, endpoint) {
+	await db.batch([
+		db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').bind(endpoint),
+		db.prepare('DELETE FROM jessages_feed_subscriptions WHERE endpoint = ?').bind(endpoint),
+	]);
 }

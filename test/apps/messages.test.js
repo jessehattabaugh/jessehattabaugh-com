@@ -126,3 +126,138 @@ test('an unverified message survives a verification failure and its confirmation
 	const link = await pendingMessage(page, identity, message);
 	await verifyRetryableMessageFailure({ page, identity, message, link });
 });
+
+// Minimal valid 1x1 PNG (67 bytes) for real browser file upload tests.
+const SAMPLE_PNG = Buffer.from(
+	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+	'base64',
+);
+
+// Minimal valid MP4 ftyp header (24 bytes) for video upload & Range tests.
+const SAMPLE_MP4 = Buffer.from([
+	0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70,
+	0x69, 0x73, 0x6f, 0x6d, 0x00, 0x00, 0x02, 0x00,
+	0x69, 0x73, 0x6f, 0x6d, 0x6d, 0x70, 0x34, 0x31,
+]);
+
+test('the owner publishes a post with a photo, OpenGraph link preview, share links, and RSS entry', async ({ page, browser, request, identities }, testInfo) => {
+	const owner = await identities.owner();
+	await signIn(page, owner);
+	const marker = `Microblog ${randomUUID()}`;
+	const postText = `${marker} https://jessehattabaugh.com/about`;
+	const altText = `Alt ${randomUUID()}`;
+
+	await page.getByLabel('What’s happening?', { exact: true }).fill(postText);
+	await page.getByLabel('Photo or video', { exact: true }).setInputFiles({
+		name: 'photo.png',
+		mimeType: 'image/png',
+		buffer: SAMPLE_PNG,
+	});
+	await page.getByLabel('Alt text', { exact: true }).fill(altText);
+	await page.getByRole('button', { name: 'Post', exact: true }).click();
+
+	const feed = page.getByRole('list', { name: 'Public posts', exact: true });
+	const item = feed.getByRole('listitem').filter({ hasText: marker });
+	await expect(item).toBeVisible();
+	const img = item.getByRole('img', { name: altText, exact: true });
+	await expect(img).toBeVisible();
+	await expect.poll(() => {
+		return img.evaluate((el) => { return el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0; });
+	}).toBe(true);
+	await expect(item.getByRole('complementary', { name: 'Link preview', exact: true })).toContainText('About Me');
+
+	// Verify Share links (Bluesky, Twitter / X, Threads, Permalink) work in the baseline and link back.
+	await item.getByText('Share', { exact: true }).click();
+	await expect(item.getByRole('link', { name: 'Bluesky', exact: true })).toHaveAttribute('href', /bsky\.app\/intent\/compose/);
+	await expect(item.getByRole('link', { name: 'Twitter / X', exact: true })).toHaveAttribute('href', /twitter\.com\/intent\/tweet/);
+	await expect(item.getByRole('link', { name: 'Threads', exact: true })).toHaveAttribute('href', /threads\.net\/intent\/post/);
+	const permalinkHref = await item.getByRole('link', { name: 'Permalink', exact: true }).getAttribute('href');
+	expect(permalinkHref).toContain('?post=');
+
+	// Verify logged-out visitor can open the permalink and read the RSS feed.
+	const anonContext = await browser.newContext({ ...testInfo.project.use });
+	try {
+		const anonPage = await anonContext.newPage();
+		await anonPage.goto(permalinkHref ?? '');
+		await expect(anonPage.getByText(marker)).toBeVisible();
+		const ogUrl = await anonPage.locator('meta[property="og:url"]').getAttribute('content');
+		expect(ogUrl).toContain('?post=');
+	} finally { await anonContext.close(); }
+
+	const rssResponse = await request.get('/apps/messages/feed.xml');
+	expect(rssResponse.status()).toBe(200);
+	expect(rssResponse.headers()['content-type']).toContain('application/rss+xml');
+	const rssXml = await rssResponse.text();
+	expect(rssXml).toContain('<rss version="2.0"');
+	expect(rssXml).toContain(marker);
+	expect(rssXml).toContain('<enclosure ');
+});
+
+test('the owner can publish a video post served with byte-range support', async ({ page, request, identities }) => {
+	const owner = await identities.owner();
+	await signIn(page, owner);
+	const marker = `Video ${randomUUID()}`;
+
+	await page.getByLabel('What’s happening?', { exact: true }).fill(marker);
+	await page.getByLabel('Photo or video', { exact: true }).setInputFiles({
+		name: 'clip.mp4',
+		mimeType: 'video/mp4',
+		buffer: SAMPLE_MP4,
+	});
+	await page.getByRole('button', { name: 'Post', exact: true }).click();
+
+	const item = page.getByRole('list', { name: 'Public posts', exact: true }).getByRole('listitem').filter({ hasText: marker });
+	await expect(item).toBeVisible();
+	const videoSrc = await item.locator('video').getAttribute('src');
+	expect(videoSrc).toContain('/apps/messages/media?id=');
+
+	const rangeResponse = await request.get(videoSrc ?? '', { headers: { Range: 'bytes=0-7' } });
+	expect(rangeResponse.status()).toBe(206);
+	expect(rangeResponse.headers()['content-type']).toBe('video/mp4');
+	expect(rangeResponse.headers()['content-range']).toBe(`bytes 0-7/${SAMPLE_MP4.length}`);
+	expect((await rangeResponse.body()).length).toBe(8);
+});
+
+test('visitor messages stay private until the owner flags them public', async ({ page, browser, request, identities }, testInfo) => {
+	const visitor = identities.create();
+	const owner = await identities.owner();
+	const message = `Visitor note ${randomUUID()}`;
+
+	await signIn(page, visitor);
+	await page.getByLabel('Message', { exact: true }).fill(message);
+	await page.getByRole('button', { name: 'Send', exact: true }).click();
+	await expect(page.getByRole('list', { name: 'Messages', exact: true }).getByText(message, { exact: true })).toBeVisible();
+
+	// Not public yet.
+	const anonContext = await browser.newContext({ ...testInfo.project.use });
+	const ownerContext = await browser.newContext({ ...testInfo.project.use });
+	try {
+		const anonPage = await anonContext.newPage();
+		await anonPage.goto('/apps/messages/');
+		await expect(anonPage.getByText(message)).toHaveCount(0);
+		expect(await (await request.get('/apps/messages/feed.xml')).text()).not.toContain(message);
+
+		// Owner flags it public from the visitor's conversation.
+		const ownerPage = await ownerContext.newPage();
+		await signIn(ownerPage, owner);
+		await ownerPage.getByRole('navigation', { name: 'Conversations', exact: true }).getByRole('link', { name: visitor.name, exact: true }).click();
+		const bubble = ownerPage.getByRole('list', { name: 'Messages', exact: true }).getByRole('listitem').filter({ hasText: message });
+		await bubble.getByRole('button', { name: 'Make public', exact: true }).click();
+		await expect(bubble.getByText('Public', { exact: true })).toBeVisible();
+
+		// Now visible in the public feed and RSS under the visitor's name.
+		await anonPage.reload();
+		const publicItem = anonPage.getByRole('list', { name: 'Public posts', exact: true }).getByRole('listitem').filter({ hasText: message });
+		await expect(publicItem).toBeVisible();
+		await expect(publicItem).toContainText(visitor.name);
+		expect(await (await request.get('/apps/messages/feed.xml')).text()).toContain(message);
+
+		// Owner can remove it from the feed again.
+		await bubble.getByRole('button', { name: 'Remove from feed', exact: true }).click();
+		await anonPage.reload();
+		await expect(anonPage.getByText(message)).toHaveCount(0);
+	} finally {
+		await anonContext.close();
+		await ownerContext.close();
+	}
+});

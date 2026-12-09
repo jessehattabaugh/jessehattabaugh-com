@@ -3,7 +3,7 @@ const sw = /** @type {ServiceWorkerGlobalScope} */ (/** @type {unknown} */ (self
 const APP_URL = sw.registration.scope;
 const ICON_URL = new URL('./icon.svg', APP_URL).pathname;
 
-const CACHE = 'messages-v4';
+const CACHE = 'messages-v5';
 const PRECACHE = ['./icon.svg', '/styles/base.css', '/styles/app.css', '/components/web-counter/styles.css', './styles.css'].map((asset) => { return new URL(asset, APP_URL).href; });
 
 // ── Install: pre-cache app shell ──────────────────────────────────────────────
@@ -106,7 +106,11 @@ sw.addEventListener(
 					if (raw) {
 						const data = JSON.parse(raw);
 						if (data?.senderName && data?.content) {
-							body = `${data.senderName}${data.verified ? ' verified their email and sent you a message' : ''}: ${data.content.slice(0, 100)}`;
+							if (data.kind === 'post') {
+								body = `${data.senderName}: ${data.content.slice(0, 120)}`;
+							} else {
+								body = `${data.senderName}${data.verified ? ' verified their email and sent you a message' : ''}: ${data.content.slice(0, 100)}`;
+							}
 						}
 						if (data?.url) {
 							const target = new URL(data.url, APP_URL);
