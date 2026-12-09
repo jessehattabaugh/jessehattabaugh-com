@@ -39,7 +39,7 @@ import { accountSettings, signInLink } from '../../../shared/templates/account.j
 
 /**
  * @typedef {object} MessagesData
- * @property {{ id: string, display_name: string, is_owner: number } | null} [user]
+ * @property {{ id: string, display_name: string, is_owner: number, email_verified?: number } | null} [user]
  * @property {string} [origin]
  * @property {FeedPost[]} [posts]
  * @property {FeedPost} [selectedPost]
@@ -193,7 +193,8 @@ function ownerPostComposer(data) {
 
 /** @param {MessagesData} data */
 function composer(data) {
-	return html`<form method="post" action="${paths.messages}" enctype="multipart/form-data" data-target="#main" data-composer aria-label="Send message">
+	const canAttachMedia = data.user?.email_verified === 1;
+	return html`<form method="post" action="${paths.messages}" ${canAttachMedia && html`enctype="multipart/form-data" `}data-target="#main" data-composer aria-label="Send message">
 		${data.conversationId ? html`<input type="hidden" name="conversationId" value="${data.conversationId}" />` : html`
 			<label for="recipient">Conversation</label>
 			<select id="recipient" name="conversationId" required>
@@ -201,11 +202,11 @@ function composer(data) {
 				${(data.conversations ?? []).map((conversation) => { return html`<option value="${conversation.id}">${conversation.display_name}</option>`; })}
 			</select>`}
 		<label for="message">Message</label>
-		<textarea id="message" name="message" rows="4" maxlength="10000" required>${data.values?.message ?? ''}</textarea>
-		<div data-composer-fields>
+		<textarea id="message" name="message" rows="4" maxlength="10000"${!canAttachMedia && html` required`}>${data.values?.message ?? ''}</textarea>
+		${canAttachMedia && html`<div data-composer-fields>
 			<label for="message-media">Photo or video (optional)</label>
 			<input id="message-media" name="media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" />
-		</div>
+		</div>`}
 		<button type="submit" class="btn">Send</button>
 	</form>`;
 }
