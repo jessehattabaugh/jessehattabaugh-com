@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { test, expect, signIn, pendingMessage, verifyOwnerMessageFlow, verifyRetryableMessageFailure } from '../shared/messages.js';
+import { test, expect, signIn } from '../shared/messages.js';
 import { previewDatabase } from '../shared/database.js';
 import { createEmailVerification } from '../../server/data/email-verification.js';
 
@@ -219,19 +219,42 @@ test('signed account status follows the visitor between apps and clears on sign-
 	await expect(page.getByRole('navigation', { name: 'Site account', exact: true }).getByText('Signed out', { exact: true })).toBeVisible();
 });
 
-test('the owner sees a submitted message as unverified, then verified after email confirmation', async ({ page, browser, identities }, testInfo) => {
+test('unauthenticated visitors cannot create messages or accounts via POST /apps/messages/', async ({ page, request, identities }) => {
 	const visitor = identities.create();
-	const owner = await identities.owner();
-	const message = `Pending message ${randomUUID()}`;
-	const link = await pendingMessage(page, visitor, message);
-	await verifyOwnerMessageFlow({ page, browser, projectUse: testInfo.project.use, visitor, owner, message, link });
+	const message = `Blocked guest ${randomUUID()}`;
+	await page.goto('/apps/messages/');
+	await expect(page.getByRole('form', { name: 'Send message', exact: true })).toHaveCount(0);
+	const response = await request.post('/apps/messages/', {
+		headers: { Origin: new URL(page.url()).origin },
+		form: { name: visitor.name, email: visitor.email, message },
+		maxRedirects: 0,
+	});
+	expect(response.status()).toBe(302);
+	expect(response.headers().location).toContain('/login');
+	const db = await previewDatabase();
+	const createdUser = await db.prepare('SELECT id FROM users WHERE email = ?').bind(visitor.email).first();
+	const createdMessage = await db.prepare('SELECT id FROM messages WHERE content = ?').bind(message).first();
+	expect(createdUser).toBeNull();
+	expect(createdMessage).toBeNull();
 });
 
-test('an unverified message survives a verification failure and its confirmation can be retried', async ({ page, identities }) => {
-	const identity = identities.create();
-	const message = randomUUID();
-	const link = await pendingMessage(page, identity, message);
-	await verifyRetryableMessageFailure({ page, identity, message, link });
+test('signed-in users without a verified email cannot send messages', async ({ page, identities }) => {
+	const visitor = identities.create();
+	const message = `Unverified attempt ${randomUUID()}`;
+	await signIn(page, visitor);
+	const db = await previewDatabase();
+	await db.prepare('UPDATE users SET email_verified = 0 WHERE email = ?').bind(visitor.email).run();
+	await page.goto('/apps/messages/');
+	await expect(page.getByRole('form', { name: 'Send message', exact: true })).toHaveCount(0);
+	await expect(page.getByRole('status').filter({ hasText: 'Verify your email address' })).toBeVisible();
+	const response = await page.request.post('/apps/messages/', {
+		headers: { Origin: new URL(page.url()).origin },
+		form: { message },
+	});
+	expect(response.status()).toBe(403);
+	expect(await response.text()).toContain('Verify your email address before sending messages.');
+	const createdMessage = await db.prepare('SELECT id FROM messages WHERE content = ?').bind(message).first();
+	expect(createdMessage).toBeNull();
 });
 
 // Minimal valid 1x1 PNG (67 bytes) for real browser file upload tests.

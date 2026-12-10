@@ -1,39 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { paths } from '../../shared/routes.js';
-import { test, expect, signIn, emailSignIn, confirmationLink, submitPendingMessage, verifyOwnerMessageFlow, verifyRetryableMessageFailure } from '../shared/messages.js';
+import { test, expect, signIn, emailSignIn, confirmationLink } from '../shared/messages.js';
 import { previewDatabase } from '../shared/database.js';
 import { expireVerification } from '../shared/fixtures.js';
 
 test.describe('real email delivery and verification', () => {
 	test.skip(process.env.E2E_EMAIL_FLOW !== '1', 'Opt in with E2E_EMAIL_FLOW=1 and a controlled E2E_EMAIL_DOMAIN; this suite sends real email.');
-
-	test('the owner sees a submitted message as unverified, then verified after email confirmation', async ({ page, browser, identities }, testInfo) => {
-		const visitor = identities.create();
-		const owner = await identities.owner();
-		const message = `Pending message ${randomUUID()}`;
-		const link = await submitPendingMessage(page, visitor, message);
-		await verifyOwnerMessageFlow({ page, browser, projectUse: testInfo.project.use, visitor, owner, message, link });
-	});
-
-	test('anonymous use of a verified email never signs in or automatically verifies the message', async ({ page, browser, identities }, testInfo) => {
-		const visitor = identities.create();
-		await emailSignIn(page, visitor);
-		const guestContext = await browser.newContext({ ...testInfo.project.use });
-		try {
-			const guest = await guestContext.newPage();
-			const message = `Unproven sender ${randomUUID()}`;
-			await guest.goto('/apps/messages/');
-			await guest.getByLabel('Name', { exact: true }).fill('Unproven sender');
-			await guest.getByLabel('Email', { exact: true }).fill(visitor.email);
-			await guest.getByLabel('Message', { exact: true }).fill(message);
-			await guest.getByRole('button', { name: 'Send', exact: true }).click();
-			await expect(guest.getByRole('status').filter({ hasText: 'submitted unverified' })).toBeVisible();
-			await expect(guest.getByRole('heading', { name: 'Message history', exact: true })).toHaveCount(0);
-			// A separate login is proof of identity, not approval of this submission.
-			await emailSignIn(page, visitor);
-			await expect(page.getByRole('listitem').filter({ hasText: message }).getByText('Unverified', { exact: true })).toBeVisible();
-		} finally { await guestContext.close(); }
-	});
 
 	test('root email sign-in returns to the app that requested authentication', async ({ page, identities }) => {
 		const visitor = identities.create();
@@ -53,21 +25,21 @@ test.describe('real email delivery and verification', () => {
 		await expect(page.getByText(`Signed in as ${visitor.name}.`, { exact: true })).toBeVisible();
 	});
 
-	test('an unverified message survives a verification failure and its confirmation can be retried', async ({ page, identities }) => {
+	test('a visitor verifies their email, sends messages, and signs out', async ({ page, identities }) => {
 		const identity = identities.create();
-		const message = randomUUID();
-		const link = await submitPendingMessage(page, identity, message);
-		await verifyRetryableMessageFailure({ page, identity, message, link });
-	});
-
-	test('a guest confirms their email, reads history, sends another message, and signs out', async ({ page, identities }) => {
-		const identity = identities.create();
-		const first = `First message ${randomUUID()} <script>alert(1)</script>`;
-		const confirmation = await submitPendingMessage(page, identity, first);
+		await page.goto('/login');
+		await page.getByLabel('Email', { exact: true }).fill(identity.email);
+		await page.getByRole('button', { name: 'Email me a sign-in link', exact: true }).click();
+		await page.getByLabel('Name', { exact: true }).fill(identity.name);
+		await page.getByRole('button', { name: 'Email me a sign-in link', exact: true }).click();
+		const confirmation = await confirmationLink(page, identity.email);
 		await page.goto(confirmation);
 		// Loading an email link does not consume it (mail scanners can visit safely).
 		await page.reload();
 		await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
+		const first = `First message ${randomUUID()} <script>alert(1)</script>`;
+		await page.getByLabel('Message', { exact: true }).fill(first);
+		await page.getByRole('button', { name: 'Send', exact: true }).click();
 		await expect(page.getByText(first, { exact: true })).toBeVisible();
 		const second = `Second message ${randomUUID()}`;
 		await page.getByLabel('Message', { exact: true }).fill(second);
@@ -96,12 +68,15 @@ test.describe('real email delivery and verification', () => {
 		} finally { await context.close(); }
 	});
 
-	test('an expired confirmation link cannot sign in or verify a submitted message', async ({ page, identities }) => {
+	test('an expired confirmation link cannot sign in', async ({ page, identities }) => {
 		const identity = identities.create();
-		const link = await submitPendingMessage(page, identity, `Expired draft ${randomUUID()}`);
+		await page.goto('/login');
+		await page.getByLabel('Email', { exact: true }).fill(identity.email);
+		await page.getByRole('button', { name: 'Email me a sign-in link', exact: true }).click();
+		await page.getByLabel('Name', { exact: true }).fill(identity.name);
+		await page.getByRole('button', { name: 'Email me a sign-in link', exact: true }).click();
+		const link = await confirmationLink(page, identity.email);
 		await expireVerification(await previewDatabase(), new URL(link).searchParams.get('token') ?? '');
-		// A new email request performs expired-proof maintenance. A submitted
-		// message still cannot be verified after that cleanup, in JS/no-JS browsers.
 		await page.goto('/login');
 		await page.getByLabel('Email', { exact: true }).fill(identity.email);
 		await page.getByRole('button', { name: 'Email me a sign-in link', exact: true }).click();

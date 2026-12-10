@@ -106,14 +106,12 @@ test('apps gallery links open the apps and their documentation pages', async ({ 
 	await expect(page.getByRole('heading', { name: 'Rainbow Hour', exact: true })).toBeVisible();
 });
 
-test('Jessages explains email verification and offers sign-in beneath the form', async ({ page }) => {
+test('Jessages requires sign-in before messaging and links to login', async ({ page }) => {
 	await page.goto(paths.messages);
 	await expect(page.getByText('Messages to Jesse', { exact: true })).toBeVisible();
-	const form = page.getByRole('form', { name: 'Send message', exact: true });
+	await expect(page.getByRole('form', { name: 'Send message', exact: true })).toHaveCount(0);
 	const link = page.getByRole('link', { name: 'Sign in to your conversation', exact: true });
-	const [linkBox, formBox] = await Promise.all([link.boundingBox(), form.boundingBox()]);
-	if (!linkBox || !formBox) { throw new Error('Expected link and form bounding boxes'); }
-	expect(linkBox.y).toBeGreaterThan(formBox.y);
+	await expect(link).toBeVisible();
 	await link.click();
 	await expect(page.getByRole('navigation', { name: 'Main navigation', exact: true })).toBeVisible();
 	await expect(page.getByRole('contentinfo')).toBeVisible();

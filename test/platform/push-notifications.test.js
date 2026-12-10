@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { test, expect, signIn, pendingMessage } from '../shared/messages.js';
+import { test, expect, signIn } from '../shared/messages.js';
 import { previewDatabase } from '../shared/database.js';
 import { deleteRainbowSubscription } from '../../server/apps/rainbow-hour/data.js';
 import { deleteFeedPushSubscription } from '../../server/apps/messages/data.js';
@@ -7,7 +7,7 @@ import { deleteFeedPushSubscription } from '../../server/apps/messages/data.js';
 // Real PushManager and real push service. No forged subscriptions or API mocks.
 // Browsers expose these capabilities only with JavaScript; all core messaging
 // and sky-check flows are tested with JavaScript disabled in the other suites.
-test('confirming a pending message notifies the admin once with its verification status', async ({ page, context, browser, identities, javaScriptEnabled }, testInfo) => {
+test('sending a verified message notifies the admin once', async ({ page, context, browser, identities, javaScriptEnabled }, testInfo) => {
 	test.skip(!javaScriptEnabled, 'Web Push is a browser JavaScript API.');
 	test.setTimeout(90000);
 	const owner = await identities.owner();
@@ -19,10 +19,6 @@ test('confirming a pending message notifies the admin once with its verification
 	await expect(page.getByRole('button', { name: 'Disable notifications', exact: true })).toBeVisible({ timeout: 30000 });
 	const visitorContext = await browser.newContext({ ...testInfo.project.use });
 	try {
-		const link = await pendingMessage(page, visitor, message);
-		await page.reload();
-		await page.getByRole('navigation', { name: 'Conversations' }).getByRole('link', { name: visitor.name, exact: true }).click();
-		await expect(page.getByRole('listitem').filter({ hasText: message }).getByText('Unverified', { exact: true })).toBeVisible();
 		const notifications = () => { return page.evaluate(async (marker) => {
 			const registration = await navigator.serviceWorker.getRegistration();
 			return (await registration?.getNotifications() ?? []).filter((notification) => {
@@ -31,12 +27,11 @@ test('confirming a pending message notifies the admin once with its verification
 		}, message); };
 		expect(await notifications()).toEqual([]);
 		const visitorPage = await visitorContext.newPage();
-		await visitorPage.goto(link);
-		await visitorPage.getByRole('button', { name: 'Confirm email', exact: true }).click();
-		await expect(visitorPage.getByRole('heading', { name: 'Message history', exact: true })).toBeVisible();
-		await expect.poll(notifications, { timeout: 30000 }).toEqual([expect.stringContaining('verified their email and sent you a message')]);
-		await visitorPage.goto(link);
-		await expect(visitorPage.getByRole('alert')).toContainText('expired or is invalid');
+		await signIn(visitorPage, visitor);
+		await visitorPage.getByLabel('Message', { exact: true }).fill(message);
+		await visitorPage.getByRole('button', { name: 'Send', exact: true }).click();
+		await expect(visitorPage.getByText(message, { exact: true })).toBeVisible();
+		await expect.poll(notifications, { timeout: 30000 }).toEqual([expect.stringContaining(message)]);
 		expect(await notifications()).toHaveLength(1);
 	} finally {
 		await visitorContext.close();
