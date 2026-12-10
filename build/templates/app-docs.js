@@ -119,11 +119,11 @@ export function messagesDocs() {
 		tagline: 'Public microblog feed and verified direct messaging with Jesse.',
 		description: 'Documentation for Jessages: public feed, RSS, email verification, passkeys, media attachments, and Web Push alerts.',
 		overview: html`
-			<p>Jessages combines a public microblog feed (with an RSS feed, link previews, photo/video attachments, and social share links) with private direct messaging between visitors and Jesse.</p>
-			<p>Guest messages are stored immediately as <em>Unverified</em>. Opening a verification link shows a confirmation form whose POST atomically verifies the email, creates or confirms the conversation, and marks only that submission’s message as <em>Verified</em> before sending an owner notification.</p>
+			<p>Jessages combines a public microblog feed (with an RSS feed, link previews, photo/video attachments, and social share links) with private direct messaging between verified visitors and Jesse.</p>
+			<p>Visitors sign in and verify their email address before sending messages. Opening a verification link shows a confirmation form whose POST atomically verifies the email and starts a session.</p>
 		`,
 		baseline: html`
-			<p><strong>Without JavaScript:</strong> Browsing the public feed, sending guest messages, signing in via email magic links, reading conversation history, refreshing replies, and managing owner feed visibility all work with native HTML forms and links.</p>
+			<p><strong>Without JavaScript:</strong> Browsing the public feed, signing in via email magic links, sending messages, reading conversation history, refreshing replies, and managing owner feed visibility all work with native HTML forms and links.</p>
 		`,
 		enhancements: html`
 			<p><strong>Progressive enhancements:</strong></p>

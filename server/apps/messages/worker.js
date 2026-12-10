@@ -1,4 +1,4 @@
-import { getOrCreateUserByEmail, getOwner, claimOwner, normalizeEmail } from '../../data/accounts.js';
+import { getOwner, claimOwner } from '../../data/accounts.js';
 import {
 	getOrCreateConversation,
 	getConversation,
@@ -19,7 +19,7 @@ import {
 	deleteFeedPushSubscription,
 	hasFeedPushSubscription,
 } from './data.js';
-import { sessionUser, emailVerification, validEmail } from '../../auth/service.js';
+import { sessionUser } from '../../auth/service.js';
 import { notifyNewMessage, notifyNewPublicPost } from './notifications.js';
 import { validateMedia, splitMediaChunks, parseByteRange, MEDIA_CHUNK_BYTES } from './media.js';
 import { fetchPostOpenGraph } from './opengraph.js';
@@ -70,11 +70,7 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 	let notice;
 	if (url.searchParams.has('posted')) { notice = 'Published to Jessages.'; }
 	else if (url.searchParams.has('sent')) { notice = 'Message sent — Jesse will get back to you.'; }
-	else if (url.searchParams.has('checkEmail')) {
-		notice = 'Your message has been submitted unverified. To ensure a timely response, please click the link in the verification email we just sent you.';
-	} else if (url.searchParams.has('verified')) {
-		notice = 'Your email and message are verified. Jesse has been notified.';
-	} else if (url.searchParams.get('visibility') === 'public') {
+	else if (url.searchParams.get('visibility') === 'public') {
 		notice = 'Post is now visible on the public feed.';
 	} else if (url.searchParams.get('visibility') === 'private') {
 		notice = 'Post removed from the public feed.';
@@ -147,9 +143,12 @@ async function readOptionalMedia(form) {
 
 /** @param {Request} request @param {import('../../types.js').Env} env @param {ExecutionContext} ctx @param {URL} url @param {FormData} form @param {NonNullable<Awaited<ReturnType<typeof sessionUser>>> | null} user */
 async function submitOwnerPost(request, env, ctx, url, form, user) {
-	if (!user) { return redirect(paths.login, {}, 302); }
+	if (!user) { return redirect(`${paths.login}?returnTo=${encodeURIComponent(paths.messages)}`, {}, 302); }
 	if (!user.is_owner) {
 		return renderMessagesPage(request, env, url, { error: 'Only the site owner can publish directly to the public feed.' }, 403, user);
+	}
+	if (user.email_verified !== 1) {
+		return renderMessagesPage(request, env, url, { error: 'Verify your email address before sending messages.' }, 403, user);
 	}
 	const content = String(form.get('content') ?? '').trim();
 	const alt = String(form.get('alt') ?? '').trim().slice(0, 300);
@@ -201,38 +200,33 @@ async function submitOwnerPost(request, env, ctx, url, form, user) {
 
 /** @param {Request} request @param {import('../../types.js').Env} env @param {ExecutionContext} ctx @param {URL} url */
 async function submitMessage(request, env, ctx, url) {
+	const user = await sessionUser(request, env);
+	if (!user) {
+		await readForm(request, { maxBytes: MAX_URLENCODED_BYTES });
+		return redirect(`${paths.login}?returnTo=${encodeURIComponent(paths.messages)}`, {}, 302);
+	}
+	if (user.email_verified !== 1) {
+		return renderMessagesPage(request, env, url, { error: 'Verify your email address before sending messages.' }, 403, user);
+	}
+
 	const contentType = request.headers.get('Content-Type') ?? '';
 	const isMultipart = contentType.split(';')[0].trim().toLowerCase() === 'multipart/form-data';
 	const form = await readForm(request, { maxBytes: isMultipart ? MAX_MULTIPART_BYTES : MAX_URLENCODED_BYTES });
-	const user = await sessionUser(request, env);
 
 	if (String(form.get('mode') ?? '') === 'post') {
 		return submitOwnerPost(request, env, ctx, url, form, user);
-	}
-	if (user && user.email && user.email_verified !== 1) {
-		return renderMessagesPage(request, env, url, { error: 'Verify your email address before sending messages.' }, 403, user);
 	}
 
 	const shared = ['title', 'text', 'url'].map((name) => {
 		return String(form.get(name) ?? '').trim();
 	}).filter(Boolean).join('\n');
 	const message = String(form.get('message') ?? shared).trim();
-	const name = String(form.get('name') ?? '').trim();
-	const email = normalizeEmail(String(form.get('email') ?? ''));
 	const alt = String(form.get('alt') ?? '').trim().slice(0, 300);
-	const values = user ? { message, alt } : { name, email, message };
+	const values = { message, alt };
 	let conversationId = String(form.get('conversationId') ?? '');
 	const draft = { values, conversationId: conversationId || undefined };
 
-	const uploadedFile = form.get('media');
-	const hasUploadedFile = Boolean(uploadedFile && typeof uploadedFile !== 'string' && uploadedFile.size > 0);
-	if (hasUploadedFile && (!user || user.email_verified !== 1)) {
-		return renderMessagesPage(request, env, url, {
-			...draft,
-			error: 'Verify your email address before attaching photos or videos.',
-		}, 422, user);
-	}
-	const mediaCheck = user && user.email_verified === 1 ? await readOptionalMedia(form) : { valid: true, media: null };
+	const mediaCheck = await readOptionalMedia(form);
 	if (!mediaCheck.valid) {
 		return renderMessagesPage(request, env, url, {
 			...draft,
@@ -241,16 +235,6 @@ async function submitMessage(request, env, ctx, url) {
 	}
 	if ((!message && !mediaCheck.media) || message.length > 10000) {
 		return renderMessagesPage(request, env, url, { ...draft, error: 'Enter a message of at most 10,000 characters.' }, 422, user);
-	}
-	if (!user && (!name || name.length > 100 || !validEmail(email))) {
-		return renderMessagesPage(request, env, url, { ...draft, error: 'Enter your name and a valid email address.' }, 422, user);
-	}
-	if (!user) {
-		// An existing email is never sufficient to acquire its session or modify it.
-		const guest = await getOrCreateUserByEmail(env.DB, { displayName: name, email });
-		const conversation = await getOrCreateConversation(env.DB, guest.id);
-		await emailVerification(env, request, { userId: guest.id, email, name, message, conversationId: conversation.id, purpose: 'guest-message' });
-		return redirect(`${paths.messages}?checkEmail=1`);
 	}
 	if (!user.is_owner) {
 		const own = await getOrCreateConversation(env.DB, user.id);
@@ -268,7 +252,7 @@ async function submitMessage(request, env, ctx, url) {
 		conversationId,
 		senderUserId: user.id,
 		content: message,
-		verified: user.email_verified === 1,
+		verified: true,
 		isPublic: false,
 		media: mediaCheck.media ? {
 			id: crypto.randomUUID(),
@@ -280,16 +264,14 @@ async function submitMessage(request, env, ctx, url) {
 		} : null,
 		previews,
 	});
-	if (user.email_verified === 1) {
-		ctx.waitUntil(
-			notifyNewMessage(env, {
-				conversationId,
-				senderIsOwner: !!user.is_owner,
-				senderName: user.display_name,
-				content: message || (mediaCheck.media ? `Sent a ${mediaCheck.media.kind}` : ''),
-			}).catch((error) => { console.error('Message notification failed', error); }),
-		);
-	}
+	ctx.waitUntil(
+		notifyNewMessage(env, {
+			conversationId,
+			senderIsOwner: !!user.is_owner,
+			senderName: user.display_name,
+			content: message || (mediaCheck.media ? `Sent a ${mediaCheck.media.kind}` : ''),
+		}).catch((error) => { console.error('Message notification failed', error); }),
+	);
 	return redirect(`${paths.messages}?conversationId=${encodeURIComponent(conversationId)}&sent=1`);
 }
 

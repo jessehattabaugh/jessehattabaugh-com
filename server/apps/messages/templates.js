@@ -242,9 +242,12 @@ export function messagesFragment(data = {}) {
 
 	function inboxSection() {
 		if (user) {
-			const emailUnverified = Boolean(user.email && user.email_verified !== 1);
-			const unverifiedNotice = html`<p role="status">Verify your email address by clicking the sign-in link sent to ${user.email} before sending messages.</p>
-				<p><a href="${paths.login}?returnTo=${encodeURIComponent(paths.messages)}">Request a new sign-in link</a></p>`;
+			const emailUnverified = user.email_verified !== 1;
+			const unverifiedNotice = user.email
+				? html`<p role="status">Verify your email address by clicking the sign-in link sent to ${user.email} before sending messages.</p>
+					<p><a href="${paths.login}?returnTo=${encodeURIComponent(paths.messages)}">Request a new sign-in link</a></p>`
+				: html`<p role="status">Add and verify an email address before sending messages.</p>
+					<p><a href="${paths.profile}?returnTo=${encodeURIComponent(paths.messages)}">Verify an email address</a></p>`;
 			return html`
 				<section aria-label="Direct messages" data-inbox>
 					${isOwner && html`<p><a href="${paths.analytics}">Visitor analytics</a></p>`}
@@ -282,17 +285,8 @@ export function messagesFragment(data = {}) {
 		return html`
 			<section aria-label="Direct messages" data-inbox>
 				<h2>Message Jesse</h2>
-				<p>Send Jesse a message now. Messages stay private unless Jesse publishes them. Verify your email afterward to notify Jesse and read replies.</p>
-				<form method="post" action="${paths.messages}" data-target="#main" aria-label="Send message">
-					<label for="name">Name</label>
-					<input id="name" name="name" autocomplete="name" maxlength="100" required value="${values.name ?? ''}" />
-					<label for="email">Email</label>
-					<input id="email" name="email" type="email" autocomplete="email" required value="${values.email ?? ''}" />
-					<label for="message">Message</label>
-					<textarea id="message" name="message" rows="5" maxlength="10000" required>${values.message ?? ''}</textarea>
-					<button type="submit" class="btn">Send</button>
-				</form>
-				${signInLink({ label: 'Sign in to your conversation', explanation: ' to verify your email, notify Jesse for a timely response, and read replies on any device.' })}
+				<p>Sign in with a verified email address to send Jesse a private message and read replies. Messages stay private unless Jesse publishes them.</p>
+				${signInLink({ label: 'Sign in to your conversation', explanation: ' to verify your email, message Jesse, and read replies on any device.' })}
 			</section>`;
 	}
 

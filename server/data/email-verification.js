@@ -14,24 +14,19 @@ export function cleanExpiredEmailVerifications(db) {
 
 /**
  * @param {D1Database} db
- * @param {{ id: string, userId: string, email: string, purpose: string, payload?: string | null, message?: {id: string, conversationId: string, content: string}, ttlMs?: number }} opts
+ * @param {{ id: string, userId: string, email: string, purpose: string, payload?: string | null, ttlMs?: number }} opts
  */
 export async function createEmailVerification(
 	db,
-	{ id, userId, email, purpose = 'register', payload = null, message, ttlMs = 15 * 60 * 1000 },
+	{ id, userId, email, purpose = 'register', payload = null, ttlMs = 15 * 60 * 1000 },
 ) {
 	// Opportunistic maintenance runs on every email request, including previews
 	// without scheduled triggers. Valid and retryable proofs remain untouched.
 	await cleanExpiredEmailVerifications(db);
 	const expiresAt = Date.now() + ttlMs;
-	const statements = [db.prepare('INSERT INTO email_verifications (id, user_id, email, purpose, payload, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
-		.bind(id, userId, normalizeEmail(email), purpose, payload, expiresAt)];
-	if (message) {
-		statements.push(db.prepare('INSERT INTO messages (id, conversation_id, sender_user_id, content, verification_id) VALUES (?, ?, ?, ?, ?)')
-			.bind(message.id, message.conversationId, userId, message.content, id));
-	}
-	if (message) { await db.batch(statements); }
-	else { await statements[0].run(); }
+	await db.prepare('INSERT INTO email_verifications (id, user_id, email, purpose, payload, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
+		.bind(id, userId, normalizeEmail(email), purpose, payload, expiresAt)
+		.run();
 }
 
 /**
