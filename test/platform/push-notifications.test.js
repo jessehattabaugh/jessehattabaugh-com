@@ -28,7 +28,7 @@ test('sending a verified message notifies the admin once', async ({ page, contex
 		expect(await notifications()).toEqual([]);
 		const visitorPage = await visitorContext.newPage();
 		await signIn(visitorPage, visitor);
-		await visitorPage.getByRole('button', { name: 'New message', exact: true }).click();
+		await visitorPage.getByRole('link', { name: 'New message', exact: true }).click();
 		await visitorPage.getByLabel('Message', { exact: true }).fill(message);
 		await visitorPage.getByRole('button', { name: 'Send', exact: true }).click();
 		await expect(visitorPage.getByText(message, { exact: true })).toBeVisible();
@@ -163,7 +163,7 @@ test('publishing an owner post pushes a notification to anonymous Jessages subsc
 		await expect(page.getByRole('button', { name: 'Disable notifications', exact: true })).toBeVisible({ timeout: 30000 });
 		const ownerPage = await ownerContext.newPage();
 		await signIn(ownerPage, owner);
-		await ownerPage.getByRole('button', { name: 'New message', exact: true }).click();
+		await ownerPage.getByRole('link', { name: 'New message', exact: true }).click();
 		await ownerPage.getByLabel('What’s happening?', { exact: true }).fill(marker);
 		await ownerPage.getByRole('button', { name: 'Post', exact: true }).click();
 		await expect.poll(() => { return page.evaluate(async (prefix) => {

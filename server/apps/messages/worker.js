@@ -63,6 +63,7 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 			user,
 			origin,
 			selectedPost,
+			openCompose: extra.openCompose ?? url.searchParams.get('compose') === '1',
 			vapidPublicKey: env.VAPID_PRIVATE_KEY ? env.VAPID_PUBLIC_KEY : undefined,
 			...extra,
 		}, status);
