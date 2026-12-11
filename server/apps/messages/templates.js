@@ -133,7 +133,7 @@ function shareControls(post, origin) {
 	const twitterHref = `https://twitter.com/intent/tweet?text=${encodeURIComponent(snippet)}&url=${encodeURIComponent(postUrl)}`;
 	const threadsHref = `https://www.threads.net/intent/post?text=${encodeURIComponent(bskyText)}`;
 
-	return html`<details data-share data-share-title="${post.senderName} on Jessages" data-share-text="${snippet}" data-share-url="${postUrl}">
+	return html`<message-share><details data-share data-share-title="${post.senderName} on Jessages" data-share-text="${snippet}" data-share-url="${postUrl}">
 		<summary>Share</summary>
 		<ul>
 			<li><a href="${bskyHref}" rel="noopener noreferrer">Bluesky</a></li>
@@ -142,7 +142,7 @@ function shareControls(post, origin) {
 			<li><a href="${postUrl}">Permalink</a></li>
 			<li><button type="button" data-copy-link="${postUrl}" hidden>Copy link</button></li>
 		</ul>
-	</details>`;
+	</details></message-share>`;
 }
 
 /** @param {string} name Symbol id in `icons.svg`. */
@@ -195,7 +195,7 @@ function postCard(post, { origin, isOwner, single = false, returnTo = 'feed' }) 
 
 /** @param {MessagesData} data */
 function ownerPostComposer(data) {
-	return html`<form method="post" action="${paths.messages}" enctype="multipart/form-data" data-target="#main" data-composer aria-label="New post">
+	return html`<message-composer><form method="post" action="${paths.messages}" enctype="multipart/form-data" data-target="#main" data-composer aria-label="New post">
 		<input type="hidden" name="mode" value="post" />
 		<label for="post-content">What’s happening?</label>
 		<textarea id="post-content" name="content" rows="4" maxlength="10000" placeholder="Share a post, link, photo, or video…">${data.postValues?.content ?? ''}</textarea>
@@ -207,14 +207,14 @@ function ownerPostComposer(data) {
 		</div>
 		<div data-media-preview hidden></div>
 		<button type="submit" class="btn">Post</button>
-	</form>`;
+	</form></message-composer>`;
 }
 
 /** @param {MessagesData} data @param {{ modal?: boolean }} [options] */
 function composer(data, { modal = false } = {}) {
 	const canAttachMedia = data.user?.email_verified === 1;
 	const pickConversation = !modal && !data.conversationId;
-	return html`<form method="post" action="${paths.messages}" ${canAttachMedia && html`enctype="multipart/form-data" `}data-target="#main" data-composer aria-label="Send message">
+	return html`<message-composer><form method="post" action="${paths.messages}" ${canAttachMedia && html`enctype="multipart/form-data" `}data-target="#main" data-composer aria-label="Send message">
 		${modal && html`<input type="hidden" name="composer" value="modal" />`}
 		${!modal && data.conversationId && html`<input type="hidden" name="conversationId" value="${data.conversationId}" />`}
 		${pickConversation && html`
@@ -232,7 +232,7 @@ function composer(data, { modal = false } = {}) {
 		<div data-media-preview hidden></div>`}
 		${modal && !data.user?.is_owner && html`<p data-hint>Only you and Jesse can see this message unless Jesse publishes it to the feed.</p>`}
 		<button type="submit" class="btn">Send</button>
-	</form>`;
+	</form></message-composer>`;
 }
 
 /** @param {MessagesData} data */
@@ -259,24 +259,26 @@ export function messagesFragment(data = {}) {
 		return html`<section aria-label="Conversation">
 			<h2>Message history</h2>
 			${!isOwner && html`<p>Messages you send stay private between you and Jesse unless Jesse chooses to publish them to the feed. Use New message to reply.</p>`}
-			<a href="${data.refreshHref}" data-target="#main" data-poll>Refresh messages</a>
-			<ol aria-label="Messages">
-				${(data.messages ?? []).map((message) => {
+			<message-thread>
+				<a href="${data.refreshHref}" data-target="#main" data-poll>Refresh messages</a>
+				<ol aria-label="Messages">
+					${(data.messages ?? []).map((message) => {
 		return html`<li data-sent="${String(Boolean(message.sent))}"><article>
-					${message.content && html`<p>${linkify(message.content)}</p>`}
-					${mediaAttachments(message.media)}
-					${linkPreviewCards(message.previews)}
-					<p><strong>${message.senderName}</strong> · <span>${message.verified ? 'Verified' : 'Unverified'}</span>${Boolean(message.isPublic) && html` · <span>Public</span>`} · <time datetime="${message.createdAt}">${formatTimestamp(message.createdAt)}</time></p>
-					${isOwner && !message.sent && html`
-						<form method="post" action="${paths.messagesVisibility}" data-target="#main">
-							<input type="hidden" name="messageId" value="${message.id}" />
-							<input type="hidden" name="public" value="${message.isPublic ? '0' : '1'}" />
-							<input type="hidden" name="returnTo" value="conversation" />
-							<button type="submit" class="btn btn--outline">${message.isPublic ? 'Remove from feed' : 'Make public'}</button>
-						</form>`}
-				</article></li>`;
+						${message.content && html`<p>${linkify(message.content)}</p>`}
+						${mediaAttachments(message.media)}
+						${linkPreviewCards(message.previews)}
+						<p><strong>${message.senderName}</strong> · <span>${message.verified ? 'Verified' : 'Unverified'}</span>${Boolean(message.isPublic) && html` · <span>Public</span>`} · <time datetime="${message.createdAt}">${formatTimestamp(message.createdAt)}</time></p>
+						${isOwner && !message.sent && html`
+							<form method="post" action="${paths.messagesVisibility}" data-target="#main">
+								<input type="hidden" name="messageId" value="${message.id}" />
+								<input type="hidden" name="public" value="${message.isPublic ? '0' : '1'}" />
+								<input type="hidden" name="returnTo" value="conversation" />
+								<button type="submit" class="btn btn--outline">${message.isPublic ? 'Remove from feed' : 'Make public'}</button>
+							</form>`}
+					</article></li>`;
 	})}
-			</ol>
+				</ol>
+			</message-thread>
 			${!data.messages?.length && html`<p>No messages yet.</p>`}
 			${isOwner && (emailUnverified ? unverifiedNotice : composer(data))}
 		</section>`;
@@ -351,9 +353,9 @@ export function messagesFragment(data = {}) {
 			<aside data-sidebar aria-label="More">
 				${data.vapidPublicKey && html`
 					<section aria-label="Notifications">
-						<form method="post" action="${paths.messagePush}" data-return="${paths.messages}" data-push data-key="${data.vapidPublicKey}" data-no-enhance hidden>
+						<push-subscription><form method="post" action="${paths.messagePush}" data-return="${paths.messages}" data-push data-key="${data.vapidPublicKey}" data-no-enhance hidden>
 							<button type="submit" class="btn btn--outline" aria-pressed="false">${user ? 'Enable message notifications' : 'Enable post notifications'}</button>
-						</form>
+						</form></push-subscription>
 					</section>`}
 				${!user && html`<section aria-label="Message Jesse"><h2>Message Jesse</h2>
 					${signInLink({ label: 'Sign in to your conversation', explanation: ' to verify your email, message Jesse, and read replies on any device.' })}
@@ -361,14 +363,14 @@ export function messagesFragment(data = {}) {
 				${isOwner && view !== 'inbox' && !data.selectedPost && conversationList && html`<section aria-label="Inbox">${conversationList}</section>`}
 				${user && html`<section aria-label="Account">${accountSettings({ user, email: data.values?.email, canRegister: data.canRegister, canUpdateEmail: data.canUpdateEmail, canSetup: data.canSetup })}</section>`}
 			</aside>
-			<dialog id="compose-dialog" closedby="any" data-compose-dialog aria-labelledby="compose-dialog-title"${data.openCompose && html` open`}>
+			<compose-dialog><dialog id="compose-dialog" closedby="any" data-compose-dialog aria-labelledby="compose-dialog-title"${data.openCompose && html` open`}>
 				<header>
 					<h2 id="compose-dialog-title">${isOwner ? 'New post' : 'New message'}</h2>
 					<button type="button" commandfor="compose-dialog" command="close" aria-label="Close composer" data-dialog-close>${icon('close')}</button>
 				</header>
 				${error && data.openCompose && html`<p role="alert">${error}</p>`}
 				${composeBody}
-			</dialog>
+			</dialog></compose-dialog>
 			<p role="status" aria-label="Browser features" data-browser-status></p>
 		</article>`;
 }

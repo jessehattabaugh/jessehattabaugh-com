@@ -117,6 +117,7 @@ export async function swapFragment(url, options) {
 		let swapped = false;
 		await document.startViewTransition(() => {
 			if (controller.signal.aborted || (canSwap && !canSwap())) { return; }
+			if (signal) { signal.removeEventListener('abort', onExternalAbort); }
 			setHTML(target, markup);
 			if (shouldPush) { history.pushState(null, '', requestUrl); }
 			document.dispatchEvent(new Event('fragment-loaded'));

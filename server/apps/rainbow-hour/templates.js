@@ -41,7 +41,7 @@ function skyResults({ verdict }) {
 /** @param {RainbowData} [data] */
 export function rainbowHourFragment(data = {}) {
 	const { values = {}, error } = data;
-	return html`<article data-rainbow>
+	return html`<rainbow-hour><article data-rainbow>
 		<header>
 			<img src="./icon.svg" alt="" width="112" height="112" />
 			<div><p>Sunshine. Showers. A little magic.</p><h1>Rainbow Hour</h1>
@@ -69,13 +69,13 @@ export function rainbowHourFragment(data = {}) {
 			${windowResults(data)}
 			${skyResults(data)}
 		</section>
-		${data.vapidPublicKey && html`<form method="post" action="${paths.rainbowPush}" data-return="${paths.rainbow}" data-push data-key="${data.vapidPublicKey}" data-no-enhance hidden>
+		${data.vapidPublicKey && html`<push-subscription><form method="post" action="${paths.rainbowPush}" data-return="${paths.rainbow}" data-push data-key="${data.vapidPublicKey}" data-no-enhance hidden>
 			<button type="submit" class="btn btn--outline" aria-pressed="false">Enable rainbow alerts</button>
-		</form>`}
+		</form></push-subscription>`}
 		<p role="status" aria-label="Browser features" data-browser-status></p>
 		<p>Alerts use rounded coordinates (about 1 km precision) to time checks. Disable alerts to remove your subscription. Manual sky checks send your coordinates to the weather service through this server; automatic alert checks run on your device.</p>
 		<p><a href="${paths.apps}">All apps</a> · <a href="${paths.rainbowDocs}">About Rainbow Hour</a></p>
-	</article>`;
+	</article></rainbow-hour>`;
 }
 
 /** @param {RainbowData} [data] */

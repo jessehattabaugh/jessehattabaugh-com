@@ -1,75 +1,170 @@
 /** Browser capabilities enhance the existing manual forms, never replace them. */
 import './map.js';
 import { registerAppWorker } from '../../enhance/worker.js';
+
 void registerAppWorker();
-function reveal() {
-	for (const button of document.querySelectorAll('[data-lightsfinder] [data-locate]')) {
-		if (button instanceof HTMLButtonElement) { button.hidden = !('geolocation' in navigator);
-			if (button.hidden) { const status = button.closest('form')?.querySelector('[data-location-status]'); if (status) { status.textContent = 'Browser location is unavailable. Use the map controls to choose an area.'; } } }
+
+/**
+ * Reveals a geolocation button inside a form and populates its `lat`/`lon` inputs from the browser.
+ * @markup data-locate - Button triggering geolocation lookup.
+ * @markup data-location-status - Status message announcing lookup progress or errors.
+ * @markup data-locate-search - Optional attribute on the parent form to auto-submit once coordinates arrive.
+ */
+export class LightsfinderLocation extends HTMLElement {
+	/** @type {AbortController | null} */
+	#connection = null;
+
+	/** @internal */
+	connectedCallback() {
+		const locate = this.querySelector('[data-locate]');
+		if (!(locate instanceof HTMLButtonElement)) { return; }
+		const form = this.closest('form');
+		const status = this.querySelector('[data-location-status]') ?? form?.querySelector('[data-location-status]');
+		locate.hidden = !('geolocation' in navigator);
+		if (locate.hidden) {
+			if (status) { status.textContent = 'Browser location is unavailable. Use the map controls to choose an area.'; }
+			return;
+		}
+		this.#connection?.abort();
+		const { signal } = (this.#connection = new AbortController());
+		locate.addEventListener('click', () => {
+			if (!form) { return; }
+			if (status) { status.textContent = 'Finding your location…'; }
+			locate.disabled = true;
+			navigator.geolocation.getCurrentPosition((position) => {
+				if (signal.aborted || !form.isConnected) { return; }
+				for (const [name, value] of [['lat', position.coords.latitude], ['lon', position.coords.longitude]]) {
+					const input = form.elements.namedItem(String(name));
+					if (input instanceof HTMLInputElement) { input.value = Number(value).toFixed(6); }
+				}
+				if (status) { status.textContent = 'Location ready. Your browser location will be used.'; }
+				if (form.hasAttribute('data-locate-search')) { form.requestSubmit(); }
+				locate.disabled = false;
+			}, (error) => {
+				if (signal.aborted || !form.isConnected) { return; }
+				if (status) {
+					status.textContent = error.code === 1
+						? 'Location permission denied. Allow location access in your browser and retry, or explore with the map controls.'
+						: 'Your location could not be found. Try again, or explore with the map controls.';
+				}
+				locate.disabled = false;
+			}, { timeout: 10000, maximumAge: 60000, enableHighAccuracy: true });
+		}, { signal });
 	}
-	for (const button of document.querySelectorAll('[data-lightsfinder] [data-share]')) {
-		if (button instanceof HTMLButtonElement) { button.hidden = !('share' in navigator || 'clipboard' in navigator); }
+
+	/** @internal */
+	disconnectedCallback() {
+		this.#connection?.abort();
+		this.#connection = null;
 	}
 }
-reveal(); document.addEventListener('fragment-loaded', reveal);
-document.addEventListener('click', async (event) => {
-	if (!(event.target instanceof Element)) { return; }
-	const locate = event.target.closest('[data-locate]');
-	if (locate instanceof HTMLButtonElement && locate.closest('[data-lightsfinder]')) {
-		const form = locate.closest('form'), status = form?.querySelector('[data-location-status]');
-		if (!form) { return; }
-		if (status) { status.textContent = 'Finding your location…'; }
-		locate.disabled = true;
-		navigator.geolocation.getCurrentPosition((position) => {
-			for (const [name, value] of [['lat', position.coords.latitude], ['lon', position.coords.longitude]]) {
-				const input = form.elements.namedItem(String(name));
-				if (input instanceof HTMLInputElement) { input.value = Number(value).toFixed(6); }
-			}
-			if (!form.isConnected) { return; }
-			if (status) { status.textContent = 'Location ready. Your browser location will be used.'; }
-			if (form.hasAttribute('data-locate-search')) { form.requestSubmit(); }
-			locate.disabled = false;
-		}, (error) => {
-			if (status) { status.textContent = error.code === 1 ? 'Location permission denied. Allow location access in your browser and retry, or explore with the map controls.' : 'Your location could not be found. Try again, or explore with the map controls.'; }
-			locate.disabled = false;
-		}, { timeout: 10000, maximumAge: 60000, enableHighAccuracy: true });
-	}
-	const share = event.target.closest('[data-share]');
-	if (share instanceof HTMLButtonElement) {
-		const status = share.parentElement?.querySelector('[data-share-status]');
-		try {
-			if (navigator.share) { await navigator.share({ title: document.title, url: location.href }); }
-			else { await navigator.clipboard.writeText(location.href); if (status) { status.textContent = 'Sighting link copied.'; } }
-		} catch { if (status) { status.textContent = 'Use the page address to share this sighting.'; } }
-	}
-});
 
-/** Re-encoding rotates camera photos correctly, removes metadata, and bounds size.
- * If canvas/File APIs are unavailable, the native upload and server limit remain. */
-document.addEventListener('change', async (event) => {
-	const input = event.target;
-	if (!(input instanceof HTMLInputElement) || input.type !== 'file' || !input.closest('[data-lightsfinder]') || !input.files?.[0] || !('createImageBitmap' in window) || !('DataTransfer' in window)) { return; }
-	const [original] = input.files;
-	const status = input.form?.querySelector('[data-upload-status]');
-	const submit = input.form?.querySelector('button:not([type="button"])');
-	if (submit instanceof HTMLButtonElement) { submit.disabled = true; }
-	try {
-		const image = await createImageBitmap(original, { imageOrientation: 'from-image' });
-		let edge = 1400, blob;
-		for (let attempt = 0; attempt < 4; attempt++) {
-			const canvas = document.createElement('canvas'), scale = Math.min(1, edge / Math.max(image.width, image.height));
-			canvas.width = Math.max(1, Math.round(image.width * scale)); canvas.height = Math.max(1, Math.round(image.height * scale));
-			const context = canvas.getContext('2d'); if (!context) { throw new Error('Canvas unavailable'); }
-			context.fillStyle = '#fff'; context.fillRect(0, 0, canvas.width, canvas.height); context.drawImage(image, 0, 0, canvas.width, canvas.height);
-			// Re-encode at a smaller size only if the previous blob exceeds the limit.
-			// eslint-disable-next-line no-await-in-loop
-			blob = await new Promise((resolve) => { canvas.toBlob(resolve, 'image/jpeg', .82); });
-			if (blob && blob.size <= 750000) { break; } edge *= .7;
-		}
-		image.close();
-		if (!blob || blob.size > 750000) { throw new Error('Photo too large'); }
-		const transfer = new DataTransfer(); transfer.items.add(new File([blob], 'lights.jpg', { type: 'image/jpeg' })); input.files = transfer.files;
-		if (status) { status.textContent = `Photo ready · ${Math.ceil(blob.size / 1000)} KB. Location metadata removed.`; }
-	} catch { if (status) { status.textContent = 'Automatic resizing unavailable. Choose a JPEG, PNG, or WebP up to 750 KB.'; } }
-	finally { if (submit instanceof HTMLButtonElement) { submit.disabled = false; } }
-});
+/**
+ * Reveals a sighting share button when Web Share or Clipboard is supported.
+ * @markup data-share - Button triggering native share or clipboard copy.
+ * @markup data-share-status - Status message reporting clipboard copy or fallback guidance.
+ */
+export class LightsfinderShare extends HTMLElement {
+	/** @type {AbortController | null} */
+	#connection = null;
+
+	/** @internal */
+	connectedCallback() {
+		const share = this.querySelector('[data-share]');
+		if (!(share instanceof HTMLButtonElement)) { return; }
+		share.hidden = !('share' in navigator || 'clipboard' in navigator);
+		if (share.hidden) { return; }
+		this.#connection?.abort();
+		const { signal } = (this.#connection = new AbortController());
+		const status = this.querySelector('[data-share-status]');
+		share.addEventListener('click', async () => {
+			try {
+				if (navigator.share) { await navigator.share({ title: document.title, url: location.href }); }
+				else {
+					await navigator.clipboard.writeText(location.href);
+					if (status && this.isConnected) { status.textContent = 'Sighting link copied.'; }
+				}
+			} catch {
+				if (status && this.isConnected) { status.textContent = 'Use the page address to share this sighting.'; }
+			}
+		}, { signal });
+	}
+
+	/** @internal */
+	disconnectedCallback() {
+		this.#connection?.abort();
+		this.#connection = null;
+	}
+}
+
+/**
+ * Re-encoding rotates camera photos correctly, removes metadata, and bounds size.
+ * If canvas/File APIs are unavailable, the native upload and server limit remain.
+ * @markup data-upload-status - Status region in the owning form reporting resize progress or fallback errors.
+ */
+export class LightsfinderPhotoInput extends HTMLElement {
+	/** @type {AbortController | null} */
+	#connection = null;
+
+	/** @internal */
+	connectedCallback() {
+		const input = this.querySelector('input[type="file"]');
+		if (!(input instanceof HTMLInputElement) || !('createImageBitmap' in window) || !('DataTransfer' in window)) { return; }
+		this.#connection?.abort();
+		const { signal } = (this.#connection = new AbortController());
+		input.addEventListener('change', async (event) => {
+			const field = event.currentTarget;
+			if (!(field instanceof HTMLInputElement) || !field.files?.[0]) { return; }
+			const [original] = field.files;
+			const status = field.form?.querySelector('[data-upload-status]');
+			const submit = field.form?.querySelector('button:not([type="button"])');
+			if (submit instanceof HTMLButtonElement) { submit.disabled = true; }
+			try {
+				const image = await createImageBitmap(original, { imageOrientation: 'from-image' });
+				let edge = 1400;
+				let blob;
+				for (let attempt = 0; attempt < 4; attempt++) {
+					const canvas = document.createElement('canvas');
+					const scale = Math.min(1, edge / Math.max(image.width, image.height));
+					canvas.width = Math.max(1, Math.round(image.width * scale));
+					canvas.height = Math.max(1, Math.round(image.height * scale));
+					const context = canvas.getContext('2d');
+					if (!context) { throw new Error('Canvas unavailable'); }
+					context.fillStyle = '#fff';
+					context.fillRect(0, 0, canvas.width, canvas.height);
+					context.drawImage(image, 0, 0, canvas.width, canvas.height);
+					// Re-encode at a smaller size only if the previous blob exceeds the limit.
+					// eslint-disable-next-line no-await-in-loop
+					blob = await new Promise((resolve) => { canvas.toBlob(resolve, 'image/jpeg', .82); });
+					if (blob && blob.size <= 750000) { break; }
+					edge *= .7;
+				}
+				image.close();
+				if (signal.aborted || !this.isConnected) { return; }
+				if (!blob || blob.size > 750000) { throw new Error('Photo too large'); }
+				const transfer = new DataTransfer();
+				transfer.items.add(new File([blob], 'lights.jpg', { type: 'image/jpeg' }));
+				field.files = transfer.files;
+				if (status) { status.textContent = `Photo ready · ${Math.ceil(blob.size / 1000)} KB. Location metadata removed.`; }
+			} catch {
+				if (status && !signal.aborted && this.isConnected) {
+					status.textContent = 'Automatic resizing unavailable. Choose a JPEG, PNG, or WebP up to 750 KB.';
+				}
+			} finally {
+				if (submit instanceof HTMLButtonElement && !signal.aborted && this.isConnected) {
+					submit.disabled = false;
+				}
+			}
+		}, { signal });
+	}
+
+	/** @internal */
+	disconnectedCallback() {
+		this.#connection?.abort();
+		this.#connection = null;
+	}
+}
+
+if (!customElements.get('lightsfinder-location')) { customElements.define('lightsfinder-location', LightsfinderLocation); }
+if (!customElements.get('lightsfinder-share')) { customElements.define('lightsfinder-share', LightsfinderShare); }
+if (!customElements.get('lightsfinder-photo-input')) { customElements.define('lightsfinder-photo-input', LightsfinderPhotoInput); }

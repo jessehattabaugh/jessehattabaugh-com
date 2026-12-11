@@ -44,6 +44,9 @@
 		}
 	}
 
+	message-share, compose-dialog { display: contents; }
+	message-composer, message-thread { display: block; }
+
 	[data-messages] {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);

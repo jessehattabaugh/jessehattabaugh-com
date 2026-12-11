@@ -222,6 +222,9 @@ const outputs = [
 	...[...componentDirectories].map((directory) => {
 		const readme = existsSync(join(directory, 'README.md')) ? 'README.md' : '';
 		const projected = projectManifest(rootManifest, directory, readme);
+		projected.modules = projected.modules.filter(({ path }) => {
+			return !path.startsWith('docs/');
+		});
 		if (!validate(projected)) {
 			throw new Error(`${directory}: ${JSON.stringify(validate.errors, null, '\t')}`);
 		}

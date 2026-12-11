@@ -10,6 +10,9 @@ function upgradeElements() {
 	if (document.querySelector('site-account, account-settings, email-sign-in')) {
 		import('./auth.js').catch((error) => { console.error('Account enhancement unavailable', error); });
 	}
+	if (document.querySelector('push-subscription')) {
+		import('./push.js').catch((error) => { console.error('Push notification enhancement unavailable', error); });
+	}
 	// Server-rendered examples already have their syntax colors.
 	if (document.querySelector('code-block:not([data-highlighted])')) {
 		import('../components/code-block/index.js').catch((error) => { console.error('Syntax highlighting unavailable', error); });

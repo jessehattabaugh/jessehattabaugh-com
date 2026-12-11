@@ -8,7 +8,7 @@ export function crunchFragment(data) {
 	const points = data.reps - data.meals * 10;
 	const fullness = data.fed ? Math.min(100, Math.max(0, 100 - Math.floor((Date.now() - Date.parse(`${data.fed.replace(' ', 'T')}Z`)) / 3600000) * 4)) : 0;
 	const mood = data.reps === 0 ? 'Ready to meet you' : 'Happy to be your workout buddy';
-	return html`<article aria-label="Crunch Time">
+	return html`<crunch-time><article aria-label="Crunch Time">
 		<header><a href="${paths.apps}">← All apps</a><span>SMALL REPS. BIG FRIENDSHIP.</span><h1>Crunch Time</h1><p>A little stronger. A little happier. Together.</p></header>
 		${data.error && html`<p role="alert">${data.error}</p>`}
 		${data.notice && html`<p role="status">${data.notice}</p>`}
@@ -46,7 +46,7 @@ export function crunchFragment(data) {
 		<section aria-labelledby="history-heading"><h2 id="history-heading">Little wins, adding up</h2>${data.history.length ? html`<ul data-history>${data.history.map((workout) => { return html`<li><strong>${workout.reps} situps</strong><span>${workout.style === 'twist' ? 'With a twist' : 'Standard'}</span><time datetime="${workout.created_at.replace(' ', 'T')}Z">${workout.created_at.slice(0, 10)}</time></li>`; })}</ul><p>Your 20 most recent workouts.</p>` : html`<p>Your first little win belongs right here. You’ve got this!</p>`}</section>
 		<details><summary>Privacy &amp; device support</summary><p>Workouts and Mochi belong to this browser’s device cookie, separate from your site account. Use this browser at least every 30 days to keep access; clearing cookies loses access. Calibration and unfinished counts stay on this device. Raw motion samples are never uploaded. Saving and feeding require an internet connection.</p><p>Without motion or speech support, use the count field. Without JavaScript, manual logging, history, and feeding still work.</p></details>
 		<p><a href="${paths.crunchDocs}">About Crunch Time</a></p>
-	</article>`;
+	</article></crunch-time>`;
 }
 /** @param {CrunchData} data */
 export function crunchTime(data) {
