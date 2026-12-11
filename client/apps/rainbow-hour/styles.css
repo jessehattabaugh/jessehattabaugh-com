@@ -18,6 +18,7 @@
 		background: linear-gradient(160deg, #38bdf8, #bae6fd 45%, #fef9c3);
 	}
 	body > main { max-width: 72rem; }
+	rainbow-hour { display: block; }
 	[data-rainbow] {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
@@ -57,14 +58,15 @@
 			background: linear-gradient(to right, #ef4444 16.66%, #f97316 16.66% 33.33%, #facc15 33.33% 50%, #22c55e 50% 66.66%, #3b82f6 66.66% 83.33%, #8b5cf6 83.33%);
 		}
 		section section { border-top: 1px solid var(--color-border); margin-top: 1.5rem; }
-		> form, > p { grid-column: 1 / -1; }
+		> form, > push-subscription, > p { grid-column: 1 / -1; }
 		> p:last-child { font-size: .875rem; color: var(--color-text-muted); }
 		[data-pass='false'] { color: var(--color-text-muted); }
 		[data-pass='true'] { color: var(--color-success); }
 		[role='status']:empty { display: none; }
 	}
 	@media (width <= 42rem) {
-		[data-rainbow] {
+		rainbow-hour { display: block; }
+	[data-rainbow] {
 			grid-template-columns: minmax(0, 1fr);
 			> header { align-items: flex-start; gap: 1rem; img { width: 72px; height: 72px; } }
 		}

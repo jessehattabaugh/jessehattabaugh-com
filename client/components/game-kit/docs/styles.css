@@ -34,6 +34,7 @@
 	}
 
 	[data-game-demo] {
+		display: block;
 		--game-screen-background: #202440;
 		--game-screen-width: 25rem;
 

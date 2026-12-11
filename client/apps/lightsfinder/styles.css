@@ -9,6 +9,7 @@
 		--radius: 100px;
 	}
 	body:has([data-lightsfinder]) > main { max-width: 1280px; padding: 0 2rem; }
+	lightsfinder-map, lightsfinder-location, lightsfinder-share, lightsfinder-photo-input { display: contents; }
 	[data-lightsfinder] {
 		/* SVG symbols inherit --house-color from the selected holiday theme. */
 		--ink: var(--color-text); --accent: #d5aff5; --soft: #352541; --spark: #d9ed91; --warm: #ffb36f; --house-color: #5d3676;

@@ -74,22 +74,38 @@ async function passkey(form) {
 
 /** Shared passkey enhancement for the site account elements. */
 export class AccountControl extends HTMLElement {
+	/** @type {AbortController | null} */
+	#connection = null;
+
 	/** @internal */
 	connectedCallback() {
-		for (const form of this.querySelectorAll('form[data-passkey]')) {
-			if (!(form instanceof HTMLFormElement) || !('PublicKeyCredential' in window) || !navigator.credentials || !('fetch' in window)) { continue; }
-			form.hidden = false;
-			if (form.dataset.ready) { continue; }
-			form.dataset.ready = 'true';
-			form.addEventListener('submit', async (event) => {
-				event.preventDefault();
-				try { await passkey(form); } catch (error) {
-					const status = this.querySelector('[data-auth-status]');
-					if (status) { status.textContent = error instanceof Error ? error.message : 'Use email sign-in instead.'; }
-				}
-			});
+		if (!('PublicKeyCredential' in window) || !navigator.credentials || !('fetch' in window)) {
+			return;
 		}
+		this.#connection?.abort();
+		const { signal } = (this.#connection = new AbortController());
+		for (const form of this.querySelectorAll('form[data-passkey]')) {
+			if (form instanceof HTMLFormElement) { form.hidden = false; }
+		}
+		this.addEventListener('submit', this.#onSubmit, { signal });
 	}
+
+	/** @internal */
+	disconnectedCallback() {
+		this.#connection?.abort();
+		this.#connection = null;
+	}
+
+	/** @param {SubmitEvent} event */
+	#onSubmit = async (event) => {
+		const form = event.target;
+		if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-passkey')) { return; }
+		event.preventDefault();
+		try { await passkey(form); } catch (error) {
+			const status = this.querySelector('[data-auth-status]');
+			if (status) { status.textContent = error instanceof Error ? error.message : 'Use email sign-in instead.'; }
+		}
+	};
 }
 /** Hosts the site account navigation and its signed-in or signed-out links. */
 class SiteAccount extends AccountControl {}

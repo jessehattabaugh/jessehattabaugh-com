@@ -12,6 +12,7 @@
 	}
 }
 @layer crunch {
+	crunch-time { display: block; }
 	body > main { max-width: 1100px; }
 	article > header {
 		margin-bottom: 2rem;

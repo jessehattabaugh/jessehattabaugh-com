@@ -1,74 +1,36 @@
 /** Enhance server-rendered Jessages; never remove the baseline. */
+import '../../enhance/push.js';
 import { parseHTML } from '../../enhance/fragments.js';
-import { setupPushForm } from '../../enhance/push.js';
 import { registerAppWorker } from '../../enhance/worker.js';
 
-const registration = registerAppWorker();
+void registerAppWorker();
 
 const POLL_WITHOUT_PUSH_MS = 15000;
 const POLL_WITH_PUSH_MS = 60000;
 
-// Refresh only the history; never clobber a message someone is composing.
-let polling = false;
-let pollTimer = 0;
-let pollIntervalMs = 0;
-let pushSubscribed = false;
+/**
+ * Enhances a post share disclosure with Web Share API and clipboard copy-link fallback.
+ * @markup data-share - Child details element holding share metadata attributes.
+ * @markup data-copy-link - Optional button holding the permalink to copy.
+ */
+export class MessageShare extends HTMLElement {
+	/** @type {AbortController | null} */
+	#connection = null;
 
-async function refreshMessages() {
-	const link = document.querySelector('a[data-poll]');
-	if (!(link instanceof HTMLAnchorElement) || document.hidden || polling || !('startViewTransition' in document)) { return; }
-	polling = true;
-	try {
-		const response = await fetch(link.href, { headers: { 'X-Fragment': 'true' } });
-		if (!response.ok || response.redirected) { return; }
-		const parsed = parseHTML(await response.text());
-		const next = parsed.querySelector('ol[aria-label="Messages"]');
-		const current = document.querySelector('ol[aria-label="Messages"]');
-		if (!next || !current || next.innerHTML === current.innerHTML || document.querySelector('a[data-poll]')?.getAttribute('href') !== link.getAttribute('href')) { return; }
-		await document.startViewTransition(() => { return current.replaceChildren(...next.childNodes); }).finished;
-	} catch { /* The refresh link remains usable after a network failure. */ }
-	// The polling flag prevents another refresh from acquiring this lock.
-	// eslint-disable-next-line require-atomic-updates
-	finally { polling = false; }
-}
-
-function syncPolling() {
-	const hasThread = document.querySelector('a[data-poll]') instanceof HTMLAnchorElement;
-	let targetMs = 0;
-	if (!document.hidden && hasThread) {
-		targetMs = pushSubscribed ? POLL_WITH_PUSH_MS : POLL_WITHOUT_PUSH_MS;
-	}
-	if (targetMs === pollIntervalMs) { return; }
-	if (pollTimer) { clearInterval(pollTimer); pollTimer = 0; }
-	pollIntervalMs = targetMs;
-	if (targetMs) {
-		pollTimer = window.setInterval(() => { void refreshMessages(); }, targetMs);
-	}
-}
-
-async function checkPushState() {
-	try {
-		const reg = await registration;
-		const sub = await reg?.pushManager?.getSubscription();
-		pushSubscribed = Boolean(sub);
-	} catch {
-		pushSubscribed = false;
-	}
-	syncPolling();
-}
-
-/** Progressively enhance Share disclosures with the Web Share API and copy-link fallback. */
-function enhanceShareMenus() {
-	for (const details of document.querySelectorAll('details[data-share]')) {
-		if (!(details instanceof HTMLDetailsElement) || details.dataset.shareReady) { continue; }
-		details.dataset.shareReady = 'true';
+	/** @internal */
+	connectedCallback() {
+		const details = this.querySelector('details[data-share]');
+		if (!(details instanceof HTMLDetailsElement)) { return; }
+		this.#connection?.abort();
+		const { signal } = (this.#connection = new AbortController());
 		const summary = details.querySelector('summary');
 		const copyButton = details.querySelector('button[data-copy-link]');
 		if (copyButton instanceof HTMLButtonElement && navigator.clipboard?.writeText) {
 			copyButton.hidden = false;
 			copyButton.addEventListener('click', async () => {
 				const url = copyButton.dataset.copyLink ?? '';
-				const status = document.querySelector('[data-browser-status]');
+				const status = this.closest('article[data-messages]')?.querySelector('[data-browser-status]')
+					?? document.querySelector('[data-browser-status]');
 				try {
 					await navigator.clipboard.writeText(url);
 					copyButton.setAttribute('aria-label', 'Link copied');
@@ -76,7 +38,7 @@ function enhanceShareMenus() {
 				} catch {
 					if (status) { status.textContent = 'Could not copy link.'; }
 				}
-			});
+			}, { signal });
 		}
 		if (summary && typeof navigator.share === 'function') {
 			summary.addEventListener('click', async (event) => {
@@ -93,29 +55,44 @@ function enhanceShareMenus() {
 						details.setAttribute('open', '');
 					}
 				}
-			});
+			}, { signal });
 		}
+	}
+
+	/** @internal */
+	disconnectedCallback() {
+		this.#connection?.abort();
+		this.#connection = null;
 	}
 }
 
-/** Show a local preview thumbnail before uploading a photo or video. */
-function enhanceComposerPreviews() {
-	for (const form of document.querySelectorAll('form[data-composer]')) {
-		if (!(form instanceof HTMLFormElement) || form.dataset.previewReady) { continue; }
-		form.dataset.previewReady = 'true';
+/**
+ * Shows a local preview thumbnail before uploading a photo or video in a message composer.
+ * @markup data-media-preview - Container where the local image or video preview is rendered.
+ */
+export class MessageComposer extends HTMLElement {
+	/** @type {AbortController | null} */
+	#connection = null;
+	#objectUrl = '';
+
+	/** @internal */
+	connectedCallback() {
+		const form = this.querySelector('form[data-composer]');
+		if (!(form instanceof HTMLFormElement)) { return; }
 		const input = form.querySelector('input[type="file"][name="media"]');
 		const container = form.querySelector('[data-media-preview]');
-		if (!(input instanceof HTMLInputElement) || !(container instanceof HTMLElement)) { continue; }
-		let objectUrl = '';
+		if (!(input instanceof HTMLInputElement) || !(container instanceof HTMLElement)) { return; }
+		this.#connection?.abort();
+		const { signal } = (this.#connection = new AbortController());
 		input.addEventListener('change', () => {
-			if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = ''; }
+			this.#revoke();
 			container.replaceChildren();
 			const file = input.files?.[0];
 			if (!file) { container.hidden = true; return; }
-			objectUrl = URL.createObjectURL(file);
+			this.#objectUrl = URL.createObjectURL(file);
 			if (file.type.startsWith('video/')) {
 				const video = document.createElement('video');
-				video.src = objectUrl;
+				video.src = this.#objectUrl;
 				video.controls = true;
 				video.muted = true;
 				video.playsInline = true;
@@ -123,57 +100,170 @@ function enhanceComposerPreviews() {
 				container.hidden = false;
 			} else if (file.type.startsWith('image/')) {
 				const img = document.createElement('img');
-				img.src = objectUrl;
+				img.src = this.#objectUrl;
 				img.alt = 'Selected media preview';
 				container.append(img);
 				container.hidden = false;
 			} else {
 				container.hidden = true;
 			}
-		});
+		}, { signal });
 	}
-}
 
-/** Upgrade the compose dialog to a true modal and keep invoker buttons working without native `commandfor`. */
-function enhanceComposeDialog() {
-	const dialog = document.querySelector('dialog#compose-dialog');
-	if (!(dialog instanceof HTMLDialogElement)) { return; }
-	if (dialog.open && !dialog.matches(':modal')) {
-		dialog.close();
-		dialog.showModal();
+	/** @internal */
+	disconnectedCallback() {
+		this.#connection?.abort();
+		this.#connection = null;
+		this.#revoke();
 	}
-	if (dialog.open) { dialog.querySelector('textarea')?.focus(); }
-	if ('commandForElement' in HTMLButtonElement.prototype || dialog.dataset.commandsReady) { return; }
-	dialog.dataset.commandsReady = 'true';
-	document.addEventListener('click', (event) => {
-		const button = event.target instanceof Element ? event.target.closest('button[commandfor="compose-dialog"]') : null;
-		if (!button) { return; }
-		if (button.getAttribute('command') === 'close') { dialog.close(); }
-		else if (!dialog.open) { dialog.showModal(); }
-	});
-}
 
-function initialize() {
-	for (const form of document.querySelectorAll('form[data-push]')) {
-		if (form instanceof HTMLFormElement) { setupPushForm(form, registration); }
-	}
-	enhanceShareMenus();
-	enhanceComposerPreviews();
-	enhanceComposeDialog();
-	void checkPushState();
-}
-initialize();
-document.addEventListener('fragment-loaded', initialize);
-document.addEventListener('visibilitychange', () => {
-	syncPolling();
-	if (!document.hidden) { void refreshMessages(); }
-});
-if ('serviceWorker' in navigator) {
-	navigator.serviceWorker.addEventListener('message', (event) => {
-		if (event.data?.type === 'PUSH_RECEIVED') {
-			pushSubscribed = true;
-			syncPolling();
-			void refreshMessages();
+	#revoke() {
+		if (this.#objectUrl) {
+			URL.revokeObjectURL(this.#objectUrl);
+			this.#objectUrl = '';
 		}
-	});
+	}
 }
+
+/**
+ * Upgrades the compose dialog to a true modal and polyfills `commandfor` invokers when absent.
+ */
+export class ComposeDialog extends HTMLElement {
+	/** @type {AbortController | null} */
+	#connection = null;
+
+	/** @internal */
+	connectedCallback() {
+		const dialog = this.querySelector('dialog');
+		if (!(dialog instanceof HTMLDialogElement)) { return; }
+		if (dialog.open && !dialog.matches(':modal')) {
+			dialog.close();
+			dialog.showModal();
+		}
+		if (dialog.open) { dialog.querySelector('textarea')?.focus(); }
+		if ('commandForElement' in HTMLButtonElement.prototype || !dialog.id) { return; }
+		this.#connection?.abort();
+		const { signal } = (this.#connection = new AbortController());
+		document.addEventListener('click', (event) => {
+			const button = event.target instanceof Element ? event.target.closest(`button[commandfor="${dialog.id}"]`) : null;
+			if (!button) { return; }
+			if (button.getAttribute('command') === 'close') { dialog.close(); }
+			else if (!dialog.open) { dialog.showModal(); }
+		}, { signal });
+	}
+
+	/** @internal */
+	disconnectedCallback() {
+		this.#connection?.abort();
+		this.#connection = null;
+	}
+}
+
+/**
+ * Polls a conversation thread in the background and updates messages on push notifications.
+ * @markup data-poll - Anchor supplying the fragment URL used to refresh the thread.
+ * @listens push-change - Adjusts polling cadence when push subscription state changes.
+ */
+export class MessageThread extends HTMLElement {
+	/** @type {AbortController | null} */
+	#connection = null;
+	#polling = false;
+	#pollTimer = 0;
+	#pollIntervalMs = 0;
+	#pushSubscribed = false;
+
+	/** @internal */
+	connectedCallback() {
+		this.#connection?.abort();
+		const { signal } = (this.#connection = new AbortController());
+		document.addEventListener('visibilitychange', () => {
+			this.#syncPolling();
+			if (!document.hidden) { void this.#refreshMessages(signal); }
+		}, { signal });
+		document.addEventListener('push-change', (event) => {
+			if (event instanceof CustomEvent) {
+				this.#pushSubscribed = Boolean(event.detail?.subscribed);
+				this.#syncPolling();
+			}
+		}, { signal });
+		if ('serviceWorker' in navigator) {
+			navigator.serviceWorker.addEventListener('message', (event) => {
+				if (event.data?.type === 'PUSH_RECEIVED') {
+					this.#pushSubscribed = true;
+					this.#syncPolling();
+					void this.#refreshMessages(signal);
+				}
+			}, { signal });
+		}
+		void this.#checkPushState(signal);
+		this.#syncPolling();
+	}
+
+	/** @internal */
+	disconnectedCallback() {
+		this.#connection?.abort();
+		this.#connection = null;
+		if (this.#pollTimer) {
+			clearInterval(this.#pollTimer);
+			this.#pollTimer = 0;
+		}
+		this.#pollIntervalMs = 0;
+		this.#polling = false;
+	}
+
+	/** @param {AbortSignal} signal */
+	async #refreshMessages(signal) {
+		const link = this.querySelector('a[data-poll]');
+		if (!(link instanceof HTMLAnchorElement) || document.hidden || this.#polling || !('startViewTransition' in document)) { return; }
+		this.#polling = true;
+		try {
+			const response = await fetch(link.href, { headers: { 'X-Fragment': 'true' }, signal });
+			if (!response.ok || response.redirected || signal.aborted || !this.isConnected) { return; }
+			const parsed = parseHTML(await response.text());
+			const next = parsed.querySelector('ol[aria-label="Messages"]');
+			const current = this.querySelector('ol[aria-label="Messages"]');
+			if (!next || !current || next.innerHTML === current.innerHTML || this.querySelector('a[data-poll]')?.getAttribute('href') !== link.getAttribute('href')) { return; }
+			await document.startViewTransition(() => {
+				if (!signal.aborted && this.isConnected) {
+					current.replaceChildren(...next.childNodes);
+				}
+			}).finished;
+		} catch { /* The refresh link remains usable after a network failure. */ }
+		// The polling flag prevents another refresh from acquiring this lock.
+		finally { this.#polling = false; }
+	}
+
+	#syncPolling() {
+		const hasThread = this.querySelector('a[data-poll]') instanceof HTMLAnchorElement;
+		let targetMs = 0;
+		if (this.isConnected && !document.hidden && hasThread) {
+			targetMs = this.#pushSubscribed ? POLL_WITH_PUSH_MS : POLL_WITHOUT_PUSH_MS;
+		}
+		if (targetMs === this.#pollIntervalMs) { return; }
+		if (this.#pollTimer) { clearInterval(this.#pollTimer); this.#pollTimer = 0; }
+		this.#pollIntervalMs = targetMs;
+		const signal = this.#connection?.signal;
+		if (targetMs && signal) {
+			this.#pollTimer = window.setInterval(() => { void this.#refreshMessages(signal); }, targetMs);
+		}
+	}
+
+	/** @param {AbortSignal} signal */
+	async #checkPushState(signal) {
+		try {
+			const reg = await registerAppWorker();
+			const sub = await reg?.pushManager?.getSubscription();
+			if (signal.aborted || !this.isConnected) { return; }
+			this.#pushSubscribed = Boolean(sub);
+		} catch {
+			if (signal.aborted || !this.isConnected) { return; }
+			this.#pushSubscribed = false;
+		}
+		this.#syncPolling();
+	}
+}
+
+if (!customElements.get('message-share')) { customElements.define('message-share', MessageShare); }
+if (!customElements.get('message-composer')) { customElements.define('message-composer', MessageComposer); }
+if (!customElements.get('compose-dialog')) { customElements.define('compose-dialog', ComposeDialog); }
+if (!customElements.get('message-thread')) { customElements.define('message-thread', MessageThread); }

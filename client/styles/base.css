@@ -26,7 +26,7 @@
 
 @layer base {
 	/* Explicit layout applies before Custom Elements upgrade and with JS off. */
-	site-account, account-settings, email-sign-in { display: block; }
+	site-account, account-settings, email-sign-in, push-subscription { display: block; }
 
 	body > footer {
 		display: flex;

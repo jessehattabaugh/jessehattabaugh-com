@@ -4,6 +4,436 @@
 	"modules": [
 		{
 			"kind": "javascript-module",
+			"path": "client/apps/crunch-time/app.js",
+			"declarations": [
+				{
+					"kind": "class",
+					"description": "Enhances Crunch Time with device-motion situp calibration and counting, spoken cues, speech commands, wake lock, and draft recovery.",
+					"name": "CrunchTime",
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-workout",
+							"description": "Form owning workout style, id, reps, and submit button."
+						},
+						{
+							"name": "data-motion-controls",
+							"description": "Container revealed on upgrade to expose calibration, workout, speech, and voice controls."
+						},
+						{
+							"name": "data-calibration",
+							"description": "Status text summarizing calibration readiness."
+						},
+						{
+							"name": "data-motion-status",
+							"description": "Status text guiding posture, counting, and fallback instructions."
+						},
+						{
+							"name": "data-storage-status",
+							"description": "Warning shown when localStorage is unavailable."
+						},
+						{
+							"name": "data-voice-status",
+							"description": "Status text reporting voice recognition availability and state."
+						},
+						{
+							"name": "data-cheer",
+							"description": "Encouragement readout updated on completed repetitions."
+						}
+					],
+					"tagName": "crunch-time",
+					"customElement": true
+				}
+			],
+			"exports": [
+				{
+					"kind": "js",
+					"name": "CrunchTime",
+					"declaration": {
+						"name": "CrunchTime",
+						"module": "client/apps/crunch-time/app.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "crunch-time",
+					"declaration": {
+						"name": "CrunchTime",
+						"module": "client/apps/crunch-time/app.js"
+					}
+				}
+			]
+		},
+		{
+			"kind": "javascript-module",
+			"path": "client/apps/lightsfinder/app.js",
+			"declarations": [
+				{
+					"kind": "class",
+					"description": "Reveals a geolocation button inside a form and populates its `lat`/`lon` inputs from the browser.",
+					"name": "LightsfinderLocation",
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-locate",
+							"description": "Button triggering geolocation lookup."
+						},
+						{
+							"name": "data-location-status",
+							"description": "Status message announcing lookup progress or errors."
+						},
+						{
+							"name": "data-locate-search",
+							"description": "Optional attribute on the parent form to auto-submit once coordinates arrive."
+						}
+					],
+					"tagName": "lightsfinder-location",
+					"customElement": true
+				},
+				{
+					"kind": "class",
+					"description": "Reveals a sighting share button when Web Share or Clipboard is supported.",
+					"name": "LightsfinderShare",
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-share",
+							"description": "Button triggering native share or clipboard copy."
+						},
+						{
+							"name": "data-share-status",
+							"description": "Status message reporting clipboard copy or fallback guidance."
+						}
+					],
+					"tagName": "lightsfinder-share",
+					"customElement": true
+				},
+				{
+					"kind": "class",
+					"description": "Re-encoding rotates camera photos correctly, removes metadata, and bounds size.\nIf canvas/File APIs are unavailable, the native upload and server limit remain.",
+					"name": "LightsfinderPhotoInput",
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-upload-status",
+							"description": "Status region in the owning form reporting resize progress or fallback errors."
+						}
+					],
+					"tagName": "lightsfinder-photo-input",
+					"customElement": true
+				}
+			],
+			"exports": [
+				{
+					"kind": "js",
+					"name": "LightsfinderLocation",
+					"declaration": {
+						"name": "LightsfinderLocation",
+						"module": "client/apps/lightsfinder/app.js"
+					}
+				},
+				{
+					"kind": "js",
+					"name": "LightsfinderShare",
+					"declaration": {
+						"name": "LightsfinderShare",
+						"module": "client/apps/lightsfinder/app.js"
+					}
+				},
+				{
+					"kind": "js",
+					"name": "LightsfinderPhotoInput",
+					"declaration": {
+						"name": "LightsfinderPhotoInput",
+						"module": "client/apps/lightsfinder/app.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "lightsfinder-location",
+					"declaration": {
+						"name": "LightsfinderLocation",
+						"module": "client/apps/lightsfinder/app.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "lightsfinder-share",
+					"declaration": {
+						"name": "LightsfinderShare",
+						"module": "client/apps/lightsfinder/app.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "lightsfinder-photo-input",
+					"declaration": {
+						"name": "LightsfinderPhotoInput",
+						"module": "client/apps/lightsfinder/app.js"
+					}
+				}
+			]
+		},
+		{
+			"kind": "javascript-module",
+			"path": "client/apps/lightsfinder/map.js",
+			"declarations": [
+				{
+					"kind": "class",
+					"description": "Enhances a server-rendered Lightsfinder map region with slippy-tile dragging, pinch/wheel zoom, and keyboard navigation.",
+					"name": "LightsfinderMap",
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-map",
+							"description": "Region container wrapping the SVG map and search form."
+						},
+						{
+							"name": "data-map-form",
+							"description": "Hidden GET form carrying filter parameters and map center/zoom."
+						},
+						{
+							"name": "data-map-tiles",
+							"description": "SVG group receiving dynamically loaded street tile `<image>` elements."
+						},
+						{
+							"name": "data-map-features",
+							"description": "SVG group transformed during pan and zoom before fragment refresh."
+						}
+					],
+					"tagName": "lightsfinder-map",
+					"customElement": true
+				}
+			],
+			"exports": [
+				{
+					"kind": "js",
+					"name": "LightsfinderMap",
+					"declaration": {
+						"name": "LightsfinderMap",
+						"module": "client/apps/lightsfinder/map.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "lightsfinder-map",
+					"declaration": {
+						"name": "LightsfinderMap",
+						"module": "client/apps/lightsfinder/map.js"
+					}
+				}
+			]
+		},
+		{
+			"kind": "javascript-module",
+			"path": "client/apps/messages/app.js",
+			"declarations": [
+				{
+					"kind": "class",
+					"description": "Enhances a post share disclosure with Web Share API and clipboard copy-link fallback.",
+					"name": "MessageShare",
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-share",
+							"description": "Child details element holding share metadata attributes."
+						},
+						{
+							"name": "data-copy-link",
+							"description": "Optional button holding the permalink to copy."
+						}
+					],
+					"tagName": "message-share",
+					"customElement": true
+				},
+				{
+					"kind": "class",
+					"description": "Shows a local preview thumbnail before uploading a photo or video in a message composer.",
+					"name": "MessageComposer",
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-media-preview",
+							"description": "Container where the local image or video preview is rendered."
+						}
+					],
+					"tagName": "message-composer",
+					"customElement": true
+				},
+				{
+					"kind": "class",
+					"description": "Upgrades the compose dialog to a true modal and polyfills `commandfor` invokers when absent.",
+					"name": "ComposeDialog",
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"tagName": "compose-dialog",
+					"customElement": true
+				},
+				{
+					"kind": "class",
+					"description": "Polls a conversation thread in the background and updates messages on push notifications.",
+					"name": "MessageThread",
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-poll",
+							"description": "Anchor supplying the fragment URL used to refresh the thread."
+						}
+					],
+					"x-listens": [
+						{
+							"name": "push-change",
+							"description": "Adjusts polling cadence when push subscription state changes."
+						}
+					],
+					"tagName": "message-thread",
+					"customElement": true
+				}
+			],
+			"exports": [
+				{
+					"kind": "js",
+					"name": "MessageShare",
+					"declaration": {
+						"name": "MessageShare",
+						"module": "client/apps/messages/app.js"
+					}
+				},
+				{
+					"kind": "js",
+					"name": "MessageComposer",
+					"declaration": {
+						"name": "MessageComposer",
+						"module": "client/apps/messages/app.js"
+					}
+				},
+				{
+					"kind": "js",
+					"name": "ComposeDialog",
+					"declaration": {
+						"name": "ComposeDialog",
+						"module": "client/apps/messages/app.js"
+					}
+				},
+				{
+					"kind": "js",
+					"name": "MessageThread",
+					"declaration": {
+						"name": "MessageThread",
+						"module": "client/apps/messages/app.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "message-share",
+					"declaration": {
+						"name": "MessageShare",
+						"module": "client/apps/messages/app.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "message-composer",
+					"declaration": {
+						"name": "MessageComposer",
+						"module": "client/apps/messages/app.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "compose-dialog",
+					"declaration": {
+						"name": "ComposeDialog",
+						"module": "client/apps/messages/app.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "message-thread",
+					"declaration": {
+						"name": "MessageThread",
+						"module": "client/apps/messages/app.js"
+					}
+				}
+			]
+		},
+		{
+			"kind": "javascript-module",
+			"path": "client/apps/rainbow-hour/app.js",
+			"declarations": [
+				{
+					"kind": "class",
+					"description": "Enhances the Rainbow Hour form with browser geolocation, live sun altitude readout, and coarse location storage for push alerts.",
+					"name": "RainbowHour",
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-locate",
+							"description": "Button triggering geolocation lookup to fill latitude and longitude inputs."
+						},
+						{
+							"name": "data-location",
+							"description": "Status region announcing geolocation progress and failures."
+						},
+						{
+							"name": "data-sun",
+							"description": "Status region updated with the sun's current altitude above the horizon."
+						}
+					],
+					"x-listens": [
+						{
+							"name": "push-before-subscribe",
+							"description": "Validates coordinates, stores them locally in IndexedDB, and attaches rounded coordinates to the subscription POST."
+						},
+						{
+							"name": "push-unsubscribe",
+							"description": "Clears stored local coordinates when push alerts are disabled."
+						}
+					],
+					"tagName": "rainbow-hour",
+					"customElement": true
+				}
+			],
+			"exports": [
+				{
+					"kind": "js",
+					"name": "RainbowHour",
+					"declaration": {
+						"name": "RainbowHour",
+						"module": "client/apps/rainbow-hour/app.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "rainbow-hour",
+					"declaration": {
+						"name": "RainbowHour",
+						"module": "client/apps/rainbow-hour/app.js"
+					}
+				}
+			]
+		},
+		{
+			"kind": "javascript-module",
 			"path": "client/components/code-block/code-block.js",
 			"declarations": [
 				{
@@ -74,6 +504,50 @@
 					"declaration": {
 						"name": "CodeBlock",
 						"module": "client/components/code-block/index.js"
+					}
+				}
+			]
+		},
+		{
+			"kind": "javascript-module",
+			"path": "client/components/game-kit/docs/index.js",
+			"declarations": [
+				{
+					"kind": "class",
+					"description": "Connects live documentation range controls and event readouts to their sibling Game Kit example elements.",
+					"name": "GameDemo",
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-game-for",
+							"description": "Input attribute naming the ID of the target element whose attribute should mirror the input value."
+						},
+						{
+							"name": "data-game-event",
+							"description": "Status element attribute naming the CustomEvent type to log inside the demo container."
+						}
+					],
+					"tagName": "game-demo",
+					"customElement": true
+				}
+			],
+			"exports": [
+				{
+					"kind": "js",
+					"name": "GameDemo",
+					"declaration": {
+						"name": "GameDemo",
+						"module": "client/components/game-kit/docs/index.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "game-demo",
+					"declaration": {
+						"name": "GameDemo",
+						"module": "client/components/game-kit/docs/index.js"
 					}
 				}
 			]
@@ -1676,6 +2150,30 @@
 					"kind": "class",
 					"description": "Shared passkey enhancement for the site account elements.",
 					"name": "AccountControl",
+					"members": [
+						{
+							"kind": "field",
+							"name": "#connection",
+							"privacy": "private",
+							"type": {
+								"text": "AbortController | null"
+							},
+							"default": "null"
+						},
+						{
+							"kind": "field",
+							"name": "#onSubmit",
+							"privacy": "private",
+							"parameters": [
+								{
+									"name": "event",
+									"type": {
+										"text": "SubmitEvent"
+									}
+								}
+							]
+						}
+					],
 					"superclass": {
 						"name": "HTMLElement"
 					},
@@ -1778,6 +2276,117 @@
 					"declaration": {
 						"name": "EmailSignIn",
 						"module": "client/enhance/auth.js"
+					}
+				}
+			]
+		},
+		{
+			"kind": "javascript-module",
+			"path": "client/enhance/install.js",
+			"declarations": [
+				{
+					"kind": "class",
+					"description": "Reveals and drives an app install control using native `<install>` or `beforeinstallprompt`.",
+					"name": "AppInstall",
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-install",
+							"description": "Fallback button activated when `beforeinstallprompt` fires without native `<install>`."
+						}
+					],
+					"tagName": "app-install",
+					"customElement": true
+				}
+			],
+			"exports": [
+				{
+					"kind": "js",
+					"name": "AppInstall",
+					"declaration": {
+						"name": "AppInstall",
+						"module": "client/enhance/install.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "app-install",
+					"declaration": {
+						"name": "AppInstall",
+						"module": "client/enhance/install.js"
+					}
+				}
+			]
+		},
+		{
+			"kind": "javascript-module",
+			"path": "client/enhance/push.js",
+			"declarations": [
+				{
+					"kind": "class",
+					"description": "Enhances a server-rendered push toggle form with PushManager subscription sync and submission.",
+					"name": "PushSubscriptionControl",
+					"events": [
+						{
+							"name": "push-change",
+							"type": {
+								"text": "CustomEvent<{ subscribed: boolean }>"
+							},
+							"description": "Bubbles and is composed. Emitted whenever the reflected subscription state is updated."
+						},
+						{
+							"name": "push-before-subscribe",
+							"type": {
+								"text": "CustomEvent<{ fields: Record<string, string>, tasks: Array<Promise<unknown>>, error: string }>"
+							},
+							"description": "Bubbles, composed, and cancelable. Dispatched before requesting permission and subscribing so an app can validate inputs, attach extra form fields, or schedule async prep tasks."
+						},
+						{
+							"name": "push-unsubscribe",
+							"type": {
+								"text": "CustomEvent<{ tasks: Array<Promise<unknown>> }>"
+							},
+							"description": "Bubbles and is composed. Dispatched after unsubscribing from PushManager so an app can clean up local state."
+						}
+					],
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-key",
+							"description": "Base64url-encoded VAPID application server public key on the child form."
+						},
+						{
+							"name": "data-return",
+							"description": "Expected redirect pathname after a successful subscribe or unsubscribe POST."
+						},
+						{
+							"name": "data-browser-status",
+							"description": "Status region updated with subscription progress and error messages."
+						}
+					],
+					"tagName": "push-subscription",
+					"customElement": true
+				}
+			],
+			"exports": [
+				{
+					"kind": "js",
+					"name": "PushSubscriptionControl",
+					"declaration": {
+						"name": "PushSubscriptionControl",
+						"module": "client/enhance/push.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "push-subscription",
+					"declaration": {
+						"name": "PushSubscriptionControl",
+						"module": "client/enhance/push.js"
 					}
 				}
 			]

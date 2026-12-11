@@ -23,10 +23,10 @@ function code(title, markup) {
 
 /** @param {Example} example */
 function live(example) {
-	return html`<div data-game-demo data-live-example>
+	return html`<game-demo data-game-demo data-live-example>
 		${example.markup}
 		${example.controls ?? html``}
-	</div>`;
+	</game-demo>`;
 }
 
 /** @param {string} label @param {ApiEntry[]} [entries] */

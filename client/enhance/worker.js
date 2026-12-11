@@ -1,14 +1,21 @@
-/** Register the app's module service worker declared on its script element. */
+/** @type {Promise<ServiceWorkerRegistration | null> | null} */
+let registration = null;
 
-/** @returns {Promise<ServiceWorkerRegistration | null>} */
+/** Register the app's module service worker declared on its script element.
+ * @returns {Promise<ServiceWorkerRegistration | null>} */
 export function registerAppWorker() {
+	if (registration) {
+		return registration;
+	}
 	const script = document.querySelector('script[data-service-worker]');
 	const workerUrl = script?.getAttribute('data-service-worker');
 	const scope = script?.getAttribute('data-scope') || './';
 	if (!workerUrl || !('serviceWorker' in navigator)) {
-		return Promise.resolve(null);
+		registration = Promise.resolve(null);
+		return registration;
 	}
-	return navigator.serviceWorker.register(workerUrl, { scope, type: 'module' }).catch(() => {
+	registration = navigator.serviceWorker.register(workerUrl, { scope, type: 'module' }).catch(() => {
 		return null;
 	});
+	return registration;
 }

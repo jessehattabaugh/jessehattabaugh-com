@@ -63,7 +63,7 @@ function renderMap(data) {
 		const p = project(lat, lon, f.zoom);
 		return `${p.x - left},${p.y - top}`;
 	}).join(' ');
-	return html`<section aria-label="Lights map" data-map>
+	return html`<lightsfinder-map><section aria-label="Lights map" data-map>
 		<form action="${paths.lightsfinder}" method="get" data-map-form data-target="#main" hidden>${filterInputs(f)}</form>
 		<div data-map-caption>
 			<span>✦ Your next little adventure</span>
@@ -100,7 +100,7 @@ function renderMap(data) {
 			<a href="${lightsHref(f, { lon: (f.lon + 180 + 0.3 * 2 ** (12 - f.zoom)) % 360 - 180 })}" aria-label="Pan east">→</a>
 		</nav>
 		<p data-attribution>Map © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · Street tiles need an internet connection</p>
-	</section>`;
+	</section></lightsfinder-map>`;
 }
 
 /** @param {LightsData} data */
@@ -145,8 +145,8 @@ function renderCard(p, data, detail = false) {
 				<p>${p.county} · ${p.state} · ${p.country}</p>
 				<p>Expected through ${p.ends}. Public viewing only; do not enter private property.</p>
 				<p><a href="https://www.openstreetmap.org/?mlat=${p.lat}&amp;mlon=${p.lon}#map=18/${p.lat}/${p.lon}">Open this location</a></p>
-				<button type="button" data-share hidden>Share this sighting</button>
-				<p role="status" data-share-status></p>
+				<lightsfinder-share><button type="button" data-share hidden>Share this sighting</button>
+				<p role="status" data-share-status></p></lightsfinder-share>
 				${user ? html`
 					${active && user.id !== p.user_id && html`<form method="post" action="${lightsHref(f)}" aria-label="Rate ${p.title}">
 						<input type="hidden" name="action" value="rate" />
@@ -191,7 +191,7 @@ function renderShareForm(data) {
 					<img data-preview src="${paths.lightsfinder}?photo=${v.photoId}" alt="Your saved photo, ready to publish" width="320" height="210" />
 					<p>Your photo is saved for 24 hours while you finish this form.</p>
 				`}
-				<label>Photo<input type="file" name="photo" accept="image/jpeg,image/png,image/webp" capture="environment" ${!v.photoId && html`required`} /></label>
+				<lightsfinder-photo-input><label>Photo<input type="file" name="photo" accept="image/jpeg,image/png,image/webp" capture="environment" ${!v.photoId && html`required`} /></label></lightsfinder-photo-input>
 				<p>JPEG, PNG, or WebP, up to 750 KB. Supported browsers resize camera photos before upload.</p>
 				<label>Display title<input name="title" maxlength="100" required value="${v.title ?? ''}" placeholder="The pumpkin house on the corner" /></label>
 				<label>What makes it special?<textarea name="description" maxlength="1000" rows="3">${v.description ?? ''}</textarea></label>
@@ -205,8 +205,8 @@ function renderShareForm(data) {
 				<input name="lat" type="hidden" value="${v.lat ?? f.lat}" />
 				<input name="lon" type="hidden" value="${v.lon ?? f.lon}" />
 				<p>Use your browser location while at the display, or use the location you selected on the map.</p>
-				<button type="button" data-locate hidden>Use my location</button>
-				<p role="status" data-location-status></p>
+				<lightsfinder-location><button type="button" data-locate hidden>Use my location</button>
+				<p role="status" data-location-status></p></lightsfinder-location>
 				<div data-fields>
 					<label>Holiday<select name="holiday" aria-label="Holiday">${holidayOptions(v.holiday ?? f.holiday)}</select></label>
 					<label>Season<input name="season" type="number" min="2000" max="${new Date(data.today).getUTCFullYear() + 1}" required value="${v.season ?? f.season}" /></label>
@@ -241,8 +241,8 @@ function renderRouteForm(data) {
 			<input name="lat" type="hidden" value="${v.lat ?? f.lat}" />
 			<input name="lon" type="hidden" value="${v.lon ?? f.lon}" />
 			<p>Your drive starts at the map center. Use your location or move the map to change it.</p>
-			<button type="button" data-locate hidden>Use my location</button>
-			<p role="status" data-location-status></p>
+			<lightsfinder-location><button type="button" data-locate hidden>Use my location</button>
+			<p role="status" data-location-status></p></lightsfinder-location>
 			<div data-fields>
 				<label>Maximum distance (km)<input name="km" type="number" min="1" max="100" required value="${v.km ?? '20'}" /></label>
 				<label>Maximum driving time (minutes)<input name="minutes" type="number" min="5" max="240" required value="${v.minutes ?? '45'}" /></label>
@@ -423,8 +423,8 @@ export function lightsfinderFragment(data) {
 				<p>Set your starting location to discover the lights around you.</p>
 				<form action="${paths.lightsfinder}" method="get" aria-label="Find decorations near you" data-location-form data-locate-search data-target="#main">
 					${filterInputs({ ...f, view: 'explore', zoom: 12 })}
-					<button type="button" data-locate hidden>Use my location</button>
-					<p role="status" data-location-status>Allow location access when your browser asks, or explore using the map controls.</p>
+					<lightsfinder-location><button type="button" data-locate hidden>Use my location</button>
+					<p role="status" data-location-status>Allow location access when your browser asks, or explore using the map controls.</p></lightsfinder-location>
 					<noscript><p>Browser location needs JavaScript. Use the map’s zoom and direction links to choose an area, then search or share there.</p></noscript>
 				</form>
 			</div>
