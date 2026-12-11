@@ -38,12 +38,12 @@ test.describe('real email delivery and verification', () => {
 		await page.reload();
 		await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
 		const first = `First message ${randomUUID()} <script>alert(1)</script>`;
-		await page.getByRole('button', { name: 'New message', exact: true }).click();
+		await page.getByRole('link', { name: 'New message', exact: true }).click();
 		await page.getByLabel('Message', { exact: true }).fill(first);
 		await page.getByRole('button', { name: 'Send', exact: true }).click();
 		await expect(page.getByText(first, { exact: true })).toBeVisible();
 		const second = `Second message ${randomUUID()}`;
-		await page.getByRole('button', { name: 'New message', exact: true }).click();
+		await page.getByRole('link', { name: 'New message', exact: true }).click();
 		await page.getByLabel('Message', { exact: true }).fill(second);
 		await page.getByRole('button', { name: 'Send', exact: true }).click();
 		await expect(page.getByText(second, { exact: true })).toBeVisible();
@@ -59,7 +59,7 @@ test.describe('real email delivery and verification', () => {
 		const identity = identities.create();
 		await emailSignIn(page, identity);
 		const message = `Cross-device message ${randomUUID()}`;
-		await page.getByRole('button', { name: 'New message', exact: true }).click();
+		await page.getByRole('link', { name: 'New message', exact: true }).click();
 		await page.getByLabel('Message', { exact: true }).fill(message);
 		await page.getByRole('button', { name: 'Send', exact: true }).click();
 		await expect(page.getByText(message, { exact: true })).toBeVisible();
@@ -96,7 +96,7 @@ test.describe('real email delivery and verification', () => {
 		const recovery = identities.create();
 		await signIn(page, identity);
 		const message = `History retained ${randomUUID()}`;
-		await page.getByRole('button', { name: 'New message', exact: true }).click();
+		await page.getByRole('link', { name: 'New message', exact: true }).click();
 		await page.getByLabel('Message', { exact: true }).fill(message);
 		await page.getByRole('button', { name: 'Send', exact: true }).click();
 		await expect(page.getByText(message, { exact: true })).toBeVisible();
@@ -148,7 +148,7 @@ test.describe('real email delivery and verification', () => {
 		await page.goto(await confirmationLink(page, identity.email));
 		await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
 		const message = `Verified passkey message ${randomUUID()}`;
-		await page.getByRole('button', { name: 'New message', exact: true }).click();
+		await page.getByRole('link', { name: 'New message', exact: true }).click();
 		await page.getByLabel('Message', { exact: true }).fill(message);
 		await page.getByRole('button', { name: 'Send', exact: true }).click();
 		await expect(page.getByText(message, { exact: true })).toBeVisible();

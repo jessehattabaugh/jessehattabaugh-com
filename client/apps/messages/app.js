@@ -126,7 +126,9 @@ export class MessageComposer extends HTMLElement {
 }
 
 /**
- * Upgrades the compose dialog to a true modal and polyfills `commandfor` invokers when absent.
+ * Upgrades the compose dialog to a true modal and intercepts open/close links to avoid a page reload.
+ * @markup data-compose-trigger - Link opening the compose modal on click when JavaScript is enabled.
+ * @markup data-dialog-close - Link inside the dialog closing the modal and clearing `?compose=1` from the URL.
  */
 export class ComposeDialog extends HTMLElement {
 	/** @type {AbortController | null} */
@@ -141,14 +143,31 @@ export class ComposeDialog extends HTMLElement {
 			dialog.showModal();
 		}
 		if (dialog.open) { dialog.querySelector('textarea')?.focus(); }
-		if ('commandForElement' in HTMLButtonElement.prototype || !dialog.id) { return; }
 		this.#connection?.abort();
 		const { signal } = (this.#connection = new AbortController());
-		document.addEventListener('click', (event) => {
-			const button = event.target instanceof Element ? event.target.closest(`button[commandfor="${dialog.id}"]`) : null;
-			if (!button) { return; }
-			if (button.getAttribute('command') === 'close') { dialog.close(); }
-			else if (!dialog.open) { dialog.showModal(); }
+		const scope = this.closest('[data-messages]') ?? document;
+		scope.addEventListener('click', (event) => {
+			if (!(event instanceof MouseEvent) || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) { return; }
+			if (!(event.target instanceof Element)) { return; }
+			const opener = event.target.closest('a[data-compose-trigger]');
+			if (opener instanceof HTMLAnchorElement) {
+				event.preventDefault();
+				if (!dialog.open) { dialog.showModal(); }
+				dialog.querySelector('textarea')?.focus();
+				return;
+			}
+			const closer = event.target.closest('a[data-dialog-close]');
+			if (closer instanceof HTMLAnchorElement && this.contains(closer)) {
+				event.preventDefault();
+				dialog.close();
+			}
+		}, { signal });
+		dialog.addEventListener('close', () => {
+			if (new URL(location.href).searchParams.get('compose') !== '1') { return; }
+			const closer = this.querySelector('a[data-dialog-close]');
+			if (closer instanceof HTMLAnchorElement) {
+				history.replaceState(null, '', closer.href);
+			}
 		}, { signal });
 	}
 

@@ -97,7 +97,7 @@
 				}
 			}
 
-			button[data-compose-trigger] {
+			a[data-compose-trigger] {
 				position: fixed;
 				inset-inline-end: 1.25rem;
 				inset-block-end: 4.75rem;
@@ -113,10 +113,11 @@
 				background: var(--color-compose-bg);
 				color: var(--color-compose-fg);
 				font-weight: 700;
+				text-decoration: none;
 				cursor: pointer;
 				box-shadow: 0 4px 16px rgb(0 0 0 / .3);
 
-				&:hover { background: var(--color-compose-hover); }
+				&:hover { background: var(--color-compose-hover); color: var(--color-compose-fg); }
 
 				> span {
 					position: absolute;
@@ -468,7 +469,7 @@
 
 			h2 { margin: 0; font-size: 1.1rem; }
 
-			button {
+			a[data-dialog-close] {
 				display: grid;
 				place-items: center;
 				inline-size: 2.75rem;
@@ -477,8 +478,9 @@
 				border-radius: var(--radius-pill);
 				background: transparent;
 				color: var(--color-text);
+				text-decoration: none;
 				cursor: pointer;
-				&:hover { background: var(--color-surface-elevated); }
+				&:hover { background: var(--color-surface-elevated); color: var(--color-text); }
 			}
 		}
 
@@ -522,7 +524,7 @@
 					overflow: visible;
 				}
 
-				button[data-compose-trigger] {
+				a[data-compose-trigger] {
 					position: static;
 					margin-block-start: .75rem;
 					inline-size: 3.25rem;
@@ -567,7 +569,7 @@
 					}
 				}
 
-				button[data-compose-trigger] {
+				a[data-compose-trigger] {
 					inline-size: 100%;
 					padding-inline: 1.25rem;
 					> span {

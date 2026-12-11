@@ -323,6 +323,16 @@ export function messagesFragment(data = {}) {
 		composeBody = composer(data, { modal: true });
 	}
 
+	const baseParams = new URLSearchParams();
+	if (data.selectedPost) { baseParams.set('post', data.selectedPost.id); }
+	else if (view === 'inbox' && data.conversationId) { baseParams.set('conversationId', data.conversationId); }
+	else if (view === 'inbox') { baseParams.set('view', 'inbox'); }
+	else if (view === 'public') { baseParams.set('view', 'public'); }
+	const closeComposeHref = baseParams.size ? `${paths.messages}?${baseParams}` : paths.messages;
+	const composeParams = new URLSearchParams(baseParams);
+	composeParams.set('compose', '1');
+	const composeHref = `${paths.messages}?${composeParams}`;
+
 	return html`
 		<article data-messages>
 			<aside data-toolbar aria-label="Jessages toolbar">
@@ -334,7 +344,7 @@ export function messagesFragment(data = {}) {
 					<a href="${paths.messagesDocs}">${icon('info')}<span>About Jessages</span></a>
 					${isOwner && html`<a href="${paths.analytics}">${icon('analytics')}<span>Visitor analytics</span></a>`}
 				</nav>
-				<button type="button" commandfor="compose-dialog" command="show-modal" data-compose-trigger aria-label="New message">${icon('compose')}<span>New message</span></button>
+				<a href="${composeHref}" data-compose-trigger aria-label="New message">${icon('compose')}<span>New message</span></a>
 			</aside>
 			<div data-timeline>
 				<header data-feed-header>
@@ -366,7 +376,7 @@ export function messagesFragment(data = {}) {
 			<compose-dialog><dialog id="compose-dialog" closedby="any" data-compose-dialog aria-labelledby="compose-dialog-title"${data.openCompose && html` open`}>
 				<header>
 					<h2 id="compose-dialog-title">${isOwner ? 'New post' : 'New message'}</h2>
-					<button type="button" commandfor="compose-dialog" command="close" aria-label="Close composer" data-dialog-close>${icon('close')}</button>
+					<a href="${closeComposeHref}" aria-label="Close composer" data-dialog-close>${icon('close')}</a>
 				</header>
 				${error && data.openCompose && html`<p role="alert">${error}</p>`}
 				${composeBody}

@@ -276,11 +276,21 @@
 				},
 				{
 					"kind": "class",
-					"description": "Upgrades the compose dialog to a true modal and polyfills `commandfor` invokers when absent.",
+					"description": "Upgrades the compose dialog to a true modal and intercepts open/close links to avoid a page reload.",
 					"name": "ComposeDialog",
 					"superclass": {
 						"name": "HTMLElement"
 					},
+					"x-markup": [
+						{
+							"name": "data-compose-trigger",
+							"description": "Link opening the compose modal on click when JavaScript is enabled."
+						},
+						{
+							"name": "data-dialog-close",
+							"description": "Link inside the dialog closing the modal and clearing `?compose=1` from the URL."
+						}
+					],
 					"tagName": "compose-dialog",
 					"customElement": true
 				},
