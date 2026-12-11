@@ -25,6 +25,7 @@ import { accountSettings, signInLink } from '../../../shared/templates/account.j
 /**
  * @typedef {object} FeedPost
  * @property {string} id
+ * @property {string} [conversationId]
  * @property {string} content
  * @property {string} senderName
  * @property {number} [senderIsOwner]
@@ -47,6 +48,8 @@ import { accountSettings, signInLink } from '../../../shared/templates/account.j
  * @property {FeedPost[]} [messages]
  * @property {string} [conversationId]
  * @property {string} [refreshHref]
+ * @property {'feed' | 'public' | 'inbox'} [view]
+ * @property {boolean} [openCompose]
  * @property {string} [error]
  * @property {string} [notice]
  * @property {boolean} [canSetup]
@@ -142,35 +145,51 @@ function shareControls(post, origin) {
 	</details>`;
 }
 
-/** @param {FeedPost} post @param {{ origin: string, isOwner: boolean, single?: boolean }} options */
-function postCard(post, { origin, isOwner, single = false }) {
+/** @param {string} name Symbol id in `icons.svg`. */
+function icon(name) {
+	return html`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="./icons.svg#${name}" /></svg>`;
+}
+
+/** @param {string} href @param {string} label @param {boolean} current */
+function tab(href, label, current) {
+	return html`<a href="${href}" data-target="#main"${current && html` aria-current="page"`}>${label}</a>`;
+}
+
+/** @param {FeedPost} post @param {{ origin: string, isOwner: boolean, single?: boolean, returnTo?: string }} options */
+function postCard(post, { origin, isOwner, single = false, returnTo = 'feed' }) {
 	const initial = Array.from(post.senderName.trim())[0]?.toUpperCase() ?? '?';
 	const permalink = `${paths.messages}?post=${encodeURIComponent(post.id)}`;
 	const displayTime = post.publishedAt ?? post.createdAt;
+	const isPublic = Boolean(post.isPublic);
+	const canReply = isOwner && !post.senderIsOwner && Boolean(post.conversationId);
 	return html`<article data-post="${post.id}">
-		<header>
+		<div data-post-avatar>
 			${post.senderIsOwner
-				? html`<img src="${paths.avatar}" alt="" width="40" height="40" />`
-				: html`<span aria-hidden="true">${initial}</span>`}
-			<div>
+		? html`<img src="${paths.avatar}" alt="" width="40" height="40" />`
+		: html`<span aria-hidden="true">${initial}</span>`}
+		</div>
+		<div data-post-content>
+			<header>
 				<strong>${post.senderName}</strong>
-				${Boolean(post.senderIsOwner) && html`<span>Admin</span>`}
+				${Boolean(post.senderIsOwner) && html`<span data-badge="admin">Admin</span>`}
+				${isOwner && !isPublic && html`<span data-badge="private">Private</span>`}
 				<a href="${permalink}" data-target="#main"><time datetime="${displayTime}">${formatTimestamp(displayTime)}</time></a>
-			</div>
-		</header>
-		${post.content && html`<p data-post-body>${linkify(post.content)}</p>`}
-		${mediaAttachments(post.media)}
-		${linkPreviewCards(post.previews)}
-		<footer>
-			${shareControls(post, origin)}
-			${isOwner && !single && html`
-				<form method="post" action="${paths.messagesVisibility}" data-target="#main">
-					<input type="hidden" name="messageId" value="${post.id}" />
-					<input type="hidden" name="public" value="0" />
-					<input type="hidden" name="returnTo" value="feed" />
-					<button type="submit" class="btn btn--outline">Remove from feed</button>
-				</form>`}
-		</footer>
+			</header>
+			${post.content && html`<p data-post-body>${linkify(post.content)}</p>`}
+			${mediaAttachments(post.media)}
+			${linkPreviewCards(post.previews)}
+			<footer>
+				${isPublic && shareControls(post, origin)}
+				${canReply && html`<a href="${paths.messages}?conversationId=${encodeURIComponent(post.conversationId ?? '')}" data-target="#main" data-action-link>${icon('reply')}<span>Reply</span></a>`}
+				${isOwner && !single && html`
+					<form method="post" action="${paths.messagesVisibility}" data-target="#main">
+						<input type="hidden" name="messageId" value="${post.id}" />
+						<input type="hidden" name="public" value="${isPublic ? '0' : '1'}" />
+						<input type="hidden" name="returnTo" value="${returnTo}" />
+						<button type="submit" class="btn btn--outline">${isPublic ? 'Remove from feed' : 'Make public'}</button>
+					</form>`}
+			</footer>
+		</div>
 	</article>`;
 }
 
@@ -179,7 +198,7 @@ function ownerPostComposer(data) {
 	return html`<form method="post" action="${paths.messages}" enctype="multipart/form-data" data-target="#main" data-composer aria-label="New post">
 		<input type="hidden" name="mode" value="post" />
 		<label for="post-content">What’s happening?</label>
-		<textarea id="post-content" name="content" rows="3" maxlength="10000" placeholder="Share a post, link, photo, or video…">${data.postValues?.content ?? ''}</textarea>
+		<textarea id="post-content" name="content" rows="4" maxlength="10000" placeholder="Share a post, link, photo, or video…">${data.postValues?.content ?? ''}</textarea>
 		<div data-composer-fields>
 			<label for="post-media">Photo or video</label>
 			<input id="post-media" name="media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" />
@@ -191,11 +210,14 @@ function ownerPostComposer(data) {
 	</form>`;
 }
 
-/** @param {MessagesData} data */
-function composer(data) {
+/** @param {MessagesData} data @param {{ modal?: boolean }} [options] */
+function composer(data, { modal = false } = {}) {
 	const canAttachMedia = data.user?.email_verified === 1;
+	const pickConversation = !modal && !data.conversationId;
 	return html`<form method="post" action="${paths.messages}" ${canAttachMedia && html`enctype="multipart/form-data" `}data-target="#main" data-composer aria-label="Send message">
-		${data.conversationId ? html`<input type="hidden" name="conversationId" value="${data.conversationId}" />` : html`
+		${modal && html`<input type="hidden" name="composer" value="modal" />`}
+		${!modal && data.conversationId && html`<input type="hidden" name="conversationId" value="${data.conversationId}" />`}
+		${pickConversation && html`
 			<label for="recipient">Conversation</label>
 			<select id="recipient" name="conversationId" required>
 				<option value="">Choose a conversation</option>
@@ -206,120 +228,147 @@ function composer(data) {
 		${canAttachMedia && html`<div data-composer-fields>
 			<label for="message-media">Photo or video (optional)</label>
 			<input id="message-media" name="media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" />
-		</div>`}
+		</div>
+		<div data-media-preview hidden></div>`}
+		${modal && !data.user?.is_owner && html`<p data-hint>Only you and Jesse can see this message unless Jesse publishes it to the feed.</p>`}
 		<button type="submit" class="btn">Send</button>
 	</form>`;
 }
 
 /** @param {MessagesData} data */
 export function messagesFragment(data = {}) {
-	const { user, error, notice, values = {}, origin = '' } = data;
+	const { user, error, notice, origin = '' } = data;
 	const isOwner = Boolean(user?.is_owner);
+	const view = data.view ?? 'feed';
+	const emailUnverified = Boolean(user) && user?.email_verified !== 1;
+	const showingAll = isOwner && view === 'feed';
+	const inboxHref = `${paths.messages}?view=inbox`;
 
-	if (data.selectedPost) {
-		return html`
-			<article data-messages>
-				<header data-feed-header>
-					<img src="./icon.svg" alt="" width="48" height="48" />
-					<div>
-						<h1>Jessages</h1>
-						<p>Messages to Jesse</p>
-					</div>
-					<nav aria-label="Jessages links">
-						<a href="${paths.messages}" data-target="#main">Back to feed</a>
-						<a href="${paths.messagesFeed}">RSS feed</a>
-						<a href="${paths.messagesDocs}">About Jessages</a>
-					</nav>
-				</header>
-				${error && html`<p role="alert">${error}</p>`}
-				${notice && html`<p role="status">${notice}</p>`}
-				<section aria-label="Post">
-					${postCard(data.selectedPost, { origin, isOwner, single: true })}
-				</section>
-				<p role="status" aria-label="Browser features" data-browser-status></p>
-			</article>`;
+	const unverifiedNotice = user?.email
+		? html`<p role="status">Verify your email address by clicking the sign-in link sent to ${user.email} before sending messages.</p>
+			<p><a href="${paths.login}?returnTo=${encodeURIComponent(paths.messages)}">Request a new sign-in link</a></p>`
+		: html`<p role="status">Add and verify an email address before sending messages.</p>
+			<p><a href="${paths.profile}?returnTo=${encodeURIComponent(paths.messages)}">Verify an email address</a></p>`;
+
+	const conversationList = data.conversations && html`
+		<nav aria-label="Conversations"><h2>Conversations</h2><ul>
+			${data.conversations.map((conversation) => { return html`<li><a href="${conversation.href}" data-target="#main" ${conversation.id === data.conversationId && html`aria-current="page"`}>${conversation.display_name}</a></li>`; })}
+		</ul></nav>`;
+
+	function conversationPanel() {
+		return html`<section aria-label="Conversation">
+			<h2>Message history</h2>
+			${!isOwner && html`<p>Messages you send stay private between you and Jesse unless Jesse chooses to publish them to the feed. Use New message to reply.</p>`}
+			<a href="${data.refreshHref}" data-target="#main" data-poll>Refresh messages</a>
+			<ol aria-label="Messages">
+				${(data.messages ?? []).map((message) => {
+		return html`<li data-sent="${String(Boolean(message.sent))}"><article>
+					${message.content && html`<p>${linkify(message.content)}</p>`}
+					${mediaAttachments(message.media)}
+					${linkPreviewCards(message.previews)}
+					<p><strong>${message.senderName}</strong> · <span>${message.verified ? 'Verified' : 'Unverified'}</span>${Boolean(message.isPublic) && html` · <span>Public</span>`} · <time datetime="${message.createdAt}">${formatTimestamp(message.createdAt)}</time></p>
+					${isOwner && !message.sent && html`
+						<form method="post" action="${paths.messagesVisibility}" data-target="#main">
+							<input type="hidden" name="messageId" value="${message.id}" />
+							<input type="hidden" name="public" value="${message.isPublic ? '0' : '1'}" />
+							<input type="hidden" name="returnTo" value="conversation" />
+							<button type="submit" class="btn btn--outline">${message.isPublic ? 'Remove from feed' : 'Make public'}</button>
+						</form>`}
+				</article></li>`;
+	})}
+			</ol>
+			${!data.messages?.length && html`<p>No messages yet.</p>`}
+			${isOwner && (emailUnverified ? unverifiedNotice : composer(data))}
+		</section>`;
 	}
 
-	function inboxSection() {
-		if (user) {
-			const emailUnverified = user.email_verified !== 1;
-			const unverifiedNotice = user.email
-				? html`<p role="status">Verify your email address by clicking the sign-in link sent to ${user.email} before sending messages.</p>
-					<p><a href="${paths.login}?returnTo=${encodeURIComponent(paths.messages)}">Request a new sign-in link</a></p>`
-				: html`<p role="status">Add and verify an email address before sending messages.</p>
-					<p><a href="${paths.profile}?returnTo=${encodeURIComponent(paths.messages)}">Verify an email address</a></p>`;
-			return html`
-				<section aria-label="Direct messages" data-inbox>
-					${isOwner && html`<p><a href="${paths.analytics}">Visitor analytics</a></p>`}
-					${data.conversations && html`
-						<nav aria-label="Conversations"><h2>Conversations</h2><ul>
-							${data.conversations.map((conversation) => { return html`<li><a href="${conversation.href}" data-target="#main" ${conversation.id === data.conversationId && html`aria-current="page"`}>${conversation.display_name}</a></li>`; })}
-						</ul></nav>`}
-					${data.refreshHref ? html`
-						<section aria-label="Conversation">
-							<h2>Message history</h2>
-							${!isOwner && html`<p>Messages you send stay private between you and Jesse unless Jesse chooses to publish them to the feed.</p>`}
-							<a href="${data.refreshHref}" data-target="#main" data-poll>Refresh messages</a>
-							<ol aria-label="Messages">
-								${(data.messages ?? []).map((message) => { return html`
-									<li data-sent="${String(Boolean(message.sent))}"><article>
-										${message.content && html`<p>${linkify(message.content)}</p>`}
-										${mediaAttachments(message.media)}
-										${linkPreviewCards(message.previews)}
-										<p><strong>${message.senderName}</strong> · <span>${message.verified ? 'Verified' : 'Unverified'}</span>${Boolean(message.isPublic) && html` · <span>Public</span>`} · <time datetime="${message.createdAt}">${formatTimestamp(message.createdAt)}</time></p>
-										${isOwner && !message.sent && html`
-											<form method="post" action="${paths.messagesVisibility}" data-target="#main">
-												<input type="hidden" name="messageId" value="${message.id}" />
-												<input type="hidden" name="public" value="${message.isPublic ? '0' : '1'}" />
-												<input type="hidden" name="returnTo" value="conversation" />
-												<button type="submit" class="btn btn--outline">${message.isPublic ? 'Remove from feed' : 'Make public'}</button>
-											</form>`}
-									</article></li>`; })}
-							</ol>
-							${!data.messages?.length && html`<p>No messages yet.</p>`}
-							${emailUnverified ? unverifiedNotice : composer(data)}
-						</section>` : html`<p>Select a conversation to read messages and reply.</p>${Boolean(data.conversations?.length) && !emailUnverified && composer(data)}`}
-					${accountSettings({ user, email: values.email, canRegister: data.canRegister, canUpdateEmail: data.canUpdateEmail, canSetup: data.canSetup })}
-				</section>`;
+	/** @type {import('../../../shared/html.js').Raw} */
+	let timeline;
+	if (data.selectedPost) {
+		timeline = html`<section aria-label="Post">${postCard(data.selectedPost, { origin, isOwner, single: true })}</section>`;
+	} else if (view === 'inbox') {
+		if (data.refreshHref) {
+			timeline = html`${isOwner && conversationList}${conversationPanel()}`;
+		} else if (isOwner) {
+			timeline = html`${conversationList}<p>Select a conversation to read messages and reply.</p>`;
+		} else {
+			timeline = html`<section aria-label="Conversation"><h2>Message history</h2><p>No messages yet. Use New message to start a conversation with Jesse.</p></section>`;
 		}
-		return html`
-			<section aria-label="Direct messages" data-inbox>
-				<h2>Message Jesse</h2>
-				<p>Sign in with a verified email address to send Jesse a private message and read replies. Messages stay private unless Jesse publishes them.</p>
-				${signInLink({ label: 'Sign in to your conversation', explanation: ' to verify your email, message Jesse, and read replies on any device.' })}
-			</section>`;
+	} else {
+		const label = showingAll ? 'All messages' : 'Public posts';
+		timeline = html`<section aria-label="${showingAll ? 'All messages feed' : 'Public feed'}" data-feed>
+			${data.posts?.length ? html`
+				<ol aria-label="${label}" data-feed-list>
+					${data.posts.map((post) => { return html`<li>${postCard(post, { origin, isOwner, returnTo: view === 'public' ? 'public' : 'feed' })}</li>`; })}
+				</ol>` : html`<p>${showingAll ? 'No messages yet.' : 'No public posts yet.'}</p>`}
+		</section>`;
+	}
+
+	const tabs = user && !data.selectedPost && html`<nav aria-label="Feed views">
+		${isOwner
+		? html`${tab(paths.messages, 'All messages', view === 'feed')}${tab(`${paths.messages}?view=public`, 'Public', view === 'public')}${tab(inboxHref, 'Conversations', view === 'inbox')}`
+		: html`${tab(paths.messages, 'Feed', view === 'feed')}${tab(inboxHref, 'My messages', view === 'inbox')}`}
+	</nav>`;
+
+	let composeBody;
+	if (!user) {
+		composeBody = html`<p>Sign in to message Jesse.</p>${signInLink({ label: 'Sign in to message Jesse', explanation: ' to verify your email and send a message.' })}`;
+	} else if (emailUnverified) {
+		composeBody = html`<p>Verify your email address first, then you can send messages.</p>`;
+	} else if (isOwner) {
+		composeBody = ownerPostComposer(data);
+	} else {
+		composeBody = composer(data, { modal: true });
 	}
 
 	return html`
 		<article data-messages>
-			<header data-feed-header>
-				<img src="./icon.svg" alt="" width="48" height="48" />
-				<div>
-					<h1>Jessages</h1>
-					<p>Messages to Jesse</p>
-				</div>
+			<aside data-toolbar aria-label="Jessages toolbar">
+				<a href="${paths.messages}" data-target="#main" data-brand aria-label="Jessages home"><img src="./icon.svg" alt="" width="32" height="32" /></a>
 				<nav aria-label="Jessages links">
-					<a href="${paths.messagesFeed}">RSS feed</a>
-					<a href="${paths.messagesDocs}">About Jessages</a>
-					${data.vapidPublicKey && html`
+					<a href="${paths.messages}" data-target="#main"${!data.selectedPost && view !== 'inbox' && html` aria-current="page"`}>${icon('home')}<span>Home</span></a>
+					${user && html`<a href="${inboxHref}" data-target="#main"${view === 'inbox' && html` aria-current="page"`}>${icon('messages')}<span>Inbox</span></a>`}
+					<a href="${paths.messagesFeed}">${icon('rss')}<span>RSS feed</span></a>
+					<a href="${paths.messagesDocs}">${icon('info')}<span>About Jessages</span></a>
+					${isOwner && html`<a href="${paths.analytics}">${icon('analytics')}<span>Visitor analytics</span></a>`}
+				</nav>
+				<button type="button" commandfor="compose-dialog" command="show-modal" data-compose-trigger aria-label="New message">${icon('compose')}<span>New message</span></button>
+			</aside>
+			<div data-timeline>
+				<header data-feed-header>
+					<div>
+						<h1>Jessages</h1>
+						<p>Messages to Jesse</p>
+					</div>
+					${data.selectedPost && html`<a href="${paths.messages}" data-target="#main">Back to feed</a>`}
+					${tabs}
+				</header>
+				${error && !data.openCompose && html`<p role="alert">${error}</p>`}
+				${notice && html`<p role="status">${notice}</p>`}
+				${emailUnverified && unverifiedNotice}
+				${timeline}
+			</div>
+			<aside data-sidebar aria-label="More">
+				${data.vapidPublicKey && html`
+					<section aria-label="Notifications">
 						<form method="post" action="${paths.messagePush}" data-return="${paths.messages}" data-push data-key="${data.vapidPublicKey}" data-no-enhance hidden>
 							<button type="submit" class="btn btn--outline" aria-pressed="false">${user ? 'Enable message notifications' : 'Enable post notifications'}</button>
-						</form>`}
-				</nav>
-			</header>
-			${error && html`<p role="alert">${error}</p>`}
-			${notice && html`<p role="status">${notice}</p>`}
-			<div data-microblog-grid>
-				<section aria-label="Public feed" data-feed>
-					<h2>Feed</h2>
-					${isOwner && ownerPostComposer(data)}
-					${data.posts?.length ? html`
-						<ol aria-label="Public posts">
-							${data.posts.map((post) => { return html`<li>${postCard(post, { origin, isOwner })}</li>`; })}
-						</ol>` : html`<p>No public posts yet.</p>`}
-				</section>
-				${inboxSection()}
-			</div>
+						</form>
+					</section>`}
+				${!user && html`<section aria-label="Message Jesse"><h2>Message Jesse</h2>
+					${signInLink({ label: 'Sign in to your conversation', explanation: ' to verify your email, message Jesse, and read replies on any device.' })}
+				</section>`}
+				${isOwner && view !== 'inbox' && !data.selectedPost && conversationList && html`<section aria-label="Inbox">${conversationList}</section>`}
+				${user && html`<section aria-label="Account">${accountSettings({ user, email: data.values?.email, canRegister: data.canRegister, canUpdateEmail: data.canUpdateEmail, canSetup: data.canSetup })}</section>`}
+			</aside>
+			<dialog id="compose-dialog" closedby="any" data-compose-dialog aria-labelledby="compose-dialog-title"${data.openCompose && html` open`}>
+				<header>
+					<h2 id="compose-dialog-title">${isOwner ? 'New post' : 'New message'}</h2>
+					<button type="button" commandfor="compose-dialog" command="close" aria-label="Close composer" data-dialog-close>${icon('close')}</button>
+				</header>
+				${error && data.openCompose && html`<p role="alert">${error}</p>`}
+				${composeBody}
+			</dialog>
 			<p role="status" aria-label="Browser features" data-browser-status></p>
 		</article>`;
 }
@@ -345,6 +394,8 @@ export function messagesPage(data = {}) {
 		body: messagesFragment(data),
 		head: html`
 			<link rel="manifest" href="./manifest.webmanifest" />
+			<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+			<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
 			<link rel="stylesheet" href="./styles.css" />
 			<link rel="alternate" type="application/rss+xml" title="Jessages RSS Feed" href="${paths.messagesFeed}" />
 			<meta property="og:type" content="${post ? 'article' : 'website'}" />

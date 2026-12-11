@@ -6,6 +6,7 @@ import {
 	getAllConversations,
 	getMessages,
 	getPublicPosts,
+	getAllMessagesFeed,
 	getPostById,
 	setMessageVisibility,
 	createMessage,
@@ -47,7 +48,7 @@ function toUint8Array(raw) {
 /** @param {Request} request @param {import('../../types.js').Env} env @param {URL} url @param {import('./templates.js').MessagesData} [extra] @param {number} [status] @param {Awaited<ReturnType<typeof sessionUser>>} [resolvedUser] */
 async function renderMessagesPage(request, env, url, extra = {}, status = 200, resolvedUser = undefined) {
 	const user = resolvedUser === undefined ? await sessionUser(request, env) : resolvedUser;
-	if (!user && url.searchParams.has('conversationId')) {
+	if (!user && (url.searchParams.has('conversationId') || url.searchParams.get('view') === 'inbox')) {
 		return redirect(paths.login, {}, 302);
 	}
 
@@ -76,13 +77,23 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 		notice = 'Post removed from the public feed.';
 	}
 
+	/** @type {'feed' | 'public' | 'inbox'} */
+	let view = 'feed';
+	if (extra.conversationId || url.searchParams.has('conversationId') || url.searchParams.get('view') === 'inbox') {
+		view = 'inbox';
+	} else if (url.searchParams.get('view') === 'public' && user?.is_owner) {
+		view = 'public';
+	}
+
 	/** @type {import('./templates.js').MessagesData} */
 	const data = {
 		user,
 		origin,
 		notice,
+		view,
+		openCompose: extra.openCompose ?? url.searchParams.get('compose') === '1',
 		vapidPublicKey: env.VAPID_PRIVATE_KEY ? env.VAPID_PUBLIC_KEY : undefined,
-		posts: await getPublicPosts(env.DB, 50),
+		posts: view === 'feed' && user?.is_owner ? await getAllMessagesFeed(env.DB, 50) : await getPublicPosts(env.DB, 50),
 	};
 
 	if (user) {
@@ -156,13 +167,13 @@ async function submitOwnerPost(request, env, ctx, url, form, user) {
 	const mediaCheck = await readOptionalMedia(form);
 	if (!mediaCheck.valid) {
 		return renderMessagesPage(request, env, url, {
-			postValues,
+			postValues, openCompose: true,
 			error: 'Choose a JPEG, PNG, WebP, or GIF photo (up to 2 MB) or an MP4, WebM, or MOV video (up to 10 MB).',
 		}, 422, user);
 	}
 	if ((!content && !mediaCheck.media) || content.length > 10000) {
 		return renderMessagesPage(request, env, url, {
-			postValues,
+			postValues, openCompose: true,
 			error: 'Write a post (up to 10,000 characters) or attach a photo or video.',
 		}, 422, user);
 	}
@@ -224,7 +235,7 @@ async function submitMessage(request, env, ctx, url) {
 	const alt = String(form.get('alt') ?? '').trim().slice(0, 300);
 	const values = { message, alt };
 	let conversationId = String(form.get('conversationId') ?? '');
-	const draft = { values, conversationId: conversationId || undefined };
+	const draft = { values, conversationId: conversationId || undefined, openCompose: String(form.get('composer') ?? '') === 'modal' };
 
 	const mediaCheck = await readOptionalMedia(form);
 	if (!mediaCheck.valid) {
@@ -344,6 +355,9 @@ export const messagesHandlers = {
 		}
 		const returnTo = String(form.get('returnTo') ?? '');
 		const flag = makePublic ? 'public' : 'private';
+		if (returnTo === 'public') {
+			return redirect(`${paths.messages}?view=public&visibility=${flag}`);
+		}
 		if (returnTo === 'conversation' && updated.conversationId) {
 			return redirect(`${paths.messages}?conversationId=${encodeURIComponent(updated.conversationId)}&visibility=${flag}`);
 		}

@@ -185,6 +185,30 @@ export async function getPublicPosts(db, limit = 50) {
 }
 
 /**
+ * Fetch every message (public and private) newest first. Owner-only: callers must authorize first.
+ * @param {D1Database} db
+ * @param {number} [limit]
+ * @returns {Promise<HydratedMessage[]>}
+ */
+export async function getAllMessagesFeed(db, limit = 50) {
+	const { results } = await db
+		.prepare(
+			`SELECT m.id, m.conversation_id AS conversationId, m.sender_user_id, m.content,
+			   (m.verified_at IS NOT NULL) AS verified, m.is_public AS isPublic,
+			   u.display_name AS senderName, u.is_owner AS senderIsOwner,
+			   strftime('%Y-%m-%dT%H:%M:%fZ', m.created_at) AS createdAt,
+			   CASE WHEN m.published_at IS NOT NULL THEN strftime('%Y-%m-%dT%H:%M:%fZ', m.published_at) ELSE NULL END AS publishedAt
+			 FROM messages m
+			 JOIN users u ON u.id = m.sender_user_id
+			 ORDER BY COALESCE(m.published_at, m.created_at) DESC, m.rowid DESC
+			 LIMIT ?`,
+		)
+		.bind(limit)
+		.all();
+	return hydrateMessages(db, /** @type {Array<Omit<HydratedMessage, 'media' | 'previews'>>} */ (results));
+}
+
+/**
  * Fetch a single post if it is public or visible to the requesting user.
  * @param {D1Database} db
  * @param {string} postId

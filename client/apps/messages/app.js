@@ -134,12 +134,32 @@ function enhanceComposerPreviews() {
 	}
 }
 
+/** Upgrade the compose dialog to a true modal and keep invoker buttons working without native `commandfor`. */
+function enhanceComposeDialog() {
+	const dialog = document.querySelector('dialog#compose-dialog');
+	if (!(dialog instanceof HTMLDialogElement)) { return; }
+	if (dialog.open && !dialog.matches(':modal')) {
+		dialog.close();
+		dialog.showModal();
+	}
+	if (dialog.open) { dialog.querySelector('textarea')?.focus(); }
+	if ('commandForElement' in HTMLButtonElement.prototype || dialog.dataset.commandsReady) { return; }
+	dialog.dataset.commandsReady = 'true';
+	document.addEventListener('click', (event) => {
+		const button = event.target instanceof Element ? event.target.closest('button[commandfor="compose-dialog"]') : null;
+		if (!button) { return; }
+		if (button.getAttribute('command') === 'close') { dialog.close(); }
+		else if (!dialog.open) { dialog.showModal(); }
+	});
+}
+
 function initialize() {
 	for (const form of document.querySelectorAll('form[data-push]')) {
 		if (form instanceof HTMLFormElement) { setupPushForm(form, registration); }
 	}
 	enhanceShareMenus();
 	enhanceComposerPreviews();
+	enhanceComposeDialog();
 	void checkPushState();
 }
 initialize();

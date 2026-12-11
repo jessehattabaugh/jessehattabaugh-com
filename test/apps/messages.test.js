@@ -8,6 +8,7 @@ test('an owner selects a conversation and replies; the visitor reads it', async 
 	const owner = await identities.owner();
 	await signIn(page, visitor);
 	const message = `Question ${randomUUID()}`;
+	await page.getByRole('button', { name: 'New message', exact: true }).click();
 	await page.getByLabel('Message', { exact: true }).fill(message);
 	await page.getByRole('button', { name: 'Send', exact: true }).click();
 	await expect(page.getByText(message, { exact: true })).toBeVisible();
@@ -28,6 +29,7 @@ test('an owner selects a conversation and replies; the visitor reads it', async 
 
 test('server validation keeps a rejected message draft', async ({ page, identities }) => {
 	await signIn(page, identities.create());
+	await page.getByRole('button', { name: 'New message', exact: true }).click();
 	await page.getByLabel('Message', { exact: true }).fill(`Draft ${randomUUID()}`);
 	// Removing browser constraints exercises server validation through a native form.
 	// DOM editing does not mock the server or replace browser/network APIs.
@@ -39,6 +41,7 @@ test('server validation keeps a rejected message draft', async ({ page, identiti
 
 test('a visitor cannot read another visitor’s conversation', async ({ page, browser, identities }, testInfo) => {
 	await signIn(page, identities.create());
+	await page.getByRole('navigation', { name: 'Feed views', exact: true }).getByRole('link', { name: 'My messages', exact: true }).click();
 	const protectedUrl = await page.getByRole('link', { name: 'Refresh messages' }).getAttribute('href');
 	const context = await browser.newContext({ ...testInfo.project.use });
 	try {
@@ -277,6 +280,7 @@ test('the owner publishes a post with a photo, OpenGraph link preview, share lin
 	const postText = `${marker} https://example.com/`;
 	const altText = `Alt ${randomUUID()}`;
 
+	await page.getByRole('button', { name: 'New message', exact: true }).click();
 	await page.getByLabel('What’s happening?', { exact: true }).fill(postText);
 	await page.getByLabel('Photo or video', { exact: true }).setInputFiles({
 		name: 'photo.png',
@@ -286,7 +290,7 @@ test('the owner publishes a post with a photo, OpenGraph link preview, share lin
 	await page.getByLabel('Alt text', { exact: true }).fill(altText);
 	await page.getByRole('button', { name: 'Post', exact: true }).click();
 
-	const feed = page.getByRole('list', { name: 'Public posts', exact: true });
+	const feed = page.getByRole('list', { name: 'All messages', exact: true });
 	const item = feed.getByRole('listitem').filter({ hasText: marker });
 	await expect(item).toBeVisible();
 	const img = item.getByRole('img', { name: altText, exact: true });
@@ -329,6 +333,7 @@ test('the owner can publish a video post served with byte-range support', async 
 	await signIn(page, owner);
 	const marker = `Video ${randomUUID()}`;
 
+	await page.getByRole('button', { name: 'New message', exact: true }).click();
 	await page.getByLabel('What’s happening?', { exact: true }).fill(marker);
 	await page.getByLabel('Photo or video', { exact: true }).setInputFiles({
 		name: 'clip.mp4',
@@ -337,7 +342,7 @@ test('the owner can publish a video post served with byte-range support', async 
 	});
 	await page.getByRole('button', { name: 'Post', exact: true }).click();
 
-	const item = page.getByRole('list', { name: 'Public posts', exact: true }).getByRole('listitem').filter({ hasText: marker });
+	const item = page.getByRole('list', { name: 'All messages', exact: true }).getByRole('listitem').filter({ hasText: marker });
 	await expect(item).toBeVisible();
 	const videoSrc = await item.locator('video').getAttribute('src');
 	expect(videoSrc).toContain('/apps/messages/media?id=');
@@ -355,6 +360,7 @@ test('visitor messages stay private until the owner flags them public', async ({
 	const message = `Visitor note ${randomUUID()}`;
 
 	await signIn(page, visitor);
+	await page.getByRole('button', { name: 'New message', exact: true }).click();
 	await page.getByLabel('Message', { exact: true }).fill(message);
 	await page.getByRole('button', { name: 'Send', exact: true }).click();
 	await expect(page.getByRole('list', { name: 'Messages', exact: true }).getByText(message, { exact: true })).toBeVisible();
@@ -392,4 +398,57 @@ test('visitor messages stay private until the owner flags them public', async ({
 		await anonContext.close();
 		await ownerContext.close();
 	}
+});
+
+test('the initial feed shows every message to the owner but only public posts to everyone else', async ({ page, browser, identities }, testInfo) => {
+	const visitor = identities.create();
+	const owner = await identities.owner();
+	const message = `Feed visibility ${randomUUID()}`;
+
+	await signIn(page, visitor);
+	await page.getByRole('button', { name: 'New message', exact: true }).click();
+	await page.getByLabel('Message', { exact: true }).fill(message);
+	await page.getByRole('button', { name: 'Send', exact: true }).click();
+	await expect(page.getByRole('list', { name: 'Messages', exact: true }).getByText(message, { exact: true })).toBeVisible();
+
+	// The visitor's own feed tab lists public posts only.
+	await page.getByRole('navigation', { name: 'Feed views', exact: true }).getByRole('link', { name: 'Feed', exact: true }).click();
+	await expect(page.getByText(message)).toHaveCount(0);
+
+	const ownerContext = await browser.newContext({ ...testInfo.project.use });
+	try {
+		const ownerPage = await ownerContext.newPage();
+		await signIn(ownerPage, owner);
+		await ownerPage.goto('/apps/messages/');
+		const item = ownerPage.getByRole('list', { name: 'All messages', exact: true }).getByRole('listitem').filter({ hasText: message });
+		await expect(item).toBeVisible();
+		await expect(item.getByText('Private', { exact: true })).toBeVisible();
+		await expect(item.getByRole('button', { name: 'Make public', exact: true })).toBeVisible();
+	} finally { await ownerContext.close(); }
+});
+
+test('the compose button sits in the left toolbar on wide screens, floats bottom-right on phones, and opens a modal', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto('/apps/messages/');
+	const button = page.getByRole('button', { name: 'New message', exact: true });
+	const heading = page.getByRole('heading', { name: 'Jessages', level: 1, exact: true });
+	const wide = /** @type {{ x: number, width: number }} */ (await button.boundingBox());
+	const timeline = /** @type {{ x: number }} */ (await heading.boundingBox());
+	expect(wide.x + wide.width).toBeLessThanOrEqual(timeline.x);
+
+	await page.setViewportSize({ width: 390, height: 844 });
+	const phone = /** @type {{ x: number, y: number, width: number, height: number }} */ (await button.boundingBox());
+	expect(phone.x + phone.width).toBeGreaterThan(390 - 40);
+	expect(phone.y + phone.height).toBeGreaterThan(844 - 140);
+
+	await button.click();
+	await expect(page.getByRole('dialog', { name: 'New message', exact: true })).toBeVisible();
+});
+
+test('the app follows the visitor’s light and dark color scheme preference', async ({ page }) => {
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await page.goto('/apps/messages/');
+	await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+	await page.emulateMedia({ colorScheme: 'light' });
+	await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
 });
