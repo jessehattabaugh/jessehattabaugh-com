@@ -18,6 +18,7 @@ Guidelines for coding agents working in this repository. Keep code minimal, stan
 ## Modern web standards & CSS
 
 - **Native platform features:** Use `@layer`, native CSS nesting, custom properties, `light-dark()`, logical properties (`inline-size`, `block-size`, `margin-block`, `padding-inline`), `:has()`, `<dialog>` with `commandfor`, `<details>`/`<summary>`, Declarative Shadow DOM, native ES modules with import attributes, `URLPattern`, `FormData`, `AbortController`, `document.startViewTransition` (scope cross-document `@view-transition` to `@media (scripting: enabled)`), and Speculation Rules.
+- **Custom Elements for DOM enhancement:** Attach all element-scoped client JavaScript through Custom Elements (`connectedCallback` / `disconnectedCallback` with `AbortController` cleanup, explicit CSS `display` rules before upgrade, and JSDoc for `npm run cem:generate`). Never write imperative `enhance-*()`, `initialize()`, or `fragment-loaded` DOM-scanning hooks to wire up page elements; let the browser manage mounting and unmounting natively.
 - **Minimal class selectors:** Prefer tag, structural (`nav > a:first-child`), and semantic/state attribute selectors (`[role="alert"]`, `[aria-current="page"]`, `data-*`) over new class names. Reuse existing rulesets before adding selectors.
 - **Fragment swap enhancement:** Feature-detect `document.startViewTransition`, `fetch`, and `FormData`; read `action`, `method`, and `data-target` from HTML attributes; wrap in `try/catch` with native submission/navigation fallback; manage focus and history cleanly.
 
