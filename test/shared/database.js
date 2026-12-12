@@ -6,8 +6,15 @@ let connection;
 
 
 
-/** @param {string} account @param {string} token @param {string} path @param {unknown} [body] @param {number} [attempt] @returns {Promise<any>} */
-async function d1Api(account, token, path, body, attempt = 1) {
+/** @param {string} sql */
+function isReadOnlySql(sql) {
+	const trimmed = sql.trim().replace(/;\s*$/, '');
+	return /^SELECT\b/i.test(trimmed) && !trimmed.includes(';');
+}
+
+/** @param {string} account @param {string} token @param {string} path @param {unknown} [body] @param {{ retryable?: boolean, attempt?: number }} [options] @returns {Promise<any>} */
+async function d1Api(account, token, path, body, options = {}) {
+	const { retryable = body === undefined, attempt = 1 } = options;
 	/** @type {Response} */
 	let response;
 	try {
@@ -17,13 +24,13 @@ async function d1Api(account, token, path, body, attempt = 1) {
 			body: body === undefined ? undefined : JSON.stringify(body),
 		});
 	} catch (error) {
-		if (attempt >= 3) { throw error; }
+		if (!retryable || attempt >= 3) { throw error; }
 		await new Promise((resolve) => { setTimeout(resolve, attempt * 500); });
-		return d1Api(account, token, path, body, attempt + 1);
+		return d1Api(account, token, path, body, { retryable, attempt: attempt + 1 });
 	}
-	if (response.status >= 500 && attempt < 3) {
+	if (retryable && response.status >= 500 && attempt < 3) {
 		await new Promise((resolve) => { setTimeout(resolve, attempt * 500); });
-		return d1Api(account, token, path, body, attempt + 1);
+		return d1Api(account, token, path, body, { retryable, attempt: attempt + 1 });
 	}
 	const data = await response.json();
 	if (!response.ok || !data.success) { throw new Error('Cloudflare D1 fixture request failed. Check account and token permissions.'); }
@@ -91,7 +98,7 @@ async function connect() {
 			/** @type {Array<string | null>} */
 			let params = [];
 			async function execute() {
-				const [result] = await d1Api(/** @type {string} */ (account), /** @type {string} */ (token), `/${uuid}/query`, { sql, params });
+				const [result] = await d1Api(/** @type {string} */ (account), /** @type {string} */ (token), `/${uuid}/query`, { sql, params }, { retryable: isReadOnlySql(sql) });
 				if (!result.success) { throw new Error('D1 fixture query failed.'); }
 				return result;
 			}
