@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { sitemapPaths as pages } from '../../shared/routes.js';
 
-test('the root sitemap lists every canonical public document and robots advertises it', async ({ page, request }) => {
+test('the root sitemap lists every canonical public document and robots advertises it', async ({ page, request }, testInfo) => {
+	test.skip(testInfo.project.name !== 'Desktop Chrome', 'Sitemap and robots checks do not depend on browser viewport or JS.');
 	await page.goto('/');
 	const response = await request.get('/sitemap.xml');
 	expect(response.status()).toBe(200);

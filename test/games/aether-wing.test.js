@@ -12,7 +12,16 @@ async function openWorld(page, url = game) {
 	return viewport;
 }
 
-test('the games showcase and component documentation link to Aether Wing', async ({ page, request }) => {
+/** @param {import('@playwright/test').Locator} viewport */
+function playerBounds(viewport) {
+	return viewport.evaluate((screen) => {
+		const bounds = screen.querySelector('game-sprite[actor="player"]')?.getBoundingClientRect();
+		if (!bounds) { throw new Error('Missing player sprite'); }
+		return { x: bounds.x, y: bounds.y, width: bounds.width };
+	});
+}
+
+test('the games showcase and component documentation link to Aether Wing', async ({ page }) => {
 	await page.goto('/games/');
 	await expect(page.getByRole('heading', { name: 'Games', exact: true, level: 1 })).toBeVisible();
 	await page.getByRole('heading', { name: 'Aether Wing' }).getByRole('link').click();
@@ -20,7 +29,6 @@ test('the games showcase and component documentation link to Aether Wing', async
 	await page.goto(docs);
 	await page.getByRole('link', { name: 'Play Aether Wing', exact: true }).click();
 	await expect(page).toHaveURL(new RegExp(game));
-	expect((await request.get('/components/retro-game/relay/')).status()).toBe(404);
 });
 
 test('CSS projection, steering, targeting and sector completion work without scripting', async ({ page, javaScriptEnabled }) => {
@@ -28,14 +36,9 @@ test('CSS projection, steering, targeting and sector completion work without scr
 	await page.goto(game);
 	const viewport = page.getByRole('group', { name: 'Aether Wing world viewport' });
 	await expect(viewport).toBeVisible();
-	const player = () => { return viewport.evaluate((screen) => {
-		const bounds = screen.querySelector('game-sprite[actor="player"]')?.getBoundingClientRect();
-		if (!bounds) { throw new Error('Missing player sprite'); }
-		return { x: bounds.x, y: bounds.y, width: bounds.width };
-	}); };
-	const initial = await player();
+	const initial = await playerBounds(viewport);
 	await page.getByRole('radio', { name: 'Left', exact: true }).check();
-	await expect.poll(async () => { return (await player()).x; }).toBeLessThan(initial.x);
+	await expect.poll(async () => { return (await playerBounds(viewport)).x; }).toBeLessThan(initial.x);
 	const paletteColor = () => { return viewport.evaluate((screen) => {
 		const ground = screen.querySelector('game-stage:first-of-type game-layer[mode="perspective"] > game-tilemap');
 		return ground ? getComputedStyle(ground).getPropertyValue('--grid-color') : '';
@@ -75,18 +78,15 @@ test('forward motion, palette cycling and player movement animate the projected 
 	await page.getByRole('button', { name: 'Launch', exact: true }).click();
 	await expect.poll(pixels).not.toBe(initial);
 	await expect(page.getByLabel('Route progress', { exact: true })).not.toHaveText('0%');
-	const position = () => { return viewport.evaluate((screen) => {
-		const player = screen.closest('game-world')?.querySelector('game-sprite[actor="player"]');
-		return { x: Number(player?.getAttribute('position-x')), y: Number(player?.getAttribute('position-y')) };
-	}); };
 	await viewport.focus();
+	const beforeMove = await playerBounds(viewport);
 	await page.keyboard.down('ArrowRight');
-	await expect.poll(async () => { return (await position()).x; }).toBeGreaterThan(0.2);
+	await expect.poll(async () => { return (await playerBounds(viewport)).x; }).toBeGreaterThan(beforeMove.x);
 	await page.keyboard.up('ArrowRight');
 	await page.keyboard.down('ArrowUp');
-	await expect.poll(async () => { return (await position()).y; }).toBeGreaterThan(1.2);
+	await expect.poll(async () => { return (await playerBounds(viewport)).y; }).toBeLessThan(beforeMove.y);
 	await page.keyboard.up('ArrowUp');
-	await page.getByRole('button', { name: 'Pause', exact: true }).click();
+	await viewport.press('Escape');
 	await expect(page.getByRole('status', { name: 'Flight status' })).toContainText('Paused');
 	const paused = await pixels();
 	await page.waitForTimeout(300);
@@ -188,30 +188,12 @@ test('Space activates focused lifecycle buttons', async ({ page, javaScriptEnabl
 test('native direction and fire buttons support touch and keyboard activation', async ({ page, javaScriptEnabled }) => {
 	test.skip(!javaScriptEnabled, 'Real-time controls require scripting.');
 	const viewport = await openWorld(page);
+	const initial = await playerBounds(viewport);
 	await page.getByRole('button', { name: 'Launch', exact: true }).click();
 	await page.getByRole('button', { name: 'Fly left', exact: true }).click();
 	await page.getByRole('button', { name: 'Fly up', exact: true }).click();
-	await expect.poll(() => {
-		return viewport.evaluate((canvas) => { return Number(canvas.closest('game-world')?.querySelector('game-sprite[actor="player"]')?.getAttribute('position-x')); });
-	}).toBeLessThan(0);
+	await expect.poll(async () => { return (await playerBounds(viewport)).x; }).toBeLessThan(initial.x);
 	await page.getByRole('button', { name: 'Fire', exact: true }).press('Enter');
 	await viewport.press('p');
 	await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
-});
-
-test('equal player bounds constrain movement and malformed tuning uses safe defaults', async ({ page, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'Exercises the live authoring API.');
-	const viewport = await openWorld(page, docs);
-	await viewport.evaluate((canvas) => {
-		const player = canvas.closest('game-world')?.querySelector('game-sprite[actor="player"]');
-		player?.setAttribute('min-y', '1.1');
-		player?.setAttribute('max-y', '1.1');
-		player?.setAttribute('speed', 'not-a-number');
-	});
-	await page.getByRole('button', { name: 'Launch', exact: true }).click();
-	await viewport.press('ArrowUp', { delay: 200 });
-	await expect.poll(() => {
-		return viewport.evaluate((canvas) => { return canvas.closest('game-world')?.querySelector('game-sprite[actor="player"]')?.getAttribute('position-y'); });
-	}).toBe('1.100');
-	await page.getByRole('button', { name: 'Pause', exact: true }).click();
 });

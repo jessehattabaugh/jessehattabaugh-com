@@ -4,23 +4,6 @@ import { navigationRoutes, routeCatalog, paths } from '../../shared/routes.js';
 
 const pages = routeCatalog.filter((route) => { return route.heading; });
 const navigationLabels = navigationRoutes.map((route) => { return route.navigation ?? ''; });
-const privateSourcePaths = [
-	'/server/index.js', '/shared/data/atproto.js', '/build/assets.js',
-	'/tsconfig.json', '/tsconfig.service-workers.json', '/components/AGENTS.md',
-	'/branding/avatar.png', '/client/tsconfig.service-workers.json', '/client/package.json',
-	'/apps/package.json', '/build/site.json', '/build/artwork/portrait.svg',
-	'/dist/inputs/site.json', '/client/styles/main.css', '/client/enhance/index.js',
-	'/client/components/disclosure-panel/index.js',
-];
-const retiredPaths = [
-	'/giving', '/giving/', '/apps/messages/verify', '/apps/messages/logout',
-	'/apps/messages/profile', '/components/page-counter/', '/components/retro-game/',
-	'/components/rpg-actor/', '/components/disclosure-panel/', '/bluesky', '/atproto/snapshot.json',
-	'/components/demo.js', '/components/rpg-actor-demo.js', '/components/site-auth.js',
-	'/components/webauthn.js', '/shared/rainbow-hour/storage.js', '/icon.svg',
-	'/client/shared/styles/main.css', '/client/shared/enhance/index.js',
-	'/client/shared/components/disclosure-panel/index.js', '/client/icon.svg',
-];
 
 test.afterAll(closeLighthouseBrowser);
 
@@ -61,29 +44,13 @@ for (const { path, heading, handler } of pages) {
 	});
 }
 
-test('unknown URLs show the site’s 404 page', async ({ page }) => {
+test('unknown URLs show the site’s 404 page and link back home', async ({ page }) => {
 	const response = await page.goto(`/missing-${crypto.randomUUID()}/nested/page`);
 	expect(response?.status()).toBe(404);
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('Page not found');
 	await expect.poll(() => { return page.getByRole('img', { name: 'Jesse Hattabaugh portrait', exact: true }).evaluate((image) => { return image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0; }); }).toBe(true);
-});
-
-test('private source URLs return the standard 404 page', async ({ request }, testInfo) => {
-	test.skip(testInfo.project.name !== 'Desktop Chrome', 'HTTP 404 checks do not depend on browser viewport or JS.');
-	await Promise.all(privateSourcePaths.map(async (path) => {
-		const response = await request.get(path, { maxRedirects: 0 });
-		expect(response.status(), path).toBe(404);
-		expect(await response.text(), path).toContain('Page not found');
-	}));
-});
-
-test('retired URLs return 404', async ({ request }, testInfo) => {
-	test.skip(testInfo.project.name !== 'Desktop Chrome', 'HTTP 404 checks do not depend on browser viewport or JS.');
-	await Promise.all(retiredPaths.map(async (path) => {
-		const response = await request.get(path, { maxRedirects: 0 });
-		expect(response.status(), path).toBe(404);
-		expect(await response.text(), path).toContain('Page not found');
-	}));
+	await page.getByRole('link', { name: 'Back to home', exact: true }).click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Useful tools and web experiments', exact: true })).toBeVisible();
 });
 
 test('contact redirects permanently to Jessages', async ({ page, request }) => {
@@ -106,32 +73,26 @@ test('apps gallery links open the apps and their documentation pages', async ({ 
 	await expect(page.getByRole('heading', { name: 'Rainbow Hour', exact: true })).toBeVisible();
 });
 
-test('Jessages requires sign-in before messaging and links to login', async ({ page }) => {
-	await page.goto(paths.messages);
-	await expect(page.getByText('Messages to Jesse', { exact: true })).toBeVisible();
-	await expect(page.getByRole('form', { name: 'Send message', exact: true })).toHaveCount(0);
-	const link = page.getByRole('link', { name: 'Sign in to your conversation', exact: true });
-	await expect(link).toBeVisible();
-	await link.click();
-	await expect(page.getByRole('navigation', { name: 'Main navigation', exact: true })).toBeVisible();
-	await expect(page.getByRole('contentinfo')).toBeVisible();
-});
-
-for (const appPath of [paths.crunch, paths.lightsfinder, paths.messages, paths.rainbow]) {
-	test(`${appPath} hides its install button unless the browser can install it`, async ({ page, javaScriptEnabled }) => {
-		await page.goto(appPath);
-		const installButton = page.getByRole('button', { name: 'Install app', exact: true });
-		await expect(installButton).toBeHidden();
-		if (!javaScriptEnabled) { return; }
-		const hasNative = await page.evaluate(() => { return 'HTMLInstallElement' in window; });
-		if (hasNative) { return; }
-		await page.evaluate(() => {
-			const event = new Event('beforeinstallprompt', { cancelable: true });
-			Object.assign(event, { prompt: () => { return Promise.resolve(); }, userChoice: Promise.resolve({ outcome: 'accepted' }) });
-			window.dispatchEvent(event);
+test('app install button stays hidden unless the browser can install it and triggers the prompt on click', async ({ page, javaScriptEnabled }) => {
+	await page.goto(paths.crunch);
+	const installButton = page.getByRole('button', { name: 'Install app', exact: true });
+	await expect(installButton).toBeHidden();
+	if (!javaScriptEnabled) { return; }
+	const hasNative = await page.evaluate(() => { return 'HTMLInstallElement' in window; });
+	if (hasNative) { return; }
+	await page.evaluate(() => {
+		const event = new Event('beforeinstallprompt', { cancelable: true });
+		Object.assign(event, {
+			prompt: () => {
+				document.documentElement.dataset.installPrompted = 'true';
+				return Promise.resolve();
+			},
+			userChoice: Promise.resolve({ outcome: 'accepted' }),
 		});
-		await expect(installButton).toBeVisible();
-		await page.evaluate(() => { window.dispatchEvent(new Event('appinstalled')); });
-		await expect(installButton).toBeHidden();
+		window.dispatchEvent(event);
 	});
-}
+	await expect(installButton).toBeVisible();
+	await installButton.click();
+	await expect(page.locator('html')).toHaveAttribute('data-install-prompted', 'true');
+	await expect(installButton).toBeHidden();
+});

@@ -85,7 +85,7 @@ export class GameInput extends HTMLElement {
 		if (key === ' ' && event.target instanceof HTMLButtonElement) {
 			// Keep native activation and release fire if focus moved while Space was held.
 			if (event.type === 'keyup' && this.#keys.delete(key)) {
-				this.#poll();
+				this.#send();
 			}
 			return;
 		}
@@ -115,7 +115,7 @@ export class GameInput extends HTMLElement {
 		if (event.type === 'keydown' && !event.repeat && ['p', 'escape'].includes(key)) {
 			this.#send('pause');
 		}
-		this.#poll();
+		this.#send();
 	};
 
 	/** @param {PointerEvent} event */
@@ -131,13 +131,13 @@ export class GameInput extends HTMLElement {
 		}
 		this.#pointers.set(event.pointerId, action);
 		button.setPointerCapture(event.pointerId);
-		this.#poll();
+		this.#send();
 	};
 
 	/** @param {PointerEvent} event */
 	#pointerUp = (event) => {
 		this.#pointers.delete(event.pointerId);
-		this.#poll();
+		this.#send();
 	};
 
 	/** @param {MouseEvent} event */
@@ -165,7 +165,7 @@ export class GameInput extends HTMLElement {
 	#clear = () => {
 		this.#keys.clear();
 		this.#pointers.clear();
-		this.#poll();
+		this.#send();
 	};
 
 	#syncPolling() {

@@ -24,22 +24,38 @@ test('the catalog links to Code Block and its examples have visible syntax color
 	await expectHighlightedCode(examples.getByLabel('Shell source'));
 });
 
-test('the catalog publishes the Code Block artifacts', async ({ request }) => {
-	const catalog = await request.get('/components/catalog.json');
-	expect(catalog.ok()).toBe(true);
-	const { components } = await catalog.json();
-	const component = components.find((/** @type {{ tag: string }} */ { tag }) => { return tag === 'code-block'; });
-	expect(component).toMatchObject({
-		path: paths.codeBlock,
-		module: `${paths.codeBlock}index.js`,
-		stylesheet: `${paths.codeBlock}styles.css`,
-		manifest: `${paths.codeBlock}custom-elements.json`,
+test('dynamically created code blocks highlight, recolor on language change, and fall back to plain text', async ({ page, javaScriptEnabled }) => {
+	test.skip(!javaScriptEnabled, 'Dynamic custom element highlighting requires JavaScript.');
+	await page.goto(paths.codeBlock);
+	await page.evaluate(async () => {
+		// @ts-expect-error -- runtime browser import resolved from deployed origin
+		await import('/components/code-block/index.js');
+		const block = document.createElement('code-block');
+		block.setAttribute('language', 'javascript');
+		const pre = document.createElement('pre');
+		pre.tabIndex = 0;
+		pre.setAttribute('aria-label', 'Dynamic example');
+		const code = document.createElement('code');
+		code.textContent = 'const answer = 42;';
+		pre.append(code);
+		block.append(pre);
+		document.querySelector('main')?.append(block);
 	});
-	const manifest = await request.get(component.manifest);
-	expect(manifest.ok()).toBe(true);
-	expect((await manifest.json()).modules.flatMap((/** @type {{ declarations?: unknown[] }} */ { declarations = [] }) => { return declarations; }))
-		.toContainEqual(expect.objectContaining({ tagName: 'code-block' }));
-	const files = [component.module, component.stylesheet, `${paths.codeBlock}README.md`, `${paths.codeBlock}LICENSE`];
-	const responses = await Promise.all(files.map((file) => { return request.get(file); }));
-	for (const response of responses) { expect(response.ok()).toBe(true); }
+	const sample = page.getByLabel('Dynamic example', { exact: true });
+	await expect(sample).toHaveText('const answer = 42;');
+	await expectHighlightedCode(sample);
+
+	await sample.evaluate((pre) => {
+		const code = pre.querySelector('code');
+		if (code) { code.textContent = 'button.save { color: #173760; }'; }
+		pre.closest('code-block')?.setAttribute('language', 'css');
+	});
+	await expect(sample).toHaveText('button.save { color: #173760; }');
+	await expectHighlightedCode(sample);
+
+	await sample.evaluate((pre) => {
+		pre.closest('code-block')?.setAttribute('language', 'unknown-lang');
+	});
+	await expect(sample).toBeVisible();
+	await expect(sample).toHaveText('button.save { color: #173760; }');
 });

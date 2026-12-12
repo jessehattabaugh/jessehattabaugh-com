@@ -15,6 +15,7 @@ export function registerAppWorker() {
 		return registration;
 	}
 	registration = navigator.serviceWorker.register(workerUrl, { scope, type: 'module' }).catch(() => {
+		registration = null;
 		return null;
 	});
 	return registration;

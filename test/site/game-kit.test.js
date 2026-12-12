@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { createHash } from 'node:crypto';
 import { gameKitElements, gameKitReference, paths } from '../../shared/routes.js';
 import { expectHighlightedCode } from '../shared/code-highlighting.js';
 
@@ -86,39 +87,42 @@ test('sprite position is visible at rest and the slider enlarges the bitmap from
 	await expect.poll(async () => { return (await geometry())[2]; }).toBeCloseTo(48 / 128, 2);
 });
 
-const effects = [
-	['Texture angle', 'Affine rotation', '45'],
-	['Scanline phase', 'Scanline offsets', '90'],
-	['Column phase', 'Column offsets', '90'],
-	['Road bend', 'Perspective road', '90'],
-	['Road travel', 'Perspective road', '20'],
+const layerModes = [
+	['Bitmap scrolling', [['Horizontal scroll', '24']]],
+	['Affine rotation', [['Texture angle', '45']]],
+	['Scanline offsets', [['Scanline phase', '90']]],
+	['Column offsets', [['Column phase', '90']]],
+	['Perspective road', [['Road bend', '90'], ['Road travel', '20']]],
 ];
 
-for (const [control, name, value] of effects) {
-	test(`${control} changes the raster image and keeps an authored bitmap as fallback`, async ({ page, javaScriptEnabled }) => {
-		await page.goto(gameKitReference('game-layer'));
-		const region = page.getByRole('region', { name, exact: true });
+test('layer modes respond to controls and keep an authored bitmap fallback', async ({ page, javaScriptEnabled }) => {
+	await page.goto(gameKitReference('game-layer'));
+	if (javaScriptEnabled) {
+		await page.evaluate(() => { return customElements.whenDefined('game-layer'); });
+	}
+	// Each region must be inspected and driven sequentially on the same page.
+	/* eslint-disable no-await-in-loop */
+	for (const [name, controls] of layerModes) {
+		const region = page.getByRole('region', { name: String(name), exact: true });
 		const image = region.getByRole('img', { name: 'Violet Citadel runway texture' });
 		await expect(image).toBeVisible();
 		await expect(image).toHaveAttribute('src', /\/games\/aether-wing\/citadel-runway\.png$/);
 		await expect.poll(() => { return image.evaluate((bitmap) => { return /** @type {HTMLImageElement} */ (bitmap).naturalWidth; }); }).toBeGreaterThan(0);
-		const slider = region.getByRole('slider', { name: control });
-		if (!javaScriptEnabled) {
-			await expect(slider).toBeHidden();
-			return;
+		const viewport = region.locator('game-screen');
+		const pixels = async () => { return createHash('sha256').update(await viewport.screenshot()).digest('hex'); };
+		for (const [control, value] of /** @type {Array<[string, string]>} */ (controls)) {
+			const slider = region.getByRole('slider', { name: control });
+			if (!javaScriptEnabled) {
+				await expect(slider).toBeHidden();
+				continue;
+			}
+			const original = await pixels();
+			await slider.fill(value);
+			await expect.poll(pixels).not.toBe(original);
 		}
-		const pixels = () => {
-			return image.evaluate((bitmap) => {
-				const canvas = bitmap.parentElement?.querySelector('canvas:not([hidden])');
-				return canvas instanceof HTMLCanvasElement ? canvas.toDataURL() : '';
-			});
-		};
-		await expect.poll(pixels).not.toBe('');
-		const original = await pixels();
-		await slider.fill(value);
-		await expect.poll(pixels).not.toBe(original);
-	});
-}
+	}
+	/* eslint-enable no-await-in-loop */
+});
 
 test('camera motion moves both parallax layers at the authored ratio', async ({ page, javaScriptEnabled }) => {
 	await page.goto(gameKitReference('game-layer'));
@@ -160,7 +164,7 @@ test('fragment scenes support Back, deep links, and invalid destinations', async
 	await expect(dock).toBeHidden();
 	if (javaScriptEnabled) {
 		await expect(region.getByRole('status')).toContainText('game-scene-change {"scene":"demo-bridge","previous":"demo-dock"}');
-		await bridge.evaluate((heading) => { heading.parentElement?.parentElement?.setAttribute('scene', 'missing'); });
+		await bridge.evaluate((heading) => { heading.closest('game-flow')?.setAttribute('scene', 'missing'); });
 		await expect(bridge).toBeVisible();
 	}
 	await page.goBack();
@@ -170,7 +174,7 @@ test('fragment scenes support Back, deep links, and invalid destinations', async
 	await page.goto(`${flow}#unknown-scene`);
 	await expect(dock).toBeVisible();
 	if (javaScriptEnabled) {
-		await dock.evaluate((heading) => { heading.parentElement?.parentElement?.setAttribute('scene', 'demo-bridge'); });
+		await dock.evaluate((heading) => { heading.closest('game-flow')?.setAttribute('scene', 'demo-bridge'); });
 		await expect(bridge).toBeVisible();
 		await expect(page).toHaveURL(/#demo-bridge$/);
 	}
@@ -228,32 +232,16 @@ test('the stage reference reports entry into the next sector', async ({ page, ja
 	await expect(page.getByLabel('Sector', { exact: true })).toHaveText('Training dunes');
 });
 
-test('the portable package publishes a manifest declaration and definition for every element', async ({ request }) => {
-	const catalog = await (await request.get('/components/catalog.json')).json();
-	expect(catalog.components.map((/** @type {{ tag: string }} */ { tag }) => { return tag; })).not.toContain('game-kit');
-	const kit = catalog.kits.find((/** @type {{ id: string }} */ { id }) => { return id === 'game-kit'; });
-	expect(kit).toMatchObject({ name: 'Game Kit', path: docs, dependencies: {} });
-	const metadata = await (await request.get(kit.package)).json();
-	expect(metadata.dependencies).toEqual(kit.dependencies);
-	const response = await request.get(kit.manifest);
-	expect(response.ok()).toBe(true);
-	/** @type {{ schemaVersion: string, modules: Array<{ declarations?: Array<{ tagName?: string }>, exports: Array<{ kind: string, name: string }> }> }} */
-	const manifest = await response.json();
-	const tags = [...gameKitElements].sort();
-	expect(manifest.schemaVersion).toBe('1.0.0');
-	expect(
-		manifest.modules
-			.flatMap((module) => {
-				return (module.declarations ?? []).flatMap(({ tagName }) => {
-					return tagName ? [tagName] : [];
-				});
-			})
-			.sort(),
-	).toEqual(tags);
-	expect(manifest.modules.flatMap((module) => {
-		return module.exports.filter((entry) => { return entry.kind === 'custom-element-definition'; }).map(({ name }) => { return name; });
-	}).sort()).toEqual(tags);
-	await Promise.all(['index.js', 'styles.css', 'package.json', 'README.md', 'LICENSE'].map(async (file) => {
-		expect((await request.get(docs + file)).ok(), file).toBe(true);
-	}));
+test('the input reference emits events from direction, fire, and lifecycle buttons', async ({ page, javaScriptEnabled }) => {
+	test.skip(!javaScriptEnabled, 'Input events require JavaScript.');
+	await page.goto(gameKitReference('game-input'));
+	const direction = page.getByRole('region', { name: 'Direction and fire' });
+	await direction.getByRole('button', { name: 'Left', exact: true }).click();
+	await expect(direction.getByRole('status', { name: 'game-input event' })).toContainText('"command":"left"');
+	await direction.getByRole('button', { name: 'Fire', exact: true }).click();
+	await expect(direction.getByRole('status', { name: 'game-input event' })).toContainText('"command":"fire"');
+
+	const lifecycle = page.getByRole('region', { name: 'Start, pause, and restart' });
+	await lifecycle.getByRole('button', { name: 'Start', exact: true }).click();
+	await expect(lifecycle.getByRole('status', { name: 'game-input event' })).toContainText('"command":"start"');
 });

@@ -45,6 +45,18 @@ test('zero latitude and longitude are valid coordinates', async ({ page }) => {
 	await expect(page.getByRole('region', { name: 'Rainbow windows' })).toBeVisible();
 });
 
+test('browser geolocation fills rounded coordinates and updates the live sun readout', async ({ page, context, javaScriptEnabled }) => {
+	test.skip(!javaScriptEnabled, 'Geolocation is a browser JavaScript API; manual coordinates are covered in all projects.');
+	await context.grantPermissions(['geolocation']);
+	await context.setGeolocation({ latitude: 40.7128, longitude: -74.006 });
+	await page.goto('/apps/rainbow-hour/');
+	await page.getByRole('button', { name: 'Use my location', exact: true }).click();
+	await expect(page.getByLabel('Latitude', { exact: true })).toHaveValue('40.71');
+	await expect(page.getByLabel('Longitude', { exact: true })).toHaveValue('-74.01');
+	await expect(page.getByRole('status', { name: 'Location' })).toContainText('Location ready');
+	await expect(page.getByRole('status', { name: 'Sun position' })).toHaveText(/Sun -?\d+° above the horizon\./);
+});
+
 test('geolocation denial leaves the coordinate form available', async ({ page, context, javaScriptEnabled }) => {
 	test.skip(!javaScriptEnabled, 'Geolocation is a browser JavaScript API; manual coordinates are covered in all projects.');
 	await context.clearPermissions();

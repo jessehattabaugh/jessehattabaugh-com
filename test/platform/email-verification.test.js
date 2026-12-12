@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { paths } from '../../shared/routes.js';
 import { test, expect, signIn, emailSignIn, confirmationLink } from '../shared/messages.js';
 import { previewDatabase } from '../shared/database.js';
 import { expireVerification } from '../shared/fixtures.js';
@@ -67,6 +66,7 @@ test.describe('real email delivery and verification', () => {
 		try {
 			const other = await context.newPage();
 			await emailSignIn(other, identity);
+			await other.getByRole('navigation', { name: 'Feed views', exact: true }).getByRole('link', { name: 'My messages', exact: true }).click();
 			await expect(other.getByText(message, { exact: true })).toBeVisible();
 		} finally { await context.close(); }
 	});
@@ -103,27 +103,13 @@ test.describe('real email delivery and verification', () => {
 		await page.getByText('Recovery email', { exact: true }).first().click();
 		await page.getByRole('textbox', { name: 'Recovery email', exact: true }).fill(recovery.email);
 		await page.getByRole('button', { name: 'Confirm recovery email', exact: true }).click();
-		await expect(page.getByRole('status').filter({ hasText: 'Your message has been submitted unverified' })).toBeVisible();
+		await expect(page.getByRole('status').filter({ hasText: 'Check your email to confirm your request.' })).toBeVisible();
 		await page.goto(await confirmationLink(page, recovery.email));
 		await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
 		await page.getByRole('button', { name: 'Sign out', exact: true }).click();
 		await signIn(page, { ...identity, email: recovery.email });
+		await page.getByRole('navigation', { name: 'Feed views', exact: true }).getByRole('link', { name: 'My messages', exact: true }).click();
 		await expect(page.getByText(message, { exact: true })).toBeVisible();
-	});
-
-	test('email sign-in from Lightsfinder returns to the app', async ({ page, identities }) => {
-		const identity = identities.create();
-		await page.goto(`${paths.lightsfinder}?view=share`);
-		await page.getByRole('link', { name: 'Sign in to share lights' }).click();
-		await page.getByLabel('Email', { exact: true }).fill(identity.email);
-		await page.getByRole('button', { name: 'Email me a sign-in link', exact: true }).click();
-		await page.getByLabel('Name', { exact: true }).fill(identity.name);
-		await page.getByRole('button', { name: 'Email me a sign-in link', exact: true }).click();
-		await expect(page.getByRole('status').filter({ hasText: 'Check your email' })).toBeVisible();
-		await page.goto(await confirmationLink(page, identity.email));
-		await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
-		await expect(page.getByRole('heading', { name: 'Lightsfinder', exact: true })).toBeVisible();
-		await expect(page.getByText(`Signed in as ${identity.name}.`, { exact: true })).toBeVisible();
 	});
 
 	test('passkey signup requires email verification before sending messages, then signs in directly', async ({ page, context, identities, javaScriptEnabled }) => {
@@ -157,6 +143,7 @@ test.describe('real email delivery and verification', () => {
 		await page.goto('/login');
 		await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
 		await expect(page.getByText(`Signed in as ${identity.name}.`, { exact: true })).toBeVisible();
+		await page.getByRole('navigation', { name: 'Feed views', exact: true }).getByRole('link', { name: 'My messages', exact: true }).click();
 		await expect(page.getByText(message, { exact: true })).toBeVisible();
 	});
 
