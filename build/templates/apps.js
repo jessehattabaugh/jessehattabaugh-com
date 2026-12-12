@@ -4,32 +4,28 @@ import { layout } from '../../shared/templates/layout.js';
 
 const gallery = [
 	{
+		href: paths.messages,
+		docsHref: paths.messagesDocs,
+		name: 'Jessages',
+		description: 'Read my posts or send me a message.',
+	},
+	{
+		href: paths.rainbow,
+		docsHref: paths.rainbowDocs,
+		name: 'Rainbow Hour',
+		description: 'Find out when and where to look for a rainbow.',
+	},
+	{
 		href: paths.crunch,
 		docsHref: paths.crunchDocs,
 		name: 'Crunch Time',
-		description: 'A situp-powered pocket pet',
-		tags: ['Motion sensing', 'Voice coach', 'Virtual pet'],
+		description: 'A sit-up-powered pocket pet.',
 	},
 	{
 		href: paths.lightsfinder,
 		docsHref: paths.lightsfinderDocs,
 		name: 'Lightsfinder',
 		description: 'Discover holiday lights and figure out how to get to them.',
-		tags: ['Photo sightings', 'Season awards', 'Driving loops'],
-	},
-	{
-		href: paths.messages,
-		docsHref: paths.messagesDocs,
-		name: 'Jessages',
-		description: 'Read my posts or send me a message.',
-		tags: ['RSS', 'Passkeys', 'Notifications'],
-	},
-	{
-		href: paths.rainbow,
-		docsHref: paths.rainbowDocs,
-		name: 'Rainbow Hour',
-		description: 'When should you go outside and which way should you look?',
-		tags: ['Geolocation API', 'Web Push', 'Service Workers', 'Notifications API'],
 	},
 ];
 
@@ -49,13 +45,15 @@ export const apps = () => {
 					${gallery.map((item) => {
 						return html`
 							<li>
-								<a href="${item.href}">
-									<img src="${item.href}icon.svg" alt="" width="64" height="64" />
-									<strong>${item.name}</strong>
-									<span>${item.description}</span>
-									<div>${item.tags.map((tag) => { return html` <span>${tag}</span>`; })}</div>
-								</a>
-								<a href="${item.docsHref}">About ${item.name}</a>
+								<img src="${item.href}icon.svg" alt="" width="80" height="80" />
+								<div>
+									<h2>${item.name}</h2>
+									<p>${item.description}</p>
+								</div>
+								<div>
+									<a href="${item.href}" aria-label="Open ${item.name}">Open</a>
+									<a href="${item.docsHref}" aria-label="About ${item.name}">About</a>
+								</div>
 							</li>
 						`;
 					})}

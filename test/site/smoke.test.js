@@ -64,9 +64,18 @@ test('contact redirects permanently to Jessages', async ({ page, request }) => {
 
 test('apps gallery links open the apps and their documentation pages', async ({ page }) => {
 	await page.goto(paths.apps);
-	await Promise.all(['About Crunch Time', 'About Lightsfinder', 'About Jessages', 'About Rainbow Hour'].map((label) => {
-		return expect(page.getByRole('link', { name: label, exact: true })).toBeVisible();
+	const main = page.getByRole('main');
+	const names = ['Jessages', 'Rainbow Hour', 'Crunch Time', 'Lightsfinder'];
+	await expect(main.getByRole('heading', { level: 2 })).toHaveText(names);
+	await Promise.all(names.flatMap((name) => {
+		return [
+			expect(main.getByRole('link', { name: `Open ${name}`, exact: true })).toBeVisible(),
+			expect(main.getByRole('link', { name: `About ${name}`, exact: true })).toBeVisible(),
+		];
 	}));
+	await main.getByRole('link', { name: 'Open Jessages', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'Jessages', level: 1, exact: true })).toBeVisible();
+	await page.goBack();
 	await page.getByRole('link', { name: 'About Rainbow Hour', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'About Rainbow Hour', level: 1, exact: true })).toBeVisible();
 	await page.getByRole('link', { name: 'Open Rainbow Hour', exact: true }).click();
