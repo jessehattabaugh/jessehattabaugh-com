@@ -5,27 +5,27 @@ import { layout } from '../../shared/templates/layout.js';
 const gallery = [
 	{
 		href: paths.messages,
-		docsHref: paths.messagesDocs,
 		name: 'Jessages',
-		description: 'Read my posts or send me a message.',
+		description: 'Read my posts, message me privately and get notified when I reply.',
+		tags: ['Passkeys (WebAuthn)', 'Web Push', 'Web Share'],
 	},
 	{
 		href: paths.rainbow,
-		docsHref: paths.rainbowDocs,
 		name: 'Rainbow Hour',
-		description: 'Find out when and where to look for a rainbow.',
+		description: 'Get a local rainbow alert and find out which way to look.',
+		tags: ['Geolocation', 'Service Workers', 'IndexedDB', 'Web Push'],
 	},
 	{
 		href: paths.crunch,
-		docsHref: paths.crunchDocs,
 		name: 'Crunch Time',
-		description: 'A sit-up-powered pocket pet.',
+		description: 'Raise a pocket pet while your phone counts your sit-ups out loud.',
+		tags: ['DeviceMotion', 'Web Speech', 'Screen Wake Lock'],
 	},
 	{
 		href: paths.lightsfinder,
-		docsHref: paths.lightsfinderDocs,
 		name: 'Lightsfinder',
-		description: 'Discover holiday lights and figure out how to get to them.',
+		description: 'Share photos of holiday lights and plan a drive to see them.',
+		tags: ['Camera capture', 'Geolocation', 'Web Share'],
 	},
 ];
 
@@ -34,26 +34,24 @@ export const apps = () => {
 	return layout({
 		title: 'Apps',
 		path: paths.apps,
-		description: 'Send me a message on Jessages, find holiday lights or check the weather for rainbows.',
+		description: 'Try four installable web apps for messaging, rainbow alerts, sit-ups and holiday lights.',
 		body: html`
 			<article data-apps>
 				<h1>Apps</h1>
-				<p>These are some web apps I've written. You can use them right here in
-					your browser. If you find yourself coming back to one, you can install
-					it on your phone.</p>
+				<p>I built these apps with web standards. Try them in your browser or install them on your phone.</p>
 				<ul>
 					${gallery.map((item) => {
 						return html`
 							<li>
-								<img src="${item.href}icon.svg" alt="" width="80" height="80" />
-								<div>
+								<a href="${item.href}" aria-label="Open ${item.name}">
+									<img src="${item.href}icon.svg" alt="" width="88" height="88" />
 									<h2>${item.name}</h2>
+									<span>Open</span>
 									<p>${item.description}</p>
-								</div>
-								<div>
-									<a href="${item.href}" aria-label="Open ${item.name}">Open</a>
-									<a href="${item.docsHref}" aria-label="About ${item.name}">About</a>
-								</div>
+									<ul aria-label="Web platform features">
+										${item.tags.map((tag) => { return html`<li>${tag}</li>`; })}
+									</ul>
+								</a>
 							</li>
 						`;
 					})}

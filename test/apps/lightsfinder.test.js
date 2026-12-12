@@ -45,7 +45,7 @@ test('Lightsfinder renders its map, heading, and an honest empty area', async ({
 
 test('all Lightsfinder screens have an accessible heading and controls', async ({ page }) => {
 	await page.goto(paths.apps);
-	await page.getByRole('link', { name: /Lightsfinder Discover holiday lights/ }).click();
+	await page.getByRole('link', { name: 'Open Lightsfinder', exact: true }).click();
 	// Each navigation and assertion must finish before the next screen opens.
 	/* eslint-disable no-await-in-loop */
 	for (const [link, heading] of [['Plan a drive', 'How far do you want to drive?'], ['Season awards', 'Who has the best lights?'], ['Share lights', 'Where did you see the lights?']]) {
