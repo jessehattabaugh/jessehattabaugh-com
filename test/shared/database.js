@@ -6,13 +6,25 @@ let connection;
 
 
 
-/** @param {string} account @param {string} token @param {string} path @param {unknown} [body] */
-async function d1Api(account, token, path, body) {
-	const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/d1/database${path}`, {
-		method: body === undefined ? 'GET' : 'POST',
-		headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-		body: body === undefined ? undefined : JSON.stringify(body),
-	});
+/** @param {string} account @param {string} token @param {string} path @param {unknown} [body] @param {number} [attempt] @returns {Promise<any>} */
+async function d1Api(account, token, path, body, attempt = 1) {
+	/** @type {Response} */
+	let response;
+	try {
+		response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/d1/database${path}`, {
+			method: body === undefined ? 'GET' : 'POST',
+			headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+			body: body === undefined ? undefined : JSON.stringify(body),
+		});
+	} catch (error) {
+		if (attempt >= 3) { throw error; }
+		await new Promise((resolve) => { setTimeout(resolve, attempt * 500); });
+		return d1Api(account, token, path, body, attempt + 1);
+	}
+	if (response.status >= 500 && attempt < 3) {
+		await new Promise((resolve) => { setTimeout(resolve, attempt * 500); });
+		return d1Api(account, token, path, body, attempt + 1);
+	}
 	const data = await response.json();
 	if (!response.ok || !data.success) { throw new Error('Cloudflare D1 fixture request failed. Check account and token permissions.'); }
 	return data.result;

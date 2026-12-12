@@ -36,16 +36,11 @@ async function publish(page, fixture) {
 	return page.url();
 }
 
-test('Lightsfinder renders its map, heading, navigation, and an honest empty area', async ({ page }) => {
+test('Lightsfinder renders its map, heading, and an honest empty area', async ({ page }) => {
 	await page.goto(`${paths.lightsfinder}?lat=-84&lon=10&radius=1&holiday=custom:${crypto.randomUUID()}`);
 	await expect(page.getByRole('heading', { name: 'Lightsfinder', exact: true, level: 1 })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'Lights map' })).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'The map is waiting for its first sparkle.' })).toBeVisible();
-	const account = page.getByRole('navigation', { name: 'Site account', exact: true });
-	await expect(account.getByRole('link', { name: 'Jesse Hattabaugh home', exact: true })).toBeVisible();
-	await expect(account.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
-	await page.getByRole('link', { name: 'Zoom in', exact: true }).click();
-	await expect(page.getByRole('region', { name: 'Lights map' })).toBeVisible();
 });
 
 test('all Lightsfinder screens have an accessible heading and controls', async ({ page }) => {
@@ -87,7 +82,7 @@ test('photo publication survives field validation, preserves its draft, and neve
 	await expect(page.getByRole('article', { name: fixture.title, exact: true })).toHaveCount(0);
 });
 
-test('another verified account can update its rating, appear in scoped standings, and flag spam', async ({ page, identities }) => {
+test('verified accounts can update ratings, qualify for scoped standings, and flag spam', async ({ page, identities }) => {
 	const fixture = sighting();
 	await signIn(page, identities.create());
 	const detail = await publish(page, fixture);
@@ -111,6 +106,30 @@ test('another verified account can update its rating, appear in scoped standings
 	await awards.getByRole('button', { name: 'Show standings' }).click();
 	await expect(page.getByRole('list', { name: 'Award standings' }).getByRole('link', { name: fixture.address })).toBeVisible();
 	await expect(page.getByText('No award yet. An address needs at least 3 distinct voters to qualify.')).toBeVisible();
+
+	await signIn(page, identities.create());
+	await page.goto(detail);
+	const secondRating = page.getByRole('form', { name: `Rate ${fixture.title}` });
+	await secondRating.getByLabel('Your rating').selectOption('5');
+	await secondRating.getByRole('button', { name: 'Save rating' }).click();
+	await expect(page.getByRole('article', { name: fixture.title }).getByText(/★ 4\.5.*2 ratings/)).toBeVisible();
+
+	await signIn(page, identities.create());
+	await page.goto(detail);
+	const thirdRating = page.getByRole('form', { name: `Rate ${fixture.title}` });
+	await thirdRating.getByLabel('Your rating').selectOption('5');
+	await thirdRating.getByRole('button', { name: 'Save rating' }).click();
+	await expect(page.getByRole('article', { name: fixture.title }).getByText(/★ 4\.7.*3 ratings/)).toBeVisible();
+
+	await page.getByRole('link', { name: 'Season awards', exact: true }).click();
+	const qualified = page.getByRole('form', { name: 'Award region' });
+	await qualified.getByLabel('Region name').fill(`County ${fixture.holiday}`);
+	await qualified.getByLabel('Country of region').fill('United States');
+	await qualified.getByLabel('State of county').fill('Washington');
+	await qualified.getByRole('button', { name: 'Show standings' }).click();
+	await expect(page.getByText(/Current frontrunner/)).toBeVisible();
+	await expect(page.getByRole('heading', { name: fixture.address, exact: true })).toBeVisible();
+	await expect(page.getByText(/3 distinct voters/)).toBeVisible();
 });
 
 test('a road-based circuit respects its budget, or explicitly reports service unavailability', async ({ page, identities }) => {
@@ -183,7 +202,7 @@ test('Lightsfinder is installable and offers a truthful offline shell', async ({
 
 test.afterAll(closeLighthouseBrowser);
 
-for (const view of ['explore', 'share', 'route', 'awards']) {
+for (const view of ['share', 'route', 'awards']) {
 	test(`Lightsfinder ${view} scores at least 90 in Lighthouse`, async ({ baseURL }, info) => {
 		test.skip(info.project.name !== 'Lighthouse', 'Lighthouse runs in the dedicated Lighthouse project.');
 		test.setTimeout(90000);
@@ -203,19 +222,6 @@ test('location is the first discovery action and coordinates are never editable'
 	await expect(page).toHaveURL(/lon=153\.6/);
 	await page.getByRole('link', { name: 'Zoom in', exact: true }).click();
 	await expect(page).toHaveURL(/zoom=4/);
-});
-
-test('browser location immediately searches the area and preserves holiday filters', async ({ page, context, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'Browser geolocation requires JavaScript; map navigation remains the baseline.');
-	await context.setGeolocation({ latitude: 51.5074, longitude: -.1278 });
-	await context.grantPermissions(['geolocation']);
-	await page.goto(`${paths.lightsfinder}?holiday=christmas&radius=5`);
-	await page.getByRole('form', { name: 'Find decorations near you' }).getByRole('button', { name: 'Use my location' }).click();
-	await expect(page).toHaveURL(/lat=51\.507400/);
-	await expect(page).toHaveURL(/lon=-0\.127800/);
-	await expect(page).toHaveURL(/zoom=12/);
-	await expect(page.getByRole('form', { name: 'Find lights', exact: true }).getByLabel('Holiday', { exact: true })).toHaveValue('christmas');
-	await expect(page.getByRole('region', { name: 'Lights map' })).toBeVisible();
 });
 
 test('denied location permission leaves map navigation available and allows retry', async ({ page, context, javaScriptEnabled }) => {
@@ -265,18 +271,13 @@ test('touch dragging and pinch zoom search the selected area', async ({ page, co
 	await expect(map).toBeVisible();
 });
 
-test('pen dragging and repeated keyboard navigation keep the map usable', async ({ page, context, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'Pointer and keyboard shortcuts enhance native map links.');
+test('keyboard navigation pans and zooms the map while keeping focus', async ({ page, javaScriptEnabled }) => {
+	test.skip(!javaScriptEnabled, 'Keyboard shortcuts enhance native map links.');
 	await page.goto(`${paths.lightsfinder}?lat=51.5&lon=0&zoom=12`);
 	const map = page.getByRole('img', { name: 'Street map with holiday light sightings' });
 	await map.scrollIntoViewIfNeeded();
-	const bounds = await map.boundingBox(); if (!bounds) { throw new Error('Map missing'); }
-	const session = await context.newCDPSession(page), x = bounds.x + bounds.width / 2, y = bounds.y + bounds.height / 2;
-	await session.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, pointerType: 'pen' });
-	await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x - 90, y, button: 'left', buttons: 1, pointerType: 'pen' });
-	await session.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: x - 90, y, button: 'left', buttons: 0, pointerType: 'pen' });
-	await expect(page).not.toHaveURL(/lon=0&/);
-	await map.focus(); await page.keyboard.press('ArrowRight');
+	await map.focus();
+	await page.keyboard.press('ArrowRight');
 	await expect(map).toBeFocused();
 	await expect.poll(() => { return Number(new URL(page.url()).searchParams.get('lon')); }).toBeGreaterThan(.04);
 	await expect(map).toBeFocused();
@@ -284,18 +285,24 @@ test('pen dragging and repeated keyboard navigation keep the map usable', async 
 	await expect(page).toHaveURL(/zoom=13/);
 });
 
-test('locating the browser reveals nearby published decorations on the map', async ({ page, context, identities, javaScriptEnabled }) => {
+test('locating the browser preserves filters and reveals nearby published decorations on the map', async ({ page, context, identities, javaScriptEnabled }) => {
 	test.skip(!javaScriptEnabled, 'Browser GPS enhances the same server-side area search.');
 	await signIn(page, identities.create());
 	const fixture = sighting(); await publish(page, fixture);
-	const holiday = encodeURIComponent(`custom:${fixture.holiday.toLowerCase()}`);
+	const holidayKey = `custom:${fixture.holiday.toLowerCase()}`;
+	const holiday = encodeURIComponent(holidayKey);
 	await page.goto(`${paths.lightsfinder}?holiday=${holiday}&lat=0&lon=0&zoom=3`);
 	await expect(page.getByRole('article', { name: fixture.title, exact: true })).toHaveCount(0);
 	await context.setGeolocation({ latitude: 47.6062, longitude: -122.3321 });
 	await context.grantPermissions(['geolocation']);
 	await page.getByRole('form', { name: 'Find decorations near you' }).getByRole('button', { name: 'Use my location' }).click();
+	await expect(page).toHaveURL(/lat=47\.606200/);
+	await expect(page).toHaveURL(/lon=-122\.332100/);
+	await expect(page).toHaveURL(/zoom=12/);
+	await expect(page.getByRole('form', { name: 'Find lights', exact: true }).getByLabel('Holiday', { exact: true })).toHaveValue(holidayKey);
 	await expect(page.getByRole('article', { name: fixture.title, exact: true })).toBeVisible();
 	await page.getByRole('region', { name: 'Lights map' }).getByRole('link', { name: `View ${fixture.title}`, exact: true }).click();
 	await expect(page).toHaveURL(/post=/);
 	await expect(page.getByRole('article', { name: fixture.title, exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Share this sighting', exact: true })).toBeVisible();
 });

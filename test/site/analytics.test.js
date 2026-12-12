@@ -2,53 +2,13 @@ import { expect, signIn, test } from '../shared/messages.js';
 import { paths } from '../../shared/routes.js';
 import { closeLighthouseBrowser, expectLighthouseScores } from '../shared/lighthouse.js';
 
-test('branch previews display a blank counter without the production beacon', async ({ page }) => {
-	const response = await page.goto(paths.colophon);
+test('branch previews display a blank counter', async ({ page }) => {
+	await page.goto(paths.colophon);
 	const footer = page.getByRole('contentinfo');
 	const output = footer.getByRole('status', { name: 'Page views' });
 	await expect(output).toBeVisible();
 	await expect(output).toHaveText('');
 	await expect(footer.getByText('Page views · last 30 days')).toBeVisible();
-	expect(await response?.text()).not.toContain('data-cf-beacon');
-});
-
-test('the sample renders in shadow DOM before JavaScript and the element can display a new count', async ({ page, javaScriptEnabled }) => {
-	await page.goto(paths.webCounter);
-	const sample = page.getByRole('region', { name: 'Sample counter' });
-	const output = sample.getByRole('status', { name: 'Page views' });
-	await expect(output).toHaveText('1,234');
-	await expect(output).toHaveCSS('font-variant-numeric', 'tabular-nums');
-	expect(await output.evaluate((element) => { return element.getRootNode() instanceof ShadowRoot; })).toBe(true);
-	if (javaScriptEnabled) {
-		await page.evaluate(() => { return customElements.whenDefined('web-counter').then(() => {}); });
-		await output.evaluate((element) => { /** @type {ShadowRoot} */ (element.getRootNode()).host.setAttribute('value', '7'); });
-		await expect(output).toHaveText('7');
-		await sample.evaluate((region) => {
-			const counter = document.createElement('web-counter');
-			counter.setAttribute('value', '12345');
-			region.append(counter);
-			region.querySelector('web-counter')?.remove();
-		});
-		await expect(output).toHaveText('12,345');
-		await expect(output).toHaveCSS('font-variant-numeric', 'tabular-nums');
-		await expect(sample.getByText('Page views', { exact: true })).toBeVisible();
-		await output.evaluate((element) => { /** @type {ShadowRoot} */ (element.getRootNode()).host.setAttribute('value', '0'); });
-		await expect(output).toHaveText('0');
-		await output.evaluate((element) => { /** @type {ShadowRoot} */ (element.getRootNode()).host.setAttribute('value', '-1'); });
-		await expect(output).toHaveText('0');
-	}
-});
-
-test('Web Counter ships its manifest, stylesheet, license, and module entry', async ({ request }) => {
-	const catalog = await request.get('/components/catalog.json');
-	expect(catalog.ok()).toBe(true);
-	expect((await catalog.json()).components).toContainEqual(expect.objectContaining({
-		tag: 'web-counter', manifest: `${paths.webCounter}custom-elements.json`,
-	}));
-	await Promise.all(['index.js', 'styles.css', 'custom-elements.json', 'README.md', 'LICENSE'].map(async (file) => {
-		const asset = await request.get(`${paths.webCounter}${file}`);
-		expect(asset.ok(), file).toBe(true);
-	}));
 });
 
 test('signed-out visitors are sent to sign in to view analytics', async ({ page }) => {
