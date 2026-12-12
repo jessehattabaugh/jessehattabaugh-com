@@ -14,21 +14,21 @@ const gallery = [
 		href: paths.lightsfinder,
 		docsHref: paths.lightsfinderDocs,
 		name: 'Lightsfinder',
-		description: 'Discover holiday lights and take the scenic route',
+		description: 'Discover holiday lights and figure out how to get to them.',
 		tags: ['Photo sightings', 'Season awards', 'Driving loops'],
 	},
 	{
 		href: paths.messages,
 		docsHref: paths.messagesDocs,
 		name: 'Jessages',
-		description: 'Messages to Jesse',
-		tags: ['WebAuthn', 'FIDO2', 'Push API', 'Service Workers', 'Cloudflare D1', 'Custom Elements'],
+		description: 'Read my posts or send me a message.',
+		tags: ['RSS', 'Passkeys', 'Notifications'],
 	},
 	{
 		href: paths.rainbow,
 		docsHref: paths.rainbowDocs,
 		name: 'Rainbow Hour',
-		description: 'Know when rainbows are due',
+		description: 'When should you go outside and which way should you look?',
 		tags: ['Geolocation API', 'Web Push', 'Service Workers', 'Notifications API'],
 	},
 ];
@@ -38,11 +38,13 @@ export const apps = () => {
 	return layout({
 		title: 'Apps',
 		path: paths.apps,
-		description: 'Standalone progressive web apps by Jesse Hattabaugh.',
+		description: 'Send me a message on Jessages, find holiday lights or check the weather for rainbows.',
 		body: html`
 			<article data-apps>
 				<h1>Apps</h1>
-				<p>Standalone progressive web apps &mdash; install any of these on your device.</p>
+				<p>These are some web apps I've written. You can use them right here in
+					your browser. If you find yourself coming back to one, you can install
+					it on your phone.</p>
 				<ul>
 					${gallery.map((item) => {
 						return html`

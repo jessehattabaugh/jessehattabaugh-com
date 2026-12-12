@@ -76,7 +76,7 @@ export function renderRssFeed(posts, origin) {
 	<channel>
 		<title>Jessages — Jesse Hattabaugh</title>
 		<link>${escapeXml(siteUrl)}</link>
-		<description>Short-form posts, photos, videos, and links from Jesse Hattabaugh.</description>
+		<description>Things I’ve posted and messages people have sent me that I’ve made public.</description>
 		<language>en-us</language>
 		<lastBuildDate>${escapeXml(lastBuild)}</lastBuildDate>
 		<atom:link href="${escapeXml(feedUrl)}" rel="self" type="application/rss+xml" />

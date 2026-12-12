@@ -39,7 +39,7 @@ export const routes = {
 	home: {
 		path: '/',
 		template: ['build/templates/home.js', 'home'],
-		heading: 'Useful tools and web experiments',
+		heading: 'Stuff I’ve made for the web',
 		sitemap: true,
 	},
 	about: {

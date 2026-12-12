@@ -28,7 +28,7 @@ function content(data) {
 	const { screen = 'login', step = 'email', values = {}, returnTo = paths.messages } = data;
 	if (screen === 'profile') { return accountSettings({ user: data.user, email: values.email, canRegister: true, canUpdateEmail: true, returnTo }); }
 	if (screen === 'verify') { return html`
-		<p>Confirm your email to sign in across Jesse’s apps, read your conversation, and notify Jesse of your verified message. This link can be used once.</p>
+		<p>Confirm your email address to sign in to my apps. You can only use this link once.</p>
 		${data.token ? html`<form method="post" action="${paths.verify}" data-no-enhance>
 			<input type="hidden" name="token" value="${data.token}" />
 			<button type="submit" class="btn">Confirm email</button>
@@ -39,7 +39,7 @@ function content(data) {
 	}
 	if (step === 'email-name') {
 		return html`
-			<p>No account was found for <strong>${values.email ?? ''}</strong>. Enter your name to create an account and receive a sign-in link.</p>
+			<p>I don’t have an account for <strong>${values.email ?? ''}</strong> yet. What name should I put on your messages? Enter it below and I’ll email you a link to sign in.</p>
 			<email-sign-in>
 				<form method="post" action="${paths.login}" data-target="#main" aria-label="Email sign-in">
 					<input type="hidden" name="returnTo" value="${returnTo}" />
@@ -69,7 +69,7 @@ function content(data) {
 	}
 	if (step === 'passkey-register-new') {
 		return html`
-			<p>No account was found for <strong>${values.email ?? ''}</strong>. Enter your name to create an account and passkey. We’ll also send a sign-in link to verify your email before you can send messages.</p>
+			<p>I don’t have an account for <strong>${values.email ?? ''}</strong> yet. Enter the name you want on your messages and create a passkey. I’ll email you a link to verify your address before you can send a message.</p>
 			<email-sign-in>
 				<form method="post" action="${paths.registerBegin}" data-passkey="register" data-complete="${paths.registerComplete}" data-no-enhance hidden aria-label="Create passkey">
 					<input type="hidden" name="returnTo" value="${returnTo}" />
@@ -85,7 +85,7 @@ function content(data) {
 	}
 	if (step === 'passkey-register-existing') {
 		return html`
-			<p>Create a passkey for <strong>${values.email ?? ''}</strong>. We’ll send a sign-in link to your email to confirm and associate the passkey with your account.</p>
+			<p>Create a passkey for <strong>${values.email ?? ''}</strong>. I’ll email you a link. Open it and confirm your email address to add the passkey to your account.</p>
 			<email-sign-in>
 				<form method="post" action="${paths.registerBegin}" data-passkey="register" data-complete="${paths.registerComplete}" data-no-enhance hidden aria-label="Create passkey">
 					<input type="hidden" name="returnTo" value="${returnTo}" />
@@ -98,7 +98,7 @@ function content(data) {
 		`;
 	}
 	return html`
-			<p>One account for all of Jesse’s apps. Use an email link to sign in on any device.</p>
+			<p>Enter your email address and I’ll send you a link to sign in. If you’ve sent me a message before, use the same address so you can pick up where you left off.</p>
 			<email-sign-in>
 				<form method="post" action="${paths.login}" data-target="#main" aria-label="Email sign-in">
 					<input type="hidden" name="returnTo" value="${returnTo}" />

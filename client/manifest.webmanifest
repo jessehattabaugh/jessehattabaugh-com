@@ -2,7 +2,7 @@
 	"id": "/",
 	"name": "Jesse Hattabaugh",
 	"short_name": "Jesse Hattabaugh",
-	"description": "Useful tools and web experiments.",
+	"description": "Web apps I’ve written, including Jessages, where you can read my posts or send me a message.",
 	"start_url": "/",
 	"scope": "/",
 	"display": "standalone",

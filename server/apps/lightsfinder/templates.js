@@ -117,7 +117,7 @@ function renderSearchForm(data) {
 		<input type="hidden" name="lon" value="${f.lon}" />
 		<input type="hidden" name="zoom" value="${f.zoom}" />
 		<label data-check><input name="history" type="checkbox" value="1" ${f.history && html`checked`} /> Include likely spots from the last 3 seasons</label>
-		<button type="submit">Find the glow ↗</button>
+		<button type="submit">Find lights ↗</button>
 	</form>`;
 }
 
@@ -180,9 +180,9 @@ function renderShareForm(data) {
 	const v = data.values ?? {};
 	const f = data.filters;
 	return html`<section aria-label="Share lights" data-panel>
-		<p data-eyebrow>Good things are better shared</p>
-		<h2>Add a little magic to the map.</h2>
-		<p>Spot something wonderful? Share a photo from the public street. Your photo, address, and coordinates will be public.</p>
+		<p data-eyebrow>Share a sighting</p>
+		<h2>Where did you see the lights?</h2>
+		<p>Take a picture from the street. Anyone who visits the map can see the photo, the address and the coordinates.</p>
 		${!data.user ? signInLink({ returnTo: paths.lightsfinder, label: 'Sign in to share lights ↗', button: true }) : html`
 			<form method="post" action="${lightsHref(f)}" enctype="multipart/form-data" aria-label="Share a sighting" data-location-form>
 				<input type="hidden" name="action" value="publish" />
@@ -201,7 +201,7 @@ function renderShareForm(data) {
 					<label>State / province<input name="state" maxlength="100" required value="${v.state ?? ''}" /></label>
 					<label>Country<input name="country" maxlength="100" required value="${v.country ?? ''}" /></label>
 				</div>
-				<p>Use consistent region names; these community labels determine award regions.</p>
+				<p>Use the same spelling as other sightings nearby so the houses compete for the same awards.</p>
 				<input name="lat" type="hidden" value="${v.lat ?? f.lat}" />
 				<input name="lon" type="hidden" value="${v.lon ?? f.lon}" />
 				<p>Use your browser location while at the display, or use the location you selected on the map.</p>
@@ -229,9 +229,9 @@ function renderRouteForm(data) {
 	const f = data.filters;
 	const v = data.values ?? {};
 	return html`<section aria-label="Plan a drive" data-panel>
-		<p data-eyebrow>A scenic way home</p>
-		<h2>Less planning.<br />More oohs &amp; aahs.</h2>
-		<p>A loop from your starting point, past current lights, and back again.</p>
+		<p data-eyebrow>Plan a drive</p>
+		<h2>How far do you want to drive?</h2>
+		<p>Tell me how much time you have and I’ll try to get you past as many displays as I can and back home again.</p>
 		<form action="${paths.lightsfinder}" method="get" aria-label="Plan a lights loop" data-location-form>
 			<input type="hidden" name="view" value="route" />
 			<input type="hidden" name="plan" value="1" />
@@ -247,13 +247,13 @@ function renderRouteForm(data) {
 				<label>Maximum distance (km)<input name="km" type="number" min="1" max="100" required value="${v.km ?? '20'}" /></label>
 				<label>Maximum driving time (minutes)<input name="minutes" type="number" min="5" max="240" required value="${v.minutes ?? '45'}" /></label>
 			</div>
-			<label>My kind of adventure<select name="preference">
+			<label>Which lights should I include?<select name="preference">
 				<option value="most" ${v.preference !== 'best' && html`selected`}>As many lights as possible</option>
 				<option value="best" ${v.preference === 'best' && html`selected`}>Highest rated lights first</option>
 			</select></label>
 			<button>Make my lights loop ↗</button>
 		</form>
-		<p>Road distances include the return trip. Driving time excludes stops and live traffic. Up to 8 distinct addresses per loop; this is a suggested route, not a guaranteed optimum. Routing sends coordinates to the public OSRM service.</p>
+		<p>I send the coordinates to the public OSRM routing service to plan a loop with up to 8 stops. The estimates include the trip back. Allow extra time for traffic and stops. You might find a shorter route.</p>
 	</section>`;
 }
 
@@ -286,9 +286,9 @@ function renderAwards(data) {
 	// Close only after the latest listed display ends; rankings remain transparent about mutable community data.
 	const closed = rows.length > 0 && rows.every((p) => { return p.season_end < data.today; }) && f.season < new Date(data.today).getUTCFullYear();
 	return html`<section aria-label="Season awards" data-panel>
-		<p data-eyebrow>For the neighborhood legends</p>
-		<h2>The glow of the season.</h2>
-		<p>Celebrate the people who make the long way home worth it.</p>
+		<p data-eyebrow>Season awards</p>
+		<h2>Who has the best lights?</h2>
+		<p>Pick a county, state or country to see how the houses stack up.</p>
 		<form action="${paths.lightsfinder}" method="get" aria-label="Award region">
 			<input type="hidden" name="view" value="awards" />
 			<div data-fields>
@@ -312,7 +312,7 @@ function renderAwards(data) {
 			<h3>${winner.address}</h3>
 			<p>★ ${winner.average.toFixed(1)} · ${winner.votes} distinct voters</p>
 		</aside>` : html`<p>No award yet. An address needs at least 3 distinct voters to qualify.</p>`}
-		<p>Addresses are grouped by normalized street address and region. Each verified account gets one averaged vote per address. Ranking blends ratings with a 3-star prior of 5 votes, then breaks ties by voter count and address. Live standings become community awards after the calendar year and all listed displays have ended. Region names are community supplied; results can change with moderation and late historical posts.</p>
+		<p>I group sightings by street address and region. If you rate the same house more than once, I average your ratings into one vote.</p><p>To rank the houses I start each one with five imaginary 3-star votes. That way a single 5-star review doesn’t automatically beat a whole neighborhood’s worth of 4-star reviews. Ties go to the house with more voters, then by address.</p><p>Once the calendar year is over and all the displays have come down, the leader gets the award. People enter their own region names. Late sightings and moderation can still change the results.</p>
 		<ol aria-label="Award standings">${rows.map((p) => {
 			return html`<li><a href="${lightsHref(f, { view: 'explore', post: p.id })}">${p.address}</a> · ★ ${p.average.toFixed(1)} · ${p.votes} voters · ${p.posts} posts</li>`;
 		})}</ol>
@@ -358,20 +358,20 @@ function renderExplorer(data, holiday) {
 	} else {
 		sightings = html`<div data-empty>
 			<span aria-hidden="true">✧</span>
-			<h3>The map is waiting for its first sparkle.</h3>
-			<p>No current sightings match this area and season. Try another location, include past seasons, or be the first to share.</p>
-			<a data-button href="${lightsHref(f, { view: 'share' })}">Put some magic on the map</a>
+			<h3>No sightings here yet</h3>
+			<p>Try a different area or include past seasons to see where people put up lights last year.</p>
+			<a data-button href="${lightsHref(f, { view: 'share' })}">Add a sighting</a>
 		</div>`;
 	}
 	const sidebar = f.view === 'route'
 		? renderRouteForm(data)
 		: html`
-			<p data-eyebrow>Out there, glowing</p>
-			<h2>Find your kind of magic.</h2>
+			<p data-eyebrow>Search the map</p>
+			<h2>Which holiday?</h2>
 			${renderSearchForm(data)}
 			<aside data-tip>
 				<span aria-hidden="true">${holiday.icon}</span>
-				<p><strong>Make someone’s night.</strong><br />Found a brilliant display? Add it to the map for the next explorer.</p>
+				<p><strong>Did I miss a house?</strong><br />Take a picture and put it on the map.</p>
 				<a href="${lightsHref(f, { view: 'share' })}">Share a sighting ↗</a>
 			</aside>
 		`;
@@ -380,8 +380,8 @@ function renderExplorer(data, holiday) {
 		${renderCircuit(data)}
 		<section aria-label="Nearby sightings">
 			<div data-section-heading>
-				<h2>${data.selected ? 'A closer look' : 'Follow the glow'}</h2>
-				<p>Fresh sightings &amp; neighborhood favorites</p>
+				<h2>${data.selected ? 'A closer look' : 'Nearby sightings'}</h2>
+				<p>Select a sighting to see it on the map.</p>
 			</div>
 			${data.truncated && html`<p role="status">Showing the first 500 sightings. Narrow your radius to see more.</p>`}
 			${sightings}
@@ -417,10 +417,10 @@ export function lightsfinderFragment(data) {
 		</nav>
 		<header data-hero>
 			<div>
-				<p data-eyebrow>${holiday.icon} ${holiday.name} ${f.season} · Let there be delight</p>
+				<p data-eyebrow>${holiday.icon} ${holiday.name} ${f.season}</p>
 				<h1>Lightsfinder</h1>
 				<h2>Find holiday decorations<br /><em>near you.</em></h2>
-				<p>Set your starting location to discover the lights around you.</p>
+				<p>Start where you are or move the map to a neighborhood you’d like to visit.</p>
 				<form action="${paths.lightsfinder}" method="get" aria-label="Find decorations near you" data-location-form data-locate-search data-target="#main">
 					${filterInputs({ ...f, view: 'explore', zoom: 12 })}
 					<lightsfinder-location><button type="button" data-locate hidden>Use my location</button>
@@ -434,7 +434,7 @@ export function lightsfinderFragment(data) {
 					<use href="./illustrations.svg#scene" />
 					<use href="${`./illustrations.svg#${decoration}`}" />
 				</svg>
-				<p>big lights. little adventures.</p>
+				<p>I think it’s the next house.</p>
 			</div>
 		</header>
 		${data.error && html`<p role="alert">${data.error}</p>`}
@@ -442,8 +442,7 @@ export function lightsfinderFragment(data) {
 		${data.user && html`<p data-account>${Boolean(data.user.is_owner) && html`<a href="${lightsHref(f, { view: 'moderation' })}">Review reports</a>`}</p>`}
 		${content}
 		<footer>
-			<p>✦ A brighter neighborhood starts with you.</p>
-			<p>View from public streets. Respect neighbors. Historical spots are guesses, not confirmed displays.</p>
+			<p>Stay on public streets. A house that had lights last year might be dark this year.</p>
 			<p><a href="${paths.apps}">All apps</a> · <a href="${paths.lightsfinder}">Upcoming holiday</a> · <a href="${paths.lightsfinderDocs}">About Lightsfinder</a></p>
 		</footer>
 	</article>`;
@@ -457,7 +456,7 @@ export function lightsfinder(data) {
 		path: paths.lightsfinder,
 		app: 'lightsfinder',
 		user: data.account,
-		description: 'Discover holiday lights, share photo sightings, and plan a scenic driving loop through your neighborhood.',
+		description: 'Find houses with holiday lights, add one to the map or plan a drive past your favorites.',
 		// The shared layout owns favicon and touch-icon controls for every app.
 		head: html`<link rel="manifest" href="./manifest.webmanifest" /><meta name="theme-color" content="#17121e" /><link rel="stylesheet" href="./styles.css" />`,
 		body: lightsfinderFragment(data),

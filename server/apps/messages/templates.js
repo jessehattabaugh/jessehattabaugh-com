@@ -198,12 +198,12 @@ function ownerPostComposer(data) {
 	return html`<message-composer><form method="post" action="${paths.messages}" enctype="multipart/form-data" data-target="#main" data-composer aria-label="New post">
 		<input type="hidden" name="mode" value="post" />
 		<label for="post-content">What’s happening?</label>
-		<textarea id="post-content" name="content" rows="4" maxlength="10000" placeholder="Share a post, link, photo, or video…">${data.postValues?.content ?? ''}</textarea>
+		<textarea id="post-content" name="content" rows="4" maxlength="10000" placeholder="Write something or attach a photo or video.">${data.postValues?.content ?? ''}</textarea>
 		<div data-composer-fields>
 			<label for="post-media">Photo or video</label>
 			<input id="post-media" name="media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" />
 			<label for="post-alt">Alt text</label>
-			<input id="post-alt" name="alt" type="text" maxlength="300" placeholder="Optional media description" value="${data.postValues?.alt ?? ''}" />
+			<input id="post-alt" name="alt" type="text" maxlength="300" placeholder="Describe the photo or video" value="${data.postValues?.alt ?? ''}" />
 		</div>
 		<div data-media-preview hidden></div>
 		<button type="submit" class="btn">Post</button>
@@ -230,7 +230,7 @@ function composer(data, { modal = false } = {}) {
 			<input id="message-media" name="media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" />
 		</div>
 		<div data-media-preview hidden></div>`}
-		${modal && !data.user?.is_owner && html`<p data-hint>Only you and Jesse can see this message unless Jesse publishes it to the feed.</p>`}
+		${modal && !data.user?.is_owner && html`<p data-hint>Only you and I can see this at first. I can publish your message and any attachment under your name on the public feed and in RSS.</p>`}
 		<button type="submit" class="btn">Send</button>
 	</form></message-composer>`;
 }
@@ -245,7 +245,7 @@ export function messagesFragment(data = {}) {
 	const inboxHref = `${paths.messages}?view=inbox`;
 
 	const unverifiedNotice = user?.email
-		? html`<p role="status">Verify your email address by clicking the sign-in link sent to ${user.email} before sending messages.</p>
+		? html`<p role="status">Before you send a message, open the link I sent to ${user.email} and confirm your email address.</p>
 			<p><a href="${paths.login}?returnTo=${encodeURIComponent(paths.messages)}">Request a new sign-in link</a></p>`
 		: html`<p role="status">Add and verify an email address before sending messages.</p>
 			<p><a href="${paths.profile}?returnTo=${encodeURIComponent(paths.messages)}">Verify an email address</a></p>`;
@@ -258,7 +258,7 @@ export function messagesFragment(data = {}) {
 	function conversationPanel() {
 		return html`<section aria-label="Conversation">
 			<h2>Message history</h2>
-			${!isOwner && html`<p>Messages you send stay private between you and Jesse unless Jesse chooses to publish them to the feed. Use New message to reply.</p>`}
+			${!isOwner && html`<p>Choose “New message” to write back. If I publish one of your messages, you’ll see “Public” next to your name.</p>`}
 			<message-thread>
 				<a href="${data.refreshHref}" data-target="#main" data-poll>Refresh messages</a>
 				<ol aria-label="Messages">
@@ -294,7 +294,7 @@ export function messagesFragment(data = {}) {
 		} else if (isOwner) {
 			timeline = html`${conversationList}<p>Select a conversation to read messages and reply.</p>`;
 		} else {
-			timeline = html`<section aria-label="Conversation"><h2>Message history</h2><p>No messages yet. Use New message to start a conversation with Jesse.</p></section>`;
+			timeline = html`<section aria-label="Conversation"><h2>Message history</h2><p>Nothing here yet. Choose “New message” to write to me. My replies will show up here too.</p></section>`;
 		}
 	} else {
 		const label = showingAll ? 'All messages' : 'Public posts';
@@ -302,7 +302,7 @@ export function messagesFragment(data = {}) {
 			${data.posts?.length ? html`
 				<ol aria-label="${label}" data-feed-list>
 					${data.posts.map((post) => { return html`<li>${postCard(post, { origin, isOwner, returnTo: view === 'public' ? 'public' : 'feed' })}</li>`; })}
-				</ol>` : html`<p>${showingAll ? 'No messages yet.' : 'No public posts yet.'}</p>`}
+				</ol>` : html`<p>${showingAll ? 'No messages yet.' : 'There’s nothing in the public feed yet.'}</p>`}
 		</section>`;
 	}
 
@@ -314,9 +314,9 @@ export function messagesFragment(data = {}) {
 
 	let composeBody;
 	if (!user) {
-		composeBody = html`<p>Sign in to message Jesse.</p>${signInLink({ label: 'Sign in to message Jesse', explanation: ' to verify your email and send a message.' })}`;
+		composeBody = signInLink({ label: 'Sign in to message Jesse', explanation: '. Use the same email address when you come back to check for a reply.' });
 	} else if (emailUnverified) {
-		composeBody = html`<p>Verify your email address first, then you can send messages.</p>`;
+		composeBody = html`<p>Confirm your email address first. Then you can send me a message.</p>`;
 	} else if (isOwner) {
 		composeBody = ownerPostComposer(data);
 	} else {
@@ -367,8 +367,8 @@ export function messagesFragment(data = {}) {
 							<button type="submit" class="btn btn--outline" aria-pressed="false">${user ? 'Enable message notifications' : 'Enable post notifications'}</button>
 						</form></push-subscription>
 					</section>`}
-				${!user && html`<section aria-label="Message Jesse"><h2>Message Jesse</h2>
-					${signInLink({ label: 'Sign in to your conversation', explanation: ' to verify your email, message Jesse, and read replies on any device.' })}
+				${!user && html`<section aria-label="Message Jesse"><h2>Want to write to me?</h2>
+					${signInLink({ label: 'Sign in to your conversation', explanation: ', then choose “New message”. You’ll find my replies under “My messages”.' })}
 				</section>`}
 				${isOwner && view !== 'inbox' && !data.selectedPost && conversationList && html`<section aria-label="Inbox">${conversationList}</section>`}
 				${user && html`<section aria-label="Account">${accountSettings({ user, email: data.values?.email, canRegister: data.canRegister, canUpdateEmail: data.canUpdateEmail, canSetup: data.canSetup })}</section>`}
@@ -392,7 +392,7 @@ export function messagesPage(data = {}) {
 	const pageTitle = post ? `${post.senderName} on Jessages` : 'Jessages — Messages to Jesse';
 	const description = post
 		? Array.from(post.content || `${post.senderName} shared a post on Jessages.`).slice(0, 200).join('')
-		: 'Short-form posts, photos, videos, and messages with Jesse Hattabaugh.';
+		: 'Read my posts, subscribe to the RSS feed or send me a message.';
 	const canonicalUrl = post ? `${origin}${paths.messages}?post=${encodeURIComponent(post.id)}` : `${origin}${paths.messages}`;
 	const postImage = post?.media?.find((item) => { return item.kind === 'image'; });
 	const ogImage = postImage ? `${origin}${paths.messagesMedia}?id=${encodeURIComponent(postImage.id)}` : `${origin}${paths.avatar}`;

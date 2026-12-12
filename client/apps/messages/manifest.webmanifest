@@ -2,7 +2,7 @@
 	"id": "./",
 	"name": "Jessages — Messages to Jesse",
 	"short_name": "Jessages",
-	"description": "Short-form posts, photos, videos, and messages with Jesse. Install to receive post notifications.",
+	"description": "Read my posts, send me a message and get notified when I reply.",
 	"start_url": "./?pwa=1",
 	"scope": "./",
 	"display": "standalone",
