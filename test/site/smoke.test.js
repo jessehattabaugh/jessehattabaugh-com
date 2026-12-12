@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { closeLighthouseBrowser, expectLighthouseScores } from '../shared/lighthouse.js';
-import { navigationRoutes, routeCatalog, paths } from '../../shared/routes.js';
+import { navigationRoutes, routeCatalog, routes, paths } from '../../shared/routes.js';
 
 const pages = routeCatalog.filter((route) => { return route.heading; });
 const navigationLabels = navigationRoutes.map((route) => { return route.navigation ?? ''; });
@@ -23,7 +23,7 @@ for (const { path, heading, handler } of pages) {
 			await expect(account.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
 			await expect(page.getByRole('navigation', { name: 'Main navigation', exact: true })).toHaveCount(0);
 			await account.getByRole('link', { name: 'Jesse Hattabaugh home', exact: true }).click();
-			await expect(page.getByRole('heading', { level: 1, name: 'Useful tools and web experiments', exact: true })).toBeVisible();
+			await expect(page.getByRole('heading', { level: 1, name: routes.home.heading, exact: true })).toBeVisible();
 			return;
 		}
 		const nav = page.getByRole('navigation', { name: 'Main navigation' });
@@ -34,7 +34,7 @@ for (const { path, heading, handler } of pages) {
 		if (path === paths.home) {
 			const main = page.getByRole('main');
 			await expect(main.getByRole('link', { name: 'Explore the apps', exact: true })).toBeVisible();
-			await expect(main.getByRole('link', { name: 'Contact', exact: true })).toHaveAttribute('href', paths.messages);
+			await expect(main.getByRole('link', { name: 'Send me a message', exact: true })).toHaveAttribute('href', paths.messages);
 		}
 	});
 	test(`${path} scores at least 90 in every Lighthouse category`, async ({ baseURL }, testInfo) => {
@@ -50,7 +50,7 @@ test('unknown URLs show the site’s 404 page and link back home', async ({ page
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('Page not found');
 	await expect.poll(() => { return page.getByRole('img', { name: 'Jesse Hattabaugh portrait', exact: true }).evaluate((image) => { return image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0; }); }).toBe(true);
 	await page.getByRole('link', { name: 'Back to home', exact: true }).click();
-	await expect(page.getByRole('heading', { level: 1, name: 'Useful tools and web experiments', exact: true })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1, name: routes.home.heading, exact: true })).toBeVisible();
 });
 
 test('contact redirects permanently to Jessages', async ({ page, request }) => {

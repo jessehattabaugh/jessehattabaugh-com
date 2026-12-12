@@ -71,11 +71,11 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 
 	let notice;
 	if (url.searchParams.has('posted')) { notice = 'Published to Jessages.'; }
-	else if (url.searchParams.has('sent')) { notice = 'Message sent — Jesse will get back to you.'; }
+	else if (url.searchParams.has('sent')) { notice = 'Message sent.'; }
 	else if (url.searchParams.get('visibility') === 'public') {
-		notice = 'Post is now visible on the public feed.';
+		notice = 'Anyone can now read this post here or in the RSS feed.';
 	} else if (url.searchParams.get('visibility') === 'private') {
-		notice = 'Post removed from the public feed.';
+		notice = 'Removed from the public feed. RSS readers may still have a copy.';
 	}
 
 	/** @type {'feed' | 'public' | 'inbox'} */
@@ -246,7 +246,7 @@ async function submitMessage(request, env, ctx, url) {
 		}, 422, user);
 	}
 	if ((!message && !mediaCheck.media) || message.length > 10000) {
-		return renderMessagesPage(request, env, url, { ...draft, error: 'Enter a message of at most 10,000 characters.' }, 422, user);
+		return renderMessagesPage(request, env, url, { ...draft, error: 'Write a message (up to 10,000 characters) or attach a photo or video.' }, 422, user);
 	}
 	if (!user.is_owner) {
 		const own = await getOrCreateConversation(env.DB, user.id);

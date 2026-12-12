@@ -33,12 +33,12 @@ function appDocPage(options) {
 					${options.overview}
 				</section>
 				<section aria-labelledby="baseline-enhancements">
-					<h2 id="baseline-enhancements">No-JavaScript baseline and enhancements</h2>
+					<h2 id="baseline-enhancements">What does JavaScript do?</h2>
 					${options.baseline}
 					${options.enhancements}
 				</section>
 				<section aria-labelledby="privacy-limits">
-					<h2 id="privacy-limits">Privacy, storage, and offline behavior</h2>
+					<h2 id="privacy-limits">What gets saved?</h2>
 					${options.privacyAndLimits}
 				</section>
 				<p>
@@ -87,25 +87,24 @@ export function lightsfinderDocs() {
 		name: 'Lightsfinder',
 		path: paths.lightsfinderDocs,
 		appPath: paths.lightsfinder,
-		tagline: 'Discover holiday lights, share photo sightings, and plan scenic driving loops.',
-		description: 'Documentation for Lightsfinder: map exploration, photo sightings, community awards, road routing, and moderation.',
+		tagline: 'Where was that house with all the lights? And did they put them up again this year?',
+		description: 'Find holiday lights, add a photo to the map and plan a drive that gets you back home in time.',
 		overview: html`
-			<p>Explore nearby holiday displays on an OpenStreetMap street map, view seasonal sightings with photos and ratings, check community awards by county, state, or country, and generate budgeted driving loops.</p>
-			<p>By default, Lightsfinder starts in Seattle and selects the upcoming fixed-date holiday; the <em>Other</em> option supports custom festivals. Historical sightings from earlier seasons can be toggled as unconfirmed leads, but only active current-season sightings are included in driving routes.</p>
+			<p>Say you've got half an hour to drive around looking at Christmas lights. Which houses can you get to and still get home in half an hour? Give Lightsfinder a starting point, a time limit and a distance limit. You can try to see as many displays as possible or start with the highest rated ones.</p>
+			<p>The map starts in Seattle with the next holiday that falls on a fixed date. Pick <em>Other</em> to add your own. You can look up last year's sightings, but when I plan a drive I only include displays that are still up according to this season’s sightings.</p>
+			<p>I use OpenStreetMap and OSRM to check up to 20 addresses and put together a trip with up to 8 stops, including the drive home in the estimate. The route is a best guess. It doesn't account for traffic or how long you spend staring at somebody's lawn. If the routing service is down you can retry the same search.</p>
 		`,
 		baseline: html`
-			<p><strong>Without JavaScript:</strong> Panning and zooming the SVG map via native navigation links, filtering by holiday/season/radius, reading sightings, publishing photos, rating displays, reporting spam or taken-down lights, viewing award standings, and planning road routes all work with plain HTML links and forms.</p>
+			<p>The map is an SVG. Even with JavaScript off you can follow links to move around and zoom in. Searching, posting photos, rating displays, reporting spam or missing lights, looking up awards and planning a drive all work with links and forms.</p>
 		`,
 		enhancements: html`
-			<p><strong>Progressive enhancements:</strong> Pointer/touch dragging, pinch and wheel zoom, keyboard panning/zooming, browser geolocation for searches and routes, client-side photo resizing before upload, Web Share links, and PWA installation are layered on via feature detection.</p>
+			<p>JavaScript lets you drag the map, zoom with two fingers or a scroll wheel and use the keyboard to move around. Depending on your browser you can also use your current location, resize photos before uploading them, share a link or install the app.</p>
 		`,
 		privacyAndLimits: html`
-			<ul>
-				<li><strong>Posting &amp; photo limits:</strong> Verified accounts can publish up to 10 sightings and upload up to 20 raster photos per day. Photos (JPEG, PNG, or WebP up to 750 KB) have EXIF/XMP/IPTC metadata stripped on the server; valid photo drafts survive field validation errors for 24 hours.</li>
-				<li><strong>Driving loops:</strong> Road routing uses public OpenStreetMap/OSRM (or a configured <code>OSRM_URL</code>), evaluates up to 20 candidate addresses and up to 8 distinct stops, and verifies return distance and time. Loops are approximate optimizations without live traffic, and routing outages show a 503 retry form.</li>
-				<li><strong>Awards &amp; moderation:</strong> Standings group normalized addresses within community-supplied regions using one averaged vote per account/address and require at least 3 distinct voters to qualify for an award. Three distinct reports quarantine spam or mark lights taken down; authors can mark their own displays taken down immediately, and the site owner reviews reports.</li>
-				<li><strong>Offline PWA:</strong> The service worker serves an offline fallback page and caches no private pages, photos, or map tiles.</li>
-			</ul>
+			<p>Your photo, the address and the map coordinates are public. Planning a drive sends coordinates to the routing service. The offline page doesn't save copies of your private pages, photos or map tiles.</p>
+			<p>Once you've verified your email you can post 10 sightings and upload 20 photos a day. Use JPEG, PNG or WebP files up to 750 KB each. The server strips EXIF, XMP and IPTC metadata. If you miss a field on the form, your photo is saved for 24 hours so you can finish the post.</p>
+			<p>For county, state and country awards I group sightings by address using the regions people enter. If you rate the same house several times I average your ratings into one vote. It takes at least 3 different voters to qualify for an award.</p>
+			<p>If 3 different people report spam I hide the post for review. If 3 people say the lights came down I take that house off the route. You can report your own lights as taken down right away. I review the reports.</p>
 		`,
 	});
 }
@@ -116,26 +115,25 @@ export function messagesDocs() {
 		name: 'Jessages',
 		path: paths.messagesDocs,
 		appPath: paths.messages,
-		tagline: 'Public microblog feed and verified direct messaging with Jesse.',
-		description: 'Documentation for Jessages: public feed, RSS, email verification, passkeys, media attachments, and Web Push alerts.',
+		tagline: 'What do you call a bunch of messages to Jesse? Well, I call them Jessages.',
+		description: 'Read my posts, subscribe via RSS or send me a message. Here’s how to find my reply and what can show up in the public feed.',
 		overview: html`
-			<p>Jessages combines a public microblog feed (with an RSS feed, link previews, photo/video attachments, and social share links) with private direct messaging between verified visitors and Jesse.</p>
-			<p>Visitors sign in and verify their email address before sending messages. Opening a verification link shows a confirmation form whose POST atomically verifies the email and starts a session.</p>
+			<p>Say you’ve got a question about something I wrote here. You could email me. Or you could open Jessages, sign in and click “New message”. You can even send me a picture if that’s easier than explaining what you’re talking about.</p>
+			<p>So how do you get my reply? Come back and click “My messages”. If you’re on another computer, sign in with the same email address and there’s our conversation.</p>
+			<p><strong>Who else can read it?</strong> Initially just you and me. I can publish a message you send me, including any attachment, under your name. Then anybody can read it here or in the <a href="${paths.messagesFeed}">RSS feed</a>.</p>
+			<p>I also post stuff here myself. You don’t have to sign in to read it or subscribe to the feed.</p>
 		`,
 		baseline: html`
-			<p><strong>Without JavaScript:</strong> Browsing the public feed, signing in via email magic links, sending messages, reading conversation history, refreshing replies, and managing owner feed visibility all work with native HTML forms and links.</p>
+			<p>Try turning JavaScript off. You can still sign in with an email link, send a message and click “Refresh messages” to see if I’ve replied.</p>
 		`,
 		enhancements: html`
-			<p><strong>Progressive enhancements:</strong></p>
-			<ul>
-				<li><strong>Passkeys (WebAuthn):</strong> Signed-in visitors can enroll a passkey from account settings for faster sign-in across all site apps; legacy passkey accounts can also add a recovery email without losing conversations.</li>
-				<li><strong>Web Push &amp; media previews:</strong> Visitors can subscribe to public post alerts, signed-in users can subscribe to reply alerts (with bounded text previews), and the owner composer previews selected media before upload.</li>
-				<li><strong>Installable PWA:</strong> Caches the public app shell assets while keeping documents, fragments, and mutations network-first.</li>
-			</ul>
+			<p>With JavaScript on, your browser can <a href="${paths.colophon}">check for replies for you</a>. You can also preview a picture or video before you send it, add a passkey to your account or ask for notifications.</p>
+			<p>Turn on post notifications to find out when I publish something. Sign in to get notified when I reply. A little bit of the message shows up in the notification, which is worth keeping in mind if other people can see your screen.</p>
 		`,
 		privacyAndLimits: html`
-			<p>Authentication uses a single host-only signed cookie (<code>__Host-msgsession</code>) shared across all apps, with return destinations restricted to known site paths.</p>
-			<p>Verified accounts may attach photos (JPEG, PNG, WebP, GIF up to 2 MB, with EXIF/XMP/IPTC metadata stripped) or videos (MP4, WebM, MOV up to 10 MB), streamed with HTTP byte-range support.</p>
+			<p>I save our conversation on the server. A signed cookie (<code>__Host-msgsession</code>) keeps you signed in across my apps on this site. If you use a passkey, you can add a recovery email so you can get back to your messages on another device.</p>
+			<p>You can attach a JPEG, PNG, WebP or GIF up to 2 MB, or an MP4, WebM or MOV up to 10 MB. The server strips metadata from JPEG, PNG and WebP images. GIFs and videos keep their original data. If you include a link, the server may visit it to get a preview.</p>
+			<p>If you install Jessages, your browser saves a copy of the files it needs to put the page together. You still need an internet connection to read or send messages.</p>
 		`,
 	});
 }
@@ -146,20 +144,21 @@ export function rainbowHourDocs() {
 		name: 'Rainbow Hour',
 		path: paths.rainbowDocs,
 		appPath: paths.rainbow,
-		tagline: 'Daily solar rainbow windows and live sky checks when rain clears under a low sun.',
-		description: 'Documentation for Rainbow Hour: solar geometry, Open-Meteo sky checks, geolocation, and device-side push alerts.',
+		tagline: 'It’s raining and the sun’s out. Which way do you look?',
+		description: 'How I use the position of the sun and the local weather to figure out when and where to look for a rainbow.',
 		overview: html`
-			<p>Rainbow Hour calculates today’s UTC solar windows when the sun sits between 2° and 42° above the horizon and evaluates live Open-Meteo weather (recent rain, low sun, and broken cloud cover) to tell you whether a rainbow is likely and which direction to look.</p>
+			<p>Put the sun behind you. Now if there's some rain in front of you and the sun is low enough, you might see a rainbow.</p>
+			<p>So how low is low enough? I calculate when the sun will be between 2° and 42° above the horizon at your location. Those are the times you see listed in UTC. I can figure that part out even if it hasn't rained in a month.</p>
+			<p>To find out if it's worth going outside right now, I also check Open-Meteo for recent rain and a break in the clouds. If things look promising I'll tell you which direction to look.</p>
 		`,
 		baseline: html`
-			<p><strong>Without JavaScript:</strong> Entering latitude and longitude manually computes today’s rainbow windows and runs live sky checks on the Worker.</p>
+			<p>Give me a latitude and longitude and I can do all of that on the server. If you have JavaScript turned on you can ask your browser to fill in the coordinates for you.</p>
 		`,
 		enhancements: html`
-			<p><strong>Progressive enhancements:</strong> Browser Geolocation fills the coordinate form, and opt-in Web Push alerts check sky conditions locally inside the service worker.</p>
-			<p>On production, a 15-minute cron checks which subscribed devices currently have the sun inside the rainbow band and sends a wake push. The service worker reads the device’s coordinates from IndexedDB, queries Open-Meteo directly, and displays a notification only when rainbow conditions pass.</p>
+			<p>You can also ask for alerts. Every 15 minutes my server checks where the sun is for people who've signed up. If it's low enough, the server can wake up your browser about once an hour. A service worker on your device checks the weather and only sends you a rainbow alert if the conditions look right.</p>
 		`,
 		privacyAndLimits: html`
-			<p>Manual sky checks proxy your coordinates through the Worker to Open-Meteo. Automatic push alerts store coordinates rounded to roughly 1 km precision in D1 and IndexedDB; disabling alerts removes your server subscription.</p>
+			<p>When you click “Check the sky now” my server sends the coordinates you entered to Open-Meteo. For alerts I round them to 2 decimal places (roughly a kilometer) and save them on the server in D1 and on your device in IndexedDB. Your device sends those coordinates directly to Open-Meteo for automatic checks. Turning off alerts removes your subscription from the server.</p>
 		`,
 	});
 }

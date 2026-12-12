@@ -334,7 +334,7 @@ test('signed-in users without a verified email cannot send messages', async ({ p
 	await db.prepare('UPDATE users SET email_verified = 0 WHERE email = ?').bind(visitor.email).run();
 	await page.goto('/apps/messages/');
 	await expect(page.getByRole('form', { name: 'Send message', exact: true })).toHaveCount(0);
-	await expect(page.getByRole('status').filter({ hasText: 'Verify your email address' })).toBeVisible();
+	await expect(page.getByRole('status').filter({ hasText: `open the link I sent to ${visitor.email} and confirm your email address` })).toBeVisible();
 	const response = await page.request.post('/apps/messages/', {
 		headers: { Origin: new URL(page.url()).origin },
 		form: { message },
@@ -445,6 +445,7 @@ test('visitor messages stay private to everyone except the owner until flagged p
 
 	await signIn(page, visitor);
 	await page.getByRole('link', { name: 'New message', exact: true }).click();
+	await expect(page.getByRole('form', { name: 'Send message' })).toContainText('I can publish your message and any attachment under your name');
 	await page.getByLabel('Message', { exact: true }).fill(message);
 	await page.getByRole('button', { name: 'Send', exact: true }).click();
 	await expect(page.getByRole('list', { name: 'Messages', exact: true }).getByText(message, { exact: true })).toBeVisible();

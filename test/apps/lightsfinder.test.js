@@ -40,7 +40,7 @@ test('Lightsfinder renders its map, heading, and an honest empty area', async ({
 	await page.goto(`${paths.lightsfinder}?lat=-84&lon=10&radius=1&holiday=custom:${crypto.randomUUID()}`);
 	await expect(page.getByRole('heading', { name: 'Lightsfinder', exact: true, level: 1 })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'Lights map' })).toBeVisible();
-	await expect(page.getByRole('heading', { name: 'The map is waiting for its first sparkle.' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'No sightings here yet' })).toBeVisible();
 });
 
 test('all Lightsfinder screens have an accessible heading and controls', async ({ page }) => {
@@ -48,9 +48,9 @@ test('all Lightsfinder screens have an accessible heading and controls', async (
 	await page.getByRole('link', { name: /Lightsfinder Discover holiday lights/ }).click();
 	// Each navigation and assertion must finish before the next screen opens.
 	/* eslint-disable no-await-in-loop */
-	for (const [link, heading] of [['Plan a drive', 'Less planning.'], ['Season awards', 'The glow of the season.'], ['Share lights', 'Add a little magic to the map.']]) {
+	for (const [link, heading] of [['Plan a drive', 'How far do you want to drive?'], ['Season awards', 'Who has the best lights?'], ['Share lights', 'Where did you see the lights?']]) {
 		await page.getByRole('navigation', { name: 'Lightsfinder navigation' }).getByRole('link', { name: new RegExp(link) }).click();
-		await expect(page.getByRole('heading', { name: new RegExp(heading) })).toBeVisible();
+		await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
 	}
 	/* eslint-enable no-await-in-loop */
 	await expect(page.getByRole('link', { name: 'Sign in to share lights' })).toBeVisible();
@@ -162,7 +162,7 @@ test('an empty area offers an honest route result and past seasons stay opt-in',
 	await page.getByRole('link', { name: 'Explore', exact: true }).click();
 	await expect(page.getByRole('checkbox', { name: /Include likely spots/ })).not.toBeChecked();
 	await page.getByRole('checkbox', { name: /Include likely spots/ }).check();
-	await page.getByRole('button', { name: 'Find the glow' }).click();
+	await page.getByRole('button', { name: 'Find lights' }).click();
 	await expect(page.getByRole('checkbox', { name: /Include likely spots/ })).toBeChecked();
 });
 
