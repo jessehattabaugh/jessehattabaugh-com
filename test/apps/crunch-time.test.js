@@ -43,7 +43,7 @@ const test = /** @type {any} */ (base).extend({
 	},
 });
 
-test('manual workouts feed Mochi, survive reload, and retries do not award duplicate points', async ({ page, context, baseURL, saveWorkout }) => {
+test('manual workouts feed Mochi, level up at 50 situps, survive reload, and retries do not award duplicate points', async ({ page, context, baseURL, saveWorkout }) => {
 	const { origin } = new URL(baseURL ?? '');
 	await page.goto(paths.crunch);
 	const id = await saveWorkout(12, 'Situps with a twist');
@@ -64,25 +64,35 @@ test('manual workouts feed Mochi, survive reload, and retries do not award dupli
 	await expect(page.getByText('Save 8 more situps to feed Mochi a snack.', { exact: true })).toBeVisible();
 	await expect(page.getByRole('meter', { name: 'Snack happiness', exact: true })).toHaveAttribute('value', '100');
 	await expect(page.getByRole('button', { name: 'Feed Mochi · 10 points', exact: true })).toHaveCount(0);
+	await expect(page.getByText('Happy to be your workout buddy · Level 1', { exact: true })).toBeVisible();
+	await expect(page.getByText('Lifetime situps', { exact: true }).locator('..').getByText('12', { exact: true })).toBeVisible();
+	await expect(page.getByText('Snack points', { exact: true }).locator('..').getByText('2', { exact: true })).toBeVisible();
+	await expect(page.getByText('Meals shared', { exact: true }).locator('..').getByText('1', { exact: true })).toBeVisible();
+	await saveWorkout(38);
+	await expect(page.getByText('Happy to be your workout buddy · Level 2', { exact: true })).toBeVisible();
+	await expect(page.getByText('Lifetime situps', { exact: true }).locator('..').getByText('50', { exact: true })).toBeVisible();
 });
 
 test('a small workout earns points and the server omits unaffordable snacks', async ({ page, context, baseURL, saveWorkout }) => {
 	await page.goto(paths.crunch);
 	await saveWorkout(4);
 	await expect(page.getByText('Save 6 more situps to feed Mochi a snack.', { exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Feed Mochi · 10 points', exact: true })).toHaveCount(0);
 	const response = await context.request.post(paths.crunch, { headers: { Origin: new URL(baseURL ?? '').origin }, form: { action: 'feed', id: crypto.randomUUID() } });
 	expect(response.status()).toBe(422);
 	expect(await response.text()).toContain('Mochi needs 10 snack points for a meal. Save a workout first.');
 });
 
-test('server validation retains submitted count and style without saving or redirecting', async ({ page, context, baseURL }) => {
+test('server validation retains submitted count and style without saving or redirecting', async ({ page }) => {
 	await page.goto(paths.crunch);
-	const response = await context.request.post(paths.crunch, { headers: { Origin: new URL(baseURL ?? '').origin }, form: { action: 'workout', id: crypto.randomUUID(), reps: '1001', style: 'twist' } });
-	expect(response.status()).toBe(422);
-	const body = await response.text();
-	expect(body).toContain('Enter a whole number of situps from 1 to 1000');
-	expect(body).toContain('value="1001"');
-	expect(body).toContain('value="twist" selected');
+	await page.getByLabel('Workout style', { exact: true }).selectOption({ label: 'Situps with a twist' });
+	const reps = page.getByLabel('Situps completed', { exact: true });
+	await reps.evaluate((element) => { element.removeAttribute('max'); });
+	await reps.fill('1001');
+	await page.getByRole('button', { name: 'Save workout & earn points', exact: true }).click();
+	await expect(page.getByRole('alert')).toContainText('Enter a whole number of situps from 1 to 1000');
+	await expect(reps).toHaveValue('1001');
+	await expect(page.getByLabel('Workout style', { exact: true })).toHaveValue('twist');
 });
 
 test('workout records belong to the device and another device cannot view them', async ({ page, browser, baseURL, saveWorkout }) => {
@@ -144,7 +154,8 @@ test('privacy instructions remain available without device capabilities', async 
 // These cannot be certified by desktop Chromium or device viewport emulation.
 
 
-test('cookie-less submissions retain the workout count and explain how to recover', async ({ request, baseURL }) => {
+test('cookie-less submissions retain the workout count and explain how to recover', async ({ request, baseURL }, testInfo) => {
+	test.skip(testInfo.project.name !== 'Desktop Chrome', 'Direct HTTP checks do not depend on browser viewport or JS.');
 	const response = await request.post(paths.crunch, { headers: { Origin: new URL(baseURL ?? '').origin }, form: { action: 'workout', id: crypto.randomUUID(), reps: '6', style: 'standard' } });
 	expect(response.status()).toBe(422);
 	const body = await response.text();

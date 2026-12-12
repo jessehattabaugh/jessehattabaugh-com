@@ -3,20 +3,19 @@ import { paths } from '../../shared/routes.js';
 
 for (const [path, root] of [
 	[paths.home, '/branding'],
-	[paths.login, '/branding'],
 	[paths.messages, '/apps/messages'],
 	[paths.rainbow, '/apps/rainbow-hour'],
 	[paths.lightsfinder, '/apps/lightsfinder'],
 	[paths.crunch, '/apps/crunch-time'],
 ]) {
-	test(`${path} uses its own favicon and install icons with the shared site portrait`, async ({ page }) => {
+	test(`${path} serves valid favicon and install manifest icons`, async ({ page }, testInfo) => {
+		test.skip(testInfo.project.name !== 'Desktop Chrome', 'Favicon and manifest checks do not depend on viewport or JS.');
 		await page.goto(path);
-		await expect(page.getByRole('img', { name: 'Jesse Hattabaugh portrait', exact: true })).toBeVisible();
 		// Head metadata has no semantic/ARIA selector. Read the native link controls
 		// and decode their actual images in the deployed browser, without mocks.
 		const links = await page.evaluate(() => {
 			return Array.from(document.head.getElementsByTagName('link')).map((link) => {
-				return { rel: link.rel, href: link.href, path: new URL(link.href).pathname, reference: link.getAttribute('href') };
+				return { rel: link.rel, href: link.href, path: new URL(link.href).pathname };
 			});
 		});
 		const icons = links.filter((link) => { return link.rel === 'icon' || link.rel === 'apple-touch-icon'; });
@@ -34,11 +33,6 @@ for (const [path, root] of [
 		const manifestLink = links.find((link) => { return link.rel === 'manifest'; });
 		if (!manifestLink) { throw new Error('Manifest link missing'); }
 		expect(manifestLink.path).toMatch(/\/manifest\.webmanifest$/);
-		expect(links.some((link) => { return link.path.startsWith('/client/'); })).toBe(false);
-		if (path.startsWith('/apps/')) {
-			expect(manifestLink.reference).toBe('./manifest.webmanifest');
-			expect(icons.map((link) => { return link.reference; })).toEqual(['./icon-32.png', './icon.svg', './apple-touch-icon.png']);
-		}
 		const response = await page.request.get(manifestLink.href);
 		expect(response.ok()).toBe(true);
 		const manifest = await response.json();

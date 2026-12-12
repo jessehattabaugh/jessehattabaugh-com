@@ -1,22 +1,66 @@
+import { chromium } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { test, expect, signIn } from '../shared/messages.js';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test as base, expect, signIn } from '../shared/messages.js';
 import { previewDatabase } from '../shared/database.js';
 import { deleteRainbowSubscription } from '../../server/apps/rainbow-hour/data.js';
 import { deleteFeedPushSubscription } from '../../server/apps/messages/data.js';
 
 // Real PushManager and real push service. No forged subscriptions or API mocks.
-// Browsers expose these capabilities only with JavaScript; all core messaging
-// and sky-check flows are tested with JavaScript disabled in the other suites.
-test('sending a verified message notifies the admin once', async ({ page, context, browser, identities, javaScriptEnabled }, testInfo) => {
-	test.skip(!javaScriptEnabled, 'Web Push is a browser JavaScript API.');
-	test.setTimeout(90000);
+// Chromium rejects PushManager.subscribe() in incognito contexts and headless
+// shell lacks push support, so this suite uses an isolated persistent profile.
+// Subscribe assertions wait up to 60s to accommodate Chromium's ~25s GCM retry
+// backoff on transient PHONE_REGISTRATION_ERROR responses.
+const test = /** @type {typeof base} */ (/** @type {any} */ (base).extend({
+	context: async (
+		/** @type {{ baseURL?: string, viewport?: { width: number, height: number } | null, userAgent?: string, deviceScaleFactor?: number, isMobile?: boolean, hasTouch?: boolean }} */
+		{ baseURL, viewport, userAgent, deviceScaleFactor, isMobile, hasTouch },
+		/** @type {(value: import('@playwright/test').BrowserContext) => Promise<void>} */
+		use,
+	) => {
+		const userDataDir = await mkdtemp(join(tmpdir(), 'pw-push-'));
+		const context = await chromium.launchPersistentContext(userDataDir, {
+			channel: 'chromium',
+			headless: true,
+			baseURL,
+			viewport,
+			userAgent,
+			deviceScaleFactor,
+			isMobile,
+			hasTouch,
+			permissions: ['notifications'],
+		});
+		try {
+			await use(context);
+		} finally {
+			await context.close();
+			await rm(userDataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+		}
+	},
+	page: async (
+		/** @type {{ context: import('@playwright/test').BrowserContext }} */
+		{ context },
+		/** @type {(value: import('@playwright/test').Page) => Promise<void>} */
+		use,
+	) => {
+		const page = context.pages()[0] ?? await context.newPage();
+		await use(page);
+	},
+}));
+
+test.skip(({ javaScriptEnabled }) => { return !javaScriptEnabled; }, 'Web Push is a browser JavaScript API.');
+
+test('sending a verified message notifies the admin once', async ({ page, context, browser, identities }, testInfo) => {
+	test.setTimeout(120000);
 	const owner = await identities.owner();
 	const visitor = identities.create();
 	const message = `Verified sender ${randomUUID()}`;
 	await context.grantPermissions(['notifications']);
 	await signIn(page, owner);
 	await page.getByRole('button', { name: 'Enable message notifications', exact: true }).click();
-	await expect(page.getByRole('button', { name: 'Disable notifications', exact: true })).toBeVisible({ timeout: 30000 });
+	await expect(page.getByRole('button', { name: 'Disable notifications', exact: true })).toBeVisible({ timeout: 60000 });
 	const visitorContext = await browser.newContext({ ...testInfo.project.use });
 	try {
 		const notifications = () => { return page.evaluate(async (marker) => {
@@ -44,8 +88,7 @@ test('sending a verified message notifies the admin once', async ({ page, contex
 	}
 });
 
-test('a long Unicode reply delivers a notification preview and preserves the full message', async ({ page, context, browser, identities, javaScriptEnabled }, testInfo) => {
-	test.skip(!javaScriptEnabled, 'Web Push is a browser JavaScript API.');
+test('a long Unicode reply delivers a notification preview and preserves the full message', async ({ page, context, browser, identities }, testInfo) => {
 	test.setTimeout(120000);
 	const visitor = identities.create();
 	const owner = await identities.owner();
@@ -56,7 +99,7 @@ test('a long Unicode reply delivers a notification preview and preserves the ful
 	const ownerContext = await browser.newContext({ ...testInfo.project.use });
 	try {
 		await page.getByRole('button', { name: 'Enable message notifications', exact: true }).click();
-		await expect(page.getByRole('button', { name: 'Disable notifications', exact: true })).toBeVisible({ timeout: 30000 });
+		await expect(page.getByRole('button', { name: 'Disable notifications', exact: true })).toBeVisible({ timeout: 60000 });
 		const ownerPage = await ownerContext.newPage();
 		await signIn(ownerPage, owner);
 		await ownerPage.getByRole('navigation', { name: 'Conversations', exact: true }).getByRole('link', { name: visitor.name, exact: true }).click();
@@ -84,9 +127,8 @@ test('a long Unicode reply delivers a notification preview and preserves the ful
 	}
 });
 
-test('message notifications can be enabled, disabled, and enabled again', async ({ page, context, identities, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'Web Push is a browser JavaScript API.');
-	test.setTimeout(90000);
+test('message notifications can be enabled, disabled, and enabled again', async ({ page, context, identities }) => {
+	test.setTimeout(150000);
 	await context.grantPermissions(['notifications']);
 	await signIn(page, identities.create());
 	const enable = page.getByRole('button', { name: 'Enable message notifications', exact: true });
@@ -94,20 +136,20 @@ test('message notifications can be enabled, disabled, and enabled again', async 
 	const disable = page.getByRole('button', { name: 'Disable notifications', exact: true });
 	try {
 		await enable.click();
-		await expect(disable).toBeVisible({ timeout: 30000 });
+		await expect(disable).toBeVisible({ timeout: 60000 });
 		// The same browser endpoint must not masquerade as enabled for a new
 		// account. Explicit enable transfers it; reloading confirms server state.
 		await page.getByRole('button', { name: 'Sign out', exact: true }).click();
 		await signIn(page, identities.create());
 		await expect(enable).toBeEnabled();
 		await enable.click();
-		await expect(disable).toBeVisible({ timeout: 30000 });
+		await expect(disable).toBeVisible({ timeout: 60000 });
 		await page.reload();
 		await expect(disable).toBeEnabled();
 		await disable.click();
 		await expect(enable).toBeVisible();
 		await enable.click();
-		await expect(disable).toBeVisible({ timeout: 30000 });
+		await expect(disable).toBeVisible({ timeout: 60000 });
 		await disable.click();
 		await expect(enable).toBeVisible();
 	} finally {
@@ -119,9 +161,8 @@ test('message notifications can be enabled, disabled, and enabled again', async 
 	}
 });
 
-test('rainbow alerts require a location and unsubscribe cleanly', async ({ page, context, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'Web Push is a browser JavaScript API.');
-	test.setTimeout(90000);
+test('rainbow alerts require a location and unsubscribe cleanly', async ({ page, context }) => {
+	test.setTimeout(120000);
 	await context.grantPermissions(['notifications']);
 	await page.goto('/apps/rainbow-hour/');
 	const enable = page.getByRole('button', { name: 'Enable rainbow alerts', exact: true });
@@ -133,7 +174,7 @@ test('rainbow alerts require a location and unsubscribe cleanly', async ({ page,
 	try {
 		await enable.click();
 		const disable = page.getByRole('button', { name: 'Disable notifications', exact: true });
-		await expect(disable).toBeVisible({ timeout: 30000 });
+		await expect(disable).toBeVisible({ timeout: 60000 });
 		await disable.click();
 		await expect(enable).toBeVisible();
 	} finally {
@@ -148,9 +189,8 @@ test('rainbow alerts require a location and unsubscribe cleanly', async ({ page,
 	}
 });
 
-test('publishing an owner post pushes a notification to anonymous Jessages subscribers', async ({ page, context, browser, identities, javaScriptEnabled }, testInfo) => {
-	test.skip(!javaScriptEnabled, 'Web Push is a browser JavaScript API.');
-	test.setTimeout(90000);
+test('publishing an owner post pushes a notification to anonymous Jessages subscribers', async ({ page, context, browser, identities }, testInfo) => {
+	test.setTimeout(120000);
 	const owner = await identities.owner();
 	const marker = `Broadcast ${randomUUID()}`;
 	await context.grantPermissions(['notifications']);
@@ -160,7 +200,7 @@ test('publishing an owner post pushes a notification to anonymous Jessages subsc
 	const ownerContext = await browser.newContext({ ...testInfo.project.use });
 	try {
 		await enable.click();
-		await expect(page.getByRole('button', { name: 'Disable notifications', exact: true })).toBeVisible({ timeout: 30000 });
+		await expect(page.getByRole('button', { name: 'Disable notifications', exact: true })).toBeVisible({ timeout: 60000 });
 		const ownerPage = await ownerContext.newPage();
 		await signIn(ownerPage, owner);
 		await ownerPage.getByRole('link', { name: 'New message', exact: true }).click();
