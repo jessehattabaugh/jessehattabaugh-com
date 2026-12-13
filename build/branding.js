@@ -2,8 +2,12 @@
 import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
 
+/** Square crop centered on the subject's nose (900, 1020) in portrait.jpeg (1806x2272). */
+const PORTRAIT_CROP = { left: 140, top: 260, width: 1520, height: 1520 };
+
 export async function avatarSource() {
-	return readFile(new URL('./artwork/avatar.png', import.meta.url));
+	const source = await readFile(new URL('./artwork/portrait.jpeg', import.meta.url));
+	return sharp(source).extract(PORTRAIT_CROP).png().toBuffer();
 }
 
 /** The site's circular favicon embeds pixels so SVG image loading is self-contained.
