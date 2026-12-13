@@ -1,11 +1,18 @@
 import { html } from '../../shared/html.js';
 import { paths } from '../../shared/routes.js';
 import { layout } from '../../shared/templates/layout.js';
+import { PORTRAIT_DIMENSIONS } from '../branding.js';
 
 export function aboutFragment() {
 	return html`
-		<article>
+		<article data-about>
 			<h1>About Me</h1>
+			<img
+				src="${paths.portrait}"
+				alt="Jesse Hattabaugh holding an ice cream cone"
+				width="${PORTRAIT_DIMENSIONS.width}"
+				height="${PORTRAIT_DIMENSIONS.height}"
+			/>
 			<p>
 				I'm <a href="mailto:me@jessehattabaugh.com">Jesse Hattabaugh</a>, a software engineer.
 				I write JavaScript, most of which runs in a web browser. Some of it runs

@@ -2,12 +2,12 @@
  * `sharp` is a build-only devDependency used to rasterize the avatar and unauthored
  * app PNG icons without shipping an image library to the Worker or browser. */
 import { globSync, existsSync } from 'node:fs';
-import { mkdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import sharp from 'sharp';
 import { workerVariables } from './shared/environment.js';
 import { imageVariants } from './shared/public-assets.js';
-import { avatarSource, portraitIcon } from './branding.js';
+import { avatarSource, portraitIcon, portraitPhoto } from './branding.js';
 
 /** @param {string} root */
 export async function prepareInputs(root) {
@@ -54,11 +54,15 @@ export async function prepareInputs(root) {
 		const portrait = await portraitIcon(avatar);
 		const avatarVariants = variantsBySource.get('avatar') ?? [];
 		const iconVariants = variantsBySource.get('icon') ?? [];
+		const portraitPath = join(out, 'images', 'branding', 'portrait.webp');
 		await Promise.all([
 			avatarVariants.length ? writeVariants(avatar, avatarVariants) : Promise.resolve(),
 			iconVariants.length
 				? sharp(Buffer.from(portrait)).png().toBuffer().then((buffer) => { return writeVariants(buffer, iconVariants); })
 				: Promise.resolve(),
+			mkdir(dirname(portraitPath), { recursive: true })
+				.then(() => { return portraitPhoto(); })
+				.then((buffer) => { return writeFile(portraitPath, buffer); }),
 		]);
 		return portrait;
 	})();
