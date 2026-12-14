@@ -2,6 +2,7 @@ import { html } from '../../../shared/html.js';
 import { layout } from '../../../shared/templates/layout.js';
 import { paths } from '../../../shared/routes.js';
 import { accountSettings, signInLink } from '../../../shared/templates/account.js';
+import { pushSubscription } from '../../../shared/templates/push-subscription.js';
 
 /**
  * @typedef {object} MediaItem
@@ -363,9 +364,12 @@ export function messagesFragment(data = {}) {
 			<aside data-sidebar aria-label="More">
 				${data.vapidPublicKey && html`
 					<section aria-label="Notifications">
-						<push-subscription><form method="post" action="${paths.messagePush}" data-return="${paths.messages}" data-push data-key="${data.vapidPublicKey}" data-no-enhance hidden>
-							<button type="submit" class="btn btn--outline" aria-pressed="false">${user ? 'Enable message notifications' : 'Enable post notifications'}</button>
-						</form></push-subscription>
+						${pushSubscription({
+							action: paths.messagePush,
+							returnTo: paths.messages,
+							vapidPublicKey: data.vapidPublicKey,
+							label: user ? 'Enable message notifications' : 'Enable post notifications',
+						})}
 					</section>`}
 				${!user && html`<section aria-label="Message Jesse"><h2>Want to write to me?</h2>
 					${signInLink({ label: 'Sign in to your conversation', explanation: ', then choose “New message”. You’ll find my replies under “My messages”.' })}

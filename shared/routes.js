@@ -125,6 +125,12 @@ export const routes = {
 		heading: 'About Rainbow Hour',
 		sitemap: true,
 	},
+	notifications: {
+		path: '/apps/notifications/',
+		template: ['build/templates/notifications.js', 'notificationsHelp'],
+		heading: 'Enable Push Notifications',
+		sitemap: true,
+	},
 
 	// Games.
 	games: {

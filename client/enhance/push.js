@@ -2,11 +2,55 @@
 import { base64urlToBytes } from './base64url.js';
 import { registerAppWorker } from './worker.js';
 
+const PUSH_UNAVAILABLE_ERRORS = new Set([
+	'AbortError',
+	'NotAllowedError',
+	'NotSupportedError',
+	'SecurityError',
+	'InvalidStateError',
+]);
+
+/** @param {unknown} error */
+function isPushUnavailableError(error) {
+	return error instanceof DOMException && PUSH_UNAVAILABLE_ERRORS.has(error.name);
+}
+
+/** @returns {Promise<{ id: string, name: string } | null>} */
+async function detectBrowser() {
+	try {
+		const nav = /** @type {Navigator & { brave?: { isBrave?: () => Promise<boolean> } }} */ (navigator);
+		if (await nav.brave?.isBrave?.()) {
+			return { id: 'brave', name: 'Brave' };
+		}
+	} catch {
+		// Ignore non-standard Brave detection failures.
+	}
+	const { userAgent, maxTouchPoints } = navigator;
+	if (/iPad|iPhone|iPod/.test(userAgent) || (maxTouchPoints > 1 && /Macintosh/.test(userAgent))) {
+		return { id: 'ios', name: 'Safari on iPhone or iPad' };
+	}
+	if (/Edg\//.test(userAgent)) {
+		return { id: 'edge', name: 'Microsoft Edge' };
+	}
+	if (/Firefox\//.test(userAgent)) {
+		return { id: 'firefox', name: 'Firefox' };
+	}
+	if (/Chrome\/|CriOS\//.test(userAgent) && !/OPR\/|Vivaldi\/|SamsungBrowser\//.test(userAgent)) {
+		return { id: 'chrome', name: 'Chrome' };
+	}
+	if (/Safari\//.test(userAgent) && !/Chrome\/|Chromium\//.test(userAgent)) {
+		return { id: 'safari', name: 'Safari' };
+	}
+	return null;
+}
+
 /**
  * Enhances a server-rendered push toggle form with PushManager subscription sync and submission.
  * @markup data-key - Base64url-encoded VAPID application server public key on the child form.
  * @markup data-return - Expected redirect pathname after a successful subscribe or unsubscribe POST.
  * @markup data-browser-status - Status region updated with subscription progress and error messages.
+ * @markup data-push-unavailable - Fallback container revealed when the browser cannot subscribe to push notifications.
+ * @markup data-push-instructions - Anchor inside the fallback container whose href and text are tailored to the detected browser.
  * @fires {CustomEvent<{ fields: Record<string, string>, tasks: Array<Promise<unknown>>, error: string }>} push-before-subscribe - Bubbles, composed, and cancelable. Dispatched before requesting permission and subscribing so an app can validate inputs, attach extra form fields, or schedule async prep tasks.
  * @fires {CustomEvent<{ tasks: Array<Promise<unknown>> }>} push-unsubscribe - Bubbles and is composed. Dispatched after unsubscribing from PushManager so an app can clean up local state.
  * @fires {CustomEvent<{ subscribed: boolean }>} push-change - Bubbles and is composed. Emitted whenever the reflected subscription state is updated.
@@ -16,24 +60,37 @@ export class PushSubscriptionControl extends HTMLElement {
 	#connection = null;
 	/** @type {string | null} */
 	#enableLabel = null;
+	/** @type {string | null} */
+	#instructionsHref = null;
 
 	/** @internal */
 	connectedCallback() {
-		if (!('PushManager' in window) || !('Notification' in window) || !('serviceWorker' in navigator) || !('fetch' in window) || !('FormData' in window)) {
-			return;
-		}
 		const form = this.querySelector('form');
 		const button = form?.querySelector('button');
 		if (!(form instanceof HTMLFormElement) || !(button instanceof HTMLButtonElement)) {
 			return;
 		}
 		this.#enableLabel ??= button.textContent ?? 'Enable notifications';
+		this.#instructionsHref ??= this.#instructionsLink()?.getAttribute('href') ?? null;
 		this.#connection?.abort();
 		const { signal } = (this.#connection = new AbortController());
+		const unavailable = this.#unavailable();
+		if (
+			!window.isSecureContext ||
+			!('PushManager' in window) ||
+			!('Notification' in window) ||
+			!('serviceWorker' in navigator) ||
+			!('fetch' in window) ||
+			!('FormData' in window)
+		) {
+			void this.#showUnavailable(form, unavailable, signal);
+			return;
+		}
 		form.addEventListener('submit', (event) => {
-			void this.#onSubmit(event, form, button, signal);
+			void this.#onSubmit(event, form, button, unavailable, signal);
 		}, { signal });
-		void this.#sync(form, button, signal);
+		this.#watchPermission(form, button, unavailable, signal);
+		void this.#sync(form, button, unavailable, signal);
 	}
 
 	/** @internal */
@@ -48,6 +105,79 @@ export class PushSubscriptionControl extends HTMLElement {
 			?? document.querySelector('[data-browser-status]');
 	}
 
+	#unavailable() {
+		const el = this.querySelector('[data-push-unavailable]');
+		return el instanceof HTMLElement ? el : null;
+	}
+
+	#instructionsLink() {
+		const el = this.querySelector('[data-push-instructions]');
+		return el instanceof HTMLAnchorElement ? el : null;
+	}
+
+	/** @param {HTMLFormElement} form @param {HTMLElement | null} unavailable */
+	#showAvailable(form, unavailable) {
+		form.hidden = false;
+		if (unavailable) { unavailable.hidden = true; }
+	}
+
+	/** @param {HTMLFormElement} form @param {HTMLElement | null} unavailable @param {AbortSignal} signal */
+	async #showUnavailable(form, unavailable, signal) {
+		form.hidden = true;
+		const browser = await detectBrowser();
+		if (signal.aborted || !this.isConnected) { return; }
+		const link = this.#instructionsLink();
+		if (link && this.#instructionsHref) {
+			link.href = browser ? `${this.#instructionsHref}#${browser.id}` : this.#instructionsHref;
+			link.textContent = browser
+				? `How to enable push notifications in ${browser.name}`
+				: 'How to enable push notifications in your browser';
+		}
+		if (unavailable) {
+			unavailable.hidden = false;
+		}
+		this.dispatchEvent(new CustomEvent('push-change', {
+			bubbles: true,
+			composed: true,
+			detail: { subscribed: false },
+		}));
+	}
+
+	/** @param {ServiceWorkerRegistration} reg @param {HTMLFormElement} form */
+	async #canSubscribe(reg, form) {
+		if (!('pushManager' in reg) || Notification.permission === 'denied') {
+			return false;
+		}
+		const key = form.getAttribute('data-key');
+		/** @type {PushSubscriptionOptionsInit} */
+		const options = key
+			? { userVisibleOnly: true, applicationServerKey: base64urlToBytes(key) }
+			: { userVisibleOnly: true };
+		try {
+			const state = await reg.pushManager.permissionState(options);
+			return state !== 'denied';
+		} catch {
+			return true;
+		}
+	}
+
+	/** @param {HTMLFormElement} form @param {HTMLButtonElement} button @param {HTMLElement | null} unavailable @param {AbortSignal} signal */
+	#watchPermission(form, button, unavailable, signal) {
+		navigator.permissions?.query({ name: 'notifications' })
+			.then((permissionStatus) => {
+				if (signal.aborted || !this.isConnected) { return; }
+				permissionStatus.addEventListener('change', () => {
+					void this.#sync(form, button, unavailable, signal);
+				}, { signal });
+			})
+			.catch(() => { return undefined; });
+		window.addEventListener('pageshow', (event) => {
+			if (event.persisted) {
+				void this.#sync(form, button, unavailable, signal);
+			}
+		}, { signal });
+	}
+
 	/** @param {HTMLButtonElement} button @param {boolean} enabled */
 	#reflect(button, enabled) {
 		button.setAttribute('aria-pressed', String(enabled));
@@ -59,16 +189,25 @@ export class PushSubscriptionControl extends HTMLElement {
 		}));
 	}
 
-	/** @param {HTMLFormElement} form @param {HTMLButtonElement} button @param {AbortSignal} signal */
-	async #sync(form, button, signal) {
+	/** @param {HTMLFormElement} form @param {HTMLButtonElement} button @param {HTMLElement | null} unavailable @param {AbortSignal} signal */
+	async #sync(form, button, unavailable, signal) {
 		try {
 			const reg = await registerAppWorker();
-			if (!reg || signal.aborted || !this.isConnected) { return; }
+			if (signal.aborted || !this.isConnected) { return; }
+			if (!reg || !('pushManager' in reg)) {
+				await this.#showUnavailable(form, unavailable, signal);
+				return;
+			}
 			button.disabled = true;
-			form.hidden = false;
 			const subscription = await reg.pushManager.getSubscription();
 			if (signal.aborted || !this.isConnected) { return; }
 			if (!subscription) {
+				if (!(await this.#canSubscribe(reg, form))) {
+					await this.#showUnavailable(form, unavailable, signal);
+					return;
+				}
+				if (signal.aborted || !this.isConnected) { return; }
+				this.#showAvailable(form, unavailable);
 				this.#reflect(button, false);
 				button.disabled = false;
 				return;
@@ -88,17 +227,28 @@ export class PushSubscriptionControl extends HTMLElement {
 			}
 			const data = await response.json();
 			if (signal.aborted || !this.isConnected) { return; }
-			this.#reflect(button, data.enabled === true);
+			const enabled = data.enabled === true;
+			if (!enabled && !(await this.#canSubscribe(reg, form))) {
+				await this.#showUnavailable(form, unavailable, signal);
+				return;
+			}
+			if (signal.aborted || !this.isConnected) { return; }
+			this.#showAvailable(form, unavailable);
+			this.#reflect(button, enabled);
 			button.disabled = false;
 		} catch (error) {
 			if (signal.aborted || !this.isConnected) { return; }
+			if (isPushUnavailableError(error)) {
+				await this.#showUnavailable(form, unavailable, signal);
+				return;
+			}
 			const status = this.#status();
 			if (status) { status.textContent = error instanceof Error ? error.message : 'Could not check notification settings.'; }
 		}
 	}
 
-	/** @param {SubmitEvent} event @param {HTMLFormElement} form @param {HTMLButtonElement} button @param {AbortSignal} signal */
-	async #onSubmit(event, form, button, signal) {
+	/** @param {SubmitEvent} event @param {HTMLFormElement} form @param {HTMLButtonElement} button @param {HTMLElement | null} unavailable @param {AbortSignal} signal */
+	async #onSubmit(event, form, button, unavailable, signal) {
 		event.preventDefault();
 		if (button.disabled) { return; }
 		button.disabled = true;
@@ -106,7 +256,11 @@ export class PushSubscriptionControl extends HTMLElement {
 		try {
 			const reg = await registerAppWorker();
 			if (signal.aborted || !this.isConnected) { return; }
-			if (!reg) { throw new Error('Notifications are unavailable in this browser.'); }
+			if (!reg || !('pushManager' in reg)) {
+				if (status) { status.textContent = ''; }
+				await this.#showUnavailable(form, unavailable, signal);
+				return;
+			}
 			// Wait for the actual registration, rather than any other app's worker.
 			if (!reg.active) {
 				await new Promise((resolve, reject) => {
@@ -160,11 +314,28 @@ export class PushSubscriptionControl extends HTMLElement {
 				if (signal.aborted || !this.isConnected) { return; }
 				for (const [name, value] of Object.entries(detail.fields)) { body.set(name, value); }
 				const permission = await Notification.requestPermission();
+				if (signal.aborted || !this.isConnected) { return; }
+				if (permission === 'denied') {
+					if (status) { status.textContent = ''; }
+					await this.#showUnavailable(form, unavailable, signal);
+					return;
+				}
 				if (permission !== 'granted') { throw new Error('Allow notifications in your browser to enable alerts.'); }
-				subscription ??= await reg.pushManager.subscribe({
-					userVisibleOnly: true,
-					applicationServerKey: base64urlToBytes(form.getAttribute('data-key') ?? ''),
-				});
+				if (!subscription) {
+					try {
+						subscription = await reg.pushManager.subscribe({
+							userVisibleOnly: true,
+							applicationServerKey: base64urlToBytes(form.getAttribute('data-key') ?? ''),
+						});
+					} catch (error) {
+						if (isPushUnavailableError(error)) {
+							if (status) { status.textContent = ''; }
+							await this.#showUnavailable(form, unavailable, signal);
+							return;
+						}
+						throw error;
+					}
+				}
 			}
 			if (signal.aborted || !this.isConnected) { return; }
 			if (!subscription) { this.#reflect(button, false); return; }
@@ -192,6 +363,12 @@ export class PushSubscriptionControl extends HTMLElement {
 					detail,
 				}));
 				if (detail.tasks.length) { await Promise.all(detail.tasks); }
+				if (signal.aborted || !this.isConnected) { return; }
+				if (!(await this.#canSubscribe(reg, form))) {
+					if (status) { status.textContent = 'Notifications disabled.'; }
+					await this.#showUnavailable(form, unavailable, signal);
+					return;
+				}
 			}
 			if (signal.aborted || !this.isConnected) { return; }
 			this.#reflect(button, !disabling);
