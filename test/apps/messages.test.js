@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import sharp from 'sharp';
 import { test, expect, signIn } from '../shared/messages.js';
 import { previewDatabase } from '../shared/database.js';
 import { createUser, getUserByEmailAny } from '../../server/data/accounts.js';
@@ -527,11 +528,44 @@ test('the compose button sits in the left toolbar on wide screens, floats bottom
 	await expect(dialog).toBeHidden();
 });
 
+/**
+ * Verify an icon `<svg>` renders with contrasting pixels in the expected brightness range.
+ * @param {import('@playwright/test').Locator} icon
+ * @param {'bright' | 'dark'} expected
+ */
+async function expectContrastingIcon(icon, expected) {
+	await expect.poll(async () => {
+		const screenshot = await icon.screenshot({ scale: 'css' });
+		const pixels = await sharp(screenshot).removeAlpha().raw().toBuffer();
+		let count = 0;
+		for (let offset = 0; offset < pixels.length; offset += 3) {
+			const red = pixels[offset];
+			const green = pixels[offset + 1];
+			const blue = pixels[offset + 2];
+			const matches = expected === 'bright'
+				? Math.max(red, green, blue) >= 150
+				: Math.min(red, green, blue) <= 100;
+			if (matches) { count++; }
+			if (count >= 15) { return true; }
+		}
+		return false;
+	}, { message: `Icon renders with ${expected} contrasting pixels` }).toBe(true);
+}
+
 test('the app follows the visitor’s light and dark color scheme preference', async ({ page }, testInfo) => {
 	test.skip(testInfo.project.name !== 'Desktop Chrome', 'Color scheme preference does not depend on viewport or JS.');
+	const nav = page.getByRole('navigation', { name: 'Jessages links', exact: true });
+	const homeIcon = nav.getByRole('link', { name: 'Home', exact: true }).locator('svg');
+	const rssIcon = nav.getByRole('link', { name: 'RSS feed', exact: true }).locator('svg');
+
 	await page.emulateMedia({ colorScheme: 'dark' });
 	await page.goto('/apps/messages/');
 	await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+	await expectContrastingIcon(homeIcon, 'bright');
+	await expectContrastingIcon(rssIcon, 'bright');
+
 	await page.emulateMedia({ colorScheme: 'light' });
 	await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+	await expectContrastingIcon(homeIcon, 'dark');
+	await expectContrastingIcon(rssIcon, 'dark');
 });
