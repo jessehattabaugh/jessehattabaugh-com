@@ -1,39 +1,147 @@
 import { html } from '../../shared/html.js';
 import { layout } from '../../shared/templates/layout.js';
 import { paths, routes } from '../../shared/routes.js';
+import { PORTRAIT_DIMENSIONS } from '../branding.js';
 
 export function homeFragment() {
 	return html`
-		<section>
-			<h1>${routes.home.heading}</h1>
-			<p>I'm Jesse Hattabaugh. I write software for the web.</p>
-			<p>
-				Say you wanted to send me a message. I could just put my email
-				address here. Actually, <a href="${paths.about}">I did</a>.
-				But then I wouldn't have had an excuse to write a messaging app
-				and call it <a href="${paths.messages}">Jessages</a>.
-			</p>
-			<nav aria-label="Quick links">
-				<a href="${paths.messages}" class="btn">Send me a message</a>
-				<a href="${paths.apps}" class="btn btn--outline">Explore the apps</a>
-			</nav>
+		<section data-hero>
+			<div data-hero-copy>
+				<p data-eyebrow>Jesse Hattabaugh &middot; Software Engineer</p>
+				<h1>${routes.home.heading}</h1>
+				<p>
+					I build web apps, browser games, and standalone HTML components&mdash;no frameworks,
+					no bundlers, and they still work with JavaScript turned off.
+				</p>
+				<p>
+					Want to say hi? I could’ve just dropped my email address here. Actually,
+					<a href="${paths.about}">I did</a>. But then I wouldn’t have had an excuse
+					to write a messaging app and call it <a href="${paths.messages}">Jessages</a>.
+				</p>
+				<nav aria-label="Quick links">
+					<a href="${paths.messages}" class="btn">Send me a message</a>
+					<a href="${paths.apps}" class="btn btn--outline">Explore the apps</a>
+				</nav>
+			</div>
+			<figure data-portrait-card>
+				<img
+					src="${paths.portrait}"
+					alt="Jesse Hattabaugh holding an ice cream cone"
+					width="${PORTRAIT_DIMENSIONS.width}"
+					height="${PORTRAIT_DIMENSIONS.height}"
+					fetchpriority="high"
+				/>
+				<figcaption>
+					<span>0 bundlers</span>
+					<span>4 PWAs</span>
+					<span>1 HTML arcade game</span>
+				</figcaption>
+			</figure>
 		</section>
-		<section aria-labelledby="explore-heading">
-			<h2 id="explore-heading">What else have I been up to?</h2>
+		<section aria-labelledby="explore-heading" data-bento>
+			<h2 id="explore-heading">Start somewhere fun</h2>
 			<ul>
 				<li>
-					<h3><a href="${paths.apps}">Apps</a></h3>
-					<p>I wrote an app to tell me when to go outside and look for a rainbow, and another one to find houses with Christmas lights.</p>
+					<article data-card="wide">
+						<div>
+							<p data-eyebrow>Browser Game</p>
+							<h3><a href="${paths.aetherWing}">Aether Wing</a></h3>
+							<p>
+								A faux-3D arcade shooter written in plain HTML. Fly three sectors with
+								keyboard, touch, gamepad&mdash;or radio buttons with JavaScript off.
+							</p>
+							<span data-card-action aria-hidden="true">Play Aether Wing &rarr;</span>
+						</div>
+						<div data-card-art>
+							<img
+								src="/games/aether-wing/cover.png"
+								alt="Aether Wing pixel-art flight over a perspective grid"
+								width="640"
+								height="400"
+								loading="lazy"
+							/>
+						</div>
+					</article>
 				</li>
 				<li>
-					<h3><a href="${paths.about}">About me</a></h3>
-					<p>What I do for a living and where you can find my code.</p>
+					<article data-card="apps">
+						<div>
+							<p data-eyebrow>Installable PWAs</p>
+							<h3><a href="${paths.apps}">Apps</a></h3>
+							<p>
+								Private messaging with passkeys, local rainbow alerts, a sit-up-powered
+								pocket pet, and a holiday lights route planner.
+							</p>
+						</div>
+						<div data-icon-dock aria-hidden="true">
+							<img src="${paths.messages}icon.svg" alt="" width="48" height="48" loading="lazy" />
+							<img src="${paths.rainbow}icon.svg" alt="" width="48" height="48" loading="lazy" />
+							<img src="${paths.crunch}icon.svg" alt="" width="48" height="48" loading="lazy" />
+							<img src="${paths.lightsfinder}icon.svg" alt="" width="48" height="48" loading="lazy" />
+						</div>
+						<span data-card-action aria-hidden="true">Open all four apps &rarr;</span>
+					</article>
 				</li>
 				<li>
-					<h3><a href="${paths.colophon}">How this site works</a></h3>
-					<p>How I got Jessages to check for new messages by following the same link you do.</p>
+					<article data-card="standard">
+						<div>
+							<p data-eyebrow>Custom Elements</p>
+							<h3><a href="${paths.components}">Components</a></h3>
+							<p>
+								Drop-in Web Standard Custom Elements&mdash;including the odometer in
+								the footer and the kit behind Aether Wing.
+							</p>
+						</div>
+						<span data-card-action aria-hidden="true">Browse components &rarr;</span>
+					</article>
+				</li>
+				<li>
+					<article data-card="standard">
+						<div>
+							<p data-eyebrow>Colophon</p>
+							<h3><a href="${paths.colophon}">How this site works</a></h3>
+							<p>
+								How Jessages checks for replies by fetching the same HTML link you
+								click, with zero JSON APIs or build bundlers.
+							</p>
+						</div>
+						<span data-card-action aria-hidden="true">Read the architecture &rarr;</span>
+					</article>
+				</li>
+				<li>
+					<article data-card="standard">
+						<div>
+							<p data-eyebrow>Background</p>
+							<h3><a href="${paths.about}">About me</a></h3>
+							<p>
+								What I do for a living, why I obsess over turning JavaScript off, and
+								where to find my code.
+							</p>
+						</div>
+						<span data-card-action aria-hidden="true">Meet Jesse &rarr;</span>
+					</article>
 				</li>
 			</ul>
+		</section>
+		<section aria-labelledby="principles-heading" data-principles>
+			<h2 id="principles-heading">How everything here is built</h2>
+			<ol>
+				<li>
+					<span data-num>01</span>
+					<h3>No-JS baseline</h3>
+					<p>Every form, message thread, map, and even the arcade shooter works with plain HTML before any script loads.</p>
+				</li>
+				<li>
+					<span data-num>02</span>
+					<h3>Raw web platform</h3>
+					<p>ES modules, CSS nesting, <code>@layer</code>, View Transitions, and Custom Elements&mdash;shipped to your browser byte-for-byte.</p>
+				</li>
+				<li>
+					<span data-num>03</span>
+					<h3>Edge-rendered HTML</h3>
+					<p>Static pages pre-rendered at build time; live apps rendered on Cloudflare Workers and D1 from the exact same templates.</p>
+				</li>
+			</ol>
 		</section>
 	`;
 }
@@ -45,7 +153,7 @@ export const home = () => {
 	return layout({
 		title: 'Home',
 		path: paths.home,
-		description: 'I’m Jesse Hattabaugh. Read my posts, send me a message on Jessages or try some of my other web apps.',
+		description: 'Jesse Hattabaugh — web apps, an HTML arcade game, and standalone Custom Elements that work even with JavaScript off.',
 		body: homeFragment(),
 	});
 };

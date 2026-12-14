@@ -23,11 +23,18 @@ function appDocPage(options) {
 		path: options.path,
 		description: options.description,
 		body: html`
-			<article>
-				<nav aria-label="Breadcrumb"><a href="${paths.apps}">Apps</a> / ${options.name}</nav>
-				<h1>About ${options.name}</h1>
-				<p>${options.tagline}</p>
-				<p><a href="${options.appPath}" class="btn">Open ${options.name}</a></p>
+			<article data-app-doc>
+				<nav data-breadcrumb aria-label="Breadcrumb"><a href="${paths.apps}">Apps</a> / ${options.name}</nav>
+				<header>
+					<div data-app-doc-hero>
+						<img src="${options.appPath}icon.svg" alt="" width="64" height="64" />
+						<div>
+							<h1>About ${options.name}</h1>
+							<p>${options.tagline}</p>
+						</div>
+					</div>
+					<p><a href="${options.appPath}" class="btn">Open ${options.name}</a></p>
+				</header>
 				<section aria-labelledby="how-it-works">
 					<h2 id="how-it-works">How it works</h2>
 					${options.overview}
@@ -42,8 +49,8 @@ function appDocPage(options) {
 					${options.privacyAndLimits}
 				</section>
 				<p>
-					<a href="${options.appPath}">Launch ${options.name}</a> ·
-					<a href="https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/server/apps/${options.slug}" rel="noopener noreferrer">Server source</a> ·
+					<a href="${options.appPath}">Launch ${options.name}</a> &middot;
+					<a href="https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/server/apps/${options.slug}" rel="noopener noreferrer">Server source</a> &middot;
 					<a href="https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/apps/${options.slug}" rel="noopener noreferrer">Client source</a>
 				</p>
 			</article>
@@ -57,26 +64,26 @@ export function crunchTimeDocs() {
 		name: 'Crunch Time',
 		path: paths.crunchDocs,
 		appPath: paths.crunch,
-		tagline: 'A situp-powered pocket pet with Mochi.',
+		tagline: 'A sit-up-powered pocket pet named Mochi.',
 		description: 'Documentation for Crunch Time: manual workout logging, optional motion sensing, voice cues, and device privacy.',
 		overview: html`
-			<p>Log situps to earn one snack point per repetition, level up Mochi every 50 situps, and spend 10 points to feed Mochi a meal.</p>
-			<p>Each workout and meal submission uses a unique idempotency ID so retries never award duplicate points, and meal spending executes as a single conditional database statement.</p>
+			<p>Every sit-up you log earns one snack point. Every 50 sit-ups levels Mochi up, and 10 points buys Mochi a meal.</p>
+			<p>Workouts and meals each send a unique idempotency ID so a shaky connection never awards double points—and spending points happens in a single conditional SQL statement.</p>
 		`,
 		baseline: html`
-			<p><strong>Without JavaScript:</strong> Choosing standard or twisting situps, entering a repetition count (1–1000), saving workouts, reading recent history, and feeding Mochi all work through plain server-rendered HTML forms.</p>
+			<p><strong>With JavaScript off:</strong> Pick standard or twisting sit-ups, enter a count from 1 to 1,000, log the set, read your history, and feed Mochi through plain server-rendered forms.</p>
 		`,
 		enhancements: html`
-			<p><strong>Progressive enhancements:</strong></p>
+			<p><strong>With JavaScript on:</strong></p>
 			<ul>
-				<li><strong>DeviceMotion sensing:</strong> Calibrate three complete examples per style (standard or twist) while holding the phone upright in portrait against your chest after a 3-second reclined settle. The detector compares gravity tilt range, duration, a 16-sample normalized motion profile, and phone-Y gyroscope rotation. These are personal heuristic comparisons rather than biomechanical form assessment.</li>
-				<li><strong>Voice &amp; screen helpers:</strong> <code>SpeechSynthesis</code> speaks counts and encouragement, opt-in <code>SpeechRecognition</code> listens for “pause”, “resume”, and “finish” (which may use your browser vendor’s remote speech service), and Wake Lock keeps the screen awake during active sessions.</li>
-				<li><strong>Local draft recovery:</strong> Unfinished manual counts are preserved locally before saving.</li>
+				<li><strong>DeviceMotion rep counting:</strong> Hold your phone upright against your chest, wait 3 seconds while reclined, and teach Mochi three reps per style. The detector compares gravity tilt range, duration, a 16-sample motion profile, and gyroscope twist—it’s a personal heuristic, not a form coach.</li>
+				<li><strong>Voice &amp; screen helpers:</strong> <code>SpeechSynthesis</code> calls out reps, opt-in <code>SpeechRecognition</code> listens for “pause”, “resume”, and “finish” (which may route through your browser vendor’s speech service), and Wake Lock keeps the screen from dimming mid-set.</li>
+				<li><strong>Draft recovery:</strong> Unsaved manual counts stay on your device until you submit them.</li>
 			</ul>
 		`,
 		privacyAndLimits: html`
-			<p>Crunch Time stores workouts in D1 under a separate signed 30-day device cookie rather than your site account. Clearing browser cookies or leaving the browser inactive for 30 days loses access to that pet.</p>
-			<p>Calibration profiles and unfinished counts remain on your device, and raw motion samples are never uploaded. The installable PWA caches a public offline explanation rather than private history; saving workouts and feeding Mochi require a connection.</p>
+			<p>Crunch Time keeps your workouts in D1 under its own signed 30-day device cookie instead of your site account. Clear cookies or leave it idle for 30 days and you start fresh with a new pet.</p>
+			<p>Calibration data and unfinished counts stay local—raw motion samples never leave your phone. The PWA caches a public offline screen, while saving workouts and feeding Mochi require a connection.</p>
 		`,
 	});
 }
@@ -90,21 +97,20 @@ export function lightsfinderDocs() {
 		tagline: 'Where was that house with all the lights? And did they put them up again this year?',
 		description: 'Find holiday lights, add a photo to the map and plan a drive that gets you back home in time.',
 		overview: html`
-			<p>Say you've got half an hour to drive around looking at Christmas lights. Which houses can you get to and still get home in half an hour? Give Lightsfinder a starting point, a time limit and a distance limit. You can try to see as many displays as possible or start with the highest rated ones.</p>
-			<p>The map starts in Seattle with the next holiday that falls on a fixed date. Pick <em>Other</em> to add your own. You can look up last year's sightings, but when I plan a drive I only include displays that are still up according to this season’s sightings.</p>
-			<p>I use OpenStreetMap and OSRM to check up to 20 addresses and put together a trip with up to 8 stops, including the drive home in the estimate. The route is a best guess. It doesn't account for traffic or how long you spend staring at somebody's lawn. If the routing service is down you can retry the same search.</p>
+			<p>Say you’ve got half an hour to drive around looking at Christmas lights. Which houses can you hit and still get home on time? Give Lightsfinder a starting point, a time budget, and a distance limit—then pick either the most stops or the highest-rated ones.</p>
+			<p>The map opens on Seattle for the next fixed-date holiday, or pick <em>Other</em> to add your own. You can browse past seasons, while route planning sticks to displays confirmed up this season.</p>
+			<p>OpenStreetMap and OSRM check up to 20 addresses and build a loop of up to 8 stops, including the drive home. It’s a best guess—it doesn’t know about traffic or how long you idle at the curb—and you can retry if the routing service hiccups.</p>
 		`,
 		baseline: html`
-			<p>The map is an SVG. Even with JavaScript off you can follow links to move around and zoom in. Searching, posting photos, rating displays, reporting spam or missing lights, looking up awards and planning a drive all work with links and forms.</p>
+			<p>The map is an SVG. Even with JavaScript off you can follow links to pan and zoom, post photos, rate displays, report spam or dark houses, check awards, and plan a drive.</p>
 		`,
 		enhancements: html`
-			<p>JavaScript lets you drag the map, zoom with two fingers or a scroll wheel and use the keyboard to move around. Depending on your browser you can also use your current location, resize photos before uploading them, share a link or install the app.</p>
+			<p>JavaScript adds drag-to-pan, pinch or scroll zoom, and keyboard navigation—plus current-location lookup, client-side photo resizing before upload, native sharing, and home-screen install.</p>
 		`,
 		privacyAndLimits: html`
-			<p>Your photo, the address and the map coordinates are public. Planning a drive sends coordinates to the routing service. The offline page doesn't save copies of your private pages, photos or map tiles.</p>
-			<p>Once you've verified your email you can post 10 sightings and upload 20 photos a day. Use JPEG, PNG or WebP files up to 750 KB each. The server strips EXIF, XMP and IPTC metadata. If you miss a field on the form, your photo is saved for 24 hours so you can finish the post.</p>
-			<p>For county, state and country awards I group sightings by address using the regions people enter. If you rate the same house several times I average your ratings into one vote. It takes at least 3 different voters to qualify for an award.</p>
-			<p>If 3 different people report spam I hide the post for review. If 3 people say the lights came down I take that house off the route. You can report your own lights as taken down right away. I review the reports.</p>
+			<p>Your photo, address, and map pin are public. Route planning sends coordinates to the routing service. The offline shell never caches private pages, photos, or map tiles.</p>
+			<p>Verified accounts can post 10 sightings and upload 20 photos a day (JPEG, PNG, or WebP up to 750 KB; the server strips EXIF, XMP, and IPTC metadata). If you miss a required field, your uploaded photo waits 24 hours so you can finish the form.</p>
+			<p>County, state, and country awards group sightings by the regions people enter. Multiple ratings from you on one house average into a single vote, and a display needs at least 3 distinct voters to qualify. Three spam flags hide a post for review; three “lights down” reports pull it from routes (or mark your own house down immediately).</p>
 		`,
 	});
 }
@@ -118,22 +124,20 @@ export function messagesDocs() {
 		tagline: 'What do you call a bunch of messages to Jesse? Well, I call them Jessages.',
 		description: 'Read my posts, subscribe via RSS or send me a message. Here’s how to find my reply and what can show up in the public feed.',
 		overview: html`
-			<p>Say you’ve got a question about something I wrote here. You could email me. Or you could open Jessages, sign in and click “New message”. You can even send me a picture if that’s easier than explaining what you’re talking about.</p>
-			<p>So how do you get my reply? Come back and click “My messages”. If you’re on another computer, sign in with the same email address and there’s our conversation.</p>
-			<p><strong>Who else can read it?</strong> Initially just you and me. I can publish a message you send me, including any attachment, under your name. Then anybody can read it here or in the <a href="${paths.messagesFeed}">RSS feed</a>.</p>
-			<p>I also post stuff here myself. You don’t have to sign in to read it or subscribe to the feed.</p>
+			<p>Got a question about something here? You could email me—or open Jessages, sign in, and click “New message”. You can attach a photo or clip if that’s easier than typing it all out.</p>
+			<p>To check for my reply, come back and open “My messages”. Sign in with the same email on any other device and your thread is waiting there too.</p>
+			<p><strong>Who can read it?</strong> Just you and me by default. If I publish a message you sent (and its attachment) under your name, it shows up on the public feed and in <a href="${paths.messagesFeed}">RSS</a>. Everything I post myself is public without signing in.</p>
 		`,
 		baseline: html`
-			<p>Try turning JavaScript off. You can still sign in with an email link, send a message and click “Refresh messages” to see if I’ve replied.</p>
+			<p>Turn JavaScript off and you can still sign in with an email link, send messages, and click “Refresh messages” to check for my reply.</p>
 		`,
 		enhancements: html`
-			<p>With JavaScript on, your browser can <a href="${paths.colophon}">check for replies for you</a>. You can also preview a picture or video before you send it, add a passkey to your account or ask for notifications.</p>
-			<p>Turn on post notifications to find out when I publish something. Sign in to get notified when I reply. A little bit of the message shows up in the notification, which is worth keeping in mind if other people can see your screen.</p>
+			<p>With JavaScript on, the browser <a href="${paths.colophon}">polls for replies automatically</a>, previews images and video before you send, lets you add a passkey, and supports push notifications.</p>
+			<p>Subscribe to post alerts to hear when I publish, or sign in for reply alerts. Keep in mind a snippet of the message appears in the notification banner.</p>
 		`,
 		privacyAndLimits: html`
-			<p>I save our conversation on the server. A signed cookie (<code>__Host-msgsession</code>) keeps you signed in across my apps on this site. If you use a passkey, you can add a recovery email so you can get back to your messages on another device.</p>
-			<p>You can attach a JPEG, PNG, WebP or GIF up to 2 MB, or an MP4, WebM or MOV up to 10 MB. The server strips metadata from JPEG, PNG and WebP images. GIFs and videos keep their original data. If you include a link, the server may visit it to get a preview.</p>
-			<p>If you install Jessages, your browser saves a copy of the files it needs to put the page together. You still need an internet connection to read or send messages.</p>
+			<p>Conversations live on the server behind a signed cookie (<code>__Host-msgsession</code>) shared across my apps. Passkey accounts can verify a recovery email to access threads on another device.</p>
+			<p>Attachments support JPEG, PNG, WebP, or GIF up to 2 MB, and MP4, WebM, or MOV up to 10 MB. The server strips metadata from JPEG, PNG, and WebP images (GIFs and videos keep theirs), and fetches link previews for URLs you include. Installing the PWA caches the app shell; reading and sending still require a connection.</p>
 		`,
 	});
 }
@@ -147,18 +151,18 @@ export function rainbowHourDocs() {
 		tagline: 'It’s raining and the sun’s out. Which way do you look?',
 		description: 'How I use the position of the sun and the local weather to figure out when and where to look for a rainbow.',
 		overview: html`
-			<p>Put the sun behind you. Now if there's some rain in front of you and the sun is low enough, you might see a rainbow.</p>
-			<p>So how low is low enough? I calculate when the sun will be between 2° and 42° above the horizon at your location. Those are the times you see listed in UTC. I can figure that part out even if it hasn't rained in a month.</p>
-			<p>To find out if it's worth going outside right now, I also check Open-Meteo for recent rain and a break in the clouds. If things look promising I'll tell you which direction to look.</p>
+			<p>Put the sun at your back. If there’s rain ahead of you and the sun is low enough in the sky, you might catch a rainbow.</p>
+			<p>How low is low enough? Rainbow Hour calculates when the sun sits between 2° and 42° above your horizon (listed in UTC)—math that works whether it rained today or not.</p>
+			<p>To see if it’s actually worth stepping outside right now, it checks Open-Meteo for recent rain and breaks in the clouds, then points you toward the right compass bearing.</p>
 		`,
 		baseline: html`
-			<p>Give me a latitude and longitude and I can do all of that on the server. If you have JavaScript turned on you can ask your browser to fill in the coordinates for you.</p>
+			<p>Type in a latitude and longitude and the server runs all of that directly. Turn JavaScript on and your browser can fill in your coordinates automatically.</p>
 		`,
 		enhancements: html`
-			<p>You can also ask for alerts. Every 15 minutes my server checks where the sun is for people who've signed up. If it's low enough, the server can wake up your browser about once an hour. A service worker on your device checks the weather and only sends you a rainbow alert if the conditions look right.</p>
+			<p>Opt into alerts and my server checks your sun window every 15 minutes. When the sun is in range, it wakes your service worker about once an hour to check local weather—and only pings you if rainbow odds look good.</p>
 		`,
 		privacyAndLimits: html`
-			<p>When you click “Check the sky now” my server sends the coordinates you entered to Open-Meteo. For alerts I round them to 2 decimal places (roughly a kilometer) and save them on the server in D1 and on your device in IndexedDB. Your device sends those coordinates directly to Open-Meteo for automatic checks. Turning off alerts removes your subscription from the server.</p>
+			<p>Manual checks send your coordinates to Open-Meteo from the server. Alert subscriptions round coordinates to 2 decimal places (roughly a kilometer), stored in D1 and your device’s IndexedDB so your device can query Open-Meteo directly. Turning alerts off deletes the subscription from the server.</p>
 		`,
 	});
 }

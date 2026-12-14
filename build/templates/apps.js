@@ -4,27 +4,31 @@ import { layout } from '../../shared/templates/layout.js';
 
 const gallery = [
 	{
+		slug: 'messages',
 		href: paths.messages,
 		name: 'Jessages',
-		description: 'Read my posts, message me privately and get notified when I reply.',
+		description: 'Read my posts, message me privately, and get notified when I write back.',
 		tags: ['Passkeys (WebAuthn)', 'Web Push', 'Web Share'],
 	},
 	{
+		slug: 'rainbow-hour',
 		href: paths.rainbow,
 		name: 'Rainbow Hour',
-		description: 'Get a local rainbow alert and find out which way to look.',
+		description: 'Calculates sun angle and local weather to tell you when to step outside—and which way to look.',
 		tags: ['Geolocation', 'Service Workers', 'IndexedDB', 'Web Push'],
 	},
 	{
+		slug: 'crunch-time',
 		href: paths.crunch,
 		name: 'Crunch Time',
-		description: 'Raise a pocket pet while your phone counts your sit-ups out loud.',
+		description: 'Do sit-ups, feed a pocket pet named Mochi, and let your phone count reps out loud.',
 		tags: ['DeviceMotion', 'Web Speech', 'Screen Wake Lock'],
 	},
 	{
+		slug: 'lightsfinder',
 		href: paths.lightsfinder,
 		name: 'Lightsfinder',
-		description: 'Share photos of holiday lights and plan a drive to see them.',
+		description: 'Pin neighborhood holiday displays, share photos, and route a loop that gets you home on time.',
 		tags: ['Camera capture', 'Geolocation', 'Web Share'],
 	},
 ];
@@ -34,18 +38,19 @@ export const apps = () => {
 	return layout({
 		title: 'Apps',
 		path: paths.apps,
-		description: 'Try four installable web apps for messaging, rainbow alerts, sit-ups and holiday lights.',
+		description: 'Four installable web apps built on raw web standards: Jessages, Rainbow Hour, Crunch Time, and Lightsfinder.',
 		body: html`
 			<article data-apps>
+				<p data-eyebrow>Installable Web Apps</p>
 				<h1>Apps</h1>
-				<p>I built these apps with web standards. Try them in your browser or install them on your phone.</p>
+				<p>Four small apps built on raw web standards. Use them right in your browser or install them to your home screen.</p>
 				<ul>
 					${gallery.map((item) => {
 						return html`
-							<li>
-								<img src="${item.href}icon.svg" alt="" width="88" height="88" />
+							<li data-app-card="${item.slug}">
+								<img src="${item.href}icon.svg" alt="" width="72" height="72" />
 								<h2>${item.name}</h2>
-								<div>
+								<div data-app-actions>
 									<a href="${item.href}" aria-label="Open ${item.name}">Open</a>
 									<install manifest="${item.href}manifest.webmanifest" installurl="${item.href}" aria-label="Install ${item.name}">
 										<a href="${item.href}#install" aria-label="Install ${item.name}">Install</a>

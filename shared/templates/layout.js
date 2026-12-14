@@ -63,7 +63,7 @@ const speculationRules = new Raw(
 export const layout = ({
 	title,
 	body,
-	description = 'Personal website of Jesse Hattabaugh, a software engineer.',
+	description = 'Jesse Hattabaugh — web apps, browser games, and framework-free HTML components.',
 	path = '',
 	viewTransitions = true,
 	head = html``,
@@ -125,11 +125,13 @@ export const layout = ({
 				</header>`}
 				<main id="main">${body}</main>
 				<footer>
-					${app ? html`` : html`<p>
-						&copy; Jesse Hattabaugh &middot;
-						<a href="${paths.colophon}">Colophon</a>
-					</p>`}
-					${webCounter()}
+					${app ? html`${webCounter()}` : html`<div>
+						<p>
+							&copy; Jesse Hattabaugh &middot;
+							<a href="${paths.colophon}">How this site is built</a>
+						</p>
+						${webCounter()}
+					</div>`}
 				</footer>
 				<script type="module" src="/enhance/index.js"></script>
 				${scripts}

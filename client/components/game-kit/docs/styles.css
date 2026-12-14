@@ -10,8 +10,14 @@
 
 		> nav:has(ol) {
 			display: block;
-			ol { columns: 2 15rem; padding-inline-start: 1.5rem; }
-			li { break-inside: avoid; padding-block: .15rem; }
+			padding: 1.25rem;
+			border-radius: var(--radius-lg, 1.125rem);
+			background: var(--color-surface);
+			border: 1px solid var(--color-border);
+			margin-block: 1.5rem;
+			h2 { margin-block-start: 0; }
+			ol { columns: 2 15rem; padding-inline-start: 1.5rem; max-inline-size: none; }
+			li { break-inside: avoid; padding-block: .2rem; }
 		}
 
 		section {

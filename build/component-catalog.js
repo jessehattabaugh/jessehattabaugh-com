@@ -30,7 +30,7 @@ export const componentCatalog = [{
 	stylesheet: `${paths.codeBlock}styles.css`,
 	manifest: `${paths.codeBlock}custom-elements.json`,
 	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/code-block',
-	description: 'Display copyable HTML, CSS, JavaScript, and shell examples with syntax colors.',
+	description: 'Syntax-highlighted HTML, CSS, JavaScript, and shell blocks that color-render on the server and re-highlight live.',
 }, {
 	tag: 'web-counter',
 	name: 'Web Counter',
@@ -39,7 +39,7 @@ export const componentCatalog = [{
 	stylesheet: `${paths.webCounter}styles.css`,
 	manifest: `${paths.webCounter}custom-elements.json`,
 	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/web-counter',
-	description: 'Display a supplied page-view total with a traditional counter and a native HTML fallback.',
+	description: 'A mechanical odometer page-view counter with Declarative Shadow DOM and a plain HTML fallback.',
 }];
 
 export const gameKitCatalog = {
@@ -51,7 +51,7 @@ export const gameKitCatalog = {
 	manifest: `${paths.gameKit}custom-elements.json`,
 	package: `${paths.gameKit}package.json`,
 	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/game-kit',
-	description: 'Build games with screens, layers, sprites, input, and scenes. Follow the Aether Wing tutorial to put them together.',
+	description: 'Custom elements for viewports, parallax layers, sprites, input, and scenes—walk through building Aether Wing piece by piece.',
 	dependencies: gameKitPackage.dependencies,
 };
 
