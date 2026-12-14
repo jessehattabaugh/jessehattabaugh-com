@@ -60,6 +60,21 @@
 	@media (display-mode: standalone), (display-mode: minimal-ui), (display-mode: window-controls-overlay) {
 		install { display: none; }
 	}
+	push-subscription [data-push-unavailable] {
+		p {
+			margin: 0;
+			color: var(--color-text-muted);
+			font-size: .9375rem;
+			line-height: 1.5;
+		}
+		a {
+			display: inline-flex;
+			align-items: center;
+			min-block-size: 44px;
+			font-weight: 600;
+			text-underline-offset: 3px;
+		}
+	}
 	nav[aria-label='Site account'] {
 		display: flex;
 		align-items: center;

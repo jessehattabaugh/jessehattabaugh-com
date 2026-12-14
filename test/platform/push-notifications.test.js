@@ -232,3 +232,66 @@ test('publishing an owner post pushes a notification to anonymous Jessages subsc
 		if (endpoint) { await deleteFeedPushSubscription(await previewDatabase(), endpoint); }
 	}
 });
+
+test('browsers that deny notifications hide the enable button and link to setup instructions', async ({ page, context, identities, baseURL }) => {
+	test.setTimeout(120000);
+	const cdp = await context.newCDPSession(page);
+	await cdp.send('Browser.setPermission', {
+		origin: new URL(baseURL ?? '').origin,
+		permission: { name: 'notifications' },
+		setting: 'denied',
+	});
+
+	await page.goto('/apps/messages/');
+	await expect(page.getByText('Your browser doesn’t allow push notifications.', { exact: true })).toBeVisible({ timeout: 20000 });
+	await expect(page.getByRole('button', { name: 'Enable post notifications', exact: true })).toBeHidden();
+	const instructions = page.getByRole('link', { name: 'How to enable push notifications in Chrome', exact: true });
+	await expect(instructions).toBeVisible();
+	await expect(instructions).toHaveAttribute('href', '/apps/notifications/#chrome');
+	await instructions.click();
+	await expect(page.getByRole('heading', { name: 'Enable Push Notifications', level: 1, exact: true })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Chrome', level: 2, exact: true })).toBeVisible();
+
+	await signIn(page, identities.create());
+	await page.goto('/apps/rainbow-hour/?lat=40.7128&lon=-74.006');
+	await expect(page.getByText('Your browser doesn’t allow push notifications.', { exact: true })).toBeVisible({ timeout: 20000 });
+	await expect(page.getByRole('button', { name: 'Enable Rainbow Hour Notifications', exact: true })).toBeHidden();
+	const rainbowInstructions = page.getByRole('link', { name: 'How to enable push notifications in Chrome', exact: true });
+	await expect(rainbowInstructions).toBeVisible();
+	await expect(rainbowInstructions).toHaveAttribute('href', '/apps/notifications/#chrome');
+});
+
+test('incognito push service rejection hides the enable button and links to setup instructions', async ({ browser, identities }, testInfo) => {
+	test.setTimeout(120000);
+	const incognito = await browser.newContext({ ...testInfo.project.use, permissions: ['notifications'] });
+	try {
+		const incognitoPage = await incognito.newPage();
+		await signIn(incognitoPage, identities.create());
+
+		await incognitoPage.goto('/apps/messages/');
+		const msgEnable = incognitoPage.getByRole('button', { name: 'Enable message notifications', exact: true });
+		const msgUnavailable = incognitoPage.getByText('Your browser doesn’t allow push notifications.', { exact: true });
+		await expect(msgEnable.or(msgUnavailable)).toBeVisible({ timeout: 20000 });
+		if (await msgEnable.isVisible()) {
+			await msgEnable.click();
+		}
+		await expect(msgUnavailable).toBeVisible({ timeout: 30000 });
+		await expect(msgEnable).toBeHidden();
+		await expect(incognitoPage.getByText(/Registration failed/)).toHaveCount(0);
+		await expect(incognitoPage.getByRole('link', { name: 'How to enable push notifications in Chrome', exact: true })).toHaveAttribute('href', '/apps/notifications/#chrome');
+
+		await incognitoPage.goto('/apps/rainbow-hour/?lat=40.7128&lon=-74.006');
+		const rainbowEnable = incognitoPage.getByRole('button', { name: 'Enable Rainbow Hour Notifications', exact: true });
+		const rainbowUnavailable = incognitoPage.getByText('Your browser doesn’t allow push notifications.', { exact: true });
+		await expect(rainbowEnable.or(rainbowUnavailable)).toBeVisible({ timeout: 20000 });
+		if (await rainbowEnable.isVisible()) {
+			await rainbowEnable.click();
+		}
+		await expect(rainbowUnavailable).toBeVisible({ timeout: 30000 });
+		await expect(rainbowEnable).toBeHidden();
+		await expect(incognitoPage.getByText(/Registration failed/)).toHaveCount(0);
+		await expect(incognitoPage.getByRole('link', { name: 'How to enable push notifications in Chrome', exact: true })).toHaveAttribute('href', '/apps/notifications/#chrome');
+	} finally {
+		await incognito.close();
+	}
+});

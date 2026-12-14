@@ -1,6 +1,7 @@
 import { html } from '../../../shared/html.js';
 import { layout } from '../../../shared/templates/layout.js';
 import { paths } from '../../../shared/routes.js';
+import { pushSubscription } from '../../../shared/templates/push-subscription.js';
 
 /**
  * @typedef {object} RainbowData
@@ -121,9 +122,12 @@ function notificationsSection({ coords, user, vapidPublicKey }) {
 		${user
 			? html`
 				<p>Get a Web Push alert whenever your Rainbow Hour arrives with rain in the forecast.</p>
-				<push-subscription><form method="post" action="${paths.rainbowPush}" data-return="${paths.rainbow}" data-push data-key="${vapidPublicKey}" data-no-enhance hidden>
-					<button type="submit" class="btn btn--outline" aria-pressed="false">Enable Rainbow Hour Notifications</button>
-				</form></push-subscription>
+				${pushSubscription({
+					action: paths.rainbowPush,
+					returnTo: paths.rainbow,
+					vapidPublicKey,
+					label: 'Enable Rainbow Hour Notifications',
+				})}
 				<p role="status" aria-label="Browser features" data-browser-status></p>
 			`
 			: html`
