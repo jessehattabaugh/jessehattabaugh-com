@@ -2,6 +2,16 @@
 @layer reset, web-counter, base, layout, code-block, components;
 
 @layer layout {
+	@media (min-width: 48rem) {
+		:root {
+			--header-offset: 5.5rem;
+		}
+
+		html {
+			scroll-padding-block-start: var(--header-offset);
+		}
+	}
+
 	body {
 		background-image:
 			radial-gradient(ellipse 65rem 32rem at 50% -6rem, light-dark(rgb(109 40 217 / 0.06), rgb(183 139 250 / 0.1)), transparent 70%);
@@ -579,7 +589,7 @@
 
 			[data-portrait-card] {
 				position: sticky;
-				inset-block-start: 5.5rem;
+				inset-block-start: var(--header-offset, 5.5rem);
 				inline-size: 100%;
 				justify-self: end;
 			}
