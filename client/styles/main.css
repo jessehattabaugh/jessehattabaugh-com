@@ -158,7 +158,7 @@
 		display: flow-root;
 
 		> img {
-			inline-size: min(100%, 18rem);
+			inline-size: 100%;
 			block-size: auto;
 			border-radius: var(--radius-lg);
 			box-shadow: 0 .25rem 1rem #0002;
@@ -166,7 +166,7 @@
 
 			@media (min-width: 36rem) {
 				float: inline-end;
-				inline-size: clamp(12rem, 32vw, 17rem);
+				inline-size: 50%;
 				margin-inline-start: var(--space-lg);
 			}
 		}
