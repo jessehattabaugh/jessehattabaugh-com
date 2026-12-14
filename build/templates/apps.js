@@ -43,15 +43,18 @@ export const apps = () => {
 					${gallery.map((item) => {
 						return html`
 							<li>
-								<a href="${item.href}" aria-label="Open ${item.name}">
-									<img src="${item.href}icon.svg" alt="" width="88" height="88" />
-									<h2>${item.name}</h2>
-									<span>Open</span>
-									<p>${item.description}</p>
-									<ul aria-label="Web platform features">
-										${item.tags.map((tag) => { return html`<li>${tag}</li>`; })}
-									</ul>
-								</a>
+								<img src="${item.href}icon.svg" alt="" width="88" height="88" />
+								<h2>${item.name}</h2>
+								<div>
+									<a href="${item.href}" aria-label="Open ${item.name}">Open</a>
+									<install manifest="${item.href}manifest.webmanifest" installurl="${item.href}" aria-label="Install ${item.name}">
+										<a href="${item.href}#install" aria-label="Install ${item.name}">Install</a>
+									</install>
+								</div>
+								<p>${item.description}</p>
+								<ul aria-label="Web platform features">
+									${item.tags.map((tag) => { return html`<li>${tag}</li>`; })}
+								</ul>
 							</li>
 						`;
 					})}

@@ -67,11 +67,12 @@ test('apps gallery highlights web features and opens each app directly', async (
 	const main = page.getByRole('main');
 	const names = ['Jessages', 'Rainbow Hour', 'Crunch Time', 'Lightsfinder'];
 	await expect(main.getByRole('heading', { level: 2 })).toHaveText(names);
-	await expect(main.getByRole('link')).toHaveCount(names.length);
 	const features = ['Passkeys (WebAuthn)', 'IndexedDB', 'DeviceMotion', 'Web Share'];
 	await Promise.all(names.map(async (name, index) => {
 		const link = main.getByRole('link', { name: `Open ${name}`, exact: true });
-		await expect(link.getByText(features[index], { exact: true })).toBeVisible();
+		await expect(link).toBeVisible();
+		const row = main.getByRole('listitem').filter({ has: page.getByRole('link', { name: `Open ${name}`, exact: true }) });
+		await expect(row.getByText(features[index], { exact: true })).toBeVisible();
 	}));
 	await main.getByRole('link', { name: 'Open Jessages', exact: true }).click({ position: { x: 24, y: 48 } });
 	await expect(page.getByRole('heading', { name: 'Jessages', level: 1, exact: true })).toBeVisible();
@@ -82,6 +83,24 @@ test('apps gallery highlights web features and opens each app directly', async (
 	await page.getByRole('link', { name: 'Open Rainbow Hour', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'Rainbow Hour', exact: true })).toBeVisible();
 });
+
+for (const name of ['Jessages', 'Rainbow Hour', 'Crunch Time', 'Lightsfinder']) {
+	test(`gallery offers installation for ${name}`, async ({ page }) => {
+		await page.goto(paths.apps);
+		const link = page.getByRole('link', { name: `Install ${name}`, exact: true });
+		if (!await link.isVisible()) {
+			// Playwright doesn't yet map native <install> elements to buttons.
+			await expect(page.getByLabel(`Install ${name}`, { exact: true }).filter({ visible: true })).toHaveCount(1);
+			return;
+		}
+		await link.click();
+		await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
+		const instructions = page.getByText(/Use the Install app button/);
+		await expect(instructions).toBeVisible();
+		await page.getByRole('link', { name: 'Continue to app' }).click();
+		await expect(instructions).toBeHidden();
+	});
+}
 
 test('app install button stays hidden unless the browser can install it and triggers the prompt on click', async ({ page, javaScriptEnabled }) => {
 	await page.goto(paths.crunch);
