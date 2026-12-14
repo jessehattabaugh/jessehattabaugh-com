@@ -191,21 +191,31 @@
 		> ul { margin-block-start: var(--space-lg); }
 		> ul > li + li { border-block-start: 1px solid var(--color-border); }
 
-		a {
+		> ul > li {
+			position: relative;
 			display: grid;
-			grid-template-columns: clamp(3rem, 15vw, 5.5rem) 1fr auto;
+			grid-template-columns: clamp(3rem, 15vw, 5.5rem) 1fr;
 			align-items: center;
 			gap: var(--space-sm) clamp(.5rem, 2vw, 1.25rem);
 			padding-block: 1.25rem;
-			color: var(--color-text);
-			text-decoration: none;
 			overflow-wrap: anywhere;
-
-			&:is(:hover, :focus-visible) span {
-				background: var(--color-accent);
-				color: var(--color-on-accent);
-			}
 		}
+
+		div {
+			display: flex;
+			align-items: center;
+			gap: .5rem;
+			flex-wrap: wrap;
+		}
+
+		/* Keep the row clickable outside the separate install control. */
+		div > a::after {
+			content: "";
+			position: absolute;
+			inset: 0;
+		}
+
+		install { position: relative; }
 
 		img {
 			inline-size: 100%;
@@ -216,7 +226,11 @@
 
 		h2 { margin: 0; font-size: 1.25rem; }
 
-		span {
+		div > a, install {
+			display: inline-flex;
+			align-items: center;
+			min-block-size: 44px;
+			text-decoration: none;
 			padding: .35rem 1rem;
 			border-radius: 100vw;
 			background: light-dark(#e8efff, #253553);
@@ -225,10 +239,25 @@
 			font-weight: 700;
 		}
 
-		a p, a ul { grid-column: 1 / -1; }
-		a p { font-size: .9375rem; }
+		install, a:is(:hover, :focus-visible) {
+			background: var(--color-accent);
+			color: var(--color-on-accent);
+		}
 
-		a ul {
+		install {
+			border: 1px solid var(--color-accent);
+			&:hover { background: var(--color-accent-hover); }
+			a {
+				color: inherit;
+				text-decoration: none;
+				&::after { content: ""; position: absolute; inset: 0; }
+			}
+		}
+
+		div, li p, li ul { grid-column: 1 / -1; }
+		li p { font-size: .9375rem; }
+
+		li ul {
 			display: flex;
 			flex-wrap: wrap;
 			gap: .375rem;
@@ -243,9 +272,10 @@
 		}
 
 		@media (min-width: 36rem) {
+			> ul > li { grid-template-columns: 5.5rem 1fr auto; }
 			img { grid-row: 1 / 4; }
-			span { grid-area: 1 / 3 / 4; }
-			a p, a ul { grid-column: 2; }
+			div { grid-area: 1 / 3 / 4; }
+			li p, li ul { grid-column: 2; }
 		}
 	}
 }

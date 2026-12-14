@@ -105,6 +105,11 @@ export const layout = ({
 				${app ? html`<header>
 					${siteAccount({ user, returnTo: path })}
 					<app-install><install><button type="button" class="btn btn--outline" data-install hidden>Install app</button></install></app-install>
+					<p id="install" tabindex="-1">
+						Use the Install app button if available, or look for Install in your browser’s menu.
+						On iPhone or iPad, open this page in Safari and choose Share, then Add to Home Screen.
+						<a href="#main">Continue to app</a>
+					</p>
 				</header>` : html`<header>
 					<nav aria-label="Main navigation">
 						<a href="/" aria-label="Jesse Hattabaugh"${normalizedPath === '/' && html` aria-current="page"`}
