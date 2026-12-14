@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 280" width="480" height="280" role="img" aria-label="Vibrant rainbow arching across a bright sky with rain clouds and sunshine">
+  <defs>
+    <linearGradient id="rb-sky" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0%" stop-color="#0ea5e9"/>
+      <stop offset="55%" stop-color="#7dd3fc"/>
+      <stop offset="100%" stop-color="#fef08a"/>
+    </linearGradient>
+    <radialGradient id="rb-sun-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fde047" stop-opacity="0.95"/>
+      <stop offset="60%" stop-color="#fde047" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#fde047" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="480" height="280" rx="24" fill="url(#rb-sky)"/>
+
+  <!-- Sunburst -->
+  <circle cx="88" cy="72" r="64" fill="url(#rb-sun-glow)"/>
+  <g stroke="#fde047" stroke-width="5" stroke-linecap="round">
+    <path d="M88,22 v12"/>
+    <path d="M88,110 v12"/>
+    <path d="M38,72 h12"/>
+    <path d="M126,72 h12"/>
+    <path d="M53,37 l9,9"/>
+    <path d="M114,98 l9,9"/>
+    <path d="M123,37 l-9,9"/>
+    <path d="M62,98 l-9,9"/>
+  </g>
+  <circle cx="88" cy="72" r="28" fill="#fef08a"/>
+  <circle cx="88" cy="72" r="22" fill="#facc15"/>
+
+  <!-- Rainbow arc (ROYGBV) -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M86,232 A164,164 0 0 1 414,232" stroke="#ef4444" stroke-width="14"/>
+    <path d="M100,232 A150,150 0 0 1 400,232" stroke="#f97316" stroke-width="14"/>
+    <path d="M114,232 A136,136 0 0 1 386,232" stroke="#facc15" stroke-width="14"/>
+    <path d="M128,232 A122,122 0 0 1 372,232" stroke="#22c55e" stroke-width="14"/>
+    <path d="M142,232 A108,108 0 0 1 358,232" stroke="#3b82f6" stroke-width="14"/>
+    <path d="M156,232 A94,94 0 0 1 344,232" stroke="#8b5cf6" stroke-width="14"/>
+  </g>
+
+  <!-- Left fluffy cloud -->
+  <g fill="#ffffff" opacity="0.96">
+    <ellipse cx="94" cy="222" rx="54" ry="24"/>
+    <circle cx="68" cy="206" r="22"/>
+    <circle cx="98" cy="196" r="28"/>
+    <circle cx="126" cy="212" r="20"/>
+  </g>
+
+  <!-- Right rain cloud & raindrops -->
+  <g fill="#f8fafc">
+    <ellipse cx="388" cy="208" rx="60" ry="26"/>
+    <circle cx="358" cy="190" r="24"/>
+    <circle cx="392" cy="182" r="30"/>
+    <circle cx="424" cy="198" r="22"/>
+  </g>
+  <g fill="#0284c7" opacity="0.85">
+    <path d="M358,238 c4,7 7,11 7,14 a7,7 0 0 1 -14,0 c0,-3 3,-7 7,-14"/>
+    <path d="M386,244 c4,7 7,11 7,14 a7,7 0 0 1 -14,0 c0,-3 3,-7 7,-14"/>
+    <path d="M414,238 c4,7 7,11 7,14 a7,7 0 0 1 -14,0 c0,-3 3,-7 7,-14"/>
+  </g>
+</svg>

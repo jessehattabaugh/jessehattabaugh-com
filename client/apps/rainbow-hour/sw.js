@@ -1,12 +1,8 @@
 /**
- * Rainbow Hour service worker (module type — imports the same shared solar and
- * rainbow modules the page and Worker use).
+ * Rainbow Hour service worker (module type — imports shared solar, weather, and rainbow assessment).
  *
- * The server only ever sends a "rainbow-check" wake push when the subscriber's
- * sun is inside the rainbow band. Everything after that happens on the device:
- * this worker reads the subscriber's coarse location from IndexedDB, fetches
- * live weather from Open-Meteo, and shows a notification ONLY when the rainbow
- * heuristic passes. Silent otherwise.
+ * The Cloudflare Worker cron checks subscribed users every 15 minutes and sends
+ * a Web Push notification when Rainbow Hour is active and rain is in the forecast.
  */
 
 const sw = /** @type {ServiceWorkerGlobalScope} */ (/** @type {unknown} */ (self));
@@ -14,12 +10,11 @@ const sw = /** @type {ServiceWorkerGlobalScope} */ (/** @type {unknown} */ (self
 const APP_URL = sw.registration.scope;
 const ICON_URL = new URL('./icon.svg', APP_URL).pathname;
 
-import { sunPosition } from '../../../shared/rainbow-hour/solar.js';
-import { evaluateRainbowConditions } from '../../../shared/rainbow-hour/rainbow.js';
+import { assessRainbowHour } from '../../../shared/rainbow-hour/rainbow.js';
 import { fetchRainbowWeather } from '../../../shared/rainbow-hour/weather.js';
 import { loadLocation } from './storage.js';
 
-// ── Install / activate: take over promptly, nothing to precache ───────────────
+// ── Install / activate: take over promptly ───────────────────────────────────
 
 sw.addEventListener('install', () => {
 	sw.skipWaiting();
@@ -29,19 +24,14 @@ sw.addEventListener('activate', /** @param {ExtendableEvent} event */ (event) =>
 	event.waitUntil(sw.clients.claim());
 });
 
-// ── Push: wake up, check the local sky, notify only on a likely rainbow ───────
+// ── Push: display server-scheduled rainbow alerts ────────────────────────────
 
-/**
- * The device-side decision: is a rainbow actually likely right now, here?
- * Runs the exact same evaluation the page's "check the sky now" button uses.
- */
-async function handleWakeCheck() {
+/** Fallback device-side check for legacy wake pushes during rollout. */
+async function handleLegacyWakeCheck() {
 	const location = await loadLocation().catch(() => {
 		return null;
 	});
 	if (!location) {
-		// Subscribed before location was stored — nothing to check. A benign
-		// notice keeps the push user-visible; opening the app repairs state.
 		await sw.registration.showNotification('Rainbow Hour', {
 			body: 'Tap to set your location for rainbow alerts.',
 			icon: ICON_URL,
@@ -51,39 +41,30 @@ async function handleWakeCheck() {
 		return;
 	}
 
-	let verdict;
+	let assessment;
 	try {
 		const weather = await fetchRainbowWeather(location.latitude, location.longitude);
-		const sun = sunPosition(Date.now(), location.latitude, location.longitude);
-		verdict = evaluateRainbowConditions(
-			{ sunAltitudeDeg: sun.altitudeDeg, sunAzimuthDeg: sun.azimuthDeg },
-			weather,
-		);
+		assessment = assessRainbowHour(Date.now(), location.latitude, location.longitude, weather);
 	} catch {
-		// Weather unreachable — stay silent rather than guess.
 		return;
 	}
 
-	if (!verdict.likely) {
-		// No rainbow likely: silent. (Chrome may show a generic "site updated
-		// in the background" notice; the wake cadence keeps these rare.)
+	if (assessment.state !== 'rainbow') {
 		return;
 	}
 
-	await sw.registration.showNotification('🌈 Rainbow hour!', /** @type {NotificationOptions} */ ({
-		body: `Rain is clearing under a low sun — look ${verdict.direction} for a rainbow.`,
+	await sw.registration.showNotification('🌈 It’s Rainbow Hour!', {
+		body: `${assessment.message} Look ${assessment.direction}.`,
 		icon: ICON_URL,
 		badge: ICON_URL,
-		vibrate: [200, 100, 200],
-		tag: 'rainbow-hour', // collapse repeats within the same window
+		tag: 'rainbow-hour',
 		data: { url: APP_URL },
-		actions: [{ action: 'open', title: 'Look!' }],
-	}));
+	});
 }
 
 /** @param {string | undefined} rawPayload */
 async function handlePush(rawPayload) {
-	/** @type {{ type?: string } | null} */
+	/** @type {{ type?: string, title?: string, body?: string, url?: string } | null} */
 	let payload = null;
 	if (rawPayload) {
 		try {
@@ -93,8 +74,20 @@ async function handlePush(rawPayload) {
 		}
 	}
 
+	if (payload?.type === 'rainbow-alert') {
+		const targetUrl = payload.url ? new URL(payload.url, sw.location.origin).href : APP_URL;
+		await sw.registration.showNotification(payload.title || '🌈 It’s Rainbow Hour!', {
+			body: payload.body || 'Rainbow Hour is active and rain is in the forecast.',
+			icon: ICON_URL,
+			badge: ICON_URL,
+			tag: 'rainbow-hour',
+			data: { url: targetUrl },
+		});
+		return;
+	}
+
 	if (payload?.type === 'rainbow-check') {
-		await handleWakeCheck();
+		await handleLegacyWakeCheck();
 		return;
 	}
 
@@ -120,6 +113,7 @@ sw.addEventListener(
 	'notificationclick',
 	/** @param {NotificationEvent} event */ (event) => {
 		event.notification.close();
+		const targetUrl = event.notification.data?.url || APP_URL;
 		event.waitUntil(
 			sw.clients
 				.matchAll({ type: 'window', includeUncontrolled: true })
@@ -129,7 +123,7 @@ sw.addEventListener(
 							return client.focus();
 						}
 					}
-					return sw.clients.openWindow(APP_URL);
+					return sw.clients.openWindow(targetUrl);
 				}),
 		);
 	},

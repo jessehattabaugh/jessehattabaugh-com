@@ -1,5 +1,11 @@
 import { sunPosition } from '../../../shared/rainbow-hour/solar.js';
-import { RAINBOW_SUN_ALT_MIN_DEG, RAINBOW_SUN_ALT_MAX_DEG } from '../../../shared/rainbow-hour/rainbow.js';
+import {
+	RAINBOW_SUN_ALT_MIN_DEG,
+	RAINBOW_SUN_ALT_MAX_DEG,
+	assessRainbowHour,
+} from '../../../shared/rainbow-hour/rainbow.js';
+import { fetchRainbowWeather } from '../../../shared/rainbow-hour/weather.js';
+import { paths } from '../../../shared/routes.js';
 import {
 	listRainbowSubscriptions,
 	markRainbowNotified,
@@ -7,25 +13,19 @@ import {
 } from './data.js';
 import { notifyAll, vapidConfig } from '../../push/vapid.js';
 
-/**
- * Minimum spacing between wake pushes per device. The browser may show a
- * "site updated in the background" notice for silent checks (we only display
- * a real notification when the sky cooperates), so wakes are kept sparse.
- */
-const WAKE_MIN_INTERVAL_MS = 55 * 60 * 1000;
+/** At most one push notification per Rainbow Hour window (~3 hours). */
+const WAKE_MIN_INTERVAL_MS = 3 * 60 * 60 * 1000;
 
 /**
- * Rainbow Hour wake cron — the server's only job in this app is knowing *when*
- * to knock; the device decides *whether* a rainbow is actually likely.
+ * Rainbow Hour notification cron.
  *
- * For every subscription whose sun is currently inside the rainbow band
- * (low enough for rainbows, high enough to light them) and which has not been
- * woken in the last hour, send a silent-ish Web Push ({type:'rainbow-check'}).
- * The service worker then checks live weather from the device and shows a
- * notification only when rainbow conditions hold.
+ * Because browsers cannot reliably schedule future background notifications in a
+ * Service Worker, the server checks subscribed users every 15 minutes. For each
+ * location whose sun is currently inside the 2°–42° rainbow band, it fetches the
+ * forecast and pushes a Web Push alert only when Rainbow Hour is active and rain
+ * is in the forecast.
  *
- * Runs on the production Worker only — preview versions never get cron
- * triggers, so branches never push to real devices.
+ * Runs on the production Worker only — preview versions never get cron triggers.
  * @param {import('../../types.js').Env} env
  */
 export async function rainbowWakeCron(env) {
@@ -46,16 +46,41 @@ export async function rainbowWakeCron(env) {
 		return;
 	}
 
+	/** @type {Map<string, import('./data.js').RainbowSubscription[]>} */
+	const groups = new Map();
+	for (const sub of eligible) {
+		const key = `${sub.latitude},${sub.longitude}`;
+		const list = groups.get(key);
+		if (list) {
+			list.push(sub);
+		} else {
+			groups.set(key, [sub]);
+		}
+	}
+
 	const onGone = (/** @type {string} */ endpoint) => {
 		return deleteRainbowSubscription(DB, endpoint);
 	};
 
-	// Same notifyAll (VAPID JWT + RFC 8291 encryption) the Messages app uses.
-	const { delivered } = await notifyAll(
-		eligible,
-		vapid,
-		onGone,
-		JSON.stringify({ type: 'rainbow-check' }),
-	);
-	await markRainbowNotified(DB, delivered, now);
+	await Promise.all([...groups.values()].map(async (group) => {
+		const [{ latitude, longitude }] = group;
+		let weather;
+		try {
+			weather = await fetchRainbowWeather(latitude, longitude);
+		} catch {
+			return;
+		}
+		const assessment = assessRainbowHour(now, latitude, longitude, weather);
+		if (assessment.state !== 'rainbow') {
+			return;
+		}
+		const payload = JSON.stringify({
+			type: 'rainbow-alert',
+			title: '🌈 It’s Rainbow Hour!',
+			body: `${assessment.message} Look ${assessment.direction}.`,
+			url: `${paths.rainbow}?lat=${latitude}&lon=${longitude}`,
+		});
+		const { delivered } = await notifyAll(group, vapid, onGone, payload);
+		await markRainbowNotified(DB, delivered, now);
+	}));
 }

@@ -1,5 +1,5 @@
 /**
- * Rainbow formation heuristic.
+ * Rainbow formation and forecast assessment logic.
  *
  * A rainbow needs three things at once:
  *   1. Airborne water drops — rain falling now or very recently, opposite the sun.
@@ -9,11 +9,11 @@
  *      42° from the sun; the sun must be above the horizon but below ~42° for
  *      the arc to clear the ground.
  *
- * Pure functions over inputs the caller supplies (sun position from the sibling
- * solar.js, weather from the device's own Open-Meteo fetch) so the same decision
- * runs in the page and in the service worker. Thresholds are deliberately coarse
- * — this is a "look up!" nudge, not a forecast product.
+ * Pure functions over inputs the caller supplies so the same decision runs
+ * on the server, in the page, and in the service worker.
  */
+
+import { findCurrentOrNextRainbowHour } from './solar.js';
 
 /** Sun altitude band in which rainbows can appear. Shared by client checks and the wake cron. */
 export const RAINBOW_SUN_ALT_MIN_DEG = 2;
@@ -27,6 +27,9 @@ export const MAX_CURRENT_RAIN_MM = 0.5;
 
 /** Cloud cover (%) at which the sky is broken enough for direct sunlight. */
 export const MAX_CLOUD_COVER_PCT = 75;
+
+/** Precipitation probability (%) threshold indicating rain potential in a forecast window. */
+export const PRECIP_PROBABILITY_THRESHOLD = 30;
 
 /** WMO weather codes that imply intermittent sun (rain showers). @type {Set<number>} */
 const SHOWER_CODES = new Set([80, 81, 82]);
@@ -74,5 +77,190 @@ export function evaluateRainbowConditions(sun, weather) {
 		likely: wet && sunLow && bright,
 		direction: antiSolarDirection(sun.sunAzimuthDeg),
 		factors,
+	};
+}
+
+/**
+ * Whether a WMO weather code represents liquid precipitation (drizzle, rain, showers, or thunderstorms).
+ * @param {number} code
+ * @returns {boolean}
+ */
+export function isRainWeatherCode(code) {
+	return (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || (code >= 95 && code <= 99);
+}
+
+/**
+ * Format a positive duration in milliseconds into human-readable minutes or hours/minutes.
+ * @param {number} ms
+ * @returns {string}
+ */
+export function formatDuration(ms) {
+	const totalMinutes = Math.max(1, Math.round(ms / 60000));
+	if (totalMinutes < 60) {
+		return totalMinutes === 1 ? '1 minute' : `${totalMinutes} minutes`;
+	}
+	const hours = Math.floor(totalMinutes / 60);
+	const minutes = totalMinutes % 60;
+	const hourLabel = hours === 1 ? '1 hour' : `${hours} hours`;
+	if (minutes === 0) {
+		return hourLabel;
+	}
+	const minuteLabel = minutes === 1 ? '1 minute' : `${minutes} minutes`;
+	return `${hourLabel} and ${minuteLabel}`;
+}
+
+/**
+ * Determine whether precipitation is present or forecast during a Rainbow Hour window.
+ * @param {{ startMs: number, endMs: number }} window
+ * @param {boolean} isActive
+ * @param {import('./weather.js').RainbowForecast} weather
+ * @param {number} nowMs
+ * @returns {{ hasRain: boolean, maxProbability: number, totalPrecipitationMm: number }}
+ */
+export function hasPrecipitationPotential(window, isActive, weather, nowMs) {
+	const startSec = Math.floor((isActive ? nowMs : window.startMs) / 1000);
+	const endSec = Math.ceil(window.endMs / 1000);
+	let entries = weather.hourly.filter((entry) => {
+		return entry.timeSec + 3600 > startSec && entry.timeSec <= endSec;
+	});
+	if (entries.length === 0 && weather.hourly.length > 0) {
+		let [closest] = weather.hourly;
+		let bestDist = Math.abs(closest.timeSec - startSec);
+		for (const entry of weather.hourly) {
+			const dist = Math.abs(entry.timeSec - startSec);
+			if (dist < bestDist) {
+				closest = entry;
+				bestDist = dist;
+			}
+		}
+		if (bestDist <= 3600) {
+			entries = [closest];
+		}
+	}
+
+	let maxProbability = 0;
+	let sumMm = 0;
+	let anyRainCode = false;
+	for (const entry of entries) {
+		if (entry.precipitationProbability !== null && entry.precipitationProbability > maxProbability) {
+			maxProbability = entry.precipitationProbability;
+		}
+		sumMm += entry.precipitationMm;
+		if (isRainWeatherCode(entry.weatherCode)) {
+			anyRainCode = true;
+		}
+	}
+	const totalPrecipitationMm = Math.round(sumMm * 10) / 10;
+	const forecastRain =
+		totalPrecipitationMm > 0 ||
+		maxProbability >= PRECIP_PROBABILITY_THRESHOLD ||
+		anyRainCode;
+	const hasRain = isActive
+		? (
+			weather.currentRainMm > 0 ||
+			weather.recentRainMm >= 0.1 ||
+			isRainWeatherCode(weather.weatherCode) ||
+			forecastRain
+		)
+		: forecastRain;
+
+	return { hasRain, maxProbability, totalPrecipitationMm };
+}
+
+/**
+ * @typedef {'rainbow' | 'rain-soon' | 'clear-sky' | 'no-window' | 'unavailable'} RainbowAssessmentState
+ */
+
+/**
+ * @typedef {object} RainbowAssessment
+ * @property {RainbowAssessmentState} state
+ * @property {boolean} isActive
+ * @property {boolean} hasRain
+ * @property {string} durationText
+ * @property {string} message
+ * @property {string} direction
+ * @property {{ startMs: number, endMs: number } | null} window
+ * @property {number} maxProbability
+ * @property {number} totalPrecipitationMm
+ * @property {number} calculatedAtMs
+ */
+
+/**
+ * Assess the current or upcoming Rainbow Hour and whether precipitation is forecast.
+ * Pass `null` for `weather` when the forecast service is unreachable so solar timing still renders.
+ * @param {number} nowMs
+ * @param {number} latitudeDeg
+ * @param {number} longitudeDeg
+ * @param {import('./weather.js').RainbowForecast | null} weather
+ * @returns {RainbowAssessment}
+ */
+export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather) {
+	const timing = findCurrentOrNextRainbowHour(nowMs, latitudeDeg, longitudeDeg);
+	const direction = antiSolarDirection(timing.sun.azimuthDeg);
+
+	if (!timing.window) {
+		return {
+			state: 'no-window',
+			isActive: false,
+			hasRain: false,
+			durationText: '',
+			message: 'There is no Rainbow Hour in the next 48 hours at this location.',
+			direction,
+			window: null,
+			maxProbability: 0,
+			totalPrecipitationMm: 0,
+			calculatedAtMs: nowMs,
+		};
+	}
+
+	const durationText = formatDuration(timing.durationMs);
+
+	if (!weather) {
+		return {
+			state: 'unavailable',
+			isActive: timing.isActive,
+			hasRain: false,
+			durationText,
+			message: timing.isActive
+				? `It’s Rainbow Hour for the next ${durationText}, but the weather forecast is currently unavailable.`
+				: `Rainbow Hour is in ${durationText}, but the weather forecast is currently unavailable.`,
+			direction,
+			window: timing.window,
+			maxProbability: 0,
+			totalPrecipitationMm: 0,
+			calculatedAtMs: nowMs,
+		};
+	}
+
+	const precip = hasPrecipitationPotential(timing.window, timing.isActive, weather, nowMs);
+	/** @type {RainbowAssessmentState} */
+	let state;
+	let message;
+
+	if (timing.isActive && precip.hasRain) {
+		state = 'rainbow';
+		message = `It’s Rainbow Hour for the next ${durationText} and it’s going to be rainy!`;
+	} else if (!timing.isActive && precip.hasRain) {
+		state = 'rain-soon';
+		message = `Rainbow Hour is in ${durationText} and it will be rainy.`;
+	} else if (timing.isActive) {
+		state = 'clear-sky';
+		message = `It is Rainbow Hour for the next ${durationText}, but there is no rain in the forecast.`;
+	} else {
+		state = 'clear-sky';
+		message = `It will be Rainbow Hour in ${durationText}, but there is no rain in the forecast.`;
+	}
+
+	return {
+		state,
+		isActive: timing.isActive,
+		hasRain: precip.hasRain,
+		durationText,
+		message,
+		direction,
+		window: timing.window,
+		maxProbability: precip.maxProbability,
+		totalPrecipitationMm: precip.totalPrecipitationMm,
+		calculatedAtMs: nowMs,
 	};
 }

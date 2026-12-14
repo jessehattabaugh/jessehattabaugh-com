@@ -390,33 +390,69 @@
 			"declarations": [
 				{
 					"kind": "class",
-					"description": "Enhances the Rainbow Hour form with browser geolocation, live sun altitude readout, and coarse location storage for push alerts.",
+					"description": "Enhances the Rainbow Hour experience with one-click geolocation, saved location auto-loading, manual form toggling, local time formatting, live sun readout, and push alert coordinates.",
 					"name": "RainbowHour",
+					"attributes": [
+						{
+							"type": {
+								"text": "string"
+							},
+							"description": "Active latitude rendered by the server for the current forecast.",
+							"name": "data-lat"
+						},
+						{
+							"type": {
+								"text": "string"
+							},
+							"description": "Active longitude rendered by the server for the current forecast.",
+							"name": "data-lon"
+						}
+					],
 					"superclass": {
 						"name": "HTMLElement"
 					},
 					"x-markup": [
 						{
-							"name": "data-locate",
-							"description": "Button triggering geolocation lookup to fill latitude and longitude inputs."
+							"name": "data-check-rainbow",
+							"description": "Primary CTA button (\"Is it Rainbow Hour?\") that resolves geolocation and loads the forecast."
+						},
+						{
+							"name": "data-update-location",
+							"description": "Secondary button that refreshes coordinates from browser geolocation."
+						},
+						{
+							"name": "data-manual-toggle",
+							"description": "Link toggling visibility of the manual latitude/longitude form."
+						},
+						{
+							"name": "data-manual-form",
+							"description": "Container for the manual latitude/longitude form."
 						},
 						{
 							"name": "data-location",
-							"description": "Status region announcing geolocation progress and failures."
+							"description": "Status region announcing geolocation progress, auto-loading, and errors."
 						},
 						{
 							"name": "data-sun",
 							"description": "Status region updated with the sun's current altitude above the horizon."
+						},
+						{
+							"name": "data-local-time",
+							"description": "Time elements upgraded from UTC to the browser's local timezone."
 						}
 					],
 					"x-listens": [
 						{
 							"name": "push-before-subscribe",
-							"description": "Validates coordinates, stores them locally in IndexedDB, and attaches rounded coordinates to the subscription POST."
+							"description": "Validates active coordinates, saves coarse coordinates to IndexedDB, and attaches them to the push subscription POST."
 						},
 						{
 							"name": "push-unsubscribe",
-							"description": "Clears stored local coordinates when push alerts are disabled."
+							"description": "Clears stored push coordinates from IndexedDB when alerts are disabled."
+						},
+						{
+							"name": "push-change",
+							"description": "Syncs updated coordinates to an active push subscription when the user changes location."
 						}
 					],
 					"tagName": "rainbow-hour",

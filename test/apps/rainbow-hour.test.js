@@ -1,82 +1,116 @@
 import { test, expect } from '@playwright/test';
 
 // No weather fixtures or intercepted requests: use the deployed Worker and live
-// Open-Meteo. Both a verdict and the documented service-unavailable page are
-// legitimate outcomes; windows and submitted coordinates remain available.
-test('manual coordinates render rainbow windows with or without JavaScript', async ({ page }) => {
+// Open-Meteo. Both a forecast verdict and the documented service-unavailable
+// alert are legitimate outcomes alongside Rainbow Hour timing.
+test('initial page hides coordinate inputs and notifications until a location is provided', async ({ page, javaScriptEnabled }) => {
 	await page.goto('/apps/rainbow-hour/');
+	await expect(page.getByLabel('Latitude', { exact: true })).toBeHidden();
+	await expect(page.getByLabel('Longitude', { exact: true })).toBeHidden();
+	await expect(page.getByText('Enable Rainbow Hour Notifications', { exact: true })).toHaveCount(0);
+	if (javaScriptEnabled) {
+		await expect(page.getByRole('button', { name: 'Is it Rainbow Hour?', exact: true })).toBeVisible();
+	} else {
+		await expect(page.getByRole('button', { name: 'Is it Rainbow Hour?', exact: true })).toBeHidden();
+	}
+});
+
+test('manual coordinates reveal hidden inputs and render a forecast with or without JavaScript', async ({ page }) => {
+	await page.goto('/apps/rainbow-hour/');
+	await page.getByRole('link', { name: 'Manually input latitude/longitude', exact: true }).click();
+	await expect(page.getByLabel('Latitude', { exact: true })).toBeVisible();
 	await page.getByLabel('Latitude', { exact: true }).fill('40.7128');
 	await page.getByLabel('Longitude', { exact: true }).fill('-74.006');
-	await page.getByRole('button', { name: 'Show rainbow windows', exact: true }).click();
-	await expect(page.getByRole('region', { name: 'Rainbow windows' })).toBeVisible();
-	await expect(page.getByLabel('Latitude', { exact: true })).toHaveValue('40.7128');
+	await page.getByRole('button', { name: 'Check this location', exact: true }).click();
+	const verdict = page.locator('[data-verdict]');
+	await expect(verdict).toBeVisible({ timeout: 20000 });
+	await expect(verdict).toContainText(/Rainbow Hour/);
+	await expect(page.getByRole('button', { name: 'Is it Rainbow Hour?', exact: true })).toHaveCount(0);
+	const art = page.locator('[data-sky-art]');
+	await expect(art).toBeVisible();
+	await expect.poll(() => {
+		return art.evaluate((img) => { return img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0; });
+	}).toBe(true);
+	await expect(page.locator('[data-calculated-at]')).toContainText('sunrise and sunset shift throughout the year');
+	await expect(page.getByRole('link', { name: 'Enable Rainbow Hour Notifications', exact: true })).toBeVisible();
 	// Fragment content appears before the View Transition finishes updating history.
-	// Reload only once the visible result has its durable navigation URL.
 	await expect(page).toHaveURL(/lat=40\.7128&lon=-74\.006/);
 	await page.reload();
-	await expect(page.getByRole('region', { name: 'Rainbow windows' })).toBeVisible();
+	await expect(page.locator('[data-verdict]')).toBeVisible();
 });
 
-test('the current sky check works through the same native coordinate form', async ({ page }) => {
-	await page.goto('/apps/rainbow-hour/');
-	await page.getByLabel('Latitude', { exact: true }).fill('40.7128');
-	await page.getByLabel('Longitude', { exact: true }).fill('-74.006');
-	await page.getByRole('button', { name: 'Check the sky now', exact: true }).click();
-	const report = page.getByRole('region', { name: 'Sky check result' });
-	const unavailable = page.getByRole('alert').filter({ hasText: 'Weather is unavailable' });
-	await expect(report.or(unavailable)).toBeVisible({ timeout: 20000 });
-	await expect(page.getByRole('region', { name: 'Rainbow windows' })).toBeVisible();
-	await expect(page.getByLabel('Longitude', { exact: true })).toHaveValue('-74.006');
-});
-
-test('invalid coordinates keep submitted values and explain the error', async ({ page }) => {
+test('invalid coordinates keep submitted values, reveal manual inputs, and explain the error', async ({ page }) => {
 	const response = await page.goto('/apps/rainbow-hour/?lat=100&lon=-74.006');
 	expect(response?.status()).toBe(422);
 	await expect(page.getByRole('alert')).toContainText('latitude within ±90');
+	await expect(page.getByLabel('Latitude', { exact: true })).toBeVisible();
 	await expect(page.getByLabel('Latitude', { exact: true })).toHaveValue('100');
 	await expect(page.getByLabel('Longitude', { exact: true })).toHaveValue('-74.006');
 });
 
 test('zero latitude and longitude are valid coordinates', async ({ page }) => {
 	await page.goto('/apps/rainbow-hour/');
+	await page.getByRole('link', { name: 'Manually input latitude/longitude', exact: true }).click();
 	await page.getByLabel('Latitude', { exact: true }).fill('0');
 	await page.getByLabel('Longitude', { exact: true }).fill('0');
-	await page.getByRole('button', { name: 'Show rainbow windows', exact: true }).click();
-	await expect(page.getByRole('region', { name: 'Rainbow windows' })).toBeVisible();
+	await page.getByRole('button', { name: 'Check this location', exact: true }).click();
+	await expect(page.locator('[data-verdict]')).toBeVisible({ timeout: 20000 });
 });
 
-test('browser geolocation fills rounded coordinates and updates the live sun readout', async ({ page, context, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'Geolocation is a browser JavaScript API; manual coordinates are covered in all projects.');
+test('Is it Rainbow Hour CTA uses geolocation, hides itself, persists in localStorage, and updates location', async ({ page, context, javaScriptEnabled }) => {
+	test.skip(!javaScriptEnabled, 'Geolocation and localStorage require browser JavaScript.');
 	await context.grantPermissions(['geolocation']);
 	await context.setGeolocation({ latitude: 40.7128, longitude: -74.006 });
 	await page.goto('/apps/rainbow-hour/');
-	await page.getByRole('button', { name: 'Use my location', exact: true }).click();
-	await expect(page.getByLabel('Latitude', { exact: true })).toHaveValue('40.71');
-	await expect(page.getByLabel('Longitude', { exact: true })).toHaveValue('-74.01');
-	await expect(page.getByRole('status', { name: 'Location' })).toContainText('Location ready');
+	const cta = page.getByRole('button', { name: 'Is it Rainbow Hour?', exact: true });
+	await cta.click();
+	await expect(cta).toHaveCount(0, { timeout: 20000 });
+	await expect(page.locator('[data-verdict]')).toBeVisible({ timeout: 20000 });
+	await expect(page.locator('[data-coords]')).toContainText('40.71°, -74.01°');
+	await expect(page.locator('[data-rainbow]')).toHaveAttribute('data-sky', /^(rainbow|rain-soon|clear-sky)$/);
 	await expect(page.getByRole('status', { name: 'Sun position' })).toHaveText(/Sun -?\d+° above the horizon\./);
+	await expect(page.getByRole('link', { name: 'Enable Rainbow Hour Notifications', exact: true })).toBeVisible();
+
+	// Revisit the clean URL and confirm localStorage restores the location automatically.
+	await page.goto('/apps/rainbow-hour/');
+	await expect(page.locator('[data-coords]')).toContainText('40.71°, -74.01°', { timeout: 20000 });
+	await expect(page.getByRole('button', { name: 'Is it Rainbow Hour?', exact: true })).toHaveCount(0);
+
+	// Update location from current geolocation.
+	await context.setGeolocation({ latitude: 47.6062, longitude: -122.3321 });
+	await page.getByRole('button', { name: 'Update from my location', exact: true }).click();
+	await expect(page.locator('[data-coords]')).toContainText('47.61°, -122.33°', { timeout: 20000 });
+
+	// Update location manually from the result view.
+	await page.getByRole('link', { name: 'Manually input latitude/longitude', exact: true }).click();
+	await page.getByLabel('Latitude', { exact: true }).fill('35.6762');
+	await page.getByLabel('Longitude', { exact: true }).fill('139.6503');
+	await page.getByRole('button', { name: 'Update location', exact: true }).click();
+	await expect(page.locator('[data-coords]')).toContainText('35.6762°, 139.6503°', { timeout: 20000 });
 });
 
-test('geolocation denial leaves the coordinate form available', async ({ page, context, javaScriptEnabled }) => {
+test('geolocation denial reveals the manual coordinate form', async ({ page, context, javaScriptEnabled }) => {
 	test.skip(!javaScriptEnabled, 'Geolocation is a browser JavaScript API; manual coordinates are covered in all projects.');
 	await context.clearPermissions();
 	await page.goto('/apps/rainbow-hour/');
-	await page.getByRole('button', { name: 'Use my location', exact: true }).click();
-	await expect(page.getByRole('status', { name: 'Location' })).toContainText('enter coordinates', { timeout: 15000 });
+	await page.getByRole('button', { name: 'Is it Rainbow Hour?', exact: true }).click();
+	await expect(page.getByRole('status', { name: 'Location' })).toContainText('Location unavailable', { timeout: 15000 });
+	await expect(page.getByLabel('Latitude', { exact: true })).toBeVisible();
 	await expect(page.getByLabel('Latitude', { exact: true })).toBeEditable();
 });
 
-test('enhanced requests fall back to native navigation when the network returns', async ({ page, context, javaScriptEnabled }) => {
+test('enhanced requests fall back to native navigation when offline', async ({ page, context, javaScriptEnabled }) => {
 	test.skip(!javaScriptEnabled, 'Exercises fetch fallback; native forms are covered in all projects.');
 	await page.goto('/apps/rainbow-hour/');
+	await page.getByRole('link', { name: 'Manually input latitude/longitude', exact: true }).click();
 	await page.getByLabel('Latitude', { exact: true }).fill('0');
 	await page.getByLabel('Longitude', { exact: true }).fill('0');
 	await context.setOffline(true);
 	const navigation = page.waitForEvent('framenavigated', { predicate: (frame) => { return frame === page.mainFrame(); } });
 	try {
-		await page.getByRole('button', { name: 'Check the sky now', exact: true }).click();
+		await page.getByRole('button', { name: 'Check this location', exact: true }).click();
 		await navigation;
 	} finally { await context.setOffline(false); }
 	await page.reload();
-	await expect(page.getByRole('region', { name: 'Sky check result' }).or(page.getByRole('alert').filter({ hasText: 'Weather is unavailable' }))).toBeVisible({ timeout: 20000 });
+	await expect(page.locator('[data-verdict]')).toBeVisible({ timeout: 20000 });
 });

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 280" width="480" height="280" role="img" aria-label="Muted gray rain clouds dropping steady rain across an overcast sky">
+  <defs>
+    <linearGradient id="rc-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#64748b"/>
+      <stop offset="65%" stop-color="#94a3b8"/>
+      <stop offset="100%" stop-color="#cbd5e1"/>
+    </linearGradient>
+  </defs>
+  <rect width="480" height="280" rx="24" fill="url(#rc-sky)"/>
+
+  <!-- Background cloud -->
+  <g fill="#94a3b8" opacity="0.7">
+    <ellipse cx="140" cy="112" rx="76" ry="30"/>
+    <circle cx="104" cy="94" r="30"/>
+    <circle cx="148" cy="84" r="36"/>
+    <circle cx="188" cy="100" r="26"/>
+  </g>
+
+  <!-- Main rain cloud -->
+  <g fill="#cbd5e1">
+    <ellipse cx="252" cy="134" rx="112" ry="38"/>
+    <circle cx="192" cy="108" r="38"/>
+    <circle cx="248" cy="92" r="48"/>
+    <circle cx="308" cy="106" r="40"/>
+    <circle cx="344" cy="126" r="28"/>
+  </g>
+  <g fill="#64748b" opacity="0.28">
+    <ellipse cx="252" cy="158" rx="102" ry="14"/>
+  </g>
+
+  <!-- Secondary right cloud -->
+  <g fill="#e2e8f0" opacity="0.75">
+    <ellipse cx="386" cy="154" rx="56" ry="22"/>
+    <circle cx="362" cy="140" r="22"/>
+    <circle cx="394" cy="134" r="26"/>
+    <circle cx="420" cy="148" r="18"/>
+  </g>
+
+  <!-- Falling rain streaks -->
+  <g stroke="#475569" stroke-width="3.5" stroke-linecap="round" opacity="0.65">
+    <path d="M168,182 l-12,32"/>
+    <path d="M202,188 l-12,32"/>
+    <path d="M236,180 l-12,32"/>
+    <path d="M270,188 l-12,32"/>
+    <path d="M304,182 l-12,32"/>
+    <path d="M338,188 l-12,32"/>
+    <path d="M184,224 l-10,28"/>
+    <path d="M220,230 l-10,28"/>
+    <path d="M254,224 l-10,28"/>
+    <path d="M288,230 l-10,28"/>
+    <path d="M322,224 l-10,28"/>
+  </g>
+</svg>

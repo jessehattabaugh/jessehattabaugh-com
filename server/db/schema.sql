@@ -139,10 +139,11 @@ CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user
 CREATE INDEX IF NOT EXISTS idx_passkeys_user
   ON passkeys(user_id);
 
--- Rainbow Hour app: anonymous push subscriptions keyed by endpoint (no accounts).
+-- Rainbow Hour app: Web Push subscriptions keyed by endpoint, linked to signed-in users.
 -- Coordinates are rounded to 2 decimals (~1 km) before storage.
 CREATE TABLE IF NOT EXISTS rainbow_subscriptions (
   id               TEXT PRIMARY KEY,
+  user_id          TEXT    REFERENCES users(id) ON DELETE CASCADE,
   endpoint         TEXT    NOT NULL UNIQUE,
   p256dh           TEXT    NOT NULL,
   auth             TEXT    NOT NULL,
@@ -152,6 +153,9 @@ CREATE TABLE IF NOT EXISTS rainbow_subscriptions (
   last_notified_at INTEGER,
   created_at       TEXT    NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE INDEX IF NOT EXISTS idx_rainbow_subscriptions_user
+  ON rainbow_subscriptions(user_id);
 
 -- Duplicates the implicit UNIQUE index on endpoint; keep until a dedicated cleanup migration.
 CREATE INDEX IF NOT EXISTS idx_rainbow_subscriptions_endpoint
