@@ -30,7 +30,9 @@ export function aboutFragment() {
 				send me a picture and come back later to see if I've replied.
 			</p>
 			<p>
-				You can find my <a href="https://github.com/jessehattabaugh" rel="noopener noreferrer">open source projects on GitHub</a>
+				You can find my <a href="https://github.com/jessehattabaugh" rel="noopener noreferrer">open source projects on GitHub</a>,
+				connect with me on <a href="https://x.com/jessehattabaugh" rel="noopener noreferrer">Twitter</a>
+				and <a href="https://www.linkedin.com/in/jessehattabaugh/" rel="noopener noreferrer">LinkedIn</a>,
 				or read about <a href="${paths.colophon}">how I built this site</a>.
 			</p>
 		</article>
