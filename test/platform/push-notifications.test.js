@@ -161,20 +161,29 @@ test('message notifications can be enabled, disabled, and enabled again', async 
 	}
 });
 
-test('rainbow alerts require a location and unsubscribe cleanly', async ({ page, context }) => {
+test('rainbow alerts require sign-in and a location, and unsubscribe cleanly', async ({ page, context, identities }) => {
 	test.setTimeout(120000);
 	await context.grantPermissions(['notifications']);
 	await page.goto('/apps/rainbow-hour/');
-	const enable = page.getByRole('button', { name: 'Enable rainbow alerts', exact: true });
-	await expect(enable).toBeVisible();
-	await enable.click();
-	await expect(page.getByRole('status', { name: 'Browser features' })).toContainText('Enter valid coordinates');
+	await expect(page.getByText('Enable Rainbow Hour Notifications', { exact: true })).toHaveCount(0);
+	await page.getByRole('link', { name: 'Manually input latitude/longitude', exact: true }).click();
 	await page.getByLabel('Latitude', { exact: true }).fill('40.7128');
 	await page.getByLabel('Longitude', { exact: true }).fill('-74.006');
+	await page.getByRole('button', { name: 'Check this location', exact: true }).click();
+	const signInPrompt = page.getByRole('link', { name: 'Enable Rainbow Hour Notifications', exact: true });
+	await expect(signInPrompt).toBeVisible({ timeout: 20000 });
+	await expect(signInPrompt).toHaveAttribute('href', /\/login\?returnTo=/);
+
+	await signIn(page, identities.create());
+	await page.goto('/apps/rainbow-hour/');
+	const enable = page.getByRole('button', { name: 'Enable Rainbow Hour Notifications', exact: true });
+	await expect(enable).toBeVisible({ timeout: 20000 });
 	try {
 		await enable.click();
 		const disable = page.getByRole('button', { name: 'Disable notifications', exact: true });
 		await expect(disable).toBeVisible({ timeout: 60000 });
+		await page.reload();
+		await expect(disable).toBeVisible({ timeout: 20000 });
 		await disable.click();
 		await expect(enable).toBeVisible();
 	} finally {

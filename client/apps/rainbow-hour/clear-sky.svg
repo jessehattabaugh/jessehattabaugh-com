@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 280" width="480" height="280" role="img" aria-label="Bright blue sky with fluffy white clouds and no rain">
+  <defs>
+    <linearGradient id="cs-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0284c7"/>
+      <stop offset="55%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#bae6fd"/>
+    </linearGradient>
+    <radialGradient id="cs-sun" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fef9c3" stop-opacity="0.95"/>
+      <stop offset="60%" stop-color="#fde047" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#fde047" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="480" height="280" rx="24" fill="url(#cs-sky)"/>
+
+  <!-- Warm sun glow -->
+  <circle cx="386" cy="68" r="64" fill="url(#cs-sun)"/>
+  <circle cx="386" cy="68" r="24" fill="#fef08a"/>
+
+  <!-- Distant fluffy cloud -->
+  <g fill="#ffffff" opacity="0.88">
+    <ellipse cx="348" cy="148" rx="68" ry="22"/>
+    <circle cx="316" cy="134" r="24"/>
+    <circle cx="352" cy="126" r="30"/>
+    <circle cx="384" cy="138" r="20"/>
+  </g>
+
+  <!-- Main foreground fluffy cumulus cloud -->
+  <g fill="#ffffff">
+    <ellipse cx="164" cy="190" rx="96" ry="34"/>
+    <circle cx="104" cy="172" r="32"/>
+    <circle cx="148" cy="150" r="44"/>
+    <circle cx="204" cy="158" r="38"/>
+    <circle cx="238" cy="178" r="26"/>
+  </g>
+
+  <!-- Small drifting cloud -->
+  <g fill="#ffffff" opacity="0.92">
+    <ellipse cx="384" cy="222" rx="54" ry="18"/>
+    <circle cx="362" cy="212" r="18"/>
+    <circle cx="390" cy="206" r="22"/>
+    <circle cx="416" cy="216" r="15"/>
+  </g>
+</svg>

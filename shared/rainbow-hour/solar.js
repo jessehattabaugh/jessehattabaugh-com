@@ -25,8 +25,8 @@ export function sunPosition(dateMs, latitudeDeg, longitudeDeg) {
 	const n = jd - 2451545.0; // days since J2000.0
 
 	// Ecliptic coordinates of the sun (NOAA low-precision formulas)
-	const meanLon = (280.46 + 0.9856474 * n) % 360;
-	const meanAnom = ((357.528 + 0.9856003 * n) % 360) * RAD;
+	const meanLon = (((280.46 + 0.9856474 * n) % 360) + 360) % 360;
+	const meanAnom = ((((357.528 + 0.9856003 * n) % 360) + 360) % 360) * RAD;
 	const eclipticLon =
 		(meanLon + 1.915 * Math.sin(meanAnom) + 0.02 * Math.sin(2 * meanAnom)) * RAD;
 	const obliquity = (23.439 - 0.0000004 * n) * RAD;
@@ -36,7 +36,7 @@ export function sunPosition(dateMs, latitudeDeg, longitudeDeg) {
 	const declination = Math.asin(Math.sin(obliquity) * Math.sin(eclipticLon));
 
 	// Sidereal time → hour angle
-	const gmstHours = (18.697374558 + 24.06570982441908 * n) % 24;
+	const gmstHours = (((18.697374558 + 24.06570982441908 * n) % 24) + 24) % 24;
 	const localSidereal = ((gmstHours * 15 + longitudeDeg) % 360) * RAD;
 	const hourAngle = localSidereal - rightAsc;
 
@@ -139,7 +139,7 @@ function refineCrossing(a, b, minAlt, maxAlt, latitudeDeg, longitudeDeg, kind) {
  * @returns {Array<{ startMs: number, endMs: number }>}  in chronological order, possibly empty or merged
  */
 export function rainbowWindows(dateMs, latitudeDeg, longitudeDeg, opts = {}) {
-	const minAlt = opts.minAltitudeDeg ?? 0;
+	const minAlt = opts.minAltitudeDeg ?? 2;
 	const maxAlt = opts.maxAltitudeDeg ?? 42;
 
 	// Local solar midnight ≈ UTC midnight shifted by longitude (15° per hour).
@@ -176,4 +176,64 @@ export function rainbowWindows(dateMs, latitudeDeg, longitudeDeg, opts = {}) {
 		windows.push({ startMs: open, endMs: dayEnd });
 	}
 	return windows;
+}
+
+/**
+ * Find the currently active Rainbow Hour window, or the next upcoming one
+ * within the next 48 hours, accounting for the current date's solar declination.
+ * @param {number} nowMs  Unix epoch milliseconds
+ * @param {number} latitudeDeg
+ * @param {number} longitudeDeg
+ * @param {{ minAltitudeDeg?: number, maxAltitudeDeg?: number }} [opts]
+ * @returns {{ isActive: boolean, window: { startMs: number, endMs: number } | null, durationMs: number, sun: { altitudeDeg: number, azimuthDeg: number } }}
+ */
+export function findCurrentOrNextRainbowHour(nowMs, latitudeDeg, longitudeDeg, opts = {}) {
+	const DAY_MS = 86400000;
+	const HORIZON_MS = 48 * 3600000;
+	const raw = [
+		...rainbowWindows(nowMs, latitudeDeg, longitudeDeg, opts),
+		...rainbowWindows(nowMs + DAY_MS, latitudeDeg, longitudeDeg, opts),
+		...rainbowWindows(nowMs + 2 * DAY_MS, latitudeDeg, longitudeDeg, opts),
+	].sort((a, b) => { return a.startMs - b.startMs; });
+
+	/** @type {Array<{ startMs: number, endMs: number }>} */
+	const merged = [];
+	for (const entry of raw) {
+		const prev = merged.at(-1);
+		if (prev && entry.startMs - prev.endMs <= 60_000) {
+			prev.endMs = Math.max(prev.endMs, entry.endMs);
+		} else {
+			merged.push({ startMs: entry.startMs, endMs: entry.endMs });
+		}
+	}
+
+	const candidate = merged.find((entry) => {
+		return entry.endMs > nowMs && entry.startMs < nowMs + HORIZON_MS;
+	}) ?? null;
+
+	if (!candidate) {
+		return {
+			isActive: false,
+			window: null,
+			durationMs: 0,
+			sun: sunPosition(nowMs, latitudeDeg, longitudeDeg),
+		};
+	}
+
+	if (candidate.startMs <= nowMs) {
+		return {
+			isActive: true,
+			window: candidate,
+			durationMs: candidate.endMs - nowMs,
+			sun: sunPosition(nowMs, latitudeDeg, longitudeDeg),
+		};
+	}
+
+	const sampleMs = Math.min(candidate.startMs + 30 * 60000, (candidate.startMs + candidate.endMs) / 2);
+	return {
+		isActive: false,
+		window: candidate,
+		durationMs: candidate.startMs - nowMs,
+		sun: sunPosition(sampleMs, latitudeDeg, longitudeDeg),
+	};
 }
