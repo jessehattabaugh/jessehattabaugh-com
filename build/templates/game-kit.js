@@ -53,9 +53,9 @@ export function gameKit() {
 		head, scripts, title: 'Game Kit', path: paths.gameKit,
 		description: 'Build Aether Wing step by step with Game Kit. Try live HTML examples and read the reference for every element.',
 		body: html`<article data-components data-game-kit-docs>
-			<nav aria-label="Breadcrumb"><a href="${paths.components}#kits">Kits</a></nav>
+			<nav data-breadcrumb aria-label="Breadcrumb"><a href="${paths.components}#kits">Kits</a></nav>
 			<h1>Game Kit</h1>
-			<p>Build a one-sector version of Aether Wing from an empty viewport, then add a briefing and a launch menu. Each step introduces an element and shows the HTML alongside its result.</p>
+			<p>Build a single-sector slice of Aether Wing from a blank viewport up to a launch menu—one HTML element per step, with live demos and reference tables.</p>
 			<nav aria-label="Game Kit resources">
 				<a href="${paths.aetherWing}">Play Aether Wing</a>
 				<a href="${gameKitCatalog.manifest}">Custom Elements Manifest</a>
@@ -64,7 +64,7 @@ export function gameKit() {
 			</nav>
 			<section aria-labelledby="setup">
 				<h2 id="setup">Import Game Kit</h2>
-				<p>Vendor the Game Kit package beside your HTML file, then load its stylesheet and ES module in the page head. Game Kit has no kit dependencies. The examples use Aether Wing’s game art. Copy the images you need into your project or point the image paths at your own art. The documentation sliders and readouts let you change attributes and inspect events.</p>
+				<p>Drop the Game Kit directory beside your HTML file and load its stylesheet and ES module—no other kits required. Examples reuse Aether Wing’s pixel art (swap in your own paths anytime), and the live sliders let you tweak attributes and watch emitted events.</p>
 				${code('Game Kit imports', imports)}
 				<p><a href="${gameKitCatalog.module}">Published ES module</a> · <a href="${gameKitCatalog.stylesheet}">Published stylesheet</a></p>
 			</section>
@@ -89,7 +89,7 @@ export function gameKit() {
 			})}
 			<section aria-labelledby="console-data">
 				<h2 id="console-data">Adapt the data for a console</h2>
-				<p>Pattern banks, tile indices, palettes, and sprite records can feed a tool targeting a retro console. It would convert the images and scene data to the target’s tile formats and map projection and input to hardware routines. The browser examples use CSS transforms and raster effects.</p>
+				<p>Because the worlds are authored as pattern banks, tile indices, palettes, and sprite records, a build tool could convert the same markup for retro console hardware while the browser renders them with CSS transforms and raster effects.</p>
 			</section>
 		</article>`,
 	});
@@ -102,7 +102,7 @@ export function gameKitElement(tag, api) {
 		head, scripts, title: tag, path: gameKitReference(tag),
 		description: `${tag} reference with live examples, attributes, events, and CSS properties.`,
 		body: html`<article data-components data-game-kit-docs>
-			<nav aria-label="Breadcrumb"><a href="${paths.components}#kits">Kits</a> / <a href="${paths.gameKit}">Game Kit</a></nav>
+			<nav data-breadcrumb aria-label="Breadcrumb"><a href="${paths.components}#kits">Kits</a> / <a href="${paths.gameKit}">Game Kit</a></nav>
 			<h1>${tag}</h1>
 			<p>${api.description}</p>
 			<nav aria-label="On this page"><a href="#examples">Examples</a> <a href="#api">API</a></nav>

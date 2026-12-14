@@ -117,7 +117,7 @@ function content(data) {
 
 /** @param {AuthData} data */
 export function authFragment(data = {}) {
-	return html`<article>
+	return html`<article data-auth>
 		<h1>${heading(data)}</h1>
 		${data.error && html`<p role="alert">${data.error}</p>`}
 		${data.notice && html`<p role="status">${data.notice}</p>`}

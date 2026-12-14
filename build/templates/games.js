@@ -195,14 +195,16 @@ export function games() {
 	return layout({ head, path: paths.games, title: 'Games',
 		description: 'Original browser games built with Game Kit.',
 		body: html`<article data-games>
-			<p>Made with Game Kit</p><h1>Games</h1>
-			<p>Small worlds, built in HTML.</p>
+			<p data-eyebrow>Made with Game Kit</p><h1>Games</h1>
+			<p>Small arcade worlds authored straight in HTML.</p>
 			<section aria-labelledby="aether-card">
 				<a href="${paths.aetherWing}"><img src="${assets}/cover.png" width="640" height="400" alt="Fly Aether Wing above a perspective grid."></a>
-				<h2 id="aether-card"><a href="${paths.aetherWing}">Aether Wing</a></h2>
-				<p>A forward-scrolling arcade shooter. Fly through forests, crystal dunes, and an enemy citadel. Dodge incoming fire and clear all three sectors.</p>
-				<p>Keyboard · Touch · Gamepad</p>
-				<a href="${paths.gameKit}">Build a game with these components</a>
+				<div data-game-meta>
+					<h2 id="aether-card"><a href="${paths.aetherWing}">Aether Wing</a></h2>
+					<p>A forward-scrolling faux-3D arcade shooter. Weave through pine forests, crystal dunes, and a violet citadel—with keyboard, touch, gamepad, or plain HTML radio buttons when JavaScript is off.</p>
+					<ul data-game-tags aria-label="Supported controls"><li>Keyboard</li><li>Touch</li><li>Gamepad</li><li>Zero-JS mode</li></ul>
+					<p><a href="${paths.gameKit}">Build a game with these components</a></p>
+				</div>
 			</section>
 		</article>` });
 }
@@ -212,19 +214,19 @@ export function aetherWing() {
 		description: 'An original faux 3D arcade shooter with palette-cycled ground, rotating sprites, and three HTML-authored stages.',
 		scripts: html`<script type="module" src="/components/game-kit/index.js"></script>`,
 		body: html`<article data-aether-wing>
-			<p><a href="${paths.games}">Games</a> / Aether Wing</p>
+			<nav data-breadcrumb aria-label="Breadcrumb"><a href="${paths.games}">Games</a> / Aether Wing</nav>
 			<h1>Aether Wing</h1>
 			<p>Through the forest. Beyond the dunes. Into the citadel.</p>
 			${worldMarkup()}
 			<details open><summary>How to play</summary>
-				<p>Move with the arrow keys or WASD. Hold Space to fire. Use P or Escape to pause. On a touch screen, hold the direction and Fire buttons together.</p>
-				<p>Connect a gamepad and press a button. The first controller detected takes player one. Use the left stick or directional pad to fly, the bottom face button or right trigger to shoot, and Start to pause or resume. The bottom face button also launches a flight. Disconnecting returns control to the keyboard and touch buttons.</p>
-				<p>Avoid enemies and their pink projectiles. Every hit costs one shield point and grants a short recovery interval. Destroy enemies for points. Reach the end of all three sectors to win. Each new sector restores one shield point.</p>
+				<p>Fly with arrow keys or WASD, hold Space to shoot, and press P or Escape to pause. On touch screens, hold a direction button and Fire together.</p>
+				<p>Plug in a gamepad and press any button to claim player one: left stick or D-pad steers, bottom face button or right trigger shoots (and launches), Start pauses. Unplugging hands control back to keyboard and touch.</p>
+				<p>Dodge enemies and pink shots—each hit costs one shield point with brief recovery, and clearing a sector restores one point. Survive all three sectors to win.</p>
 			</details>
 			<section aria-label="Flight route"><h2>Three sectors</h2>
-				<ol><li><strong>Emerald Reach</strong> — pine forests and swaying moth drones.</li>
-				<li><strong>Amber Expanse</strong> — rotating crystals and diving scarabs with heavier armor.</li>
-				<li><strong>Violet Citadel</strong> — a lit runway lined with towers and sentinels that track your position and fire faster.</li></ol>
+				<ol><li><strong>Emerald Reach</strong><br />Pine forests and swaying moth drones.</li>
+				<li><strong>Amber Expanse</strong><br />Rotating crystals and heavier diving scarabs.</li>
+				<li><strong>Violet Citadel</strong><br />A lit runway lined with towers and tracking sentinels.</li></ol>
 			</section>
 			<p><a href="${paths.gameKit}#world">See the HTML and build your own flight</a></p>
 		</article>` });

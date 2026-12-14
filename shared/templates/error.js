@@ -9,10 +9,11 @@ export const error = ({ message } = {}) => {
 	return layout({
 		title: '500 Server Error',
 		body: html`
-			<article>
+			<article data-status-page>
+				<p data-eyebrow>Error 500</p>
 				<h1>Something went wrong</h1>
-				<p>${message ?? 'An unexpected error occurred. Please try again.'}</p>
-				<p><a href="/">Back to home</a></p>
+				<p>${message ?? 'Something broke on my end. Give it another try in a second.'}</p>
+				<p><a href="/" class="btn">Back to home</a></p>
 			</article>
 		`,
 	});

@@ -1,19 +1,89 @@
 @layer components {
 	[data-games] > section {
 		margin-block: 2rem;
-		max-inline-size: 40rem;
+		padding: clamp(1.25rem, 3vw, 1.75rem);
+		background: var(--color-surface);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-lg);
+		display: grid;
+		gap: 1.5rem;
+		align-items: center;
 
-		img { inline-size: 100%; height: auto; image-rendering: pixelated; border-radius: .75rem; }
+		img {
+			inline-size: 100%;
+			height: auto;
+			image-rendering: pixelated;
+			border-radius: var(--radius);
+			border: 1px solid var(--color-border);
+		}
+
+		[data-game-meta] {
+			display: grid;
+			gap: 0.75rem;
+
+			h2 { margin: 0; font-size: 1.75rem; }
+			p { color: var(--color-text-muted); margin: 0; }
+			[data-game-tags] {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.4rem;
+				list-style: none;
+				padding: 0;
+				margin: 0;
+
+				li {
+					margin: 0;
+					padding: 0.18rem 0.6rem;
+					border-radius: var(--radius-pill);
+					background: var(--color-surface-subtle);
+					border: 1px solid var(--color-border);
+					font-family: var(--font-mono);
+					font-size: 0.75rem;
+					color: var(--color-text-muted);
+				}
+			}
+		}
+
+		@media (min-width: 48rem) {
+			grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+		}
 	}
 
 	[data-aether-wing] {
 		max-inline-size: 60rem;
 		margin-inline: auto;
-		> h1 { margin-block-end: .5rem; }
-		> p:first-of-type { font-size: .9rem; }
-		> h1 + p { margin-block-end: 1.5rem; }
-		> details, > section { margin-block: 1.5rem; }
-		li { margin-block: .5rem; }
+		> h1 { margin-block-end: .35rem; }
+		> h1 + p {
+			font-size: 1.125rem;
+			color: var(--color-text-muted);
+			margin-block-end: 1.5rem;
+		}
+		> details, > section { margin-block: 1.75rem; }
+		> details {
+			padding: 1rem 1.25rem;
+			border: 1px solid var(--color-border);
+			border-radius: var(--radius-lg);
+			background: var(--color-surface);
+		}
+		> section ol {
+			list-style: none;
+			padding: 0;
+			max-inline-size: none;
+			display: grid;
+			gap: 0.75rem;
+
+			@media (min-width: 48rem) {
+				grid-template-columns: repeat(3, minmax(0, 1fr));
+			}
+
+			li {
+				margin: 0;
+				padding: 1rem 1.15rem;
+				border-radius: var(--radius);
+				background: var(--color-surface);
+				border: 1px solid var(--color-border);
+			}
+		}
 	}
 
 	game-world {
