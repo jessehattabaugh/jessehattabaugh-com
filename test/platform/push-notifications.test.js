@@ -254,11 +254,34 @@ test('browsers that deny notifications hide the enable button and link to setup 
 
 	await signIn(page, identities.create());
 	await page.goto('/apps/rainbow-hour/?lat=40.7128&lon=-74.006');
-	await expect(page.getByText('Your browser doesn’t allow push notifications.', { exact: true })).toBeVisible({ timeout: 20000 });
-	await expect(page.getByRole('button', { name: 'Enable Rainbow Hour Notifications', exact: true })).toBeHidden();
+	const unavailable = page.getByText('Your browser doesn’t allow push notifications.', { exact: true });
+	const enable = page.getByRole('button', { name: 'Enable Rainbow Hour Notifications', exact: true });
+	await expect(unavailable).toBeVisible({ timeout: 20000 });
+	await expect(enable).toBeHidden();
 	const rainbowInstructions = page.getByRole('link', { name: 'How to enable push notifications in Chrome', exact: true });
 	await expect(rainbowInstructions).toBeVisible();
 	await expect(rainbowInstructions).toHaveAttribute('href', '/apps/notifications/#chrome');
+
+	try {
+		await cdp.send('Browser.setPermission', {
+			origin: new URL(baseURL ?? '').origin,
+			permission: { name: 'notifications' },
+			setting: 'granted',
+		});
+		await expect(unavailable).toBeHidden({ timeout: 20000 });
+		await expect(enable).toBeVisible();
+		await expect(enable).toBeEnabled();
+		await enable.click();
+		await expect(page.getByRole('button', { name: 'Disable notifications', exact: true })).toBeVisible({ timeout: 60000 });
+	} finally {
+		const endpoint = await page.evaluate(async () => {
+			const registration = await navigator.serviceWorker.getRegistration();
+			const subscription = await registration?.pushManager.getSubscription();
+			if (subscription) { await subscription.unsubscribe(); }
+			return subscription?.endpoint;
+		});
+		if (endpoint) { await deleteRainbowSubscription(await previewDatabase(), endpoint); }
+	}
 });
 
 test('incognito push service rejection hides the enable button and links to setup instructions', async ({ browser, identities }, testInfo) => {
