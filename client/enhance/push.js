@@ -58,10 +58,16 @@ async function detectBrowser() {
 export class PushSubscriptionControl extends HTMLElement {
 	/** @type {AbortController | null} */
 	#connection = null;
+	/** @type {AbortController | null} */
+	#syncController = null;
 	/** @type {string | null} */
 	#enableLabel = null;
 	/** @type {string | null} */
 	#instructionsHref = null;
+	#submitting = false;
+	#pendingSync = false;
+	/** @type {PermissionState | null} */
+	#pendingPermission = null;
 
 	/** @internal */
 	connectedCallback() {
@@ -72,6 +78,11 @@ export class PushSubscriptionControl extends HTMLElement {
 		}
 		this.#enableLabel ??= button.textContent ?? 'Enable notifications';
 		this.#instructionsHref ??= this.#instructionsLink()?.getAttribute('href') ?? null;
+		this.#syncController?.abort();
+		this.#syncController = null;
+		this.#submitting = false;
+		this.#pendingSync = false;
+		this.#pendingPermission = null;
 		this.#connection?.abort();
 		const { signal } = (this.#connection = new AbortController());
 		const unavailable = this.#unavailable();
@@ -95,6 +106,11 @@ export class PushSubscriptionControl extends HTMLElement {
 
 	/** @internal */
 	disconnectedCallback() {
+		this.#syncController?.abort();
+		this.#syncController = null;
+		this.#submitting = false;
+		this.#pendingSync = false;
+		this.#pendingPermission = null;
 		this.#connection?.abort();
 		this.#connection = null;
 	}
@@ -167,14 +183,21 @@ export class PushSubscriptionControl extends HTMLElement {
 			.then((permissionStatus) => {
 				if (signal.aborted || !this.isConnected) { return; }
 				permissionStatus.addEventListener('change', () => {
+					if (this.#submitting) {
+						this.#pendingPermission = permissionStatus.state;
+						return;
+					}
 					void this.#sync(form, button, unavailable, signal);
 				}, { signal });
 			})
 			.catch(() => { return undefined; });
 		window.addEventListener('pageshow', (event) => {
-			if (event.persisted) {
-				void this.#sync(form, button, unavailable, signal);
+			if (!event.persisted) { return; }
+			if (this.#submitting) {
+				this.#pendingSync = true;
+				return;
 			}
+			void this.#sync(form, button, unavailable, signal);
 		}, { signal });
 	}
 
@@ -191,22 +214,31 @@ export class PushSubscriptionControl extends HTMLElement {
 
 	/** @param {HTMLFormElement} form @param {HTMLButtonElement} button @param {HTMLElement | null} unavailable @param {AbortSignal} signal */
 	async #sync(form, button, unavailable, signal) {
+		if (this.#submitting || signal.aborted || !this.isConnected) { return; }
+		this.#syncController?.abort();
+		const syncController = new AbortController();
+		this.#syncController = syncController;
+		const onDisconnect = () => {
+			syncController.abort(signal.reason);
+		};
+		signal.addEventListener('abort', onDisconnect, { once: true });
+		const { signal: syncSignal } = syncController;
 		try {
 			const reg = await registerAppWorker();
-			if (signal.aborted || !this.isConnected) { return; }
+			if (syncSignal.aborted || this.#submitting || !this.isConnected) { return; }
 			if (!reg || !('pushManager' in reg)) {
-				await this.#showUnavailable(form, unavailable, signal);
+				await this.#showUnavailable(form, unavailable, syncSignal);
 				return;
 			}
 			button.disabled = true;
 			const subscription = await reg.pushManager.getSubscription();
-			if (signal.aborted || !this.isConnected) { return; }
+			if (syncSignal.aborted || this.#submitting || !this.isConnected) { return; }
 			if (!subscription) {
 				if (!(await this.#canSubscribe(reg, form))) {
-					await this.#showUnavailable(form, unavailable, signal);
+					await this.#showUnavailable(form, unavailable, syncSignal);
 					return;
 				}
-				if (signal.aborted || !this.isConnected) { return; }
+				if (syncSignal.aborted || this.#submitting || !this.isConnected) { return; }
 				this.#showAvailable(form, unavailable);
 				this.#reflect(button, false);
 				button.disabled = false;
@@ -220,39 +252,49 @@ export class PushSubscriptionControl extends HTMLElement {
 			const response = await fetch(form.getAttribute('action') ?? '', {
 				method: form.getAttribute('method') ?? 'post',
 				body,
-				signal,
+				signal: syncSignal,
 			});
 			if (!response.ok || response.redirected || !response.headers.get('Content-Type')?.includes('application/json')) {
 				throw new Error('Could not check notification settings. Reload to retry.');
 			}
 			const data = await response.json();
-			if (signal.aborted || !this.isConnected) { return; }
+			if (syncSignal.aborted || this.#submitting || !this.isConnected) { return; }
 			const enabled = data.enabled === true;
 			if (!enabled && !(await this.#canSubscribe(reg, form))) {
-				await this.#showUnavailable(form, unavailable, signal);
+				await this.#showUnavailable(form, unavailable, syncSignal);
 				return;
 			}
-			if (signal.aborted || !this.isConnected) { return; }
+			if (syncSignal.aborted || this.#submitting || !this.isConnected) { return; }
 			this.#showAvailable(form, unavailable);
 			this.#reflect(button, enabled);
 			button.disabled = false;
 		} catch (error) {
-			if (signal.aborted || !this.isConnected) { return; }
+			if (syncSignal.aborted || this.#submitting || !this.isConnected) { return; }
 			if (isPushUnavailableError(error)) {
-				await this.#showUnavailable(form, unavailable, signal);
+				await this.#showUnavailable(form, unavailable, syncSignal);
 				return;
 			}
 			const status = this.#status();
 			if (status) { status.textContent = error instanceof Error ? error.message : 'Could not check notification settings.'; }
+		} finally {
+			signal.removeEventListener('abort', onDisconnect);
+			if (this.#syncController === syncController) { this.#syncController = null; }
 		}
 	}
 
 	/** @param {SubmitEvent} event @param {HTMLFormElement} form @param {HTMLButtonElement} button @param {HTMLElement | null} unavailable @param {AbortSignal} signal */
 	async #onSubmit(event, form, button, unavailable, signal) {
 		event.preventDefault();
-		if (button.disabled) { return; }
+		if (this.#submitting || button.disabled) { return; }
+		this.#submitting = true;
+		this.#pendingSync = false;
+		this.#pendingPermission = null;
+		this.#syncController?.abort();
+		this.#syncController = null;
 		button.disabled = true;
 		const status = this.#status();
+		/** @type {NotificationPermission} */
+		let observedPermission = Notification.permission;
 		try {
 			const reg = await registerAppWorker();
 			if (signal.aborted || !this.isConnected) { return; }
@@ -314,6 +356,7 @@ export class PushSubscriptionControl extends HTMLElement {
 				if (signal.aborted || !this.isConnected) { return; }
 				for (const [name, value] of Object.entries(detail.fields)) { body.set(name, value); }
 				const permission = await Notification.requestPermission();
+				observedPermission = permission;
 				if (signal.aborted || !this.isConnected) { return; }
 				if (permission === 'denied') {
 					if (status) { status.textContent = ''; }
@@ -377,9 +420,22 @@ export class PushSubscriptionControl extends HTMLElement {
 			if (signal.aborted || !this.isConnected) { return; }
 			if (status) { status.textContent = error instanceof Error ? error.message : 'Notifications are unavailable.'; }
 		} finally {
-			// Submissions are serialized by the disabled-button guard above.
-			// eslint-disable-next-line require-atomic-updates
-			if (!signal.aborted && this.isConnected) { button.disabled = false; }
+			const pendingSync = this.#pendingSync;
+			const pendingPermission = this.#pendingPermission;
+			this.#submitting = false;
+			this.#pendingSync = false;
+			this.#pendingPermission = null;
+			if (!signal.aborted && this.isConnected) {
+				const expectedState = observedPermission === 'default' ? 'prompt' : observedPermission;
+				const needsSync = pendingSync || (pendingPermission !== null && pendingPermission !== expectedState);
+				if (needsSync) {
+					void this.#sync(form, button, unavailable, signal);
+				} else {
+					// Submissions are serialized by the submitting/disabled guard above.
+					// eslint-disable-next-line require-atomic-updates
+					button.disabled = false;
+				}
+			}
 		}
 	}
 }
