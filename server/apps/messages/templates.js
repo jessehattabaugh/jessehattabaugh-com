@@ -246,8 +246,8 @@ export function messagesFragment(data = {}) {
 	const inboxHref = `${paths.messages}?view=inbox`;
 
 	const unverifiedNotice = user?.email
-		? html`<p role="status">Before you send a message, open the link I sent to ${user.email} and confirm your email address.</p>
-			<p><a href="${paths.login}?returnTo=${encodeURIComponent(paths.messages)}">Request a new sign-in link</a></p>`
+		? html`<p role="status">Before you send a message, enter the code I sent to ${user.email} to confirm your email address.</p>
+			<p><a href="${paths.login}?checkEmail=1&amp;returnTo=${encodeURIComponent(paths.messages)}">Enter email code</a></p>`
 		: html`<p role="status">Add and verify an email address before sending messages.</p>
 			<p><a href="${paths.profile}?returnTo=${encodeURIComponent(paths.messages)}">Verify an email address</a></p>`;
 

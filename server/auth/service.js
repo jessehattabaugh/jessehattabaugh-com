@@ -1,6 +1,7 @@
 import { getUserById } from '../data/accounts.js';
 import { createEmailVerification, deleteEmailVerification } from '../data/email-verification.js';
 import { getSessionUser } from './session.js';
+import { createEmailCode, emailCodeToken } from './email-code.js';
 import { paths } from '../../shared/routes.js';
 import { html } from '../../shared/html.js';
 import { ServiceError } from '../http/request.js';
@@ -31,13 +32,15 @@ export function validEmail(email) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ema
  * No raw binding errors are shown to the user; the outer Worker renders 500.
  * @param {import('../types.js').Env} env
  * @param {Request} request
- * @param {{ userId: string, email: string, purpose: string, returnTo?: string, name: string, passkey?: { id: string, publicKey: string, counter: number, transports: string[], backedUp: boolean } }} data
+ * @param {{ userId: string, email: string, purpose: 'login' | 'profile' | 'passkey-link', returnTo?: string, passkey?: { id: string, publicKey: string, counter: number, transports: string[], backedUp: boolean } }} data
  */
 export async function emailVerification(env, request, data) {
 	if (!env.EMAIL) { throw new ServiceError('EMAIL_BINDING_MISSING'); }
 	if (!env.EMAIL_FROM) { throw new ServiceError('EMAIL_SENDER_MISSING'); }
 	if (!env.SESSION_SECRET) { throw new ServiceError('SESSION_SECRET_MISSING'); }
-	const token = crypto.randomUUID();
+	const code = createEmailCode();
+	const token = await emailCodeToken(code);
+	if (!token) { throw new Error('Invalid generated email code'); }
 	const payload = data.passkey
 		? { returnTo: returnTarget(data.returnTo), passkey: data.passkey }
 		: { returnTo: returnTarget(data.returnTo) };
@@ -47,21 +50,30 @@ export async function emailVerification(env, request, data) {
 	});
 	const link = new URL(paths.verify, request.url);
 	link.searchParams.set('token', token);
-	const subject = data.passkey
-		? 'Confirm your passkey for Jesse Hattabaugh’s apps'
-		: 'Sign in to Jesse Hattabaugh’s apps';
+	const action = {
+		login: 'Sign in',
+		'passkey-link': 'Add a passkey',
+		profile: 'Change your recovery email',
+	}[data.purpose];
+	const subject = `${action} on ${link.host}`;
+	const instructions = `Paste this code into the app or browser where you want to sign in. Only enter it on ${link.host}.`;
+	const alternative = 'You can also use the link below. You’ll sign in where the link opens.';
+	const warning = 'Use the code or the link once within 15 minutes. Never share either one. If you didn’t request this, ignore this email.';
 	try {
 		await env.EMAIL.send({
 			to: data.email, from: env.EMAIL_FROM,
 			subject,
-			text: `Hi ${data.name},\n\nVerify your email to sign in to all apps and send messages to Jesse: ${link}\n\nThis link expires in 15 minutes and can be used once. Ignore it if you did not make this request.`,
-			html: html`<p>Hi ${data.name},</p><p><a href="${link.toString()}">Confirm your email</a></p><p>This link expires in 15 minutes and can be used once. Ignore it if you did not make this request.</p>`.value,
+			text: [subject, instructions, code, warning, alternative, link.href].join('\n\n'),
+			html: html`<p>${subject}</p><p>${instructions}</p>
+				<p><strong style="font: bold 1.25em monospace">${code}</strong></p>
+				<p>${warning}</p><p>${alternative}</p>
+				<p><a href="${link.href}" style="overflow-wrap:anywhere">${link.href}</a></p>`.value,
 		});
 	} catch (error) {
 		await deleteEmailVerification(env.DB, token);
-		const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
+		const errorCode = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
 		const known = ['E_SENDER_NOT_VERIFIED', 'E_SENDER_DOMAIN_NOT_AVAILABLE', 'E_RECIPIENT_NOT_ALLOWED', 'E_RECIPIENT_SUPPRESSED', 'E_VALIDATION_ERROR', 'E_FIELD_MISSING', 'E_UNVERIFIED_SENDER', 'E_INVALID_EMAIL', 'E_INVALID_ARGUMENT', 'E_DELIVERY_FAILED', 'E_RATE_LIMIT_EXCEEDED', 'E_DAILY_LIMIT_EXCEEDED', 'E_INTERNAL_SERVER_ERROR', 'E_UNAUTHORIZED', 'E_NOT_AUTHORIZED'];
-		throw new ServiceError(known.includes(code) ? code : 'EMAIL_DELIVERY_FAILED', error);
+		throw new ServiceError(known.includes(errorCode) ? errorCode : 'EMAIL_DELIVERY_FAILED', error);
 	}
 }
 

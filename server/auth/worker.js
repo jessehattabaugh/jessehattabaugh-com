@@ -4,6 +4,7 @@ import { getOrCreateConversation } from '../apps/messages/data.js';
 import { getEmailVerification, completeEmailVerification } from '../data/email-verification.js';
 import { verifyRegistration, verifyAuthentication, createRegistrationOptions, createAuthenticationOptions } from './webauthn.js';
 import { createSession, sessionCookieHeader } from './session.js';
+import { emailCodeToken } from './email-code.js';
 import { sessionUser, emailVerification, validEmail, returnTarget } from './service.js';
 import { notifyNewMessage } from '../apps/messages/notifications.js';
 import { authPage, authFragment } from '../templates/auth.js';
@@ -18,7 +19,10 @@ function authResponse(request, data, status = 200) {
 
 /** @param {Request} request @param {URL} url @param {NonNullable<Awaited<ReturnType<typeof sessionUser>>>} user @param {import('../templates/auth.js').AuthData} [extra] @param {number} [status] */
 function renderAccountPage(request, url, user, extra = {}, status = 200) {
-	return authResponse(request, { user, screen: 'profile', returnTo: returnTarget(url.searchParams.get('returnTo')), notice: url.searchParams.has('checkEmail') ? 'Check your email to confirm your request.' : undefined, ...extra, values: { email: user.email ?? '', ...extra.values } }, status);
+	const checkEmail = url.searchParams.has('checkEmail');
+	return authResponse(request, { user, screen: 'profile', returnTo: returnTarget(url.searchParams.get('returnTo')),
+		step: checkEmail ? 'check-email' : undefined, notice: checkEmail ? 'Check your email to confirm your request.' : undefined,
+		...extra, values: { email: user.email ?? '', ...extra.values } }, status);
 }
 
 /** @param {Request} request @param {import('../types.js').Env} env @param {URL} url @param {boolean} registration */
@@ -55,7 +59,7 @@ async function completePasskey(request, env, url, registration) {
 				return json({ error: 'The credential request is invalid. Please try again.' }, 422);
 			}
 			const user = await getOrCreateUserByEmail(env.DB, { displayName, email });
-			await emailVerification(env, request, { userId: user.id, email: user.email ?? email, name: user.display_name, returnTo, purpose: 'passkey-link', passkey: passkeyData });
+			await emailVerification(env, request, { userId: user.id, email: user.email ?? email, returnTo, purpose: 'passkey-link', passkey: passkeyData });
 			return json({ location: checkEmailUrl }, 200);
 		}
 		const user = stored.user_id ? await getUserById(env.DB, stored.user_id) : null;
@@ -63,7 +67,7 @@ async function completePasskey(request, env, url, registration) {
 		if (!user || user.email !== email) {
 			return json({ error: 'The account could not be found.' }, 422);
 		}
-		await emailVerification(env, request, { userId: user.id, email, name: user.display_name, returnTo, purpose: 'passkey-link', passkey: passkeyData });
+		await emailVerification(env, request, { userId: user.id, email, returnTo, purpose: 'passkey-link', passkey: passkeyData });
 		return json({ location: checkEmailUrl }, 200);
 	}
 	let authenticatedUser;
@@ -112,7 +116,7 @@ export const authHandlers = {
 		if (request.method === 'GET') {
 			const returnTo = returnTarget(url.searchParams.get('returnTo'));
 			if (url.searchParams.has('checkEmail')) {
-				return authResponse(request, { user: await sessionUser(request, env), returnTo, screen: 'login', step: 'check-email', notice: 'Check your email and click the sign-in link to continue.' });
+				return authResponse(request, { user: await sessionUser(request, env), returnTo, screen: 'login', step: 'check-email', notice: 'Check your email for a one-time code.' });
 			}
 			if (url.searchParams.get('mode') === 'passkey') {
 				return authResponse(request, { user: await sessionUser(request, env), returnTo, screen: 'login', step: 'passkey-email' });
@@ -135,7 +139,7 @@ export const authHandlers = {
 		}
 		const existing = await getUserByEmailAny(env.DB, email);
 		if (existing) {
-			await emailVerification(env, request, { userId: existing.id, email: existing.email ?? email, name: existing.display_name, returnTo, purpose: 'login' });
+			await emailVerification(env, request, { userId: existing.id, email: existing.email ?? email, returnTo, purpose: 'login' });
 			return redirect(`${paths.login}?checkEmail=1&returnTo=${encodeURIComponent(returnTo)}`);
 		}
 		if (!form.has('name')) {
@@ -146,24 +150,39 @@ export const authHandlers = {
 			return authResponse(request, { user: await sessionUser(request, env), screen: 'login', step: 'email-name', returnTo, error: 'Enter your name (up to 100 characters).', values: { email, name } }, 422);
 		}
 		const user = await getOrCreateUserByEmail(env.DB, { displayName: name, email });
-		await emailVerification(env, request, { userId: user.id, email, name, returnTo, purpose: 'login' });
+		await emailVerification(env, request, { userId: user.id, email, returnTo, purpose: 'login' });
 		return redirect(`${paths.login}?checkEmail=1&returnTo=${encodeURIComponent(returnTo)}`);
 	},
 	/** GET displays a confirmation form; only POST consumes the token so mail-scanner prefetches cannot burn links.
 	 * @param {RouteContext} context */
 	async verify({ request, env, ctx, url }) {
-		const token = request.method === 'GET' ? url.searchParams.get('token') : String((await readForm(request)).get('token') ?? '');
+		const form = request.method === 'POST' ? await readForm(request) : null;
+		const code = form?.has('code') ? String(form.get('code')) : null;
+		const linkToken = form ? String(form.get('token') ?? '') : url.searchParams.get('token');
+		const token = code !== null ? await emailCodeToken(code) : linkToken;
+		/** @param {string} linkError */
+		const invalid = async (linkError) => {
+			const user = await sessionUser(request, env);
+			if (code !== null) {
+				return authResponse(request, {
+					user, screen: 'login', step: 'check-email', returnTo: returnTarget(form?.get('returnTo')),
+					error: 'That code is invalid, expired or already used. Check the code or request a new one.', values: { code },
+				}, 422);
+			}
+			return authResponse(request, { user, screen: 'verify', error: linkError }, 400);
+		};
 		const verification = token ? await getEmailVerification(env.DB, token) : null;
 		if (!verification || verification.expires_at < Date.now() || verification.consumed_at) {
-			return authResponse(request, { user: await sessionUser(request, env), screen: 'verify', error: 'That verification link has expired or is invalid.' }, 400);
+			return invalid('That verification link has expired or is invalid.');
 		}
-		if (request.method === 'GET') {
-			return authResponse(request, { user: await sessionUser(request, env), screen: 'verify', token: verification.id });
+		// Entering a code to sign in must never silently authorize an account change.
+		if (request.method === 'GET' || (code !== null && verification.purpose !== 'login')) {
+			return authResponse(request, { user: await sessionUser(request, env), screen: 'verify', token: verification.id, purpose: verification.purpose });
 		}
 		if (!env.SESSION_SECRET) { throw new Error('Session signing is not configured'); }
 		const user = await getUserById(env.DB, verification.user_id);
 		if (!user || (verification.purpose !== 'profile' && user.email !== verification.email)) {
-			return authResponse(request, { user: await sessionUser(request, env), screen: 'verify', error: 'That verification link is no longer valid.' }, 400);
+			return invalid('That verification link is no longer valid.');
 		}
 		if (verification.purpose === 'profile') {
 			const existing = await getUserByEmailAny(env.DB, verification.email);
@@ -181,7 +200,7 @@ export const authHandlers = {
 		const cookie = sessionCookieHeader(await createSession(env.SESSION_SECRET, user.id));
 		const completed = await completeEmailVerification(env.DB, verification, content);
 		if (!completed) {
-			return authResponse(request, { user: await sessionUser(request, env), screen: 'verify', error: 'That verification link has already been used or is no longer valid.' }, 400);
+			return invalid('That verification link has already been used or is no longer valid.');
 		}
 		if (completed.content && completed.conversationId) {
 			// Push is best effort after commit; run off the critical path so external
@@ -210,7 +229,7 @@ export const authHandlers = {
 		if (!validEmail(email)) { return renderAccountPage(request, url, user, { returnTo, error: 'Enter a valid recovery email address.', values: { email } }, 422); }
 		const existing = await getUserByEmailAny(env.DB, email);
 		if (existing && existing.id !== user.id) { return renderAccountPage(request, url, user, { returnTo, error: 'That email belongs to another account.', values: { email } }, 409); }
-		await emailVerification(env, request, { userId: user.id, email, name: user.display_name, returnTo, purpose: 'profile' });
+		await emailVerification(env, request, { userId: user.id, email, returnTo, purpose: 'profile' });
 		return redirect(`${paths.profile}?checkEmail=1&returnTo=${encodeURIComponent(returnTo)}`);
 	},
 	// WebAuthn exchanges return protocol JSON; email sign-in remains the no-JS baseline.

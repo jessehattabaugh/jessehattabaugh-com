@@ -156,11 +156,11 @@ test('invalid confirmation links offer a fresh sign-in', async ({ page }) => {
 	const response = await page.goto(`/verify?token=${randomUUID()}`);
 	expect(response?.status()).toBe(400);
 	await expect(page.getByRole('alert')).toContainText('expired or is invalid');
-	await page.getByRole('link', { name: 'Request a new sign-in link' }).click();
+	await page.getByRole('link', { name: 'Request a new sign-in code' }).click();
 	await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
 });
 
-test('sign-in validates emails, prompts for name when unknown, and hides the form after requesting a link', async ({ page, identities }) => {
+test('sign-in validates emails, prompts for name when unknown, and offers code entry after requesting a code', async ({ page, identities }) => {
 	const visitor = identities.create();
 	await page.goto('/login');
 	const emailInput = page.getByLabel('Email', { exact: true });
@@ -168,17 +168,17 @@ test('sign-in validates emails, prompts for name when unknown, and hides the for
 	await expect(page.getByLabel('Name', { exact: true })).toHaveCount(0);
 	await emailInput.evaluate((element) => { element.setAttribute('type', 'text'); });
 	await emailInput.fill('not-an-email');
-	await page.getByRole('button', { name: 'Email me a sign-in link', exact: true }).click();
+	await page.getByRole('button', { name: 'Email me a sign-in code', exact: true }).click();
 	await expect(page.getByRole('alert')).toContainText('Enter a valid email address.');
 	await expect(emailInput).toHaveValue('not-an-email');
 
 	await emailInput.fill(visitor.email);
-	await page.getByRole('button', { name: 'Email me a sign-in link', exact: true }).click();
+	await page.getByRole('button', { name: 'Email me a sign-in code', exact: true }).click();
 	await expect(page.getByLabel('Name', { exact: true })).toBeVisible();
 	await expect(page.getByText(visitor.email)).toBeVisible();
 	await page.goto('/login?checkEmail=1');
 	await expect(page.getByRole('status').filter({ hasText: 'Check your email' })).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Email me a sign-in link', exact: true })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Email me a sign-in code', exact: true })).toHaveCount(0);
 	await expect(page.getByLabel('Email', { exact: true })).toHaveCount(0);
 });
 
@@ -335,7 +335,7 @@ test('signed-in users without a verified email cannot send messages', async ({ p
 	await db.prepare('UPDATE users SET email_verified = 0 WHERE email = ?').bind(visitor.email).run();
 	await page.goto('/apps/messages/');
 	await expect(page.getByRole('form', { name: 'Send message', exact: true })).toHaveCount(0);
-	await expect(page.getByRole('status').filter({ hasText: `open the link I sent to ${visitor.email} and confirm your email address` })).toBeVisible();
+	await expect(page.getByRole('status').filter({ hasText: `enter the code I sent to ${visitor.email} to confirm your email address` })).toBeVisible();
 	const response = await page.request.post('/apps/messages/', {
 		headers: { Origin: new URL(page.url()).origin },
 		form: { message },
