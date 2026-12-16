@@ -110,7 +110,7 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
 );
 
 CREATE TABLE IF NOT EXISTS email_verifications (
-  id         TEXT    PRIMARY KEY,  -- token (random UUID), also the id
+  id         TEXT    PRIMARY KEY,  -- single-use verification link token
   user_id    TEXT    NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   email      TEXT    NOT NULL,
   purpose    TEXT    NOT NULL DEFAULT 'register',

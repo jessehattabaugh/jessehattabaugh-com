@@ -72,7 +72,7 @@ export async function emailSignIn(page, identity) {
 	await page.getByLabel('Email', { exact: true }).fill(identity.email);
 	const [firstResponse] = await Promise.all([
 		page.waitForResponse((response) => { return new URL(response.url()).pathname === '/login' && response.request().method() === 'POST'; }),
-		page.getByRole('button', { name: 'Email me a sign-in link', exact: true }).click(),
+		page.getByRole('button', { name: 'Email me a sign-in code', exact: true }).click(),
 	]);
 	if (firstResponse.status() >= 400) {
 		throw new Error(`Email sign-in failed: HTTP ${firstResponse.status()}, service code ${firstResponse.headers()['x-preview-service-error'] ?? 'unavailable'}.`);
@@ -82,14 +82,14 @@ export async function emailSignIn(page, identity) {
 		await nameInput.fill(identity.name);
 		const [secondResponse] = await Promise.all([
 			page.waitForResponse((response) => { return new URL(response.url()).pathname === '/login' && response.request().method() === 'POST'; }),
-			page.getByRole('button', { name: 'Email me a sign-in link', exact: true }).click(),
+			page.getByRole('button', { name: 'Email me a sign-in code', exact: true }).click(),
 		]);
 		if (secondResponse.status() >= 400) {
 			throw new Error(`Email sign-in failed: HTTP ${secondResponse.status()}, service code ${secondResponse.headers()['x-preview-service-error'] ?? 'unavailable'}.`);
 		}
 	}
 	await expect(page.getByRole('status').filter({ hasText: 'Check your email' })).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Email me a sign-in link', exact: true })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Email me a sign-in code', exact: true })).toHaveCount(0);
 	await page.goto(await confirmationLink(page, identity.email));
 	await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
 	await expect(page.getByText(`Signed in as ${identity.name}.`, { exact: true })).toBeVisible();

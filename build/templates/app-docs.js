@@ -129,7 +129,7 @@ export function messagesDocs() {
 			<p><strong>Who can read it?</strong> Just you and me by default. If I publish a message you sent (and its attachment) under your name, it shows up on the public feed and in <a href="${paths.messagesFeed}">RSS</a>. Everything I post myself is public without signing in.</p>
 		`,
 		baseline: html`
-			<p>Turn JavaScript off and you can still sign in with an email link, send messages, and click “Refresh messages” to check for my reply.</p>
+			<p>Turn JavaScript off and you can still sign in with an email code, send messages, and click “Refresh messages” to check for my reply.</p>
 		`,
 		enhancements: html`
 			<p>With JavaScript on, the browser <a href="${paths.colophon}">polls for replies automatically</a>, previews images and video before you send, lets you add a passkey, and supports push notifications.</p>

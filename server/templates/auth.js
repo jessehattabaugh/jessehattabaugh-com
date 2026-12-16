@@ -12,8 +12,9 @@ import { accountSettings } from '../../shared/templates/account.js';
  * @property {string} [error]
  * @property {string} [notice]
  * @property {string} [token]
+ * @property {string} [purpose]
  * @property {string} [returnTo]
- * @property {{name?: string, email?: string}} [values]
+ * @property {{name?: string, email?: string, code?: string}} [values]
  */
 
 /** @param {AuthData} data */
@@ -26,27 +27,45 @@ function heading(data) {
 /** @param {AuthData} data */
 function content(data) {
 	const { screen = 'login', step = 'email', values = {}, returnTo = paths.messages } = data;
+	if (step === 'check-email') {
+		return html`
+			<form method="post" action="${paths.verify}" data-no-enhance>
+				<input type="hidden" name="returnTo" value="${returnTo}" />
+				<label for="email-code">Email code</label>
+				<p id="code-hint">Paste the code here to sign in. It expires in 15 minutes and works once.</p>
+				<input id="email-code" name="code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false"
+					aria-describedby="${data.error ? 'code-hint auth-error' : 'code-hint'}" ${data.error && html`aria-invalid="true"`}
+					required value="${values.code ?? ''}" />
+				<button type="submit" class="btn">Use code</button>
+			</form>
+			<p><a href="${paths.login}?returnTo=${encodeURIComponent(returnTo)}">Request a new sign-in code</a></p>
+		`;
+	}
 	if (screen === 'profile') { return accountSettings({ user: data.user, email: values.email, canRegister: true, canUpdateEmail: true, returnTo }); }
-	if (screen === 'verify') { return html`
-		<p>Confirm your email address to sign in to my apps. You can only use this link once.</p>
-		${data.token ? html`<form method="post" action="${paths.verify}" data-no-enhance>
+	if (screen === 'verify') {
+		if (!data.token) { return html`<a href="${paths.login}">Request a new sign-in code</a>`; }
+		let instruction = 'Confirm your email address to sign in to my apps in this browser.';
+		if (data.purpose === 'passkey-link') {
+			instruction = 'Only confirm if you just created this passkey. Confirming lets anyone with that passkey sign in to your account.';
+		} else if (data.purpose === 'profile') {
+			instruction = 'Confirm this change only if you asked to use this address as your recovery email.';
+		}
+		return html`<p>${instruction}</p>
+		<form method="post" action="${paths.verify}" data-no-enhance>
 			<input type="hidden" name="token" value="${data.token}" />
 			<button type="submit" class="btn">Confirm email</button>
-		</form>` : html`<a href="${paths.login}">Request a new sign-in link</a>`}
-	`; }
-	if (step === 'check-email') {
-		return html`<p>The sign-in link expires in 15 minutes and can be used once.</p>`;
+		</form>`;
 	}
 	if (step === 'email-name') {
 		return html`
-			<p>I don’t have an account for <strong>${values.email ?? ''}</strong> yet. What name should I put on your messages? Enter it below and I’ll email you a link to sign in.</p>
+			<p>I don’t have an account for <strong>${values.email ?? ''}</strong> yet. What name should I put on your messages? Enter it below and I’ll email you a sign-in code.</p>
 			<email-sign-in>
 				<form method="post" action="${paths.login}" data-target="#main" aria-label="Email sign-in">
 					<input type="hidden" name="returnTo" value="${returnTo}" />
 					<input type="hidden" name="email" value="${values.email ?? ''}" />
 					<label for="login-name">Name</label>
 					<input id="login-name" name="name" autocomplete="name" maxlength="100" required value="${values.name ?? ''}" />
-					<button type="submit" class="btn">Email me a sign-in link</button>
+					<button type="submit" class="btn">Email me a sign-in code</button>
 				</form>
 				<p><a href="${paths.login}?returnTo=${encodeURIComponent(returnTo)}" data-target="#main">Use a different email</a></p>
 			</email-sign-in>
@@ -69,7 +88,7 @@ function content(data) {
 	}
 	if (step === 'passkey-register-new') {
 		return html`
-			<p>I don’t have an account for <strong>${values.email ?? ''}</strong> yet. Enter the name you want on your messages and create a passkey. I’ll email you a link to verify your address before you can send a message.</p>
+			<p>I don’t have an account for <strong>${values.email ?? ''}</strong> yet. Enter the name you want on your messages and create a passkey. I’ll email you a code to verify your address before you can send a message.</p>
 			<email-sign-in>
 				<form method="post" action="${paths.registerBegin}" data-passkey="register" data-complete="${paths.registerComplete}" data-no-enhance hidden aria-label="Create passkey">
 					<input type="hidden" name="returnTo" value="${returnTo}" />
@@ -85,7 +104,7 @@ function content(data) {
 	}
 	if (step === 'passkey-register-existing') {
 		return html`
-			<p>Create a passkey for <strong>${values.email ?? ''}</strong>. I’ll email you a link. Open it and confirm your email address to add the passkey to your account.</p>
+			<p>Create a passkey for <strong>${values.email ?? ''}</strong>. I’ll email you a code to confirm that you want to add this passkey to your account.</p>
 			<email-sign-in>
 				<form method="post" action="${paths.registerBegin}" data-passkey="register" data-complete="${paths.registerComplete}" data-no-enhance hidden aria-label="Create passkey">
 					<input type="hidden" name="returnTo" value="${returnTo}" />
@@ -98,14 +117,15 @@ function content(data) {
 		`;
 	}
 	return html`
-			<p>Enter your email address and I’ll send you a link to sign in. If you’ve sent me a message before, use the same address so you can pick up where you left off.</p>
+			<p>Enter your email address and I’ll send you a sign-in code. If you’ve sent me a message before, use the same address so you can pick up where you left off.</p>
 			<email-sign-in>
 				<form method="post" action="${paths.login}" data-target="#main" aria-label="Email sign-in">
 					<input type="hidden" name="returnTo" value="${returnTo}" />
 					<label for="login-email">Email</label>
 					<input id="login-email" name="email" type="email" autocomplete="email" required value="${values.email ?? ''}" />
-					<button type="submit" class="btn">Email me a sign-in link</button>
+					<button type="submit" class="btn">Email me a sign-in code</button>
 				</form>
+				<p><a href="${paths.login}?checkEmail=1&amp;returnTo=${encodeURIComponent(returnTo)}" data-target="#main">I already have a code</a></p>
 				<form method="post" action="${paths.loginBegin}" data-passkey="login" data-complete="${paths.loginComplete}" data-fallback="${paths.login}?mode=passkey&returnTo=${encodeURIComponent(returnTo)}" data-no-enhance hidden>
 					<input type="hidden" name="returnTo" value="${returnTo}" />
 					<button type="submit" class="btn btn--outline">Sign in with a passkey</button>
@@ -119,7 +139,7 @@ function content(data) {
 export function authFragment(data = {}) {
 	return html`<article data-auth>
 		<h1>${heading(data)}</h1>
-		${data.error && html`<p role="alert">${data.error}</p>`}
+		${data.error && html`<p id="auth-error" role="alert">${data.error}</p>`}
 		${data.notice && html`<p role="status">${data.notice}</p>`}
 		${content(data)}
 	</article>`;
