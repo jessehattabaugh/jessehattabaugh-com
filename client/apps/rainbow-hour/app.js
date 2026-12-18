@@ -160,7 +160,7 @@ export class RainbowHour extends HTMLElement {
 
 		this.addEventListener('push-change', (event) => {
 			if (!(event instanceof CustomEvent) || !event.detail?.subscribed) { return; }
-			const coords = this.#activeCoordinates();
+			const coords = this.#datasetCoordinates();
 			if (!coords) { return; }
 			const rounded = {
 				latitude: roundCoord(coords.latitude),
@@ -272,7 +272,8 @@ export class RainbowHour extends HTMLElement {
 	#datasetCoordinates() {
 		const rawLat = this.dataset.lat;
 		const rawLon = this.dataset.lon;
-		if (rawLat === undefined || rawLon === undefined || rawLat === '' || rawLon === '') {
+		const maxSunAngle = this.#datasetMaxAngle();
+		if (rawLat === undefined || rawLon === undefined || rawLat === '' || rawLon === '' || maxSunAngle === null) {
 			return null;
 		}
 		const latitude = Number(rawLat);
@@ -284,7 +285,7 @@ export class RainbowHour extends HTMLElement {
 			latitude,
 			longitude,
 			timezone: currentTimezone(),
-			maxSunAngle: this.#datasetMaxAngle() ?? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG,
+			maxSunAngle,
 		};
 	}
 
@@ -415,9 +416,8 @@ export class RainbowHour extends HTMLElement {
 				: '';
 		}
 		const angleHint = this.querySelector('[data-angle-hint]');
-		const angle = this.#inputMaxAngle();
-		if (angleHint && angle !== null) {
-			angleHint.textContent = formatMaxAngleHint(angle);
+		if (angleHint) {
+			angleHint.textContent = formatMaxAngleHint(this.#inputMaxAngle());
 		}
 	}
 

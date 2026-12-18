@@ -81,27 +81,27 @@ function solarWindowNote(assessment) {
 }
 
 /** @param {RainbowData} data @param {string} submitLabel */
-function manualLocationForm({ values = {}, openManual = false }, submitLabel) {
+function manualLocationForm({ values = {}, openManual = false, maxAngle }, submitLabel) {
 	return html`<div id="manual-location" data-manual-form${openManual ? html` data-open="true"` : html``}>
 		<form method="get" action="${paths.rainbow}" data-target="#main" aria-label="Manual location">
 			<label for="lat">Latitude</label>
 			<input id="lat" name="lat" type="number" step="any" min="-90" max="90" required value="${values.lat ?? ''}" />
 			<label for="lon">Longitude</label>
 			<input id="lon" name="lon" type="number" step="any" min="-180" max="180" required value="${values.lon ?? ''}" />
-			${values.maxAngle ? html`<input type="hidden" name="maxAngle" value="${values.maxAngle}" />` : html``}
+			${values.maxAngle && maxAngle !== undefined ? html`<input type="hidden" name="maxAngle" value="${String(maxAngle)}" />` : html``}
 			<button type="submit" class="btn">${submitLabel}</button>
 		</form>
 	</div>`;
 }
 
-/** @param {{ coords: { latitude: number, longitude: number }, values?: { lat?: string, lon?: string, maxAngle?: string }, maxAngle: number }} data */
+/** @param {{ coords: { latitude: number, longitude: number }, values?: { lat?: string, lon?: string, maxAngle?: string }, maxAngle?: number }} data */
 function maxAngleForm({ coords, values = {}, maxAngle }) {
 	return html`<form method="get" action="${paths.rainbow}" data-target="#main" aria-label="Maximum sun angle" data-angle-form>
 		<input type="hidden" name="lat" value="${values.lat || String(coords.latitude)}" />
 		<input type="hidden" name="lon" value="${values.lon || String(coords.longitude)}" />
 		<label for="max-angle">Maximum sun angle (°)</label>
 		<div data-angle-inputs>
-			<input id="max-angle" name="maxAngle" type="number" inputmode="numeric" min="${RAINBOW_SUN_ALT_MIN_MAX_DEG}" max="${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}" step="1" required value="${values.maxAngle || String(maxAngle)}" list="max-angle-presets" aria-describedby="max-angle-hint" />
+			<input id="max-angle" name="maxAngle" type="number" inputmode="numeric" min="${RAINBOW_SUN_ALT_MIN_MAX_DEG}" max="${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}" step="1" required value="${values.maxAngle || String(maxAngle ?? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG)}" list="max-angle-presets" aria-describedby="max-angle-hint" />
 			<datalist id="max-angle-presets"><option value="10"></option><option value="15"></option><option value="20"></option><option value="25"></option><option value="30"></option><option value="42"></option></datalist>
 			<button type="submit" class="btn btn--outline">Apply angle</button>
 		</div>
@@ -109,8 +109,8 @@ function maxAngleForm({ coords, values = {}, maxAngle }) {
 	</form>`;
 }
 
-/** @param {{ coords: { latitude: number, longitude: number }, values?: { lat?: string, lon?: string, maxAngle?: string }, openManual?: boolean }} data */
-function locationControls({ coords, values = {}, openManual = false }) {
+/** @param {{ coords: { latitude: number, longitude: number }, values?: { lat?: string, lon?: string, maxAngle?: string }, openManual?: boolean, maxAngle?: number }} data */
+function locationControls({ coords, values = {}, openManual = false, maxAngle }) {
 	return html`<div data-location-controls>
 		<p data-coords>Location: ${values.lat || String(coords.latitude)}°, ${values.lon || String(coords.longitude)}°</p>
 		<div data-location-actions>
@@ -118,13 +118,13 @@ function locationControls({ coords, values = {}, openManual = false }) {
 			<a href="#manual-location" data-manual-toggle>Manually input latitude/longitude</a>
 		</div>
 		<p role="status" aria-label="Location" data-location></p>
-		${manualLocationForm({ values, openManual }, 'Update location')}
+		${manualLocationForm({ values, openManual, maxAngle }, 'Update location')}
 	</div>`;
 }
 
 /** @param {RainbowData} data */
 function forecastSection(data) {
-	const { assessment, coords, values = {}, error, openManual = false, maxAngle = RAINBOW_SUN_ALT_DEFAULT_MAX_DEG } = data;
+	const { assessment, coords, values = {}, error, openManual = false, maxAngle } = data;
 	if (!coords) {
 		return html`<section aria-label="Rainbow Hour forecast" data-forecast>
 			<h2>Check your sky</h2>
@@ -133,7 +133,7 @@ function forecastSection(data) {
 			<button type="button" class="btn" data-check-rainbow>Is it Rainbow Hour?</button>
 			<p role="status" aria-label="Location" data-location></p>
 			<p><a href="#manual-location" data-manual-toggle>Manually input latitude/longitude</a></p>
-			${manualLocationForm({ values, openManual }, 'Check this location')}
+			${manualLocationForm({ values, openManual, maxAngle }, 'Check this location')}
 		</section>`;
 	}
 
@@ -141,10 +141,11 @@ function forecastSection(data) {
 		return html`<section aria-label="Rainbow Hour forecast" data-forecast>
 			${error && html`<p role="alert">${error}</p>`}
 			${maxAngleForm({ coords, values, maxAngle })}
-			${locationControls({ coords, values, openManual })}
+			${locationControls({ coords, values, openManual, maxAngle })}
 		</section>`;
 	}
 
+	const activeMaxAngle = maxAngle ?? assessment.maxAltitudeDeg;
 	const calculatedIso = new Date(assessment.calculatedAtMs).toISOString();
 	return html`<section aria-label="Rainbow Hour forecast" data-forecast>
 		${skyArtwork(assessment.state)}
@@ -165,14 +166,14 @@ function forecastSection(data) {
 			Calculated for <time data-local-time="datetime" datetime="${calculatedIso}">${utcDateTime(assessment.calculatedAtMs)} UTC</time> — sun height shifts daily with your latitude and the seasons.
 		</p>
 		<p role="status" aria-label="Sun position" data-sun></p>
-		${maxAngleForm({ coords, values, maxAngle })}
-		${locationControls({ coords, values, openManual })}
+		${maxAngleForm({ coords, values, maxAngle: activeMaxAngle })}
+		${locationControls({ coords, values, openManual, maxAngle: activeMaxAngle })}
 	</section>`;
 }
 
 /** @param {RainbowData} data */
-function notificationsSection({ coords, user, vapidPublicKey, maxAngle = RAINBOW_SUN_ALT_DEFAULT_MAX_DEG }) {
-	if (!coords || !vapidPublicKey) {
+function notificationsSection({ coords, assessment, user, vapidPublicKey, maxAngle = RAINBOW_SUN_ALT_DEFAULT_MAX_DEG }) {
+	if (!coords || !assessment || !vapidPublicKey) {
 		return html``;
 	}
 	return html`<section aria-label="Rainbow Hour notifications" data-notifications>
@@ -198,16 +199,17 @@ function notificationsSection({ coords, user, vapidPublicKey, maxAngle = RAINBOW
 /** @param {RainbowData} [data] */
 export function rainbowHourFragment(data = {}) {
 	const { coords, assessment } = data;
-	const maxAngle = data.maxAngle ?? assessment?.maxAltitudeDeg ?? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG;
+	const accepted = Boolean(coords && assessment);
+	const maxAngle = data.maxAngle ?? assessment?.maxAltitudeDeg;
 	const skyState = assessment ? skyTheme(assessment.state) : 'default';
-	return html`<rainbow-hour${coords ? html` data-lat="${String(coords.latitude)}" data-lon="${String(coords.longitude)}" data-max-angle="${String(maxAngle)}"` : html``}><article data-rainbow data-sky="${skyState}">
+	return html`<rainbow-hour${accepted && coords && maxAngle !== undefined ? html` data-lat="${String(coords.latitude)}" data-lon="${String(coords.longitude)}" data-max-angle="${String(maxAngle)}"` : html``}><article data-rainbow data-sky="${skyState}">
 		<header>
 			<img src="./icon.svg" alt="" width="112" height="112" />
 			<div><p>Raining with the sun out?</p><h1>Rainbow Hour</h1>
 			<p>Turn your back to the sun and look toward the rain.</p></div>
 		</header>
 		${forecastSection(data)}
-		${notificationsSection({ ...data, maxAngle })}
+		${notificationsSection({ ...data, maxAngle: maxAngle ?? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG })}
 		<section aria-label="What makes a rainbow">
 			<h2>What makes a rainbow</h2>
 			<ul><li><strong>Rain in the air</strong> — falling now or forecast during your window.</li><li><strong>A low sun</strong> — physically below ${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}°, defaulting to ${RAINBOW_SUN_ALT_MIN_DEG}°–${RAINBOW_SUN_ALT_DEFAULT_MAX_DEG}° (customizable from ${RAINBOW_SUN_ALT_MIN_MAX_DEG}° to ${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}°) and recalculated daily for your date and latitude.</li><li><strong>Sunlight behind you</strong> — look opposite the sun toward the clouds.</li></ul>

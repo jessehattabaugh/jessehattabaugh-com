@@ -66,11 +66,14 @@ export function normalizeMaxSunAngle(raw) {
 
 /**
  * Describe the trade-off between window length, alert frequency, and minimum rainbow arc height for a max sun angle.
- * @param {number} angleDeg
+ * @param {number | null} [angleDeg]
  * @returns {string}
  */
 export function formatMaxAngleHint(angleDeg) {
-	return `Lower angles (${RAINBOW_SUN_ALT_MIN_MAX_DEG}°–${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}°) give shorter windows, taller rainbows, and fewer alerts; ${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}° is the physical limit where a rainbow clears the horizon. At ${angleDeg}°, arcs reach at least ${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG - angleDeg}° high.`;
+	const base = `Lower angles (${RAINBOW_SUN_ALT_MIN_MAX_DEG}°–${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}°) give shorter windows, taller rainbows, and fewer alerts; ${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}° is the physical limit where a rainbow clears the horizon.`;
+	return typeof angleDeg === 'number'
+		? `${base} At ${angleDeg}°, arcs reach at least ${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG - angleDeg}° high.`
+		: base;
 }
 
 /** Rain (mm) within the last 3 hours that counts as "drops in the air". */

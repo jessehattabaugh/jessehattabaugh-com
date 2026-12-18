@@ -40,7 +40,7 @@ export const rainbowHandlers = {
 		const values = { lat: lat ?? '', lon: lon ?? '', maxAngle: rawMaxAngle ?? '' };
 		if (lat === null && lon === null) {
 			if (!maxAngleValid) {
-				return page(request, { user, values, maxAngle, vapidPublicKey, nowMs, error: angleError }, 422);
+				return page(request, { user, values, vapidPublicKey, nowMs, error: angleError }, 422);
 			}
 			return page(request, { user, values, maxAngle, vapidPublicKey, nowMs });
 		}
@@ -50,7 +50,7 @@ export const rainbowHandlers = {
 			return page(request, {
 				user,
 				values,
-				maxAngle,
+				maxAngle: maxAngleValid ? maxAngle : undefined,
 				openManual: true,
 				vapidPublicKey,
 				nowMs,
@@ -59,7 +59,7 @@ export const rainbowHandlers = {
 		}
 		const coords = { latitude, longitude };
 		if (!maxAngleValid) {
-			return page(request, { user, values, coords, maxAngle, vapidPublicKey, nowMs, error: angleError }, 422);
+			return page(request, { user, values, coords, vapidPublicKey, nowMs, error: angleError }, 422);
 		}
 		try {
 			const weather = await fetchRainbowWeather(latitude, longitude);
