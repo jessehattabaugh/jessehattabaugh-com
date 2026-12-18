@@ -13,11 +13,65 @@
  * on the server, in the page, and in the service worker.
  */
 
-import { findCurrentOrNextRainbowHour } from './solar.js';
+import {
+	RAINBOW_SUN_ALT_MIN_DEG,
+	RAINBOW_SUN_ALT_DEFAULT_MAX_DEG,
+	RAINBOW_SUN_ALT_MIN_MAX_DEG,
+	RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG,
+	findCurrentOrNextRainbowHour,
+} from './solar.js';
 
-/** Sun altitude band in which rainbows can appear. Shared by client checks and the wake cron. */
-export const RAINBOW_SUN_ALT_MIN_DEG = 2;
-export const RAINBOW_SUN_ALT_MAX_DEG = 42;
+export {
+	RAINBOW_SUN_ALT_MIN_DEG,
+	RAINBOW_SUN_ALT_DEFAULT_MAX_DEG,
+	RAINBOW_SUN_ALT_MIN_MAX_DEG,
+	RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG,
+};
+
+/** Default sun altitude ceiling shared by client checks and the wake cron. */
+export const RAINBOW_SUN_ALT_MAX_DEG = RAINBOW_SUN_ALT_DEFAULT_MAX_DEG;
+
+/**
+ * Parse a user-supplied maximum sun altitude (integer degrees in [10, 42]), returning `null` if invalid or empty.
+ * @param {number | string | null | undefined} raw
+ * @returns {number | null}
+ */
+export function parseMaxSunAngle(raw) {
+	if (raw === null || raw === undefined) {
+		return null;
+	}
+	if (typeof raw === 'string') {
+		const trimmed = raw.trim();
+		if (!trimmed) {
+			return null;
+		}
+		const parsed = Number(trimmed);
+		return Number.isInteger(parsed) && parsed >= RAINBOW_SUN_ALT_MIN_MAX_DEG && parsed <= RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG
+			? parsed
+			: null;
+	}
+	return Number.isInteger(raw) && raw >= RAINBOW_SUN_ALT_MIN_MAX_DEG && raw <= RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG
+		? raw
+		: null;
+}
+
+/**
+ * Normalize an optional or persisted maximum sun altitude, falling back to the default when unset or out of range.
+ * @param {number | string | null | undefined} raw
+ * @returns {number}
+ */
+export function normalizeMaxSunAngle(raw) {
+	return parseMaxSunAngle(raw) ?? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG;
+}
+
+/**
+ * Describe the trade-off between window length, alert frequency, and minimum rainbow arc height for a max sun angle.
+ * @param {number} angleDeg
+ * @returns {string}
+ */
+export function formatMaxAngleHint(angleDeg) {
+	return `Lower angles (${RAINBOW_SUN_ALT_MIN_MAX_DEG}°–${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}°) give shorter windows, taller rainbows, and fewer alerts; ${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}° is the physical limit where a rainbow clears the horizon. At ${angleDeg}°, arcs reach at least ${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG - angleDeg}° high.`;
+}
 
 /** Rain (mm) within the last 3 hours that counts as "drops in the air". */
 export const RECENT_RAIN_MM = 0.2;
@@ -56,13 +110,15 @@ export function antiSolarDirection(sunAzimuthDeg) {
  * Evaluate whether conditions favor a rainbow right now.
  * @param {{ sunAltitudeDeg: number, sunAzimuthDeg: number }} sun
  * @param {RainbowWeather} weather
+ * @param {{ maxAltitudeDeg?: number }} [opts]
  * @returns {{ likely: boolean, direction: string, factors: Array<Factor> }}
  */
-export function evaluateRainbowConditions(sun, weather) {
+export function evaluateRainbowConditions(sun, weather, opts = {}) {
+	const maxAltitudeDeg = opts.maxAltitudeDeg ?? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG;
 	const wet = weather.recentRainMm >= RECENT_RAIN_MM || weather.currentRainMm > 0;
 	const sunLow =
 		sun.sunAltitudeDeg >= RAINBOW_SUN_ALT_MIN_DEG &&
-		sun.sunAltitudeDeg <= RAINBOW_SUN_ALT_MAX_DEG;
+		sun.sunAltitudeDeg <= maxAltitudeDeg;
 	const bright =
 		(weather.cloudCoverPct <= MAX_CLOUD_COVER_PCT || SHOWER_CODES.has(weather.weatherCode)) &&
 		weather.currentRainMm <= MAX_CURRENT_RAIN_MM;
@@ -183,6 +239,11 @@ export function hasPrecipitationPotential(window, isActive, weather, nowMs) {
  * @property {number} maxProbability
  * @property {number} totalPrecipitationMm
  * @property {number} calculatedAtMs
+ * @property {number} maxAltitudeDeg
+ * @property {number} minArcHeightDeg
+ * @property {number} peakAltitudeDeg
+ * @property {boolean} isMergedAllDay
+ * @property {Array<{ startMs: number, endMs: number }>} dayWindows
  */
 
 /**
@@ -192,10 +253,13 @@ export function hasPrecipitationPotential(window, isActive, weather, nowMs) {
  * @param {number} latitudeDeg
  * @param {number} longitudeDeg
  * @param {import('./weather.js').RainbowForecast | null} weather
+ * @param {{ maxAltitudeDeg?: number }} [opts]
  * @returns {RainbowAssessment}
  */
-export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather) {
-	const timing = findCurrentOrNextRainbowHour(nowMs, latitudeDeg, longitudeDeg);
+export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opts = {}) {
+	const maxAltitudeDeg = normalizeMaxSunAngle(opts.maxAltitudeDeg);
+	const minArcHeightDeg = RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG - maxAltitudeDeg;
+	const timing = findCurrentOrNextRainbowHour(nowMs, latitudeDeg, longitudeDeg, { maxAltitudeDeg });
 	const direction = antiSolarDirection(timing.sun.azimuthDeg);
 
 	if (!timing.window) {
@@ -210,6 +274,11 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather) {
 			maxProbability: 0,
 			totalPrecipitationMm: 0,
 			calculatedAtMs: nowMs,
+			maxAltitudeDeg,
+			minArcHeightDeg,
+			peakAltitudeDeg: timing.peakAltitudeDeg,
+			isMergedAllDay: timing.isMergedAllDay,
+			dayWindows: timing.dayWindows,
 		};
 	}
 
@@ -229,6 +298,11 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather) {
 			maxProbability: 0,
 			totalPrecipitationMm: 0,
 			calculatedAtMs: nowMs,
+			maxAltitudeDeg,
+			minArcHeightDeg,
+			peakAltitudeDeg: timing.peakAltitudeDeg,
+			isMergedAllDay: timing.isMergedAllDay,
+			dayWindows: timing.dayWindows,
 		};
 	}
 
@@ -262,5 +336,10 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather) {
 		maxProbability: precip.maxProbability,
 		totalPrecipitationMm: precip.totalPrecipitationMm,
 		calculatedAtMs: nowMs,
+		maxAltitudeDeg,
+		minArcHeightDeg,
+		peakAltitudeDeg: timing.peakAltitudeDeg,
+		isMergedAllDay: timing.isMergedAllDay,
+		dayWindows: timing.dayWindows,
 	};
 }

@@ -127,9 +127,31 @@
 			color: #0c4a6e;
 			border-color: #38bdf8;
 		}
-		[data-calculated-at] {
+		[data-calculated-at],
+		[data-angle-hint] {
 			font-size: .9375rem;
 			color: var(--color-text-muted);
+			margin: 0;
+		}
+		[data-angle-form] {
+			border-top: 1px solid var(--color-border);
+			padding-block-start: 1rem;
+			display: grid;
+			gap: .5rem;
+			label { font-weight: 600; }
+		}
+		[data-angle-inputs] {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: .5rem .75rem;
+			input {
+				inline-size: 6rem;
+				min-block-size: 44px;
+			}
+			button {
+				min-block-size: 44px;
+			}
 		}
 		[data-location-controls] {
 			border-top: 1px solid var(--color-border);

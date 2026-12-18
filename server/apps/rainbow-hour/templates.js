@@ -2,14 +2,22 @@ import { html } from '../../../shared/html.js';
 import { layout } from '../../../shared/templates/layout.js';
 import { paths } from '../../../shared/routes.js';
 import { pushSubscription } from '../../../shared/templates/push-subscription.js';
+import {
+	RAINBOW_SUN_ALT_DEFAULT_MAX_DEG,
+	RAINBOW_SUN_ALT_MIN_DEG,
+	RAINBOW_SUN_ALT_MIN_MAX_DEG,
+	RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG,
+	formatMaxAngleHint,
+} from '../../../shared/rainbow-hour/rainbow.js';
 
 /**
  * @typedef {object} RainbowData
  * @property {{ display_name: string } | null} [user]
  * @property {string} [error]
- * @property {{ lat?: string, lon?: string }} [values]
+ * @property {{ lat?: string, lon?: string, maxAngle?: string }} [values]
  * @property {{ latitude: number, longitude: number }} [coords]
  * @property {import('../../../shared/rainbow-hour/rainbow.js').RainbowAssessment} [assessment]
+ * @property {number} [maxAngle]
  * @property {boolean} [openManual]
  * @property {number} [nowMs]
  * @property {string} [vapidPublicKey]
@@ -51,6 +59,27 @@ function skyArtwork(state) {
 	return html`<img src="./clear-sky.svg" alt="Bright blue sky with fluffy white clouds and no rain" width="480" height="280" data-sky-art />`;
 }
 
+/** @param {{ startMs: number, endMs: number }} win */
+function timeRange(win) {
+	return html`<time data-local-time="time" datetime="${new Date(win.startMs).toISOString()}">${utcTime(win.startMs)}</time> – <time data-local-time="time" datetime="${new Date(win.endMs).toISOString()}">${utcTime(win.endMs)}</time><span data-utc-label> UTC</span>`;
+}
+
+/** @param {import('../../../shared/rainbow-hour/rainbow.js').RainbowAssessment} assessment */
+function solarWindowNote(assessment) {
+	const peak = Math.round(assessment.peakAltitudeDeg);
+	const max = assessment.maxAltitudeDeg;
+	if (assessment.isMergedAllDay) {
+		return html`Today’s sun peaks at ${peak}° — at or below your ${max}° maximum, so morning and evening merge into one all-day window. Lower the maximum sun angle for shorter windows and fewer alerts.`;
+	}
+	if (assessment.dayWindows.length >= 2) {
+		return html`Today’s sun peaks at ${peak}° — above your ${max}° maximum, so midday is excluded and Rainbow Hour splits into morning (${timeRange(assessment.dayWindows[0])}) and evening (${timeRange(assessment.dayWindows[1])}) windows.`;
+	}
+	if (assessment.dayWindows.length === 0) {
+		return html`Today’s sun peaks at ${peak}° and stays below the ${RAINBOW_SUN_ALT_MIN_DEG}° horizon threshold.`;
+	}
+	return html`Today’s sun peaks at ${peak}°, giving one Rainbow Hour window under your ${max}° maximum.`;
+}
+
 /** @param {RainbowData} data @param {string} submitLabel */
 function manualLocationForm({ values = {}, openManual = false }, submitLabel) {
 	return html`<div id="manual-location" data-manual-form${openManual ? html` data-open="true"` : html``}>
@@ -59,15 +88,44 @@ function manualLocationForm({ values = {}, openManual = false }, submitLabel) {
 			<input id="lat" name="lat" type="number" step="any" min="-90" max="90" required value="${values.lat ?? ''}" />
 			<label for="lon">Longitude</label>
 			<input id="lon" name="lon" type="number" step="any" min="-180" max="180" required value="${values.lon ?? ''}" />
+			${values.maxAngle ? html`<input type="hidden" name="maxAngle" value="${values.maxAngle}" />` : html``}
 			<button type="submit" class="btn">${submitLabel}</button>
 		</form>
 	</div>`;
 }
 
+/** @param {{ coords: { latitude: number, longitude: number }, values?: { lat?: string, lon?: string, maxAngle?: string }, maxAngle: number }} data */
+function maxAngleForm({ coords, values = {}, maxAngle }) {
+	return html`<form method="get" action="${paths.rainbow}" data-target="#main" aria-label="Maximum sun angle" data-angle-form>
+		<input type="hidden" name="lat" value="${values.lat || String(coords.latitude)}" />
+		<input type="hidden" name="lon" value="${values.lon || String(coords.longitude)}" />
+		<label for="max-angle">Maximum sun angle (°)</label>
+		<div data-angle-inputs>
+			<input id="max-angle" name="maxAngle" type="number" inputmode="numeric" min="${RAINBOW_SUN_ALT_MIN_MAX_DEG}" max="${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}" step="1" required value="${values.maxAngle || String(maxAngle)}" list="max-angle-presets" aria-describedby="max-angle-hint" />
+			<datalist id="max-angle-presets"><option value="10"></option><option value="15"></option><option value="20"></option><option value="25"></option><option value="30"></option><option value="42"></option></datalist>
+			<button type="submit" class="btn btn--outline">Apply angle</button>
+		</div>
+		<p id="max-angle-hint" data-angle-hint>${formatMaxAngleHint(maxAngle)}</p>
+	</form>`;
+}
+
+/** @param {{ coords: { latitude: number, longitude: number }, values?: { lat?: string, lon?: string, maxAngle?: string }, openManual?: boolean }} data */
+function locationControls({ coords, values = {}, openManual = false }) {
+	return html`<div data-location-controls>
+		<p data-coords>Location: ${values.lat || String(coords.latitude)}°, ${values.lon || String(coords.longitude)}°</p>
+		<div data-location-actions>
+			<button type="button" class="btn btn--outline" data-update-location>Update from my location</button>
+			<a href="#manual-location" data-manual-toggle>Manually input latitude/longitude</a>
+		</div>
+		<p role="status" aria-label="Location" data-location></p>
+		${manualLocationForm({ values, openManual }, 'Update location')}
+	</div>`;
+}
+
 /** @param {RainbowData} data */
 function forecastSection(data) {
-	const { assessment, coords, values = {}, error, openManual = false } = data;
-	if (!assessment || !coords) {
+	const { assessment, coords, values = {}, error, openManual = false, maxAngle = RAINBOW_SUN_ALT_DEFAULT_MAX_DEG } = data;
+	if (!coords) {
 		return html`<section aria-label="Rainbow Hour forecast" data-forecast>
 			<h2>Check your sky</h2>
 			<p>Rainbow Hour uses today’s date, your location, and the 48-hour forecast to spot rainbows when low sunlight meets rain.</p>
@@ -79,6 +137,14 @@ function forecastSection(data) {
 		</section>`;
 	}
 
+	if (!assessment) {
+		return html`<section aria-label="Rainbow Hour forecast" data-forecast>
+			${error && html`<p role="alert">${error}</p>`}
+			${maxAngleForm({ coords, values, maxAngle })}
+			${locationControls({ coords, values, openManual })}
+		</section>`;
+	}
+
 	const calculatedIso = new Date(assessment.calculatedAtMs).toISOString();
 	return html`<section aria-label="Rainbow Hour forecast" data-forecast>
 		${skyArtwork(assessment.state)}
@@ -87,33 +153,25 @@ function forecastSection(data) {
 		${assessment.state === 'rainbow' && html`<p data-direction>Turn your back to the sun and look <strong>${assessment.direction}</strong> for a rainbow.</p>`}
 		${assessment.window && html`<p data-window>
 			${assessment.isActive ? 'Current' : 'Next'} Rainbow Hour:
-			<time data-local-time="time" datetime="${new Date(assessment.window.startMs).toISOString()}">${utcTime(assessment.window.startMs)}</time>
-			–
-			<time data-local-time="time" datetime="${new Date(assessment.window.endMs).toISOString()}">${utcTime(assessment.window.endMs)}</time><span data-utc-label> UTC</span>
+			${timeRange(assessment.window)}
 		</p>`}
+		<p data-solar-note>${solarWindowNote(assessment)}</p>
 		${assessment.state !== 'unavailable' && assessment.state !== 'no-window' && html`<p data-precip-summary>
 			${assessment.hasRain
 				? `Forecast precipitation during this window: up to ${assessment.maxProbability}% chance (${assessment.totalPrecipitationMm} mm expected).`
 				: 'No measurable rain or shower signal is in the forecast for this window.'}
 		</p>`}
 		<p data-calculated-at>
-			Calculated for <time data-local-time="datetime" datetime="${calculatedIso}">${utcDateTime(assessment.calculatedAtMs)} UTC</time> — sunrise and sunset shift throughout the year.
+			Calculated for <time data-local-time="datetime" datetime="${calculatedIso}">${utcDateTime(assessment.calculatedAtMs)} UTC</time> — sun height shifts daily with your latitude and the seasons.
 		</p>
 		<p role="status" aria-label="Sun position" data-sun></p>
-		<div data-location-controls>
-			<p data-coords>Location: ${values.lat ?? String(coords.latitude)}°, ${values.lon ?? String(coords.longitude)}°</p>
-			<div data-location-actions>
-				<button type="button" class="btn btn--outline" data-update-location>Update from my location</button>
-				<a href="#manual-location" data-manual-toggle>Manually input latitude/longitude</a>
-			</div>
-			<p role="status" aria-label="Location" data-location></p>
-			${manualLocationForm({ values, openManual }, 'Update location')}
-		</div>
+		${maxAngleForm({ coords, values, maxAngle })}
+		${locationControls({ coords, values, openManual })}
 	</section>`;
 }
 
 /** @param {RainbowData} data */
-function notificationsSection({ coords, user, vapidPublicKey }) {
+function notificationsSection({ coords, user, vapidPublicKey, maxAngle = RAINBOW_SUN_ALT_DEFAULT_MAX_DEG }) {
 	if (!coords || !vapidPublicKey) {
 		return html``;
 	}
@@ -121,7 +179,7 @@ function notificationsSection({ coords, user, vapidPublicKey }) {
 		<h2>Rainbow Hour notifications</h2>
 		${user
 			? html`
-				<p>Get a Web Push alert whenever your Rainbow Hour arrives with rain in the forecast.</p>
+				<p>Get a Web Push alert whenever your Rainbow Hour (sun ${RAINBOW_SUN_ALT_MIN_DEG}°–${maxAngle}°) arrives with rain in the forecast. Adjust the maximum sun angle above for more or fewer alerts.</p>
 				${pushSubscription({
 					action: paths.rainbowPush,
 					returnTo: paths.rainbow,
@@ -131,7 +189,7 @@ function notificationsSection({ coords, user, vapidPublicKey }) {
 				<p role="status" aria-label="Browser features" data-browser-status></p>
 			`
 			: html`
-				<p>Sign in so the server can send you a Web Push alert when your Rainbow Hour brings rain.</p>
+				<p>Sign in so the server can send you a Web Push alert when your Rainbow Hour (sun ${RAINBOW_SUN_ALT_MIN_DEG}°–${maxAngle}°) brings rain.</p>
 				<p><a href="${paths.login}?returnTo=${encodeURIComponent(paths.rainbow)}" class="btn btn--outline">Enable Rainbow Hour Notifications</a></p>
 			`}
 	</section>`;
@@ -140,18 +198,19 @@ function notificationsSection({ coords, user, vapidPublicKey }) {
 /** @param {RainbowData} [data] */
 export function rainbowHourFragment(data = {}) {
 	const { coords, assessment } = data;
+	const maxAngle = data.maxAngle ?? assessment?.maxAltitudeDeg ?? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG;
 	const skyState = assessment ? skyTheme(assessment.state) : 'default';
-	return html`<rainbow-hour${coords ? html` data-lat="${String(coords.latitude)}" data-lon="${String(coords.longitude)}"` : html``}><article data-rainbow data-sky="${skyState}">
+	return html`<rainbow-hour${coords ? html` data-lat="${String(coords.latitude)}" data-lon="${String(coords.longitude)}" data-max-angle="${String(maxAngle)}"` : html``}><article data-rainbow data-sky="${skyState}">
 		<header>
 			<img src="./icon.svg" alt="" width="112" height="112" />
 			<div><p>Raining with the sun out?</p><h1>Rainbow Hour</h1>
 			<p>Turn your back to the sun and look toward the rain.</p></div>
 		</header>
 		${forecastSection(data)}
-		${notificationsSection(data)}
+		${notificationsSection({ ...data, maxAngle })}
 		<section aria-label="What makes a rainbow">
 			<h2>What makes a rainbow</h2>
-			<ul><li><strong>Rain in the air</strong> — falling now or forecast during your window.</li><li><strong>A low sun</strong> — between 2° and 42° high, shifting daily with the seasons.</li><li><strong>Sunlight behind you</strong> — look opposite the sun toward the clouds.</li></ul>
+			<ul><li><strong>Rain in the air</strong> — falling now or forecast during your window.</li><li><strong>A low sun</strong> — physically below ${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}°, defaulting to ${RAINBOW_SUN_ALT_MIN_DEG}°–${RAINBOW_SUN_ALT_DEFAULT_MAX_DEG}° (customizable from ${RAINBOW_SUN_ALT_MIN_MAX_DEG}° to ${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}°) and recalculated daily for your date and latitude.</li><li><strong>Sunlight behind you</strong> — look opposite the sun toward the clouds.</li></ul>
 		</section>
 		<p>Forecasts come from Open-Meteo using your chosen coordinates. Saved alert locations are rounded to about 1 km and stored with your account while notifications are enabled.</p>
 		<p><a href="${paths.apps}">All apps</a> · <a href="${paths.rainbowDocs}">About Rainbow Hour</a></p>

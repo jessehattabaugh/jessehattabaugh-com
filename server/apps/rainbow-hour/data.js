@@ -10,10 +10,11 @@
  * @property {number} latitude
  * @property {number} longitude
  * @property {string} timezone
+ * @property {number | null} max_sun_angle
  * @property {number | null} last_notified_at
  */
 
-/** @typedef {Omit<RainbowSubscription, 'last_notified_at' | 'user_id'> & { userId: string }} NewRainbowSubscription */
+/** @typedef {Omit<RainbowSubscription, 'last_notified_at' | 'user_id' | 'max_sun_angle'> & { userId: string, maxSunAngle: number }} NewRainbowSubscription */
 
 /**
  * Save (or refresh) a Rainbow Hour push subscription. Keyed by endpoint so a
@@ -24,17 +25,18 @@
 export async function saveRainbowSubscription(db, sub) {
 	await db
 		.prepare(
-			`INSERT INTO rainbow_subscriptions (id, user_id, endpoint, p256dh, auth, latitude, longitude, timezone)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+			`INSERT INTO rainbow_subscriptions (id, user_id, endpoint, p256dh, auth, latitude, longitude, timezone, max_sun_angle)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 			 ON CONFLICT(endpoint) DO UPDATE SET
 			   user_id = excluded.user_id,
 			   p256dh = excluded.p256dh,
 			   auth = excluded.auth,
 			   latitude = excluded.latitude,
 			   longitude = excluded.longitude,
-			   timezone = excluded.timezone`,
+			   timezone = excluded.timezone,
+			   max_sun_angle = excluded.max_sun_angle`,
 		)
-		.bind(sub.id, sub.userId, sub.endpoint, sub.p256dh, sub.auth, sub.latitude, sub.longitude, sub.timezone)
+		.bind(sub.id, sub.userId, sub.endpoint, sub.p256dh, sub.auth, sub.latitude, sub.longitude, sub.timezone, sub.maxSunAngle)
 		.run();
 }
 
@@ -72,9 +74,9 @@ export async function hasRainbowSubscription(db, endpoint, userId) {
  */
 export function listRainbowSubscriptions(db, notifiedBeforeMs) {
 	const statement = notifiedBeforeMs === undefined
-		? db.prepare('SELECT id, user_id, endpoint, p256dh, auth, latitude, longitude, timezone, last_notified_at FROM rainbow_subscriptions')
+		? db.prepare('SELECT id, user_id, endpoint, p256dh, auth, latitude, longitude, timezone, max_sun_angle, last_notified_at FROM rainbow_subscriptions')
 		: db.prepare(
-			'SELECT id, user_id, endpoint, p256dh, auth, latitude, longitude, timezone, last_notified_at FROM rainbow_subscriptions WHERE last_notified_at IS NULL OR last_notified_at <= ?',
+			'SELECT id, user_id, endpoint, p256dh, auth, latitude, longitude, timezone, max_sun_angle, last_notified_at FROM rainbow_subscriptions WHERE last_notified_at IS NULL OR last_notified_at <= ?',
 		).bind(notifiedBeforeMs);
 	return statement
 		.all()

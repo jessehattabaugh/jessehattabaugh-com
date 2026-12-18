@@ -12,6 +12,18 @@
 const RAD = Math.PI / 180;
 const DEG = 180 / Math.PI;
 
+/** Minimum sun altitude above the horizon where rainbows are visible without excessive atmospheric extinction. */
+export const RAINBOW_SUN_ALT_MIN_DEG = 2;
+
+/** Default maximum sun altitude balancing low-sun rainbow frequency with taller arcs and distinct morning/evening windows. */
+export const RAINBOW_SUN_ALT_DEFAULT_MAX_DEG = 20;
+
+/** Minimum selectable maximum sun altitude in the user preference control. */
+export const RAINBOW_SUN_ALT_MIN_MAX_DEG = 10;
+
+/** Physical rainbow cone half-angle limit where the top of the primary arc reaches the horizon. */
+export const RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG = 42;
+
 /**
  * Sun altitude and azimuth for a moment in time and a place on Earth.
  * Azimuth is measured clockwise from true North (0° = N, 90° = E, 180° = S).
@@ -99,7 +111,7 @@ function refineCrossing(a, b, minAlt, maxAlt, latitudeDeg, longitudeDeg, kind) {
 
 	let lo = a.t;
 	let hi = b.t;
-	for (let i = 0; i < 7; i++) { // 7 halvings of 10 min ≈ 47 s precision
+	for (let i = 0; i < 7; i++) { // 7 halvings of 5 min ≈ 2.3 s precision
 		const mid = (lo + hi) / 2;
 		const midAlt = sunPosition(mid, latitudeDeg, longitudeDeg).altitudeDeg;
 		const midInside = midAlt > minAlt && midAlt < maxAlt;
@@ -123,24 +135,19 @@ function refineCrossing(a, b, minAlt, maxAlt, latitudeDeg, longitudeDeg, kind) {
 }
 
 /**
- * The time ranges in a day when rainbows are physically possible: the sun is
- * above the horizon but below ~42° (the rainbow cone half-angle), so light can
- * reach falling rain opposite the sun. At low solar declinations / high
- * latitudes the midday sun never exceeds 42° and the two windows merge into one.
- *
- * The day is anchored on local solar midnight (approximated from longitude),
- * not a timezone — callers without a zone still get the correct window times
- * back as absolute UTC instants.
+ * Inspect a local solar day (anchored on solar midnight approximated from longitude)
+ * to compute its Rainbow Hour windows, peak sun altitude, and whether morning and
+ * evening windows merge across midday.
  *
  * @param {number} dateMs  any moment inside the day to inspect
  * @param {number} latitudeDeg
  * @param {number} longitudeDeg
  * @param {{ minAltitudeDeg?: number, maxAltitudeDeg?: number }} [opts]  override the rainbow band
- * @returns {Array<{ startMs: number, endMs: number }>}  in chronological order, possibly empty or merged
+ * @returns {{ windows: Array<{ startMs: number, endMs: number }>, peakAltitudeDeg: number, isMergedAllDay: boolean }}
  */
-export function rainbowWindows(dateMs, latitudeDeg, longitudeDeg, opts = {}) {
-	const minAlt = opts.minAltitudeDeg ?? 2;
-	const maxAlt = opts.maxAltitudeDeg ?? 42;
+export function daySolarSummary(dateMs, latitudeDeg, longitudeDeg, opts = {}) {
+	const minAlt = opts.minAltitudeDeg ?? RAINBOW_SUN_ALT_MIN_DEG;
+	const maxAlt = opts.maxAltitudeDeg ?? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG;
 
 	// Local solar midnight ≈ UTC midnight shifted by longitude (15° per hour).
 	// Shift into local solar time before flooring so dayStart <= dateMs < dayEnd
@@ -149,10 +156,15 @@ export function rainbowWindows(dateMs, latitudeDeg, longitudeDeg, opts = {}) {
 	const dayStart = Math.floor((dateMs + solarOffsetMs) / 86400000) * 86400000 - solarOffsetMs;
 	const dayEnd = dayStart + 86400000;
 
-	const STEP_MS = 10 * 60 * 1000; // coarse 10-minute samples, refined below
+	const STEP_MS = 5 * 60 * 1000; // coarse 5-minute samples, refined below
 	const samples = [];
+	let peakAltitudeDeg = -90;
 	for (let t = dayStart; t <= dayEnd; t += STEP_MS) {
-		samples.push({ t, alt: sunPosition(t, latitudeDeg, longitudeDeg).altitudeDeg });
+		const alt = sunPosition(t, latitudeDeg, longitudeDeg).altitudeDeg;
+		if (alt > peakAltitudeDeg) {
+			peakAltitudeDeg = alt;
+		}
+		samples.push({ t, alt });
 	}
 
 	/** @type {Array<{ startMs: number, endMs: number }>} */
@@ -175,7 +187,27 @@ export function rainbowWindows(dateMs, latitudeDeg, longitudeDeg, opts = {}) {
 	if (open !== null) {
 		windows.push({ startMs: open, endMs: dayEnd });
 	}
-	return windows;
+	const isMergedAllDay = windows.length === 1 && peakAltitudeDeg > minAlt && peakAltitudeDeg <= maxAlt;
+	return { windows, peakAltitudeDeg, isMergedAllDay };
+}
+
+/**
+ * The time ranges in a day when rainbows are within the active sun altitude band.
+ * At low solar declinations or high latitudes, the midday sun stays at or below
+ * `maxAltitudeDeg` and the morning and evening windows merge into one.
+ *
+ * The day is anchored on local solar midnight (approximated from longitude),
+ * not a timezone — callers without a zone still get the correct window times
+ * back as absolute UTC instants.
+ *
+ * @param {number} dateMs  any moment inside the day to inspect
+ * @param {number} latitudeDeg
+ * @param {number} longitudeDeg
+ * @param {{ minAltitudeDeg?: number, maxAltitudeDeg?: number }} [opts]  override the rainbow band
+ * @returns {Array<{ startMs: number, endMs: number }>}  in chronological order, possibly empty or merged
+ */
+export function rainbowWindows(dateMs, latitudeDeg, longitudeDeg, opts = {}) {
+	return daySolarSummary(dateMs, latitudeDeg, longitudeDeg, opts).windows;
 }
 
 /**
@@ -185,7 +217,7 @@ export function rainbowWindows(dateMs, latitudeDeg, longitudeDeg, opts = {}) {
  * @param {number} latitudeDeg
  * @param {number} longitudeDeg
  * @param {{ minAltitudeDeg?: number, maxAltitudeDeg?: number }} [opts]
- * @returns {{ isActive: boolean, window: { startMs: number, endMs: number } | null, durationMs: number, sun: { altitudeDeg: number, azimuthDeg: number } }}
+ * @returns {{ isActive: boolean, window: { startMs: number, endMs: number } | null, durationMs: number, sun: { altitudeDeg: number, azimuthDeg: number }, peakAltitudeDeg: number, isMergedAllDay: boolean, dayWindows: Array<{ startMs: number, endMs: number }> }}
  */
 export function findCurrentOrNextRainbowHour(nowMs, latitudeDeg, longitudeDeg, opts = {}) {
 	const DAY_MS = 86400000;
@@ -211,12 +243,17 @@ export function findCurrentOrNextRainbowHour(nowMs, latitudeDeg, longitudeDeg, o
 		return entry.endMs > nowMs && entry.startMs < nowMs + HORIZON_MS;
 	}) ?? null;
 
+	const summary = daySolarSummary(candidate ? candidate.startMs : nowMs, latitudeDeg, longitudeDeg, opts);
+
 	if (!candidate) {
 		return {
 			isActive: false,
 			window: null,
 			durationMs: 0,
 			sun: sunPosition(nowMs, latitudeDeg, longitudeDeg),
+			peakAltitudeDeg: summary.peakAltitudeDeg,
+			isMergedAllDay: summary.isMergedAllDay,
+			dayWindows: summary.windows,
 		};
 	}
 
@@ -226,6 +263,9 @@ export function findCurrentOrNextRainbowHour(nowMs, latitudeDeg, longitudeDeg, o
 			window: candidate,
 			durationMs: candidate.endMs - nowMs,
 			sun: sunPosition(nowMs, latitudeDeg, longitudeDeg),
+			peakAltitudeDeg: summary.peakAltitudeDeg,
+			isMergedAllDay: summary.isMergedAllDay,
+			dayWindows: summary.windows,
 		};
 	}
 
@@ -235,5 +275,8 @@ export function findCurrentOrNextRainbowHour(nowMs, latitudeDeg, longitudeDeg, o
 		window: candidate,
 		durationMs: candidate.startMs - nowMs,
 		sun: sunPosition(sampleMs, latitudeDeg, longitudeDeg),
+		peakAltitudeDeg: summary.peakAltitudeDeg,
+		isMergedAllDay: summary.isMergedAllDay,
+		dayWindows: summary.windows,
 	};
 }
