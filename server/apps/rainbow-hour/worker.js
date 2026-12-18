@@ -1,5 +1,11 @@
 import { rainbowHourPage, rainbowHourFragment } from './templates.js';
-import { assessRainbowHour } from '../../../shared/rainbow-hour/rainbow.js';
+import {
+	RAINBOW_SUN_ALT_DEFAULT_MAX_DEG,
+	RAINBOW_SUN_ALT_MIN_MAX_DEG,
+	RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG,
+	assessRainbowHour,
+	parseMaxSunAngle,
+} from '../../../shared/rainbow-hour/rainbow.js';
 import { fetchRainbowWeather } from '../../../shared/rainbow-hour/weather.js';
 import { saveRainbowSubscription, deleteRainbowSubscription, hasRainbowSubscription } from './data.js';
 import { paths } from '../../../shared/routes.js';
@@ -24,9 +30,19 @@ export const rainbowHandlers = {
 		const nowMs = Date.now();
 		const lat = url.searchParams.get('lat');
 		const lon = url.searchParams.get('lon');
-		const values = { lat: lat ?? '', lon: lon ?? '' };
+		const rawMaxAngle = url.searchParams.get('maxAngle');
+		const parsedMaxAngle = rawMaxAngle === null || rawMaxAngle.trim() === ''
+			? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG
+			: parseMaxSunAngle(rawMaxAngle);
+		const maxAngleValid = parsedMaxAngle !== null;
+		const maxAngle = parsedMaxAngle ?? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG;
+		const angleError = `Enter a maximum sun angle between ${RAINBOW_SUN_ALT_MIN_MAX_DEG}° and ${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}°.`;
+		const values = { lat: lat ?? '', lon: lon ?? '', maxAngle: rawMaxAngle ?? '' };
 		if (lat === null && lon === null) {
-			return page(request, { user, vapidPublicKey, nowMs });
+			if (!maxAngleValid) {
+				return page(request, { user, values, maxAngle, vapidPublicKey, nowMs, error: angleError }, 422);
+			}
+			return page(request, { user, values, maxAngle, vapidPublicKey, nowMs });
 		}
 		const latitude = Number(lat);
 		const longitude = Number(lon);
@@ -34,6 +50,7 @@ export const rainbowHandlers = {
 			return page(request, {
 				user,
 				values,
+				maxAngle,
 				openManual: true,
 				vapidPublicKey,
 				nowMs,
@@ -41,18 +58,22 @@ export const rainbowHandlers = {
 			}, 422);
 		}
 		const coords = { latitude, longitude };
+		if (!maxAngleValid) {
+			return page(request, { user, values, coords, maxAngle, vapidPublicKey, nowMs, error: angleError }, 422);
+		}
 		try {
 			const weather = await fetchRainbowWeather(latitude, longitude);
-			const assessment = assessRainbowHour(nowMs, latitude, longitude, weather);
-			return page(request, { user, values, coords, assessment, vapidPublicKey, nowMs });
+			const assessment = assessRainbowHour(nowMs, latitude, longitude, weather, { maxAltitudeDeg: maxAngle });
+			return page(request, { user, values, coords, assessment, maxAngle, vapidPublicKey, nowMs });
 		} catch (error) {
 			console.error('Weather forecast check failed', error);
-			const assessment = assessRainbowHour(nowMs, latitude, longitude, null);
+			const assessment = assessRainbowHour(nowMs, latitude, longitude, null, { maxAltitudeDeg: maxAngle });
 			return page(request, {
 				user,
 				values,
 				coords,
 				assessment,
+				maxAngle,
 				vapidPublicKey,
 				nowMs,
 				error: 'Weather forecast is unavailable right now. Your Rainbow Hour timing is still shown; try again later.',
@@ -79,10 +100,16 @@ export const rainbowHandlers = {
 			const latitude = Number(form.get('latitude'));
 			const longitude = Number(form.get('longitude'));
 			const timezone = String(form.get('timezone') ?? '');
+			const rawMaxAngle = form.get('maxAngle');
+			const maxAngleText = rawMaxAngle === null ? '' : String(rawMaxAngle).trim();
+			const maxSunAngle = maxAngleText === '' ? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG : parseMaxSunAngle(maxAngleText);
 			const p256dh = String(form.get('p256dh') ?? '');
 			const auth = String(form.get('auth') ?? '');
-			if (!form.get('latitude') || !form.get('longitude') || !Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180 || !timezone || timezone.length > 100 || !validPushKeys(p256dh, auth)) {
-				return page(request, { user, error: 'Valid coordinates, timezone, and subscription keys are required.' }, 422);
+			if (!form.get('latitude') || !form.get('longitude') || !Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180 || !timezone || timezone.length > 100 || maxSunAngle === null || !validPushKeys(p256dh, auth)) {
+				return page(request, {
+					user,
+					error: `Valid coordinates, timezone, maximum sun angle (${RAINBOW_SUN_ALT_MIN_MAX_DEG}°–${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}°), and subscription keys are required.`,
+				}, 422);
 			}
 			await saveRainbowSubscription(env.DB, {
 				id: crypto.randomUUID(),
@@ -93,6 +120,7 @@ export const rainbowHandlers = {
 				latitude: Math.round(latitude * 100) / 100,
 				longitude: Math.round(longitude * 100) / 100,
 				timezone,
+				maxSunAngle,
 			});
 		}
 		return redirect(paths.rainbow);

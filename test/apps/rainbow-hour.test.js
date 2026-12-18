@@ -31,7 +31,9 @@ test('manual coordinates reveal hidden inputs and render a forecast with or with
 	await expect.poll(() => {
 		return art.evaluate((img) => { return img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0; });
 	}).toBe(true);
-	await expect(page.locator('[data-calculated-at]')).toContainText('sunrise and sunset shift throughout the year');
+	await expect(page.locator('[data-calculated-at]')).toContainText('sun height shifts daily with your latitude and the seasons');
+	await expect(page.locator('[data-solar-note]')).toContainText('Today’s sun peaks at');
+	await expect(page.locator('[data-solar-note]')).toContainText('20°');
 	await expect(page.getByRole('link', { name: 'Enable Rainbow Hour Notifications', exact: true })).toBeVisible();
 	// Fragment content appears before the View Transition finishes updating history.
 	await expect(page).toHaveURL(/lat=40\.7128&lon=-74\.006/);
@@ -113,4 +115,48 @@ test('enhanced requests fall back to native navigation when offline', async ({ p
 	} finally { await context.setOffline(false); }
 	await page.reload();
 	await expect(page.locator('[data-verdict]')).toBeVisible({ timeout: 20000 });
+});
+
+test('maximum sun angle can be customized and persists across reloads and saved sessions', async ({ page, javaScriptEnabled }) => {
+	await page.goto('/apps/rainbow-hour/?lat=40.7128&lon=-74.006');
+	const angleInput = page.getByLabel('Maximum sun angle (°)', { exact: true });
+	await expect(angleInput).toHaveValue('20', { timeout: 20000 });
+	await expect(page.locator('[data-angle-hint]')).toContainText('At 20°, arcs reach at least 22° high.');
+
+	await angleInput.fill('42');
+	await page.getByRole('button', { name: 'Apply angle', exact: true }).click();
+	await expect(page).toHaveURL(/maxAngle=42/, { timeout: 20000 });
+	await expect(angleInput).toHaveValue('42');
+	await expect(page.locator('[data-solar-note]')).toContainText('42°');
+	await expect(page.locator('[data-angle-hint]')).toContainText('At 42°, arcs reach at least 0° high.');
+
+	await page.reload();
+	await expect(page.getByLabel('Maximum sun angle (°)', { exact: true })).toHaveValue('42');
+
+	if (javaScriptEnabled) {
+		await page.goto('/apps/rainbow-hour/');
+		await expect(page.getByLabel('Maximum sun angle (°)', { exact: true })).toHaveValue('42', { timeout: 20000 });
+	}
+});
+
+test('low-latitude sun splits Rainbow Hour into morning and evening windows excluding midday', async ({ page }) => {
+	await page.goto('/apps/rainbow-hour/?lat=0&lon=0');
+	const note = page.locator('[data-solar-note]');
+	await expect(note).toBeVisible({ timeout: 20000 });
+	await expect(note).toContainText('midday is excluded and Rainbow Hour splits into morning');
+	await expect(note).toContainText('20°');
+});
+
+test('invalid maximum sun angle returns 422 and preserves the submitted value', async ({ page }) => {
+	/** @param {string} badAngle */
+	async function assertInvalidAngle(badAngle) {
+		const response = await page.goto(`/apps/rainbow-hour/?lat=40.7128&lon=-74.006&maxAngle=${badAngle}`);
+		expect(response?.status()).toBe(422);
+		await expect(page.getByRole('alert')).toContainText('between 10° and 42°');
+		const angleInput = page.getByLabel('Maximum sun angle (°)', { exact: true });
+		await expect(angleInput).toBeVisible();
+		await expect(angleInput).toHaveValue(badAngle);
+	}
+	await assertInvalidAngle('60');
+	await assertInvalidAngle('5');
 });

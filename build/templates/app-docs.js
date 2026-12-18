@@ -151,19 +151,19 @@ export function rainbowHourDocs() {
 		tagline: 'It’s raining and the sun’s out. Which way do you look?',
 		description: 'How Rainbow Hour pairs seasonal sun-angle math with the 48-hour precipitation forecast to tell you when to look for a rainbow.',
 		overview: html`
-			<p>Put the sun at your back. If there’s rain ahead of you and the sun sits between 2° and 42° above the horizon, you might catch a rainbow.</p>
-			<p>Because sunrise and sunset shift every day of the year, Rainbow Hour uses today’s date and time to find your active or next Rainbow Hour window within the next 48 hours, then checks Open-Meteo for precipitation in that window.</p>
+			<p>Put the sun at your back. Physically, a primary rainbow clears the horizon whenever rain meets sunlight below 42° above the horizon, peaking higher as the sun sits lower. By default, Rainbow Hour uses a 2°–20° sun-altitude band for taller arcs and fewer midday alerts, and lets you customize the maximum angle anywhere from 10° to 42°.</p>
+			<p>Because the sun’s daily arc shifts with the date and your latitude, Rainbow Hour computes today’s peak sun height to find whether midday is excluded (splitting into morning and evening windows) or whether low winter sun stays under your ceiling all day, then checks Open-Meteo for precipitation in the active or next window within the next 48 hours.</p>
 		`,
 		baseline: html`
-			<p>Even with JavaScript off you can click “Manually input latitude/longitude”, enter your coordinates, see the current or upcoming Rainbow Hour forecast with matching sky artwork, and sign in to manage notifications.</p>
+			<p>Even with JavaScript off you can click “Manually input latitude/longitude”, enter your coordinates, adjust the maximum sun angle (10°–42°), see the current or upcoming Rainbow Hour forecast with matching sky artwork, and sign in to manage notifications.</p>
 		`,
 		enhancements: html`
-			<p>With JavaScript on, click “Is it Rainbow Hour?” to use browser geolocation and load the forecast seamlessly, remember your location in <code>localStorage</code> across visits, format window times in your local timezone, and subscribe to Web Push alerts once signed in.</p>
+			<p>With JavaScript on, click “Is it Rainbow Hour?” to use browser geolocation and load the forecast seamlessly, remember your location and maximum sun angle in <code>localStorage</code> across visits, format window times in your local timezone, and subscribe to Web Push alerts once signed in.</p>
 			<p>Browsers cannot reliably schedule timed future background notifications inside a service worker, so my server runs a 15-minute schedule and sends you a Web Push notification when your Rainbow Hour arrives with rain in the forecast.</p>
 		`,
 		privacyAndLimits: html`
-			<p>Your chosen location stays in your browser’s <code>localStorage</code> so the app remembers where you are without an account. Forecast checks send your coordinates to Open-Meteo from the server.</p>
-			<p>If you sign in and enable notifications, your coordinates are rounded to 2 decimal places (roughly 1 km) and saved with your account in D1 until you turn notifications off.</p>
+			<p>Your chosen location and maximum sun angle stay in your browser’s <code>localStorage</code> so the app remembers your preferences without an account. Forecast checks send your coordinates to Open-Meteo from the server.</p>
+			<p>If you sign in and enable notifications, your coordinates are rounded to 2 decimal places (roughly 1 km) and saved alongside your chosen maximum sun angle in D1 until you turn notifications off.</p>
 		`,
 	});
 }

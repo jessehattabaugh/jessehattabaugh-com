@@ -10,7 +10,7 @@ const sw = /** @type {ServiceWorkerGlobalScope} */ (/** @type {unknown} */ (self
 const APP_URL = sw.registration.scope;
 const ICON_URL = new URL('./icon.svg', APP_URL).pathname;
 
-import { assessRainbowHour } from '../../../shared/rainbow-hour/rainbow.js';
+import { assessRainbowHour, normalizeMaxSunAngle } from '../../../shared/rainbow-hour/rainbow.js';
 import { fetchRainbowWeather } from '../../../shared/rainbow-hour/weather.js';
 import { loadLocation } from './storage.js';
 
@@ -44,7 +44,13 @@ async function handleLegacyWakeCheck() {
 	let assessment;
 	try {
 		const weather = await fetchRainbowWeather(location.latitude, location.longitude);
-		assessment = assessRainbowHour(Date.now(), location.latitude, location.longitude, weather);
+		assessment = assessRainbowHour(
+			Date.now(),
+			location.latitude,
+			location.longitude,
+			weather,
+			{ maxAltitudeDeg: normalizeMaxSunAngle(location.maxSunAngle) },
+		);
 	} catch {
 		return;
 	}

@@ -11,7 +11,7 @@ const DB_VERSION = 1;
 const STORE = 'state';
 const LOCATION_KEY = 'location';
 
-/** @typedef {{ latitude: number, longitude: number, timezone: string }} StoredLocation */
+/** @typedef {{ latitude: number, longitude: number, timezone: string, maxSunAngle?: number }} StoredLocation */
 
 /** @type {Promise<IDBDatabase> | null} */
 let dbPromise = null;

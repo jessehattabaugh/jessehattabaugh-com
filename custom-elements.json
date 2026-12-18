@@ -406,6 +406,13 @@
 							},
 							"description": "Active longitude rendered by the server for the current forecast.",
 							"name": "data-lon"
+						},
+						{
+							"type": {
+								"text": "string"
+							},
+							"description": "Active maximum sun altitude (degrees) rendered by the server.",
+							"name": "data-max-angle"
 						}
 					],
 					"superclass": {
@@ -427,6 +434,14 @@
 						{
 							"name": "data-manual-form",
 							"description": "Container for the manual latitude/longitude form."
+						},
+						{
+							"name": "data-angle-form",
+							"description": "Form for customizing the maximum sun angle."
+						},
+						{
+							"name": "data-angle-hint",
+							"description": "Live hint text describing window length and minimum rainbow arc height for the chosen angle."
 						},
 						{
 							"name": "data-location",
