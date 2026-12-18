@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { daySolarSummary } from '../../shared/rainbow-hour/solar.js';
 
 // No weather fixtures or intercepted requests: use the deployed Worker and live
 // Open-Meteo. Both a forecast verdict and the documented service-unavailable
@@ -167,5 +168,36 @@ test('invalid maximum sun angle returns 422, preserves the submitted value, and 
 	if (javaScriptEnabled) {
 		await page.goto('/apps/rainbow-hour/');
 		await expect(page.getByLabel('Maximum sun angle (°)', { exact: true })).toHaveValue('42', { timeout: 20000 });
+	}
+});
+
+test('polar summer above-ceiling days are distinguished from below-horizon days', async ({ page }) => {
+	const nowMs = Date.now();
+	const summerLat = [80, -80, 90, -90].find((lat) => {
+		const summary = daySolarSummary(nowMs, lat, 0, { maxAltitudeDeg: 10 });
+		return summary.windows.length === 0 && summary.troughAltitudeDeg >= 10;
+	});
+	const winterLat = [80, -80].find((lat) => {
+		const summary = daySolarSummary(nowMs, lat, 0, { maxAltitudeDeg: 10 });
+		return summary.windows.length === 0 && summary.peakAltitudeDeg <= 2;
+	});
+	test.skip(summerLat === undefined && winterLat === undefined, 'Polar midnight-sun / polar-night test requires a non-equinox date.');
+
+	if (summerLat !== undefined) {
+		await page.goto(`/apps/rainbow-hour/?lat=${summerLat}&lon=0&maxAngle=10`);
+		const note = page.locator('[data-solar-note]');
+		await expect(note).toBeVisible({ timeout: 20000 });
+		await expect(note).toContainText('above your 10° maximum all day');
+		await expect(note).toContainText('Increase the maximum sun angle');
+		await expect(note).not.toContainText('below the 2° horizon threshold');
+
+		await page.getByLabel('Maximum sun angle (°)', { exact: true }).fill('42');
+		await page.getByRole('button', { name: 'Apply angle', exact: true }).click();
+		await expect(page.locator('[data-window]')).toBeVisible({ timeout: 20000 });
+	}
+
+	if (winterLat !== undefined) {
+		await page.goto(`/apps/rainbow-hour/?lat=${winterLat}&lon=0&maxAngle=10`);
+		await expect(page.locator('[data-solar-note]')).toContainText('stays below the 2° horizon threshold', { timeout: 20000 });
 	}
 });

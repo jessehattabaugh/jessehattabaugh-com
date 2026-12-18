@@ -143,7 +143,7 @@ function refineCrossing(a, b, minAlt, maxAlt, latitudeDeg, longitudeDeg, kind) {
  * @param {number} latitudeDeg
  * @param {number} longitudeDeg
  * @param {{ minAltitudeDeg?: number, maxAltitudeDeg?: number }} [opts]  override the rainbow band
- * @returns {{ windows: Array<{ startMs: number, endMs: number }>, peakAltitudeDeg: number, isMergedAllDay: boolean }}
+ * @returns {{ windows: Array<{ startMs: number, endMs: number }>, peakAltitudeDeg: number, troughAltitudeDeg: number, isMergedAllDay: boolean }}
  */
 export function daySolarSummary(dateMs, latitudeDeg, longitudeDeg, opts = {}) {
 	const minAlt = opts.minAltitudeDeg ?? RAINBOW_SUN_ALT_MIN_DEG;
@@ -159,10 +159,14 @@ export function daySolarSummary(dateMs, latitudeDeg, longitudeDeg, opts = {}) {
 	const STEP_MS = 5 * 60 * 1000; // coarse 5-minute samples, refined below
 	const samples = [];
 	let peakAltitudeDeg = -90;
+	let troughAltitudeDeg = 90;
 	for (let t = dayStart; t <= dayEnd; t += STEP_MS) {
 		const alt = sunPosition(t, latitudeDeg, longitudeDeg).altitudeDeg;
 		if (alt > peakAltitudeDeg) {
 			peakAltitudeDeg = alt;
+		}
+		if (alt < troughAltitudeDeg) {
+			troughAltitudeDeg = alt;
 		}
 		samples.push({ t, alt });
 	}
@@ -188,7 +192,7 @@ export function daySolarSummary(dateMs, latitudeDeg, longitudeDeg, opts = {}) {
 		windows.push({ startMs: open, endMs: dayEnd });
 	}
 	const isMergedAllDay = windows.length === 1 && peakAltitudeDeg > minAlt && peakAltitudeDeg <= maxAlt;
-	return { windows, peakAltitudeDeg, isMergedAllDay };
+	return { windows, peakAltitudeDeg, troughAltitudeDeg, isMergedAllDay };
 }
 
 /**
@@ -217,7 +221,7 @@ export function rainbowWindows(dateMs, latitudeDeg, longitudeDeg, opts = {}) {
  * @param {number} latitudeDeg
  * @param {number} longitudeDeg
  * @param {{ minAltitudeDeg?: number, maxAltitudeDeg?: number }} [opts]
- * @returns {{ isActive: boolean, window: { startMs: number, endMs: number } | null, durationMs: number, sun: { altitudeDeg: number, azimuthDeg: number }, peakAltitudeDeg: number, isMergedAllDay: boolean, dayWindows: Array<{ startMs: number, endMs: number }> }}
+ * @returns {{ isActive: boolean, window: { startMs: number, endMs: number } | null, durationMs: number, sun: { altitudeDeg: number, azimuthDeg: number }, peakAltitudeDeg: number, troughAltitudeDeg: number, isMergedAllDay: boolean, dayWindows: Array<{ startMs: number, endMs: number }> }}
  */
 export function findCurrentOrNextRainbowHour(nowMs, latitudeDeg, longitudeDeg, opts = {}) {
 	const DAY_MS = 86400000;
@@ -252,6 +256,7 @@ export function findCurrentOrNextRainbowHour(nowMs, latitudeDeg, longitudeDeg, o
 			durationMs: 0,
 			sun: sunPosition(nowMs, latitudeDeg, longitudeDeg),
 			peakAltitudeDeg: summary.peakAltitudeDeg,
+			troughAltitudeDeg: summary.troughAltitudeDeg,
 			isMergedAllDay: summary.isMergedAllDay,
 			dayWindows: summary.windows,
 		};
@@ -264,6 +269,7 @@ export function findCurrentOrNextRainbowHour(nowMs, latitudeDeg, longitudeDeg, o
 			durationMs: candidate.endMs - nowMs,
 			sun: sunPosition(nowMs, latitudeDeg, longitudeDeg),
 			peakAltitudeDeg: summary.peakAltitudeDeg,
+			troughAltitudeDeg: summary.troughAltitudeDeg,
 			isMergedAllDay: summary.isMergedAllDay,
 			dayWindows: summary.windows,
 		};
@@ -276,6 +282,7 @@ export function findCurrentOrNextRainbowHour(nowMs, latitudeDeg, longitudeDeg, o
 		durationMs: candidate.startMs - nowMs,
 		sun: sunPosition(sampleMs, latitudeDeg, longitudeDeg),
 		peakAltitudeDeg: summary.peakAltitudeDeg,
+		troughAltitudeDeg: summary.troughAltitudeDeg,
 		isMergedAllDay: summary.isMergedAllDay,
 		dayWindows: summary.windows,
 	};

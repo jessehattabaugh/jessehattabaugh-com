@@ -245,6 +245,7 @@ export function hasPrecipitationPotential(window, isActive, weather, nowMs) {
  * @property {number} maxAltitudeDeg
  * @property {number} minArcHeightDeg
  * @property {number} peakAltitudeDeg
+ * @property {number} troughAltitudeDeg
  * @property {boolean} isMergedAllDay
  * @property {Array<{ startMs: number, endMs: number }>} dayWindows
  */
@@ -280,6 +281,7 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 			maxAltitudeDeg,
 			minArcHeightDeg,
 			peakAltitudeDeg: timing.peakAltitudeDeg,
+			troughAltitudeDeg: timing.troughAltitudeDeg,
 			isMergedAllDay: timing.isMergedAllDay,
 			dayWindows: timing.dayWindows,
 		};
@@ -304,6 +306,7 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 			maxAltitudeDeg,
 			minArcHeightDeg,
 			peakAltitudeDeg: timing.peakAltitudeDeg,
+			troughAltitudeDeg: timing.troughAltitudeDeg,
 			isMergedAllDay: timing.isMergedAllDay,
 			dayWindows: timing.dayWindows,
 		};
@@ -342,6 +345,7 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 		maxAltitudeDeg,
 		minArcHeightDeg,
 		peakAltitudeDeg: timing.peakAltitudeDeg,
+		troughAltitudeDeg: timing.troughAltitudeDeg,
 		isMergedAllDay: timing.isMergedAllDay,
 		dayWindows: timing.dayWindows,
 	};
