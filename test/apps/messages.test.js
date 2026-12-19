@@ -448,7 +448,7 @@ test('visitor messages stay private to everyone except the owner until flagged p
 	await page.getByRole('link', { name: 'New message', exact: true }).click();
 	await expect(page.getByRole('form', { name: 'Send message' })).toContainText('I can publish your message and any attachment under your name');
 	await page.getByLabel('Message', { exact: true }).fill(message);
-	await page.getByLabel('Photo or video', { exact: true }).setInputFiles({
+	await page.getByLabel('Photo or video (optional)', { exact: true }).setInputFiles({
 		name: 'private.png',
 		mimeType: 'image/png',
 		buffer: SAMPLE_PNG,
