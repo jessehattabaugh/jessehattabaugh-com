@@ -448,8 +448,17 @@ test('visitor messages stay private to everyone except the owner until flagged p
 	await page.getByRole('link', { name: 'New message', exact: true }).click();
 	await expect(page.getByRole('form', { name: 'Send message' })).toContainText('I can publish your message and any attachment under your name');
 	await page.getByLabel('Message', { exact: true }).fill(message);
+	await page.getByLabel('Photo or video', { exact: true }).setInputFiles({
+		name: 'private.png',
+		mimeType: 'image/png',
+		buffer: SAMPLE_PNG,
+	});
 	await page.getByRole('button', { name: 'Send', exact: true }).click();
-	await expect(page.getByRole('list', { name: 'Messages', exact: true }).getByText(message, { exact: true })).toBeVisible();
+	const visitorItem = page.getByRole('list', { name: 'Messages', exact: true }).getByRole('listitem').filter({ hasText: message });
+	await expect(visitorItem).toBeVisible();
+	const mediaSrc = await visitorItem.locator('img').getAttribute('src');
+	expect(mediaSrc).toContain('/apps/messages/media?id=');
+	expect((await request.get(mediaSrc ?? '')).status()).toBe(404);
 
 	// The visitor's own feed tab lists public posts only.
 	await page.getByRole('navigation', { name: 'Feed views', exact: true }).getByRole('link', { name: 'Feed', exact: true }).click();
@@ -492,12 +501,17 @@ test('visitor messages stay private to everyone except the owner until flagged p
 		await expect(publicItem).toBeVisible();
 		await expect(publicItem).toContainText(visitor.name);
 		expect(await (await request.get('/apps/messages/feed.xml')).text()).toContain(message);
+		expect((await request.get(mediaSrc ?? '')).status()).toBe(200);
 
 		// Owner can remove it from the feed again.
 		await ownerPage.getByRole('list', { name: 'Public posts', exact: true }).getByRole('listitem').filter({ hasText: message }).getByRole('button', { name: 'Remove from feed', exact: true }).click();
 		await expect(ownerPage.getByText(message)).toHaveCount(0);
 		await anonPage.reload();
 		await expect(anonPage.getByText(message)).toHaveCount(0);
+		expect((await request.get(mediaSrc ?? '')).status()).toBe(404);
+		const ownerMedia = await ownerPage.request.get(mediaSrc ?? '');
+		expect(ownerMedia.status()).toBe(200);
+		expect(ownerMedia.headers()['cache-control']).toContain('no-store');
 	} finally {
 		await anonContext.close();
 		await ownerContext.close();

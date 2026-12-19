@@ -258,23 +258,6 @@ export async function setMessageVisibility(db, messageId, isPublic) {
 	return /** @type {{ id: string, conversationId: string } | null} */ (row ?? null);
 }
 
-/**
- * List media and link-preview IDs belonging to a message so edge caches can be purged on privatize.
- * @param {D1Database} db
- * @param {string} messageId
- * @returns {Promise<{ mediaIds: string[], previewIds: string[] }>}
- */
-export async function getMessageAssetIds(db, messageId) {
-	const [mediaResult, previewResult] = await db.batch([
-		db.prepare('SELECT id FROM message_media WHERE message_id = ?').bind(messageId),
-		db.prepare('SELECT id FROM message_link_previews WHERE message_id = ? AND image_blob IS NOT NULL').bind(messageId),
-	]);
-	return {
-		mediaIds: /** @type {Array<{ id: string }>} */ (mediaResult.results).map((row) => { return row.id; }),
-		previewIds: /** @type {Array<{ id: string }>} */ (previewResult.results).map((row) => { return row.id; }),
-	};
-}
-
 /** @param {D1Database} db @param {string} id @returns {Promise<{ id: string, visitor_user_id: string } | null>} */
 export function getConversation(db, id) {
 	return db.prepare('SELECT id, visitor_user_id FROM conversations WHERE id = ?').bind(id)
@@ -386,6 +369,29 @@ export async function getMediaChunks(db, mediaId, startChunk, endChunk) {
 		.bind(mediaId, startChunk, endChunk)
 		.all();
 	return /** @type {Array<{ chunkIndex: number, data: ArrayBuffer | number[] }>} */ (results);
+}
+
+/**
+ * Look up OpenGraph preview metadata (without its blob) if the viewer can access its parent message.
+ * @param {D1Database} db
+ * @param {string} previewId
+ * @param {string | null} viewerUserId
+ * @param {boolean} viewerIsOwner
+ * @returns {Promise<{ mime: string, isPublic: number } | null>}
+ */
+export async function getPreviewMetadata(db, previewId, viewerUserId, viewerIsOwner) {
+	const row = await db
+		.prepare(
+			`SELECT lp.image_mime AS mime, m.is_public AS isPublic
+			 FROM message_link_previews lp
+			 JOIN messages m ON m.id = lp.message_id
+			 JOIN conversations c ON c.id = m.conversation_id
+			 WHERE lp.id = ? AND lp.image_blob IS NOT NULL AND lp.image_mime IS NOT NULL
+			   AND (m.is_public = 1 OR ? = 1 OR c.visitor_user_id = ?)`,
+		)
+		.bind(previewId, viewerIsOwner ? 1 : 0, viewerUserId ?? '')
+		.first();
+	return /** @type {{ mime: string, isPublic: number } | null} */ (row ?? null);
 }
 
 /**
