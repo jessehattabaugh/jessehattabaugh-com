@@ -48,12 +48,20 @@ test('cross-origin or unverified form submissions are rejected before a mutation
 	expect(badReferer.status()).toBe(403);
 });
 
-test('oversized form submissions are rejected with 413', async ({ request, baseURL }, testInfo) => {
+test('oversized form submissions are rejected with 413 and unauthenticated mutations redirect to login', async ({ request, baseURL }, testInfo) => {
 	test.skip(testInfo.project.name !== 'Desktop Chrome', 'HTTP contract checks do not depend on browser viewport or JS.');
-	const response = await request.post(paths.messages, {
-		headers: { Origin: new URL(baseURL ?? '').origin },
+	const { origin } = new URL(baseURL ?? '');
+	const unauth = await request.post(paths.messages, {
+		headers: { Origin: origin },
 		form: { message: 'a'.repeat(140_000) }, maxRedirects: 0,
 	});
-	expect(response.status()).toBe(413);
-	expect(response.headers()['content-type']).toContain('text/html');
+	expect(unauth.status()).toBe(302);
+	expect(unauth.headers().location).toContain(paths.login);
+
+	const oversized = await request.post(paths.login, {
+		headers: { Origin: origin },
+		form: { email: 'a'.repeat(140_000) }, maxRedirects: 0,
+	});
+	expect(oversized.status()).toBe(413);
+	expect(oversized.headers()['content-type']).toContain('text/html');
 });

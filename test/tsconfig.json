@@ -24,6 +24,7 @@
 		}
 	],
 	"include": [
-		"**/*.js"
+		"**/*.js",
+		"../playwright.config.js"
 	]
 }

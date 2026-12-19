@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { closeLighthouseBrowser, expectLighthouseScores } from '../shared/lighthouse.js';
+import { expectImageLoaded } from '../shared/fixtures.js';
 import { navigationRoutes, routeCatalog, routes, paths } from '../../shared/routes.js';
 
 const pages = routeCatalog.filter((route) => { return route.heading; });
@@ -15,7 +16,7 @@ for (const { path, heading, handler } of pages) {
 		await expect(footer.getByRole('status', { name: 'Page views' })).toBeVisible();
 		const portrait = page.getByRole('img', { name: 'Jesse Hattabaugh portrait', exact: true });
 		await expect(portrait).toBeVisible();
-		await expect.poll(() => { return portrait.evaluate((img) => { return img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0; }); }).toBe(true);
+		await expectImageLoaded(portrait);
 		if (handler && path.startsWith('/apps/')) {
 			const account = page.getByRole('navigation', { name: 'Site account', exact: true });
 			await expect(account.getByRole('link', { name: 'Jesse Hattabaugh home', exact: true })).toBeVisible();
@@ -37,8 +38,7 @@ for (const { path, heading, handler } of pages) {
 			await expect(main.getByRole('link', { name: 'Send me a message', exact: true })).toHaveAttribute('href', paths.messages);
 		}
 	});
-	test(`${path} scores at least 90 in every Lighthouse category`, async ({ baseURL }, testInfo) => {
-		test.skip(testInfo.project.name !== 'Lighthouse', 'Lighthouse runs in the dedicated Lighthouse project.');
+	test(`${path} scores at least 90 in every Lighthouse category`, { tag: '@lighthouse' }, async ({ baseURL }) => {
 		test.setTimeout(90000);
 		await expectLighthouseScores(new URL(path, baseURL).href);
 	});
@@ -48,7 +48,7 @@ test('unknown URLs show the site’s 404 page and link back home', async ({ page
 	const response = await page.goto(`/missing-${crypto.randomUUID()}/nested/page`);
 	expect(response?.status()).toBe(404);
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('Page not found');
-	await expect.poll(() => { return page.getByRole('img', { name: 'Jesse Hattabaugh portrait', exact: true }).evaluate((image) => { return image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0; }); }).toBe(true);
+	await expectImageLoaded(page.getByRole('img', { name: 'Jesse Hattabaugh portrait', exact: true }));
 	await page.getByRole('link', { name: 'Back to home', exact: true }).click();
 	await expect(page.getByRole('heading', { level: 1, name: routes.home.heading, exact: true })).toBeVisible();
 });
@@ -67,7 +67,7 @@ test('apps gallery highlights web features and opens each app directly', async (
 	const main = page.getByRole('main');
 	const names = ['Jessages', 'Rainbow Hour', 'Crunch Time', 'Lightsfinder'];
 	await expect(main.getByRole('heading', { level: 2 })).toHaveText(names);
-	const features = ['Passkeys (WebAuthn)', 'IndexedDB', 'DeviceMotion', 'Web Share'];
+	const features = ['Passkeys (WebAuthn)', 'Web Storage', 'DeviceMotion', 'Web Share'];
 	await Promise.all(names.map(async (name, index) => {
 		const link = main.getByRole('link', { name: `Open ${name}`, exact: true });
 		await expect(link).toBeVisible();

@@ -15,7 +15,7 @@ const gallery = [
 		href: paths.rainbow,
 		name: 'Rainbow Hour',
 		description: 'Calculates sun angle and local weather to tell you when to step outside—and which way to look.',
-		tags: ['Geolocation', 'Service Workers', 'IndexedDB', 'Web Push'],
+		tags: ['Geolocation', 'Service Workers', 'Web Storage', 'Web Push'],
 	},
 	{
 		slug: 'crunch-time',

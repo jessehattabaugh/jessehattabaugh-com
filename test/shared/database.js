@@ -4,7 +4,23 @@ import { readConfig } from '../../build/shared/preview.js';
 /** @type {Promise<import('@cloudflare/workers-types').D1Database> | undefined} */
 let connection;
 
+/** @param {string | undefined} name */
+function assertPreviewConfig(name) {
+	const token = process.env.E2E_CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN;
+	const account = process.env.CLOUDFLARE_ACCOUNT_ID;
+	const config = readConfig();
+	if (!token || !account || !name?.startsWith(`${config.name}-preview-`)) {
+		throw new Error('Stateful E2E tests require E2E_CLOUDFLARE_API_TOKEN (or CLOUDFLARE_API_TOKEN), CLOUDFLARE_ACCOUNT_ID, and PREVIEW_DB_NAME for an isolated preview database.');
+	}
+	return { token, account, config };
+}
 
+/** @param {ReturnType<typeof readConfig>} config @param {string | undefined} uuid */
+function assertNotProductionDatabase(config, uuid) {
+	if (!uuid || config.d1_databases.some((item) => { return item.database_id === uuid; })) {
+		throw new Error('Refusing to use an unverified or production database for test fixtures.');
+	}
+}
 
 /** @param {string} sql */
 function isReadOnlySql(sql) {
@@ -41,15 +57,10 @@ async function d1Api(account, token, path, body, options = {}) {
  * @param {string} name
  * @returns {Promise<string>} */
 export async function resolvePreviewDatabaseUuid(name) {
-	const token = process.env.E2E_CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN;
-	const account = process.env.CLOUDFLARE_ACCOUNT_ID;
-	const config = readConfig();
-	if (!token || !account || !name?.startsWith(`${config.name}-preview-`)) {
-		throw new Error('Stateful E2E tests require E2E_CLOUDFLARE_API_TOKEN (or CLOUDFLARE_API_TOKEN), CLOUDFLARE_ACCOUNT_ID, and PREVIEW_DB_NAME for an isolated preview database.');
-	}
+	const { token, account, config } = assertPreviewConfig(name);
 	/** @param {number} [pageNumber] @returns {Promise<{ name: string, uuid?: string } | undefined>} */
 	async function findDatabase(pageNumber = 1) {
-		const databases = await d1Api(/** @type {string} */ (account), /** @type {string} */ (token), `?per_page=100&page=${pageNumber}`);
+		const databases = await d1Api(account, token, `?per_page=100&page=${pageNumber}`);
 		const database = databases.find((/** @type {{ name: string }} */ item) => {
 			return item.name === name;
 		});
@@ -59,34 +70,20 @@ export async function resolvePreviewDatabaseUuid(name) {
 		return findDatabase(pageNumber + 1);
 	}
 	const database = await findDatabase();
-	if (
-		!database?.uuid ||
-		config.d1_databases.some((item) => {
-			return item.database_id === database.uuid;
-		})
-	) {
-		throw new Error('Refusing to use an unverified or production database for test fixtures.');
-	}
-	return database.uuid;
+	assertNotProductionDatabase(config, database?.uuid);
+	return /** @type {string} */ (database?.uuid);
 }
 
 async function connect() {
-	const token = process.env.E2E_CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN;
-	const account = process.env.CLOUDFLARE_ACCOUNT_ID;
 	const name = process.env.PREVIEW_DB_NAME;
-	const config = readConfig();
-	if (!token || !account || !name?.startsWith(`${config.name}-preview-`)) {
-		throw new Error('Stateful E2E tests require E2E_CLOUDFLARE_API_TOKEN (or CLOUDFLARE_API_TOKEN), CLOUDFLARE_ACCOUNT_ID, and PREVIEW_DB_NAME for an isolated preview database.');
-	}
+	const { token, account, config } = assertPreviewConfig(name);
 	const cachedUuid = process.env.PREVIEW_DB_UUID;
 	let uuid = '';
 	if (cachedUuid) {
-		if (config.d1_databases.some((item) => { return item.database_id === cachedUuid; })) {
-			throw new Error('Refusing to use an unverified or production database for test fixtures.');
-		}
+		assertNotProductionDatabase(config, cachedUuid);
 		uuid = cachedUuid;
 	} else {
-		uuid = await resolvePreviewDatabaseUuid(name);
+		uuid = await resolvePreviewDatabaseUuid(/** @type {string} */ (name));
 		const response = await fetch(new URL('/apps/messages/', process.env.PREVIEW_URL));
 		if (response.headers.get('X-Preview-Database') !== name) {
 			throw new Error('The deployed preview and fixture database do not match. Deploy this branch before testing.');

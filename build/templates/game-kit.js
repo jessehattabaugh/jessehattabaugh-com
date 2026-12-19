@@ -3,17 +3,17 @@ import { html } from '../../shared/html.js';
 import { layout } from '../../shared/templates/layout.js';
 import { gameKitElements, gameKitReference, paths } from '../../shared/routes.js';
 import { gameKitCatalog } from '../component-catalog.js';
+import { apiTable } from '../shared/cem-docs.js';
 import { lessons } from './game-kit-examples.js';
 
 /** @import { Raw } from '../../shared/html.js' */
 /** @import { Example } from './game-kit-examples.js' */
-/** @typedef {{ name: string, description?: string, type?: { text: string } | string, default?: string }} ApiEntry */
-/** @typedef {{ tagName?: string, description?: string, attributes?: ApiEntry[], events?: ApiEntry[], slots?: ApiEntry[], cssProperties?: ApiEntry[], cssParts?: ApiEntry[], 'x-listens'?: ApiEntry[], 'x-markup'?: ApiEntry[] }} Declaration */
+/** @import { ManifestDeclaration } from '../shared/cem-docs.js' */
 
 const head = html`${codeBlockHead}
 	<link rel="stylesheet" href="${gameKitCatalog.stylesheet}">
 	<link rel="stylesheet" href="${paths.gameKit}docs/styles.css">
-	<link rel="stylesheet" href="/games/aether-wing/styles.css">`;
+	<link rel="stylesheet" href="${paths.aetherWing}styles.css">`;
 const scripts = html`<script type="module" src="${paths.gameKit}docs/index.js"></script>`;
 
 /** @param {string} title @param {Raw} markup */
@@ -27,22 +27,6 @@ function live(example) {
 		${example.markup}
 		${example.controls ?? html``}
 	</game-demo>`;
-}
-
-/** @param {string} label @param {ApiEntry[]} [entries] */
-export function apiTable(label, entries) {
-	if (!entries?.length) { return html`<h3>${label}</h3><p>None.</p>`; }
-	return html`<table>
-		<caption>${label}</caption>
-		<thead><tr><th scope="col">Name</th><th scope="col">Type or default</th><th scope="col">Behavior</th></tr></thead>
-		<tbody>${entries.map(({ name, description = '', type, default: initial }) => {
-			const typeText = typeof type === 'string' ? type : type?.text;
-			return html`<tr><th scope="row"><code>${name}</code></th>
-				<td>${typeText && html`<code>${typeText}</code>`}
-					${initial === undefined ? html`` : html`<span>Default <code>${initial}</code></span>`}</td>
-				<td>${description}</td></tr>`;
-		})}</tbody>
-	</table>`;
 }
 
 const imports = html`<link rel="stylesheet" href="./game-kit/styles.css">
@@ -95,7 +79,7 @@ export function gameKit() {
 	});
 }
 
-/** @param {typeof gameKitElements[number]} tag @param {Declaration} api */
+/** @param {typeof gameKitElements[number]} tag @param {ManifestDeclaration} api */
 export function gameKitElement(tag, api) {
 	const lesson = lessons[tag];
 	return layout({

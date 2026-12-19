@@ -22,6 +22,11 @@ function upgradeElements() {
 	}
 }
 
+// Load install prompt handling before `load` settles on app pages so early
+// `beforeinstallprompt` events are never missed, while non-app pages skip it.
+if (document.querySelector('app-install')) {
+	await import('./install.js').catch((error) => { console.error('Install enhancement unavailable', error); });
+}
 upgradeElements();
 document.addEventListener('fragment-loaded', upgradeElements);
 if ('startViewTransition' in document && 'fetch' in window && 'FormData' in window) {

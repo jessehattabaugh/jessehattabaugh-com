@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { test, expect, signIn, emailSignIn, confirmationLink } from '../shared/messages.js';
+import { test, expect, signIn, emailSignIn, confirmationLink } from '../shared/auth.js';
 import { previewDatabase } from '../shared/database.js';
 import { expireVerification } from '../shared/fixtures.js';
+import { paths } from '../../shared/routes.js';
 import { createUser } from '../../server/data/accounts.js';
 import { createEmailVerification } from '../../server/data/email-verification.js';
 import { createEmailCode, emailCodeToken } from '../../server/auth/email-code.js';
@@ -15,9 +16,9 @@ async function pendingSignIn(visitor) {
 	if (!id) { throw new Error('Expected a valid email code'); }
 	await createUser(db, { id: userId, displayName: visitor.name, email: visitor.email });
 	await createEmailVerification(db, {
-		id, userId, email: visitor.email, purpose: 'login', payload: JSON.stringify({ returnTo: '/apps/rainbow-hour/' }),
+		id, userId, email: visitor.email, purpose: 'login', payload: JSON.stringify({ returnTo: paths.rainbow }),
 	});
-	return { id, code, link: `/verify?token=${id}` };
+	return { id, code, link: `${paths.verify}?token=${id}` };
 }
 
 test('a code signs in the chosen browser and invalidates the link in another browser', async ({ page, browser, identities }, testInfo) => {
@@ -28,7 +29,7 @@ test('a code signs in the chosen browser and invalidates the link in another bro
 		const mail = await other.newPage();
 		await mail.goto(link);
 		await expect(mail.getByRole('button', { name: 'Confirm email' })).toBeVisible();
-		await page.goto('/login');
+		await page.goto(paths.login);
 		await page.getByRole('link', { name: 'I already have a code' }).click();
 		const input = page.getByLabel('Email code');
 		const submit = page.getByRole('button', { name: 'Use code' });
@@ -43,11 +44,11 @@ test('a code signs in the chosen browser and invalidates the link in another bro
 		await expect(page.getByText(`Signed in as ${visitor.name}.`, { exact: true })).toBeVisible();
 		await mail.getByRole('button', { name: 'Confirm email' }).click();
 		await expect(mail.getByRole('alert')).toContainText('expired or is invalid');
-		await mail.goto('/login?checkEmail=1');
+		await mail.goto(`${paths.login}?checkEmail=1`);
 		await mail.getByLabel('Email code').fill(code);
 		await mail.getByRole('button', { name: 'Use code' }).click();
 		await expect(mail.getByRole('alert')).toContainText('already used');
-		await mail.goto('/apps/rainbow-hour/');
+		await mail.goto(paths.rainbow);
 		await expect(mail.getByText('Signed out', { exact: true })).toBeVisible();
 	} finally { await other.close(); }
 });
@@ -61,11 +62,11 @@ test('an expired code or a code whose link was confirmed cannot sign in', async 
 	await page.getByRole('button', { name: 'Sign out', exact: true }).click();
 	/** @param {string} code */
 	async function expectRejected(code) {
-		await page.goto('/login?checkEmail=1');
+		await page.goto(`${paths.login}?checkEmail=1`);
 		await page.getByLabel('Email code').fill(code);
 		await page.getByRole('button', { name: 'Use code' }).click();
 		await expect(page.getByRole('alert')).toContainText('invalid, expired or already used');
-		await page.goto('/apps/rainbow-hour/');
+		await page.goto(paths.rainbow);
 		await expect(page.getByText('Signed out', { exact: true })).toBeVisible();
 	}
 	await expectRejected(expired.code);
@@ -77,7 +78,7 @@ test.describe('real email delivery and verification', () => {
 
 	test('root email sign-in returns to the app that requested authentication', async ({ page, identities }) => {
 		const visitor = identities.create();
-		await page.goto('/apps/rainbow-hour/');
+		await page.goto(paths.rainbow);
 		await page.getByRole('navigation', { name: 'Site account' }).getByRole('link', { name: 'Sign in', exact: true }).click();
 		await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
 		await expect(page.getByLabel('Name', { exact: true })).toHaveCount(0);
@@ -96,7 +97,7 @@ test.describe('real email delivery and verification', () => {
 
 	test('a visitor verifies their email, sends messages, and signs out', async ({ page, identities }) => {
 		const identity = identities.create();
-		await page.goto('/login');
+		await page.goto(paths.login);
 		await page.getByLabel('Email', { exact: true }).fill(identity.email);
 		await page.getByRole('button', { name: 'Email me a sign-in code', exact: true }).click();
 		await page.getByLabel('Name', { exact: true }).fill(identity.name);
@@ -143,21 +144,21 @@ test.describe('real email delivery and verification', () => {
 
 	test('an expired confirmation link cannot sign in', async ({ page, identities }) => {
 		const identity = identities.create();
-		await page.goto('/login');
+		await page.goto(paths.login);
 		await page.getByLabel('Email', { exact: true }).fill(identity.email);
 		await page.getByRole('button', { name: 'Email me a sign-in code', exact: true }).click();
 		await page.getByLabel('Name', { exact: true }).fill(identity.name);
 		await page.getByRole('button', { name: 'Email me a sign-in code', exact: true }).click();
 		const link = await confirmationLink(page, identity.email);
 		await expireVerification(await previewDatabase(), new URL(link).searchParams.get('token') ?? '');
-		await page.goto('/login');
+		await page.goto(paths.login);
 		await page.getByLabel('Email', { exact: true }).fill(identity.email);
 		await page.getByRole('button', { name: 'Email me a sign-in code', exact: true }).click();
 		await expect(page.getByRole('status').filter({ hasText: 'Check your email' })).toBeVisible();
 		const response = await page.goto(link);
 		expect(response?.status()).toBe(400);
 		await expect(page.getByRole('alert')).toContainText('expired or is invalid');
-		await page.goto('/apps/messages/');
+		await page.goto(paths.messages);
 		await expect(page.getByRole('link', { name: 'Sign in to your conversation' })).toBeVisible();
 	});
 
@@ -188,7 +189,7 @@ test.describe('real email delivery and verification', () => {
 		await cdp.send('WebAuthn.enable');
 		await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true } });
 		const identity = identities.create();
-		await page.goto('/login');
+		await page.goto(paths.login);
 		await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
 		await expect(page.getByText(/No valid passkey was found/)).toBeVisible();
 		await page.getByLabel('Email', { exact: true }).fill(identity.email);
@@ -197,7 +198,7 @@ test.describe('real email delivery and verification', () => {
 		await page.getByRole('button', { name: 'Create passkey', exact: true }).click();
 		await expect(page.getByRole('status').filter({ hasText: 'Check your email' })).toBeVisible();
 		// Before confirming email, the passkey is not yet usable to sign in.
-		await page.goto('/login');
+		await page.goto(paths.login);
 		await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
 		await expect(page.getByText(/No valid passkey was found/)).toBeVisible();
 		// Confirm the email sign-in link to verify the account and attach the passkey.
@@ -210,7 +211,7 @@ test.describe('real email delivery and verification', () => {
 		await expect(page.getByText(message, { exact: true })).toBeVisible();
 		// Subsequent sign-in uses the passkey directly without an email link.
 		await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-		await page.goto('/login');
+		await page.goto(paths.login);
 		await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
 		await expect(page.getByText(`Signed in as ${identity.name}.`, { exact: true })).toBeVisible();
 		await page.getByRole('navigation', { name: 'Feed views', exact: true }).getByRole('link', { name: 'My messages', exact: true }).click();
@@ -225,7 +226,7 @@ test.describe('real email delivery and verification', () => {
 		const identity = identities.create();
 		await emailSignIn(page, identity);
 		await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-		await page.goto('/login');
+		await page.goto(paths.login);
 		await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
 		await expect(page.getByText(/No valid passkey was found/)).toBeVisible();
 		await page.getByLabel('Email', { exact: true }).fill(identity.email);
@@ -237,7 +238,7 @@ test.describe('real email delivery and verification', () => {
 		await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
 		await expect(page.getByText(`Signed in as ${identity.name}.`, { exact: true })).toBeVisible();
 		await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-		await page.goto('/login');
+		await page.goto(paths.login);
 		await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
 		await expect(page.getByText(`Signed in as ${identity.name}.`, { exact: true })).toBeVisible();
 	});

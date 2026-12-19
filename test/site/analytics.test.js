@@ -1,4 +1,4 @@
-import { expect, signIn, test } from '../shared/messages.js';
+import { expect, signIn, test } from '../shared/auth.js';
 import { paths } from '../../shared/routes.js';
 import { closeLighthouseBrowser, expectLighthouseScores } from '../shared/lighthouse.js';
 
@@ -43,8 +43,7 @@ test('the site owner can open analytics and switch date ranges on a preview', as
 
 test.afterAll(closeLighthouseBrowser);
 
-test('the owner dashboard scores at least 90 in every Lighthouse category', async ({ page, context, identities, baseURL }, testInfo) => {
-	test.skip(testInfo.project.name !== 'Lighthouse', 'Lighthouse runs in the dedicated Lighthouse project.');
+test('the owner dashboard scores at least 90 in every Lighthouse category', { tag: '@lighthouse' }, async ({ page, context, identities, baseURL }) => {
 	test.setTimeout(90000);
 	await signIn(page, await identities.owner());
 	const url = new URL(paths.analytics, baseURL).href;

@@ -3,7 +3,7 @@ import { layout } from '../../shared/templates/layout.js';
 import { paths, routes } from '../../shared/routes.js';
 import { PORTRAIT_DIMENSIONS } from '../branding.js';
 
-export function homeFragment() {
+function homeFragment() {
 	return html`
 		<section data-hero>
 			<div data-hero-copy>
@@ -54,7 +54,7 @@ export function homeFragment() {
 						</div>
 						<div data-card-art>
 							<img
-								src="/games/aether-wing/cover.png"
+								src="${paths.aetherWing}cover.png"
 								alt="Aether Wing pixel-art flight over a perspective grid"
 								width="640"
 								height="400"

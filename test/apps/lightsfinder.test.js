@@ -1,4 +1,4 @@
-import { test, expect, signIn } from '../shared/messages.js';
+import { test, expect, signIn } from '../shared/auth.js';
 import { paths } from '../../shared/routes.js';
 import { closeLighthouseBrowser, expectLighthouseScores } from '../shared/lighthouse.js';
 
@@ -203,8 +203,7 @@ test('Lightsfinder is installable and offers a truthful offline shell', async ({
 test.afterAll(closeLighthouseBrowser);
 
 for (const view of ['share', 'route', 'awards']) {
-	test(`Lightsfinder ${view} scores at least 90 in Lighthouse`, async ({ baseURL }, info) => {
-		test.skip(info.project.name !== 'Lighthouse', 'Lighthouse runs in the dedicated Lighthouse project.');
+	test(`Lightsfinder ${view} scores at least 90 in Lighthouse`, { tag: '@lighthouse' }, async ({ baseURL }) => {
 		test.setTimeout(90000);
 		await expectLighthouseScores(new URL(`${paths.lightsfinder}?view=${view}`, baseURL).href);
 	});

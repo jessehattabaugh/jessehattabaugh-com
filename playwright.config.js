@@ -16,12 +16,12 @@ export default defineConfig({
 	projects: [
 		{
 			name: 'Desktop Chrome',
-			grepInvert: /scores at least 90 in/,
+			grepInvert: /@lighthouse/,
 			use: { ...devices['Desktop Chrome'] },
 		},
 		{
 			name: 'Desktop Chrome (no JS)',
-			grepInvert: /scores at least 90 in/,
+			grepInvert: /@lighthouse/,
 			use: {
 				...devices['Desktop Chrome'],
 				javaScriptEnabled: false,
@@ -29,12 +29,12 @@ export default defineConfig({
 		},
 		{
 			name: 'Mobile Chrome',
-			grepInvert: /scores at least 90 in/,
+			grepInvert: /@lighthouse/,
 			use: { ...devices['Pixel 5'] },
 		},
 		{
 			name: 'Mobile Chrome (no JS)',
-			grepInvert: /scores at least 90 in/,
+			grepInvert: /@lighthouse/,
 			use: {
 				...devices['Pixel 5'],
 				javaScriptEnabled: false,
@@ -42,7 +42,7 @@ export default defineConfig({
 		},
 		{
 			name: 'Lighthouse',
-			grep: /scores at least 90 in/,
+			grep: /@lighthouse/,
 			dependencies: ['Desktop Chrome', 'Desktop Chrome (no JS)', 'Mobile Chrome', 'Mobile Chrome (no JS)'],
 			fullyParallel: false,
 			use: { ...devices['Desktop Chrome'] },

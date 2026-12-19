@@ -4,6 +4,7 @@ import { previewDatabase } from './database.js';
 import { pendingVerification, deleteFixtureUser } from './fixtures.js';
 import { createUser, getUserByEmailAny, markEmailVerified } from '../../server/data/accounts.js';
 import { createEmailVerification } from '../../server/data/email-verification.js';
+import { paths } from '../../shared/routes.js';
 
 /** @typedef {{ create(): { name: string, email: string }, owner(): Promise<{ name: string, email: string }> }} IdentityFactory */
 
@@ -38,12 +39,14 @@ export const test = /** @type {any} */ (base).extend({
 				return identity;
 			},
 		}); } finally {
-			const db = await previewDatabase();
-			await Promise.all(
-				emails.map((email) => {
-					return deleteFixtureUser(db, email);
-				}),
-			);
+			if (emails.length > 0) {
+				const db = await previewDatabase();
+				await Promise.all(
+					emails.map((email) => {
+						return deleteFixtureUser(db, email);
+					}),
+				);
+			}
 		}
 	},
 });
@@ -59,7 +62,7 @@ export async function confirmationLink(page, email) {
 		return !!token;
 	}, { timeout: 15000 }).toBe(true);
 	if (!token) { throw new Error('Expected verification token'); }
-	const link = new URL('/verify', page.url());
+	const link = new URL(paths.verify, page.url());
 	link.searchParams.set('token', token.id);
 	return link.toString();
 }
@@ -67,11 +70,11 @@ export async function confirmationLink(page, email) {
 /** @param {import('@playwright/test').Page} page @param {{ name: string, email: string }} identity */
 export async function emailSignIn(page, identity) {
 	if (process.env.E2E_EMAIL_FLOW !== '1') { throw new Error('Real email delivery requires E2E_EMAIL_FLOW=1.'); }
-	await page.goto('/login');
+	await page.goto(paths.login);
 	await expect(page.getByLabel('Name', { exact: true })).toHaveCount(0);
 	await page.getByLabel('Email', { exact: true }).fill(identity.email);
 	const [firstResponse] = await Promise.all([
-		page.waitForResponse((response) => { return new URL(response.url()).pathname === '/login' && response.request().method() === 'POST'; }),
+		page.waitForResponse((response) => { return new URL(response.url()).pathname === paths.login && response.request().method() === 'POST'; }),
 		page.getByRole('button', { name: 'Email me a sign-in code', exact: true }).click(),
 	]);
 	if (firstResponse.status() >= 400) {
@@ -81,7 +84,7 @@ export async function emailSignIn(page, identity) {
 	if (await nameInput.isVisible()) {
 		await nameInput.fill(identity.name);
 		const [secondResponse] = await Promise.all([
-			page.waitForResponse((response) => { return new URL(response.url()).pathname === '/login' && response.request().method() === 'POST'; }),
+			page.waitForResponse((response) => { return new URL(response.url()).pathname === paths.login && response.request().method() === 'POST'; }),
 			page.getByRole('button', { name: 'Email me a sign-in code', exact: true }).click(),
 		]);
 		if (secondResponse.status() >= 400) {
@@ -111,7 +114,7 @@ export async function signIn(page, identity) {
 	if (!user) { throw new Error('Fixture account missing'); }
 	const token = randomUUID();
 	await createEmailVerification(db, { id: token, userId: user.id, email: identity.email, purpose: 'login' });
-	const link = new URL('/verify', process.env.PREVIEW_URL);
+	const link = new URL(paths.verify, process.env.PREVIEW_URL);
 	link.searchParams.set('token', token);
 	await page.goto(link.toString());
 	await page.getByRole('button', { name: 'Confirm email', exact: true }).click();

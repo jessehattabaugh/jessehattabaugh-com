@@ -28,7 +28,7 @@ function notify() {
 }
 
 window.addEventListener('beforeinstallprompt', (event) => {
-	if (hasNativeInstall) { return; }
+	if (hasNativeInstall || listeners.size === 0) { return; }
 	event.preventDefault();
 	installationRequest = /** @type {InstallEvent} */ (event);
 	notify();

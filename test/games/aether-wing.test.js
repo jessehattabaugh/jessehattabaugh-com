@@ -1,8 +1,9 @@
 import { test, expect } from '@playwright/test';
-import { createHash } from 'node:crypto';
+import { paths } from '../../shared/routes.js';
+import { elementPixelHash } from '../shared/fixtures.js';
 
-const game = '/games/aether-wing/';
-const docs = '/components/game-kit/';
+const game = paths.aetherWing;
+const docs = paths.gameKit;
 
 /** @param {import('@playwright/test').Page} page @param {string} url */
 async function openWorld(page, url = game) {
@@ -22,7 +23,7 @@ function playerBounds(viewport) {
 }
 
 test('the games showcase and component documentation link to Aether Wing', async ({ page }) => {
-	await page.goto('/games/');
+	await page.goto(paths.games);
 	await expect(page.getByRole('heading', { name: 'Games', exact: true, level: 1 })).toBeVisible();
 	await page.getByRole('heading', { name: 'Aether Wing' }).getByRole('link').click();
 	await expect(page.getByRole('heading', { name: 'Aether Wing', exact: true, level: 1 })).toBeVisible();
@@ -73,7 +74,7 @@ test('CSS projection, steering, targeting and sector completion work without scr
 test('forward motion, palette cycling and player movement animate the projected world', async ({ page, javaScriptEnabled }) => {
 	test.skip(!javaScriptEnabled, 'Real-time simulation requires scripting.');
 	const viewport = await openWorld(page);
-	const pixels = async () => { return createHash('sha256').update(await viewport.screenshot({ animations: 'allow' })).digest('hex'); };
+	const pixels = () => { return elementPixelHash(viewport, { animations: 'allow' }); };
 	const initial = await pixels();
 	await page.getByRole('button', { name: 'Launch', exact: true }).click();
 	await expect.poll(pixels).not.toBe(initial);

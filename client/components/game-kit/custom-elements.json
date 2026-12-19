@@ -640,7 +640,7 @@
 						},
 						{
 							"type": {
-								"text": "integer"
+								"text": "number"
 							},
 							"description": "Stacking order in a flat screen. Higher values paint above lower values. Equal values paint in document order. Perspective worlds order sprites by depth.",
 							"name": "priority",
@@ -1428,19 +1428,19 @@
 						},
 						{
 							"name": "data-world-shield",
-							"description": "Optional output hooks for health, points, stage name, and percent of the current stage completed."
+							"description": "Optional output hook showing the player's current health."
 						},
 						{
 							"name": "data-world-score",
-							"description": "Optional output hooks for health, points, stage name, and percent of the current stage completed."
+							"description": "Optional output hook showing the player's current points."
 						},
 						{
 							"name": "data-world-sector",
-							"description": "Optional output hooks for health, points, stage name, and percent of the current stage completed."
+							"description": "Optional output hook showing the active stage name."
 						},
 						{
 							"name": "data-world-progress",
-							"description": "Optional output hooks for health, points, stage name, and percent of the current stage completed."
+							"description": "Optional output hook showing percent of the current stage completed."
 						},
 						{
 							"name": "data-world-controller",
@@ -1456,11 +1456,11 @@
 						},
 						{
 							"name": "data-native-run",
-							"description": "Mark checkboxes for running the course and pausing its CSS animations."
+							"description": "Checkbox that starts the native CSS-driven course when checked."
 						},
 						{
 							"name": "data-native-pause",
-							"description": "Mark checkboxes for running the course and pausing its CSS animations."
+							"description": "Checkbox that pauses the native CSS course animations when checked."
 						},
 						{
 							"name": "data-axis",
@@ -1472,11 +1472,11 @@
 						},
 						{
 							"name": "data-native-cleared",
-							"description": "Mark text shown when all targets are cleared in the stage or course, respectively."
+							"description": "Text shown when all targets in the current stage are cleared in native mode."
 						},
 						{
 							"name": "data-native-victory",
-							"description": "Mark text shown when all targets are cleared in the stage or course, respectively."
+							"description": "Text shown when all targets across the entire course are cleared in native mode."
 						}
 					],
 					"x-listens": [

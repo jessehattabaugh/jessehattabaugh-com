@@ -1,3 +1,4 @@
+import { readConfig } from '../build/shared/preview.js';
 import { resolvePreviewDatabaseUuid } from './shared/database.js';
 
 /**
@@ -11,10 +12,11 @@ export default async function globalSetup() {
 			'PREVIEW_URL is not set. Run: export PREVIEW_URL=https://<version-prefix>-jessehattabaugh-com.<subdomain>.workers.dev',
 		);
 	}
+	const { name } = readConfig();
 	const response = await fetch(new URL('/apps/messages/', url));
 	const branch = response.headers.get('X-Preview-Branch');
 	const database = response.headers.get('X-Preview-Database');
-	if (!response.ok || !branch || !database?.startsWith('jessehattabaugh-com-preview-') ||
+	if (!response.ok || !branch || !database?.startsWith(`${name}-preview-`) ||
 		(process.env.PREVIEW_DB_NAME && process.env.PREVIEW_DB_NAME !== database)) {
 		throw new Error('PREVIEW_URL must point to an isolated branch deployment with the expected preview database. Deploy this branch before testing.');
 	}

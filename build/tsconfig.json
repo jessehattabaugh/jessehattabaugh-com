@@ -1,7 +1,7 @@
 {
 	"extends": "../tsconfig.base.json",
 	"compilerOptions": {
-		"outDir": "../dist/types/node",
+		"outDir": "../dist/types/build",
 		"lib": [
 			"ES2024"
 		],

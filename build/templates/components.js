@@ -4,7 +4,7 @@ import { layout } from '../../shared/templates/layout.js';
 import { webCounter } from '../../shared/templates/web-counter.js';
 import { paths } from '../../shared/routes.js';
 import { componentCatalog, componentDeclarations, kitCatalog } from '../component-catalog.js';
-import { apiTable } from './game-kit.js';
+import { apiTable } from '../shared/cem-docs.js';
 
 /** @param {string} label @param {string} language @param {string} source */
 function code(label, language, source) {
@@ -22,7 +22,7 @@ export function components() {
 	return layout({
 		head: codeBlockHead,
 		title: 'Components',
-		path: '/components/',
+		path: paths.components,
 		description:
 			'Reusable Custom Elements by Jesse Hattabaugh. Native HTML, ES modules, attributes down and events up.',
 		body: html`<article data-components>
@@ -164,6 +164,6 @@ export function codeBlockPage() {
 				${apiTable('Attributes', api.attributes)}
 				${apiTable('CSS custom properties', api.cssProperties)}
 			</section>`}
-			<p><a href="${paths.codeBlock}README.md">Component README</a> &middot; <a href="${paths.codeBlock}index.js">ES module</a> &middot; <a href="${paths.codeBlock}styles.css">Stylesheet</a> &middot; <a href="${paths.codeBlock}custom-elements.json">Custom Elements Manifest</a> &middot; <a href="${paths.codeBlock}LICENSE">MIT License</a></p>
+			<p><a href="${paths.codeBlock}index.js">ES module</a> &middot; <a href="${paths.codeBlock}styles.css">Stylesheet</a> &middot; <a href="${paths.codeBlock}custom-elements.json">Custom Elements Manifest</a> &middot; <a href="${paths.codeBlock}README.md">Component README</a> &middot; <a href="${paths.codeBlock}LICENSE">MIT License</a></p>
 		</article>` });
 }

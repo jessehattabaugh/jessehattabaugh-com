@@ -17,13 +17,24 @@ import { componentCatalog, kitCatalog } from './component-catalog.js';
 const out = join(ROOT, 'dist', 'client');
 await fs.rm(out, { recursive: true, force: true });
 await fs.mkdir(out, { recursive: true });
-const { origin, icon } = await prepareInputs(ROOT);
+
+/** @type {Map<string, Promise<unknown>>} */
+const createdDirs = new Map();
+/** @param {string} dir */
+function ensureDir(dir) {
+	let pending = createdDirs.get(dir);
+	if (!pending) {
+		pending = fs.mkdir(dir, { recursive: true });
+		createdDirs.set(dir, pending);
+	}
+	return pending;
+}
 
 /** Fail on output collisions rather than silently overwriting an authored file.
  * @param {string} path @param {string | Uint8Array} content */
 async function publish(path, content) {
 	const target = join(out, path);
-	await fs.mkdir(dirname(target), { recursive: true });
+	await ensureDir(dirname(target));
 	await fs.writeFile(target, content, { flag: 'wx' });
 }
 
@@ -31,15 +42,22 @@ async function publish(path, content) {
  * @param {string} source @param {string} path */
 async function copyAsset(source, path) {
 	const target = join(out, path);
-	await fs.mkdir(dirname(target), { recursive: true });
+	await ensureDir(dirname(target));
 	await fs.copyFile(source, target, fs.constants.COPYFILE_EXCL);
 }
 
 // Client paths ARE public paths. No dependency discovery, rewriting, bundling,
 // transpilation or minification: imports and URLs are resolved by the browser.
 const clientRoot = join(ROOT, 'client');
-const generatedImagesRoot = join(ROOT, 'dist', 'inputs', 'images');
-await Promise.all([
+const inputsPromise = prepareInputs(ROOT, out);
+const languagesPromise = loadLanguages(['html', 'css', 'javascript', 'bash']);
+const templatesPromise = Promise.all(staticRoutes.map(async (route) => {
+	const [module, name] = route.template;
+	const template = (await import(new URL(`../${module}`, import.meta.url).href))[name];
+	if (typeof template !== 'function') { throw new Error(`Missing template ${module}#${name}`); }
+	return { route, template };
+}));
+const copyPromise = Promise.all([
 	...globSync('client/**/*', { cwd: ROOT, exclude: ['**/AGENTS.md', '**/tsconfig*.json'], withFileTypes: true })
 		.filter((entry) => { return entry.isFile(); })
 		.map((entry) => {
@@ -63,31 +81,31 @@ await Promise.all([
 	}),
 	copyAsset(join(ROOT, 'node_modules/@highlightjs/cdn-assets/LICENSE'), 'vendor/highlightjs/LICENSE'),
 	copyAsset(join(ROOT, 'shared/code-highlight.js'), 'shared/code-highlight.js'),
-	...globSync('dist/inputs/images/**/*', { cwd: ROOT, withFileTypes: true })
-		.filter((entry) => { return entry.isFile(); })
-		.map((entry) => {
-			const source = join(entry.parentPath, entry.name);
-			return copyAsset(source, relative(generatedImagesRoot, source));
-		}),
+]);
+
+const [{ origin, icon }, , loadedTemplates] = await Promise.all([
+	inputsPromise,
+	languagesPromise,
+	templatesPromise,
+	copyPromise,
 ]);
 
 const site = new Hono();
 const seen = new Set();
-await loadLanguages(['html', 'css', 'javascript', 'bash']);
-await Promise.all(staticRoutes.map(async (route) => {
+// Register static routes in deterministic catalog order after concurrent imports settle.
+for (const { route, template } of loadedTemplates) {
 	if (seen.has(route.path)) { throw new Error(`Duplicate static route: ${route.path}`); }
 	seen.add(route.path);
-	const [module, name] = route.template;
-	const template = (await import(new URL(`../${module}`, import.meta.url).href))[name];
-	if (typeof template !== 'function') { throw new Error(`Missing template ${module}#${name}`); }
 	site.get(route.path, (context) => {
 		return context.html(render(template({ query: new URLSearchParams(), origin, route })));
 	});
-}));
+}
 const generated = await toSSG(site, fs, { dir: out });
 if (!generated.success) { throw generated.error ?? new Error('Static rendering failed'); }
-// The asset binding requests this filename when a route is missing.
-await copyAsset(join(out, '404/index.html'), '404.html');
+// Move 404 output to the filename the asset binding serves for missing routes.
+await fs.rename(join(out, '404/index.html'), join(out, '404.html'));
+await fs.rm(join(out, '404'), { recursive: true, force: true });
+
 const sitemap = sitemapFiles(origin);
 const staticHeaders = [
 	'/*',
@@ -107,10 +125,11 @@ const rootManifest = /** @type {import('custom-elements-manifest/schema').Packag
 	JSON.parse(await fs.readFile(join(ROOT, 'custom-elements.json'), 'utf8'))
 );
 const publicManifest = `${JSON.stringify(projectManifest(rootManifest, 'client'), null, '\t')}\n`;
+const publicCatalog = `${JSON.stringify({ components: componentCatalog, kits: kitCatalog }, null, '\t')}\n`;
 await Promise.all([
 	publish('_headers', staticHeaders),
 	publish('custom-elements.json', publicManifest),
-	publish('components/catalog.json', JSON.stringify({ components: componentCatalog, kits: kitCatalog })),
+	publish('components/catalog.json', publicCatalog),
 	publish('sitemap.xml', sitemap.xml), publish('robots.txt', sitemap.robots),
 	publish('branding/icon.svg', icon),
 ]);
