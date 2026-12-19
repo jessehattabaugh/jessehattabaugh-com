@@ -102,22 +102,25 @@ function timeRange(win) {
 function solarWindowNote(assessment) {
 	const peak = Math.round(assessment.peakAltitudeDeg);
 	const max = assessment.maxAltitudeDeg;
+	const bonus = assessment.altitudeAllowanceDeg >= 0.05
+		? ` (plus ~${assessment.altitudeAllowanceDeg.toFixed(1)}° from your elevation)`
+		: '';
 	if (assessment.isMergedAllDay) {
-		return html`Today’s sun peaks at ${peak}° — at or below your ${max}° maximum, so morning and evening merge into one all-day window. Lower the maximum sun angle for shorter windows and fewer alerts.`;
+		return html`Today’s sun peaks at ${peak}° — at or below your ${max}° maximum${bonus}, so morning and evening merge into one all-day window. Lower the maximum sun angle for shorter windows and fewer alerts.`;
 	}
 	if (assessment.dayWindows.length >= 2) {
-		return html`Today’s sun peaks at ${peak}° — above your ${max}° maximum, so midday is excluded and Rainbow Hour splits into morning (${timeRange(assessment.dayWindows[0])}) and evening (${timeRange(assessment.dayWindows[1])}) windows.`;
+		return html`Today’s sun peaks at ${peak}° — above your ${max}° maximum${bonus}, so midday is excluded and Rainbow Hour splits into morning (${timeRange(assessment.dayWindows[0])}) and evening (${timeRange(assessment.dayWindows[1])}) windows.`;
 	}
 	if (assessment.dayWindows.length === 0) {
-		if (assessment.troughAltitudeDeg >= max) {
+		if (assessment.troughAltitudeDeg >= assessment.effectiveMaxAltitudeDeg) {
 			const low = Math.round(assessment.troughAltitudeDeg);
 			return low === peak
-				? html`Today’s sun stays near ${peak}° — above your ${max}° maximum all day. Increase the maximum sun angle (above ${low}°, up to ${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}°) to restore a Rainbow Hour window.`
-				: html`Today’s sun stays between ${low}° and ${peak}° — above your ${max}° maximum all day. Increase the maximum sun angle (above ${low}°, up to ${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}°) to restore a Rainbow Hour window.`;
+				? html`Today’s sun stays near ${peak}° — above your ${max}° maximum${bonus} all day. Increase the maximum sun angle (above ${low}°, up to ${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}°) to restore a Rainbow Hour window.`
+				: html`Today’s sun stays between ${low}° and ${peak}° — above your ${max}° maximum${bonus} all day. Increase the maximum sun angle (above ${low}°, up to ${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}°) to restore a Rainbow Hour window.`;
 		}
 		return html`Today’s sun peaks at ${peak}° and stays below the ${RAINBOW_SUN_ALT_MIN_DEG}° horizon threshold.`;
 	}
-	return html`Today’s sun peaks at ${peak}°, giving one Rainbow Hour window under your ${max}° maximum.`;
+	return html`Today’s sun peaks at ${peak}°, giving one Rainbow Hour window under your ${max}° maximum${bonus}.`;
 }
 
 /** @param {import('../../../shared/rainbow-hour/rainbow.js').RainbowAssessment} assessment */
