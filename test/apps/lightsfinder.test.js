@@ -239,8 +239,8 @@ test('denied location permission leaves map navigation available and allows retr
 test('dragging the map searches its new center, wheel zooms, and back restores the area', async ({ page, javaScriptEnabled }) => {
 	test.skip(!javaScriptEnabled, 'Pointer gestures enhance native map links.');
 	await page.goto(`${paths.lightsfinder}?lat=51.5&lon=0&zoom=12`);
-	await page.evaluate(() => { return customElements.whenDefined('lightsfinder-map'); });
 	const map = page.getByRole('img', { name: 'Street map with holiday light sightings' });
+	await expect(map).toHaveAttribute('data-slippy', 'true');
 	await map.scrollIntoViewIfNeeded();
 	const bounds = await map.boundingBox();
 	if (!bounds) { throw new Error('Map missing'); }
@@ -259,8 +259,8 @@ test('dragging the map searches its new center, wheel zooms, and back restores t
 test('touch dragging and pinch zoom search the selected area', async ({ page, context, javaScriptEnabled, hasTouch }) => {
 	test.skip(!javaScriptEnabled || !hasTouch, 'Touch gestures run on the mobile JavaScript browser.');
 	await page.goto(`${paths.lightsfinder}?lat=51.5&lon=0&zoom=12`);
-	await page.evaluate(() => { return customElements.whenDefined('lightsfinder-map'); });
 	const map = page.getByRole('img', { name: 'Street map with holiday light sightings' });
+	await expect(map).toHaveAttribute('data-slippy', 'true');
 	await map.scrollIntoViewIfNeeded();
 	const bounds = await map.boundingBox(); if (!bounds) { throw new Error('Map missing'); }
 	const session = await context.newCDPSession(page), x = bounds.x + bounds.width / 2, y = bounds.y + bounds.height / 2;
@@ -275,8 +275,8 @@ test('touch dragging and pinch zoom search the selected area', async ({ page, co
 test('keyboard navigation pans and zooms the map while keeping focus', async ({ page, javaScriptEnabled }) => {
 	test.skip(!javaScriptEnabled, 'Keyboard shortcuts enhance native map links.');
 	await page.goto(`${paths.lightsfinder}?lat=51.5&lon=0&zoom=12`);
-	await page.evaluate(() => { return customElements.whenDefined('lightsfinder-map'); });
 	const map = page.getByRole('img', { name: 'Street map with holiday light sightings' });
+	await expect(map).toHaveAttribute('data-slippy', 'true');
 	await map.scrollIntoViewIfNeeded();
 	await map.focus();
 	await page.keyboard.press('ArrowRight');
