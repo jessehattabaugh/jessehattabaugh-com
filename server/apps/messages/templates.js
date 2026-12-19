@@ -48,6 +48,7 @@ import { pushSubscription } from '../../../shared/templates/push-subscription.js
  * @property {Array<{ id: string, display_name: string, href: string }>} [conversations]
  * @property {{ page: number, prevHref?: string, nextHref?: string }} [conversationsPagination]
  * @property {FeedPost[]} [messages]
+ * @property {{ olderHref?: string, newerHref?: string, latestHref?: string }} [messagesPagination]
  * @property {string} [conversationId]
  * @property {string} [refreshHref]
  * @property {'feed' | 'public' | 'inbox'} [view]
@@ -269,7 +270,12 @@ export function messagesFragment(data = {}) {
 			<h2>Message history</h2>
 			${!isOwner && html`<p>Choose “New message” to write back. If I publish one of your messages, you’ll see “Public” next to your name.</p>`}
 			<message-thread>
-				<a href="${data.refreshHref}" data-target="#main" data-poll>Refresh messages</a>
+				<div data-pagination>
+					<a href="${data.refreshHref}" data-target="#main"${!data.messagesPagination?.newerHref && html` data-poll`}>Refresh messages</a>
+					${data.messagesPagination?.olderHref && html`<a href="${data.messagesPagination.olderHref}" data-target="#main">Older messages</a>`}
+					${data.messagesPagination?.newerHref && html`<a href="${data.messagesPagination.newerHref}" data-target="#main">Newer messages</a>`}
+					${data.messagesPagination?.latestHref && html`<a href="${data.messagesPagination.latestHref}" data-target="#main">Latest messages</a>`}
+				</div>
 				<ol aria-label="Messages">
 					${(data.messages ?? []).map((message) => {
 		return html`<li data-sent="${String(Boolean(message.sent))}"><article>
