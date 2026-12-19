@@ -149,6 +149,7 @@ async function handlePublish(request, env, form, rawValues, filters, user, base,
 	const shareFilters = { ...filters, view: 'share' };
 	/** @type {Record<string, string>} */
 	const values = { ...rawValues, holiday: holidayKey(rawValues.holiday ?? '', rawValues.customHoliday ?? '') };
+	let hasPhoto = false;
 	const file = form.get('photo');
 	if (file && typeof file !== 'string' && file.size) {
 		const photo = cleanPhoto(await file.arrayBuffer());
@@ -160,8 +161,9 @@ async function handlePublish(request, env, form, rawValues, filters, user, base,
 			return page(request, { ...base, filters: shareFilters, values, error: 'Daily photo limit reached. Try again tomorrow.' }, 429);
 		}
 		values.photoId = savedPhotoId;
+		hasPhoto = true;
 	}
-	const photo = values.photoId ? await draftPhoto(env.DB, values.photoId, user.id) : null;
+	const photo = hasPhoto || (values.photoId ? Boolean(await draftPhoto(env.DB, values.photoId, user.id)) : false);
 	const lat = Number(values.lat), lon = Number(values.lon), season = Number(values.season);
 	if (!validPublishValues(values, lat, lon, season, today, currentYear) || !photo) {
 		return page(request, {
@@ -298,7 +300,10 @@ async function handleRoutePlan(request, env, q, filters, base, today) {
 
 /** @param {Request} request @param {import('../../types.js').Env} env @param {URLSearchParams} q @param {Filters} filters @param {Account | null} user @param {LightsData} base @param {string} today @param {number} currentYear */
 async function handleExplore(request, env, q, filters, user, base, today, currentYear) {
-	const results = await listLights(env.DB, filters);
+	const [results, selected] = await Promise.all([
+		listLights(env.DB, filters),
+		q.has('post') ? getLight(env.DB, q.get('post') ?? '') : Promise.resolve(null),
+	]);
 	const truncated = results.length > 500;
 	const currentAddresses = new Set(
 		results
@@ -317,7 +322,6 @@ async function handleExplore(request, env, q, filters, user, base, today, curren
 	if (!q.has('post')) {
 		return page(request, { ...base, posts, truncated });
 	}
-	const selected = await getLight(env.DB, q.get('post') ?? '');
 	if (!selected || (selected.status === 'hidden' && !user?.is_owner)) {
 		return page(request, { ...base, posts, truncated, error: 'That sighting is no longer available.' }, 404);
 	}

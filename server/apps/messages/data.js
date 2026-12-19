@@ -120,27 +120,23 @@ export async function getOrCreateConversation(db, visitorUserId) {
 
 /**
  * @param {D1Database} db
- * @returns {Promise<Array<{ id: string, visitor_user_id: string, display_name: string, last_message: string | null, last_at: string | null }>>}
+ * @param {number} [limit]
+ * @returns {Promise<Array<{ id: string, visitor_user_id: string, display_name: string, last_at: string | null }>>}
  */
-export async function getAllConversations(db) {
+export async function getAllConversations(db, limit = 100) {
 	const { results } = await db
 		.prepare(
-			`WITH latest AS (
-        SELECT conversation_id, content, created_at,
-          ROW_NUMBER() OVER (PARTITION BY conversation_id ORDER BY created_at DESC, rowid DESC) AS rn
-        FROM messages
-      )
-      SELECT c.id, c.visitor_user_id, u.display_name,
-        l.content AS last_message,
-        l.created_at AS last_at
-      FROM conversations c
-      JOIN users u ON c.visitor_user_id = u.id
-      LEFT JOIN latest l ON l.conversation_id = c.id AND l.rn = 1
-      WHERE u.is_owner = 0
-      ORDER BY l.created_at DESC`,
+			`SELECT c.id, c.visitor_user_id, u.display_name,
+			   (SELECT MAX(m.created_at) FROM messages m WHERE m.conversation_id = c.id) AS last_at
+			 FROM conversations c
+			 JOIN users u ON c.visitor_user_id = u.id
+			 WHERE u.is_owner = 0
+			 ORDER BY last_at DESC
+			 LIMIT ?`,
 		)
+		.bind(limit)
 		.all();
-	return /** @type {Array<{ id: string, visitor_user_id: string, display_name: string, last_message: string | null, last_at: string | null }>} */ (
+	return /** @type {Array<{ id: string, visitor_user_id: string, display_name: string, last_at: string | null }>} */ (
 		results
 	);
 }
@@ -191,7 +187,7 @@ export async function getPublicPosts(db, limit = 50) {
 			 FROM messages m
 			 JOIN users u ON u.id = m.sender_user_id
 			 WHERE m.is_public = 1
-			 ORDER BY COALESCE(m.published_at, m.created_at) DESC, m.rowid DESC
+			 ORDER BY m.published_at DESC, m.created_at DESC, m.rowid DESC
 			 LIMIT ?`,
 		)
 		.bind(limit)
@@ -270,6 +266,23 @@ export async function setMessageVisibility(db, messageId, isPublic) {
 		.bind(isPublic ? 1 : 0, isPublic ? 1 : 0, messageId)
 		.first();
 	return /** @type {{ id: string, conversationId: string } | null} */ (row ?? null);
+}
+
+/**
+ * List media and link-preview IDs belonging to a message so edge caches can be purged on privatize.
+ * @param {D1Database} db
+ * @param {string} messageId
+ * @returns {Promise<{ mediaIds: string[], previewIds: string[] }>}
+ */
+export async function getMessageAssetIds(db, messageId) {
+	const [mediaResult, previewResult] = await db.batch([
+		db.prepare('SELECT id FROM message_media WHERE message_id = ?').bind(messageId),
+		db.prepare('SELECT id FROM message_link_previews WHERE message_id = ? AND image_blob IS NOT NULL').bind(messageId),
+	]);
+	return {
+		mediaIds: /** @type {Array<{ id: string }>} */ (mediaResult.results).map((row) => { return row.id; }),
+		previewIds: /** @type {Array<{ id: string }>} */ (previewResult.results).map((row) => { return row.id; }),
+	};
 }
 
 /** @param {D1Database} db @param {string} id @returns {Promise<{ id: string, visitor_user_id: string } | null>} */
@@ -503,14 +516,14 @@ export async function getOwnerPushSubscriptions(db) {
  * @returns {Promise<Array<{ endpoint: string, p256dh: string, auth: string }>>}
  */
 export async function getAllFeedPushSubscriptions(db) {
-	const [userSubs, anonSubs] = await Promise.all([
+	const [userSubs, anonSubs] = await db.batch([
 		db.prepare(
 			`SELECT ps.endpoint, ps.p256dh, ps.auth
 			 FROM push_subscriptions ps
 			 JOIN users u ON ps.user_id = u.id
 			 WHERE u.is_owner = 0`,
-		).all(),
-		db.prepare('SELECT endpoint, p256dh, auth FROM jessages_feed_subscriptions').all(),
+		),
+		db.prepare('SELECT endpoint, p256dh, auth FROM jessages_feed_subscriptions'),
 	]);
 	/** @type {Map<string, { endpoint: string, p256dh: string, auth: string }>} */
 	const byEndpoint = new Map();

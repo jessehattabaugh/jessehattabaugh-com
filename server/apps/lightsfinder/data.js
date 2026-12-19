@@ -9,7 +9,7 @@ export async function listLights(db, filters) {
 	const dx = Math.min(180, dy / Math.max(0.05, Math.cos(filters.lat * Math.PI / 180)));
 	const { results } = await db.prepare(`WITH matched AS (
 		SELECT * FROM light_posts
-		WHERE holiday = ? AND season BETWEEN ? AND ? AND status != 'hidden'
+		WHERE holiday = ? AND season BETWEEN ? AND ? AND status IN ('active', 'gone')
 		AND lat BETWEEN ? AND ? AND (ABS(lon - ?) <= ? OR ABS(lon - ?) >= 360 - ?)
 		ORDER BY season DESC, observed DESC, id LIMIT 501
 	), ratings AS (
@@ -41,11 +41,13 @@ export function draftPhoto(db, id, user) {
 /** @param {DB} db @param {string} user @param {string} mime @param {ArrayBuffer} image */
 export async function savePhoto(db, user, mime, image) {
 	const id = crypto.randomUUID();
-	await db.prepare(`DELETE FROM light_photos WHERE created_at < datetime('now', '-1 day') AND NOT EXISTS (SELECT 1 FROM light_posts WHERE photo_id = light_photos.id)`).run();
-	// Cap draft storage per account as well as published posts.
-	const result = await db.prepare(`INSERT INTO light_photos (id, user_id, mime, image) SELECT ?, ?, ?, ?
-		WHERE (SELECT COUNT(*) FROM light_photos WHERE user_id = ? AND created_at > datetime('now', '-1 day')) < 20`)
-		.bind(id, user, mime, image, user).run();
+	// Batch expired-draft cleanup with the conditional insert to avoid an extra round-trip.
+	const [, result] = await db.batch([
+		db.prepare(`DELETE FROM light_photos WHERE created_at < datetime('now', '-1 day') AND NOT EXISTS (SELECT 1 FROM light_posts WHERE photo_id = light_photos.id)`),
+		db.prepare(`INSERT INTO light_photos (id, user_id, mime, image) SELECT ?, ?, ?, ?
+			WHERE (SELECT COUNT(*) FROM light_photos WHERE user_id = ? AND created_at > datetime('now', '-1 day')) < 20`)
+			.bind(id, user, mime, image, user),
+	]);
 	return result.meta.changes ? id : null;
 }
 /** @param {DB} db @param {string} id @param {string | null} user @param {boolean} [moderator] */
@@ -132,9 +134,12 @@ export async function moderationQueue(db) {
  * Each voter contributes once per address, averaging their votes across photos.
  * @param {DB} db @param {string} holiday @param {number} season @param {'county'|'state'|'country'} scope @param {string} region @param {string} country @param {string} state */
 export async function awardStandings(db, holiday, season, scope, region, country, state) {
+	if (scope !== 'county' && scope !== 'state' && scope !== 'country') {
+		throw new Error('Invalid award scope');
+	}
 	// scope is a closed server enum, never interpolated from untrusted text.
 	const { results } = await db.prepare(`WITH eligible AS (
-		SELECT * FROM light_posts WHERE holiday = ? AND season = ? AND status != 'hidden' AND ${scope} = ? AND (? = 'country' OR country = ?) AND (? != 'county' OR state = ?)
+		SELECT * FROM light_posts WHERE holiday = ? AND season = ? AND status IN ('active', 'gone') AND ${scope} = ? AND (? = 'country' OR country = ?) AND (? != 'county' OR state = ?)
 	), voters AS (
 		SELECT p.address_key, r.user_id, AVG(r.score) score FROM eligible p JOIN light_ratings r ON r.post_id = p.id GROUP BY p.address_key, r.user_id
 	), scores AS (

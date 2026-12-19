@@ -4,8 +4,9 @@ export async function crunchHistory(db, owner) {
 	const [totalsResult, historyResult] = await db.batch([
 		db.prepare(`SELECT
 			COALESCE((SELECT SUM(reps) FROM crunch_workouts WHERE owner = ?), 0) AS reps,
-			(SELECT COUNT(*) FROM crunch_meals WHERE owner = ?) AS meals,
-			(SELECT MAX(created_at) FROM crunch_meals WHERE owner = ?) AS fed`).bind(owner, owner, owner),
+			COUNT(*) AS meals,
+			MAX(created_at) AS fed
+			FROM crunch_meals WHERE owner = ?`).bind(owner, owner),
 		db.prepare('SELECT id, reps, style, created_at FROM crunch_workouts WHERE owner = ? ORDER BY created_at DESC, rowid DESC LIMIT 20').bind(owner),
 	]);
 	const [totals] = /** @type {Array<{ reps?: number, meals?: number, fed?: string | null }>} */ (totalsResult.results);

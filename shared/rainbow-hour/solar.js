@@ -226,11 +226,16 @@ export function rainbowWindows(dateMs, latitudeDeg, longitudeDeg, opts = {}) {
 export function findCurrentOrNextRainbowHour(nowMs, latitudeDeg, longitudeDeg, opts = {}) {
 	const DAY_MS = 86400000;
 	const HORIZON_MS = 48 * 3600000;
-	const raw = [
-		...rainbowWindows(nowMs, latitudeDeg, longitudeDeg, opts),
-		...rainbowWindows(nowMs + DAY_MS, latitudeDeg, longitudeDeg, opts),
-		...rainbowWindows(nowMs + 2 * DAY_MS, latitudeDeg, longitudeDeg, opts),
-	].sort((a, b) => { return a.startMs - b.startMs; });
+	const dayStarts = [0, DAY_MS, 2 * DAY_MS].map((offset) => {
+		const solarOffsetMs = (longitudeDeg / 15) * 3600000;
+		return Math.floor((nowMs + offset + solarOffsetMs) / DAY_MS) * DAY_MS - solarOffsetMs;
+	});
+	const summaries = dayStarts.map((start) => {
+		return daySolarSummary(start, latitudeDeg, longitudeDeg, opts);
+	});
+	const raw = summaries
+		.flatMap((entry) => { return entry.windows; })
+		.sort((a, b) => { return a.startMs - b.startMs; });
 
 	/** @type {Array<{ startMs: number, endMs: number }>} */
 	const merged = [];
@@ -247,7 +252,15 @@ export function findCurrentOrNextRainbowHour(nowMs, latitudeDeg, longitudeDeg, o
 		return entry.endMs > nowMs && entry.startMs < nowMs + HORIZON_MS;
 	}) ?? null;
 
-	const summary = daySolarSummary(candidate ? candidate.startMs : nowMs, latitudeDeg, longitudeDeg, opts);
+	const targetMs = candidate ? candidate.startMs : nowMs;
+	let summaryIndex = 0;
+	for (let i = 0; i < dayStarts.length; i++) {
+		if (targetMs >= dayStarts[i] && targetMs < dayStarts[i] + DAY_MS) {
+			summaryIndex = i;
+			break;
+		}
+	}
+	const summary = summaries[summaryIndex];
 
 	if (!candidate) {
 		return {

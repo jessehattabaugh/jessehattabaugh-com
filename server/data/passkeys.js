@@ -52,14 +52,13 @@ export function cleanExpiredChallenges(db) {
 export async function createChallenge(db, { id, challenge, userId = null, type = 'register', payload = null }) {
 	// Canceled WebAuthn prompts never complete their challenges. Reclaim only
 	// expired records before starting another ceremony, without relying on cron.
-	await cleanExpiredChallenges(db);
-	const expiresAt = Date.now() + 5 * 60 * 1000;
-	await db
-		.prepare(
+	const now = Date.now();
+	await db.batch([
+		db.prepare('DELETE FROM auth_challenges WHERE expires_at < ?').bind(now),
+		db.prepare(
 			'INSERT INTO auth_challenges (id, challenge, user_id, type, payload, expires_at) VALUES (?, ?, ?, ?, ?, ?)',
-		)
-		.bind(id, challenge, userId, type, payload, expiresAt)
-		.run();
+		).bind(id, challenge, userId, type, payload, now + 5 * 60 * 1000),
+	]);
 }
 
 /**
