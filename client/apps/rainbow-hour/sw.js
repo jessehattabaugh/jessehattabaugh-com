@@ -1,8 +1,9 @@
 /**
  * Rainbow Hour service worker.
  *
- * The Cloudflare Worker cron checks subscribed users every 15 minutes and sends
- * a Web Push notification when Rainbow Hour is active and rain is in the forecast.
+ * The Cloudflare Worker cron checks subscribed users every 5 minutes and sends
+ * a Web Push notification when directional rain and sun-side sky breaks line up
+ * during Rainbow Hour.
  */
 
 const sw = /** @type {ServiceWorkerGlobalScope} */ (/** @type {unknown} */ (self));

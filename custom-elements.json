@@ -382,7 +382,7 @@
 			"declarations": [
 				{
 					"kind": "class",
-					"description": "Enhances the Rainbow Hour experience with one-click geolocation, saved location auto-loading, manual form toggling, local time formatting, live sun readout, and push alert coordinates.",
+					"description": "Enhances the Rainbow Hour experience with one-click geolocation (including optional altitude), saved location and radar tuning memory, manual form toggling, local time formatting, live tuning hints, and push alert sync.",
 					"name": "RainbowHour",
 					"attributes": [
 						{
@@ -405,6 +405,41 @@
 							},
 							"description": "Active maximum sun altitude (degrees) rendered by the server.",
 							"name": "data-max-angle"
+						},
+						{
+							"type": {
+								"text": "string"
+							},
+							"description": "Active antisolar rain scan radius (miles) rendered by the server.",
+							"name": "data-rain-radius"
+						},
+						{
+							"type": {
+								"text": "string"
+							},
+							"description": "Active maximum sun-side blocking cloud cover (%) rendered by the server.",
+							"name": "data-max-cloud"
+						},
+						{
+							"type": {
+								"text": "string"
+							},
+							"description": "Active minimum rain probability (%) rendered by the server.",
+							"name": "data-min-rain-prob"
+						},
+						{
+							"type": {
+								"text": "string"
+							},
+							"description": "Optional manual observer altitude (meters) rendered by the server.",
+							"name": "data-alt"
+						},
+						{
+							"type": {
+								"text": "string"
+							},
+							"description": "Auto-detected Open-Meteo ground elevation (meters) rendered by the server.",
+							"name": "data-auto-elev"
 						}
 					],
 					"superclass": {
@@ -428,12 +463,28 @@
 							"description": "Container for the manual latitude/longitude form."
 						},
 						{
-							"name": "data-angle-form",
-							"description": "Form for customizing the maximum sun angle."
+							"name": "data-tuning-form",
+							"description": "Form for customizing sun angle, rain radius, sun-side cloud cover, rain probability, and altitude."
 						},
 						{
 							"name": "data-angle-hint",
 							"description": "Live hint text describing window length and minimum rainbow arc height for the chosen angle."
+						},
+						{
+							"name": "data-radius-hint",
+							"description": "Live hint text describing the directional rain search radius."
+						},
+						{
+							"name": "data-cloud-hint",
+							"description": "Live hint text describing the sun-side blocking cloud threshold."
+						},
+						{
+							"name": "data-rain-prob-hint",
+							"description": "Live hint text describing the minimum rain chance threshold."
+						},
+						{
+							"name": "data-altitude-hint",
+							"description": "Live hint text describing manual vs auto-detected observer altitude."
 						},
 						{
 							"name": "data-location",
@@ -451,7 +502,7 @@
 					"x-listens": [
 						{
 							"name": "push-before-subscribe",
-							"description": "Validates active coordinates and attaches them to the push subscription POST."
+							"description": "Validates active coordinates and attaches them plus tuning preferences to the push subscription POST."
 						},
 						{
 							"name": "push-unsubscribe",
@@ -459,7 +510,7 @@
 						},
 						{
 							"name": "push-change",
-							"description": "Syncs updated coordinates to an active push subscription when the user changes location."
+							"description": "Syncs updated coordinates and tuning preferences to an active push subscription."
 						}
 					],
 					"tagName": "rainbow-hour",

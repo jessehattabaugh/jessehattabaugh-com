@@ -1,11 +1,28 @@
-/** Progressive enhancement for Rainbow Hour: geolocation CTA, localStorage memory, local time formatting, and push location sync. */
+/** Progressive enhancement for Rainbow Hour: geolocation CTA, altitude capture, localStorage memory, local time formatting, live hints, and push tuning sync. */
 import { swapFragment } from '../../enhance/fragments.js';
 import { sunPosition } from '../../../shared/rainbow-hour/solar.js';
 import {
 	RAINBOW_SUN_ALT_DEFAULT_MAX_DEG,
+	RAIN_RADIUS_DEFAULT_MI,
+	MAX_SUN_CLOUD_DEFAULT_PCT,
+	MIN_RAIN_PROB_DEFAULT_PCT,
+	ALTITUDE_MIN_M,
+	ALTITUDE_MAX_M,
 	parseMaxSunAngle,
 	normalizeMaxSunAngle,
+	parseRainRadiusMi,
+	normalizeRainRadiusMi,
+	parseMaxSunCloudPct,
+	normalizeMaxSunCloudPct,
+	parseMinRainProbPct,
+	normalizeMinRainProbPct,
+	parseOptionalAltitudeM,
+	normalizeAltitudeM,
 	formatMaxAngleHint,
+	formatRainRadiusHint,
+	formatMaxSunCloudHint,
+	formatMinRainProbHint,
+	formatAltitudeHint,
 } from '../../../shared/rainbow-hour/rainbow.js';
 import { registerAppWorker } from '../../enhance/worker.js';
 
@@ -16,6 +33,18 @@ const PUSH_LOCATION_STORAGE_KEY = 'rainbow-hour:push-location';
 const dateTimeFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const timeFormatter = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
 
+/**
+ * @typedef {object} StoredRainbowState
+ * @property {number} latitude
+ * @property {number} longitude
+ * @property {string} timezone
+ * @property {number} maxSunAngle
+ * @property {number | null} altitudeM
+ * @property {number} rainRadiusMi
+ * @property {number} maxSunCloudPct
+ * @property {number} minRainProbPct
+ */
+
 /** @param {number} value */
 function roundCoord(value) {
 	return Math.round(value * 100) / 100;
@@ -25,7 +54,7 @@ function currentTimezone() {
 	return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 }
 
-/** @param {string} key @returns {{ latitude: number, longitude: number, timezone: string, maxSunAngle: number } | null} */
+/** @param {string} key @returns {StoredRainbowState | null} */
 function readStoredLocation(key) {
 	try {
 		const raw = localStorage.getItem(key);
@@ -37,13 +66,22 @@ function readStoredLocation(key) {
 			return null;
 		}
 		const timezone = typeof parsed?.timezone === 'string' && parsed.timezone ? parsed.timezone : currentTimezone();
-		return { latitude, longitude, timezone, maxSunAngle: normalizeMaxSunAngle(parsed?.maxSunAngle) };
+		return {
+			latitude,
+			longitude,
+			timezone,
+			maxSunAngle: normalizeMaxSunAngle(parsed?.maxSunAngle),
+			altitudeM: normalizeAltitudeM(parsed?.altitudeM),
+			rainRadiusMi: normalizeRainRadiusMi(parsed?.rainRadiusMi),
+			maxSunCloudPct: normalizeMaxSunCloudPct(parsed?.maxSunCloudPct),
+			minRainProbPct: normalizeMinRainProbPct(parsed?.minRainProbPct),
+		};
 	} catch {
 		return null;
 	}
 }
 
-/** @param {string} key @param {{ latitude: number, longitude: number, timezone: string, maxSunAngle?: number }} value */
+/** @param {string} key @param {StoredRainbowState} value */
 function writeStoredLocation(key, value) {
 	try {
 		localStorage.setItem(key, JSON.stringify(value));
@@ -61,23 +99,62 @@ function removeStoredLocation(key) {
 	}
 }
 
+/** @param {StoredRainbowState} state @returns {Record<string, string>} */
+function toPushFields(state) {
+	/** @type {Record<string, string>} */
+	const fields = {
+		latitude: String(state.latitude),
+		longitude: String(state.longitude),
+		timezone: state.timezone,
+		maxAngle: String(state.maxSunAngle),
+		rainRadius: String(state.rainRadiusMi),
+		maxCloud: String(state.maxSunCloudPct),
+		minRainProb: String(state.minRainProbPct),
+	};
+	if (state.altitudeM !== null) {
+		fields.alt = String(state.altitudeM);
+	}
+	return fields;
+}
+
+/** @param {StoredRainbowState} a @param {StoredRainbowState} b */
+function sameState(a, b) {
+	return a.latitude === b.latitude
+		&& a.longitude === b.longitude
+		&& a.timezone === b.timezone
+		&& a.maxSunAngle === b.maxSunAngle
+		&& a.altitudeM === b.altitudeM
+		&& a.rainRadiusMi === b.rainRadiusMi
+		&& a.maxSunCloudPct === b.maxSunCloudPct
+		&& a.minRainProbPct === b.minRainProbPct;
+}
+
 /**
- * Enhances the Rainbow Hour experience with one-click geolocation, saved location auto-loading, manual form toggling, local time formatting, live sun readout, and push alert coordinates.
+ * Enhances the Rainbow Hour experience with one-click geolocation (including optional altitude), saved location and radar tuning memory, manual form toggling, local time formatting, live tuning hints, and push alert sync.
  * @attribute {string} data-lat - Active latitude rendered by the server for the current forecast.
  * @attribute {string} data-lon - Active longitude rendered by the server for the current forecast.
  * @attribute {string} data-max-angle - Active maximum sun altitude (degrees) rendered by the server.
+ * @attribute {string} data-rain-radius - Active antisolar rain scan radius (miles) rendered by the server.
+ * @attribute {string} data-max-cloud - Active maximum sun-side blocking cloud cover (%) rendered by the server.
+ * @attribute {string} data-min-rain-prob - Active minimum rain probability (%) rendered by the server.
+ * @attribute {string} data-alt - Optional manual observer altitude (meters) rendered by the server.
+ * @attribute {string} data-auto-elev - Auto-detected Open-Meteo ground elevation (meters) rendered by the server.
  * @markup data-check-rainbow - Primary CTA button ("Is it Rainbow Hour?") that resolves geolocation and loads the forecast.
  * @markup data-update-location - Secondary button that refreshes coordinates from browser geolocation.
  * @markup data-manual-toggle - Link toggling visibility of the manual latitude/longitude form.
  * @markup data-manual-form - Container for the manual latitude/longitude form.
- * @markup data-angle-form - Form for customizing the maximum sun angle.
+ * @markup data-tuning-form - Form for customizing sun angle, rain radius, sun-side cloud cover, rain probability, and altitude.
  * @markup data-angle-hint - Live hint text describing window length and minimum rainbow arc height for the chosen angle.
+ * @markup data-radius-hint - Live hint text describing the directional rain search radius.
+ * @markup data-cloud-hint - Live hint text describing the sun-side blocking cloud threshold.
+ * @markup data-rain-prob-hint - Live hint text describing the minimum rain chance threshold.
+ * @markup data-altitude-hint - Live hint text describing manual vs auto-detected observer altitude.
  * @markup data-location - Status region announcing geolocation progress, auto-loading, and errors.
  * @markup data-sun - Status region updated with the sun's current altitude above the horizon.
  * @markup data-local-time - Time elements upgraded from UTC to the browser's local timezone.
- * @listens push-before-subscribe - Validates active coordinates and attaches them to the push subscription POST.
+ * @listens push-before-subscribe - Validates active coordinates and attaches them plus tuning preferences to the push subscription POST.
  * @listens push-unsubscribe - Clears stored push coordinates when alerts are disabled.
- * @listens push-change - Syncs updated coordinates to an active push subscription when the user changes location.
+ * @listens push-change - Syncs updated coordinates and tuning preferences to an active push subscription.
  */
 export class RainbowHour extends HTMLElement {
 	/** @type {AbortController | null} */
@@ -127,25 +204,15 @@ export class RainbowHour extends HTMLElement {
 
 		this.addEventListener('push-before-subscribe', (event) => {
 			if (!(event instanceof CustomEvent) || !event.detail) { return; }
-			const coords = this.#activeCoordinates();
-			if (!coords) {
+			const state = this.#activeState();
+			if (!state) {
 				event.preventDefault();
 				event.detail.error = 'Choose a location before enabling Rainbow Hour notifications.';
 				return;
 			}
-			const rounded = {
-				latitude: roundCoord(coords.latitude),
-				longitude: roundCoord(coords.longitude),
-				timezone: coords.timezone,
-				maxSunAngle: normalizeMaxSunAngle(coords.maxSunAngle),
-			};
+			const rounded = this.#normalizeForPush(state);
 			writeStoredLocation(PUSH_LOCATION_STORAGE_KEY, rounded);
-			Object.assign(event.detail.fields, {
-				latitude: String(rounded.latitude),
-				longitude: String(rounded.longitude),
-				timezone: rounded.timezone,
-				maxAngle: String(rounded.maxSunAngle),
-			});
+			Object.assign(event.detail.fields, toPushFields(rounded));
 		}, { signal });
 
 		this.addEventListener('push-unsubscribe', () => {
@@ -154,16 +221,11 @@ export class RainbowHour extends HTMLElement {
 
 		this.addEventListener('push-change', (event) => {
 			if (!(event instanceof CustomEvent) || !event.detail?.subscribed) { return; }
-			const coords = this.#datasetCoordinates();
-			if (!coords) { return; }
-			const rounded = {
-				latitude: roundCoord(coords.latitude),
-				longitude: roundCoord(coords.longitude),
-				timezone: coords.timezone,
-				maxSunAngle: normalizeMaxSunAngle(coords.maxSunAngle),
-			};
+			const state = this.#datasetState();
+			if (!state) { return; }
+			const rounded = this.#normalizeForPush(state);
 			const previous = readStoredLocation(PUSH_LOCATION_STORAGE_KEY);
-			if (previous && (previous.latitude !== rounded.latitude || previous.longitude !== rounded.longitude || previous.timezone !== rounded.timezone || previous.maxSunAngle !== rounded.maxSunAngle)) {
+			if (previous && !sameState(previous, rounded)) {
 				void this.#syncPushLocation(rounded, signal);
 			}
 		}, { signal });
@@ -173,9 +235,9 @@ export class RainbowHour extends HTMLElement {
 			if (!document.hidden) { this.#readout(); }
 		}, { signal });
 
-		const active = this.#datasetCoordinates();
+		const active = this.#datasetState();
 		if (active) {
-			this.#persistLocation(active);
+			writeStoredLocation(LOCATION_STORAGE_KEY, active);
 			this.#readout();
 			this.#syncTimer();
 			return;
@@ -202,6 +264,20 @@ export class RainbowHour extends HTMLElement {
 			clearInterval(this.#timer);
 			this.#timer = 0;
 		}
+	}
+
+	/** @param {StoredRainbowState} state @returns {StoredRainbowState} */
+	#normalizeForPush(state) {
+		return {
+			latitude: roundCoord(state.latitude),
+			longitude: roundCoord(state.longitude),
+			timezone: state.timezone,
+			maxSunAngle: normalizeMaxSunAngle(state.maxSunAngle),
+			altitudeM: normalizeAltitudeM(state.altitudeM),
+			rainRadiusMi: normalizeRainRadiusMi(state.rainRadiusMi),
+			maxSunCloudPct: normalizeMaxSunCloudPct(state.maxSunCloudPct),
+			minRainProbPct: normalizeMinRainProbPct(state.minRainProbPct),
+		};
 	}
 
 	#formatLocalTimes() {
@@ -235,33 +311,25 @@ export class RainbowHour extends HTMLElement {
 		}
 	}
 
-	#datasetMaxAngle() {
-		const raw = this.dataset.maxAngle;
-		if (raw === undefined || raw === '') {
-			return null;
-		}
-		return parseMaxSunAngle(raw);
+	/** @param {string} selector @param {(raw: string) => number | null} parser */
+	#readIntInput(selector, parser) {
+		const input = this.querySelector(selector);
+		return input instanceof HTMLInputElement ? parser(input.value) : null;
 	}
 
-	#inputMaxAngle() {
-		const input = this.querySelector('#max-angle');
+	#readAltitudeInput() {
+		const input = this.querySelector('#altitude');
 		if (!(input instanceof HTMLInputElement)) {
 			return null;
 		}
-		return parseMaxSunAngle(input.value);
+		const parsed = parseOptionalAltitudeM(input.value);
+		return parsed === null || Number.isNaN(parsed) ? null : parsed;
 	}
 
-	#activeMaxAngle() {
-		return this.#datasetMaxAngle()
-			?? this.#inputMaxAngle()
-			?? readStoredLocation(LOCATION_STORAGE_KEY)?.maxSunAngle
-			?? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG;
-	}
-
-	#datasetCoordinates() {
+	#datasetState() {
 		const rawLat = this.dataset.lat;
 		const rawLon = this.dataset.lon;
-		const maxSunAngle = this.#datasetMaxAngle();
+		const maxSunAngle = parseMaxSunAngle(this.dataset.maxAngle);
 		if (rawLat === undefined || rawLon === undefined || rawLat === '' || rawLon === '' || maxSunAngle === null) {
 			return null;
 		}
@@ -275,10 +343,25 @@ export class RainbowHour extends HTMLElement {
 			longitude,
 			timezone: currentTimezone(),
 			maxSunAngle,
+			altitudeM: normalizeAltitudeM(this.dataset.alt),
+			rainRadiusMi: normalizeRainRadiusMi(this.dataset.rainRadius),
+			maxSunCloudPct: normalizeMaxSunCloudPct(this.dataset.maxCloud),
+			minRainProbPct: normalizeMinRainProbPct(this.dataset.minRainProb),
 		};
 	}
 
-	#inputCoordinates() {
+	#activePrefs() {
+		const stored = readStoredLocation(LOCATION_STORAGE_KEY);
+		return {
+			maxSunAngle: parseMaxSunAngle(this.dataset.maxAngle) ?? this.#readIntInput('#max-angle', parseMaxSunAngle) ?? stored?.maxSunAngle ?? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG,
+			altitudeM: normalizeAltitudeM(this.dataset.alt) ?? this.#readAltitudeInput() ?? stored?.altitudeM ?? null,
+			rainRadiusMi: parseRainRadiusMi(this.dataset.rainRadius) ?? this.#readIntInput('#rain-radius', parseRainRadiusMi) ?? stored?.rainRadiusMi ?? RAIN_RADIUS_DEFAULT_MI,
+			maxSunCloudPct: parseMaxSunCloudPct(this.dataset.maxCloud) ?? this.#readIntInput('#max-cloud', parseMaxSunCloudPct) ?? stored?.maxSunCloudPct ?? MAX_SUN_CLOUD_DEFAULT_PCT,
+			minRainProbPct: parseMinRainProbPct(this.dataset.minRainProb) ?? this.#readIntInput('#min-rain-prob', parseMinRainProbPct) ?? stored?.minRainProbPct ?? MIN_RAIN_PROB_DEFAULT_PCT,
+		};
+	}
+
+	#inputState() {
 		const lat = this.querySelector('#lat');
 		const lon = this.querySelector('#lon');
 		if (!(lat instanceof HTMLInputElement) || !(lon instanceof HTMLInputElement) || !lat.value || !lon.value || !lat.checkValidity() || !lon.checkValidity()) {
@@ -288,18 +371,12 @@ export class RainbowHour extends HTMLElement {
 			latitude: Number(lat.value),
 			longitude: Number(lon.value),
 			timezone: currentTimezone(),
-			maxSunAngle: this.#activeMaxAngle(),
+			...this.#activePrefs(),
 		};
 	}
 
-	#activeCoordinates() {
-		return this.#datasetCoordinates() ?? this.#inputCoordinates() ?? readStoredLocation(LOCATION_STORAGE_KEY);
-	}
-
-	/** @param {{ latitude: number, longitude: number, timezone: string, maxSunAngle?: number }} coords */
-	#persistLocation(coords) {
-		const maxSunAngle = normalizeMaxSunAngle(coords.maxSunAngle);
-		writeStoredLocation(LOCATION_STORAGE_KEY, { ...coords, maxSunAngle });
+	#activeState() {
+		return this.#datasetState() ?? this.#inputState() ?? readStoredLocation(LOCATION_STORAGE_KEY);
 	}
 
 	/** @param {AbortSignal} signal */
@@ -315,15 +392,24 @@ export class RainbowHour extends HTMLElement {
 		navigator.geolocation.getCurrentPosition((position) => {
 			if (updateButton instanceof HTMLButtonElement) { updateButton.disabled = false; }
 			if (signal.aborted || !this.isConnected) { return; }
-			const coords = {
+			const prefs = this.#activePrefs();
+			let { altitudeM } = prefs;
+			if (altitudeM === null && typeof position.coords.altitude === 'number' && Number.isFinite(position.coords.altitude)) {
+				const roundedAlt = Math.round(position.coords.altitude);
+				if (roundedAlt >= ALTITUDE_MIN_M && roundedAlt <= ALTITUDE_MAX_M) {
+					altitudeM = roundedAlt;
+				}
+			}
+			const state = {
 				latitude: roundCoord(position.coords.latitude),
 				longitude: roundCoord(position.coords.longitude),
 				timezone: currentTimezone(),
-				maxSunAngle: this.#activeMaxAngle(),
+				...prefs,
+				altitudeM,
 			};
-			this.#persistLocation(coords);
-			this.#setLocationStatus('Checking the 48-hour forecast…');
-			void this.#loadForecast(coords, signal, { pushState: true });
+			writeStoredLocation(LOCATION_STORAGE_KEY, state);
+			this.#setLocationStatus('Checking directional rain and sunbeams…');
+			void this.#loadForecast(state, signal, { pushState: true });
 		}, () => {
 			if (updateButton instanceof HTMLButtonElement) { updateButton.disabled = false; }
 			if (signal.aborted || !this.isConnected) { return; }
@@ -332,14 +418,25 @@ export class RainbowHour extends HTMLElement {
 		}, { enableHighAccuracy: false, timeout: 10000 });
 	}
 
-	/** @param {{ latitude: number, longitude: number, timezone: string, maxSunAngle?: number }} coords @param {AbortSignal} signal @param {{ pushState: boolean }} options */
-	async #loadForecast(coords, signal, { pushState }) {
+	/** @param {StoredRainbowState} state @param {AbortSignal} signal @param {{ pushState: boolean }} options */
+	async #loadForecast(state, signal, { pushState }) {
 		const url = new URL(location.pathname, location.origin);
-		url.searchParams.set('lat', String(coords.latitude));
-		url.searchParams.set('lon', String(coords.longitude));
-		const maxSunAngle = normalizeMaxSunAngle(coords.maxSunAngle);
-		if (maxSunAngle !== RAINBOW_SUN_ALT_DEFAULT_MAX_DEG) {
-			url.searchParams.set('maxAngle', String(maxSunAngle));
+		url.searchParams.set('lat', String(state.latitude));
+		url.searchParams.set('lon', String(state.longitude));
+		if (state.maxSunAngle !== RAINBOW_SUN_ALT_DEFAULT_MAX_DEG) {
+			url.searchParams.set('maxAngle', String(state.maxSunAngle));
+		}
+		if (state.altitudeM !== null) {
+			url.searchParams.set('alt', String(state.altitudeM));
+		}
+		if (state.rainRadiusMi !== RAIN_RADIUS_DEFAULT_MI) {
+			url.searchParams.set('rainRadius', String(state.rainRadiusMi));
+		}
+		if (state.maxSunCloudPct !== MAX_SUN_CLOUD_DEFAULT_PCT) {
+			url.searchParams.set('maxCloud', String(state.maxSunCloudPct));
+		}
+		if (state.minRainProbPct !== MIN_RAIN_PROB_DEFAULT_PCT) {
+			url.searchParams.set('minRainProb', String(state.minRainProbPct));
 		}
 		const target = document.querySelector('#main') ?? this.closest('main');
 		if (!target) {
@@ -360,19 +457,14 @@ export class RainbowHour extends HTMLElement {
 		}
 	}
 
-	/** @param {{ latitude: number, longitude: number, timezone: string, maxSunAngle: number }} rounded @param {AbortSignal} signal */
+	/** @param {StoredRainbowState} rounded @param {AbortSignal} signal */
 	async #syncPushLocation(rounded, signal) {
 		try {
 			const pushEl = /** @type {(HTMLElement & { syncFields?: (fields: Record<string, string>, signal?: AbortSignal) => Promise<boolean> }) | null} */ (
 				this.querySelector('push-subscription')
 			);
 			if (!pushEl?.syncFields) { return; }
-			const synced = await pushEl.syncFields({
-				latitude: String(rounded.latitude),
-				longitude: String(rounded.longitude),
-				timezone: rounded.timezone,
-				maxAngle: String(rounded.maxSunAngle),
-			}, signal);
+			const synced = await pushEl.syncFields(toPushFields(rounded), signal);
 			if (synced) {
 				writeStoredLocation(PUSH_LOCATION_STORAGE_KEY, rounded);
 			}
@@ -382,21 +474,39 @@ export class RainbowHour extends HTMLElement {
 	}
 
 	#readout() {
-		const coords = this.#inputCoordinates() ?? this.#datasetCoordinates();
+		const state = this.#inputState() ?? this.#datasetState();
 		const status = this.querySelector('[data-sun]');
 		if (status) {
-			status.textContent = coords
-				? `Sun ${Math.round(sunPosition(Date.now(), coords.latitude, coords.longitude).altitudeDeg)}° above the horizon.`
+			status.textContent = state
+				? `Sun ${Math.round(sunPosition(Date.now(), state.latitude, state.longitude).altitudeDeg)}° above the horizon.`
 				: '';
 		}
 		const angleHint = this.querySelector('[data-angle-hint]');
 		if (angleHint) {
-			angleHint.textContent = formatMaxAngleHint(this.#inputMaxAngle());
+			angleHint.textContent = formatMaxAngleHint(this.#readIntInput('#max-angle', parseMaxSunAngle));
+		}
+		const radiusHint = this.querySelector('[data-radius-hint]');
+		if (radiusHint) {
+			radiusHint.textContent = formatRainRadiusHint(this.#readIntInput('#rain-radius', parseRainRadiusMi));
+		}
+		const cloudHint = this.querySelector('[data-cloud-hint]');
+		if (cloudHint) {
+			cloudHint.textContent = formatMaxSunCloudHint(this.#readIntInput('#max-cloud', parseMaxSunCloudPct));
+		}
+		const rainProbHint = this.querySelector('[data-rain-prob-hint]');
+		if (rainProbHint) {
+			rainProbHint.textContent = formatMinRainProbHint(this.#readIntInput('#min-rain-prob', parseMinRainProbPct));
+		}
+		const altHint = this.querySelector('[data-altitude-hint]');
+		if (altHint) {
+			const autoRaw = this.dataset.autoElev;
+			const autoElev = autoRaw !== undefined && autoRaw !== '' && Number.isFinite(Number(autoRaw)) ? Number(autoRaw) : null;
+			altHint.textContent = formatAltitudeHint(this.#readAltitudeInput(), autoElev);
 		}
 	}
 
 	#syncTimer() {
-		const hasCoords = Boolean(this.#inputCoordinates() ?? this.#datasetCoordinates());
+		const hasCoords = Boolean(this.#inputState() ?? this.#datasetState());
 		if (!this.isConnected || document.hidden || !hasCoords) {
 			if (this.#timer) { clearInterval(this.#timer); this.#timer = 0; }
 		} else if (!this.#timer) {

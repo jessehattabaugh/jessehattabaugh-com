@@ -1,7 +1,15 @@
 import { sunPosition } from '../../../shared/rainbow-hour/solar.js';
 import {
 	RAINBOW_SUN_ALT_MIN_DEG,
+	RAINBOW_SUN_ALT_DEFAULT_MAX_DEG,
+	RAIN_RADIUS_DEFAULT_MI,
+	MAX_SUN_CLOUD_DEFAULT_PCT,
+	MIN_RAIN_PROB_DEFAULT_PCT,
 	normalizeMaxSunAngle,
+	normalizeAltitudeM,
+	normalizeRainRadiusMi,
+	normalizeMaxSunCloudPct,
+	normalizeMinRainProbPct,
 	assessRainbowHour,
 } from '../../../shared/rainbow-hour/rainbow.js';
 import { fetchRainbowWeather } from '../../../shared/rainbow-hour/weather.js';
@@ -16,16 +24,20 @@ import { notifyAll, vapidConfig } from '../../push/vapid.js';
 /** At most one push notification per Rainbow Hour window (~3 hours). */
 const WAKE_MIN_INTERVAL_MS = 3 * 60 * 60 * 1000;
 
+/** Look ahead 15 minutes so alerts can catch the opening edge of a rainbow window. */
+const ENTERING_LOOKAHEAD_MS = 15 * 60 * 1000;
+
+/** Extra upper allowance when an explicit altitude override may grant horizon dip. */
+const ALTITUDE_ALLOWANCE_DEG = 2;
+
 /**
  * Rainbow Hour notification cron.
  *
- * Because browsers cannot reliably schedule future background notifications in a
- * Service Worker, the server checks subscribed users every 15 minutes. For each
- * location whose sun is currently inside the subscriber’s rainbow sun-angle band,
- * it fetches the forecast and pushes a Web Push alert only when Rainbow Hour is active
- * and rain is in the forecast.
- *
- * Runs on the production Worker only — preview versions never get cron triggers.
+ * Runs every 5 minutes on the production Worker only. For each subscribed
+ * location whose sun is inside (or entering within 15 minutes) the subscriber's
+ * rainbow band, fetches one batched 5-point Open-Meteo directional forecast and
+ * sends a Web Push alert only when visible antisolar rain and clear/partly-cloudy
+ * skies toward the sun line up right now.
  * @param {import('../../types.js').Env} env
  */
 export async function rainbowWakeCron(env) {
@@ -36,26 +48,47 @@ export async function rainbowWakeCron(env) {
 	}
 
 	const now = Date.now();
+	const soon = now + ENTERING_LOOKAHEAD_MS;
 	const subs = await listRainbowSubscriptions(DB, now - WAKE_MIN_INTERVAL_MS);
-	const eligible = subs.filter((sub) => {
-		const { altitudeDeg } = sunPosition(now, sub.latitude, sub.longitude);
+
+	/** @type {Array<{ sub: import('./data.js').RainbowSubscription, sun: { altitudeDeg: number, azimuthDeg: number }, rainRadiusMi: number, maxAlt: number, altitudeM: number | null, maxCloud: number, minRainProb: number }>} */
+	const eligible = [];
+	for (const sub of subs) {
 		const maxAlt = normalizeMaxSunAngle(sub.max_sun_angle);
-		return altitudeDeg >= RAINBOW_SUN_ALT_MIN_DEG && altitudeDeg <= maxAlt;
-	});
+		const altitudeM = normalizeAltitudeM(sub.altitude_m);
+		const upperLimit = maxAlt + (altitudeM !== null ? ALTITUDE_ALLOWANCE_DEG : 0);
+		const sunNow = sunPosition(now, sub.latitude, sub.longitude);
+		const sunSoon = sunPosition(soon, sub.latitude, sub.longitude);
+		const inNow = sunNow.altitudeDeg >= RAINBOW_SUN_ALT_MIN_DEG && sunNow.altitudeDeg <= upperLimit;
+		const inSoon = sunSoon.altitudeDeg >= RAINBOW_SUN_ALT_MIN_DEG && sunSoon.altitudeDeg <= upperLimit;
+		if (!inNow && !inSoon) {
+			continue;
+		}
+		eligible.push({
+			sub,
+			sun: inNow ? sunNow : sunSoon,
+			rainRadiusMi: normalizeRainRadiusMi(sub.rain_radius_mi),
+			maxAlt,
+			altitudeM,
+			maxCloud: normalizeMaxSunCloudPct(sub.max_sun_cloud_pct),
+			minRainProb: normalizeMinRainProbPct(sub.min_rain_prob_pct),
+		});
+	}
 
 	if (eligible.length === 0) {
 		return;
 	}
 
-	/** @type {Map<string, import('./data.js').RainbowSubscription[]>} */
+	/** @type {Map<string, typeof eligible>} */
 	const groups = new Map();
-	for (const sub of eligible) {
-		const key = `${sub.latitude},${sub.longitude}`;
+	for (const item of eligible) {
+		const azimuthBucket = Math.round(item.sun.azimuthDeg / 15) * 15;
+		const key = `${item.sub.latitude},${item.sub.longitude},${azimuthBucket},${item.rainRadiusMi}`;
 		const list = groups.get(key);
 		if (list) {
-			list.push(sub);
+			list.push(item);
 		} else {
-			groups.set(key, [sub]);
+			groups.set(key, [item]);
 		}
 	}
 
@@ -72,36 +105,85 @@ export async function rainbowWakeCron(env) {
 		const batch = locationGroups.slice(i, i + MAX_CONCURRENT_WEATHER);
 		// eslint-disable-next-line no-await-in-loop
 		const batchDelivered = await Promise.all(batch.map(async (group) => {
-			const [{ latitude, longitude }] = group;
+			const [first] = group;
+			const { latitude, longitude } = first.sub;
 			let weather;
 			try {
-				weather = await fetchRainbowWeather(latitude, longitude);
+				weather = await fetchRainbowWeather(
+					latitude,
+					longitude,
+					first.sun.azimuthDeg,
+					first.sun.altitudeDeg,
+					{ rainRadiusMi: first.rainRadiusMi },
+				);
 			} catch {
 				return [];
 			}
-			/** @type {Map<number, import('./data.js').RainbowSubscription[]>} */
-			const byAngle = new Map();
-			for (const sub of group) {
-				const maxAlt = normalizeMaxSunAngle(sub.max_sun_angle);
-				const list = byAngle.get(maxAlt);
+
+			/** @type {Map<string, typeof group>} */
+			const byPrefs = new Map();
+			for (const item of group) {
+				const prefKey = `${item.maxAlt}|${item.altitudeM ?? ''}|${item.rainRadiusMi}|${item.maxCloud}|${item.minRainProb}`;
+				const list = byPrefs.get(prefKey);
 				if (list) {
-					list.push(sub);
+					list.push(item);
 				} else {
-					byAngle.set(maxAlt, [sub]);
+					byPrefs.set(prefKey, [item]);
 				}
 			}
-			const deliveries = await Promise.all([...byAngle.entries()].map(async ([maxAlt, angleGroup]) => {
-				const assessment = assessRainbowHour(now, latitude, longitude, weather, { maxAltitudeDeg: maxAlt });
+
+			const deliveries = await Promise.all([...byPrefs.values()].map(async (prefGroup) => {
+				const [sample] = prefGroup;
+				const assessment = assessRainbowHour(now, latitude, longitude, weather, {
+					maxAltitudeDeg: sample.maxAlt,
+					altitudeM: sample.altitudeM,
+					rainRadiusMi: sample.rainRadiusMi,
+					maxSunCloudPct: sample.maxCloud,
+					minRainProbPct: sample.minRainProb,
+					imminentOnly: true,
+				});
 				if (assessment.state !== 'rainbow') {
 					return [];
 				}
+
+				const rainDistanceMi = assessment.rainCurtain?.distanceMi ?? 0;
+				const sunCloudPct = assessment.sunCorridor?.blockingCloudPct ?? 0;
+				const body = rainDistanceMi > 0
+					? `Rain ~${rainDistanceMi} mi ${assessment.direction} with ${sunCloudPct}% clouds toward the sun. Step outside and look ${assessment.direction}!`
+					: `Local rain with ${sunCloudPct}% clouds toward the sun. Step outside and look ${assessment.direction}!`;
+
+				const linkParams = new URLSearchParams({
+					lat: String(latitude),
+					lon: String(longitude),
+				});
+				if (sample.maxAlt !== RAINBOW_SUN_ALT_DEFAULT_MAX_DEG) {
+					linkParams.set('maxAngle', String(sample.maxAlt));
+				}
+				if (sample.altitudeM !== null) {
+					linkParams.set('alt', String(sample.altitudeM));
+				}
+				if (sample.rainRadiusMi !== RAIN_RADIUS_DEFAULT_MI) {
+					linkParams.set('rainRadius', String(sample.rainRadiusMi));
+				}
+				if (sample.maxCloud !== MAX_SUN_CLOUD_DEFAULT_PCT) {
+					linkParams.set('maxCloud', String(sample.maxCloud));
+				}
+				if (sample.minRainProb !== MIN_RAIN_PROB_DEFAULT_PCT) {
+					linkParams.set('minRainProb', String(sample.minRainProb));
+				}
+
 				const payload = JSON.stringify({
 					type: 'rainbow-alert',
 					title: '🌈 It’s Rainbow Hour!',
-					body: `${assessment.message} Look ${assessment.direction}.`,
-					url: `${paths.rainbow}?lat=${latitude}&lon=${longitude}&maxAngle=${maxAlt}`,
+					body,
+					url: `${paths.rainbow}?${linkParams.toString()}`,
 				});
-				const { delivered } = await notifyAll(angleGroup, vapid, onGone, payload);
+				const { delivered } = await notifyAll(
+					prefGroup.map((item) => { return item.sub; }),
+					vapid,
+					onGone,
+					payload,
+				);
 				return delivered;
 			}));
 			return deliveries.flat();

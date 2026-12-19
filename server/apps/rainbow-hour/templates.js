@@ -7,17 +7,48 @@ import {
 	RAINBOW_SUN_ALT_MIN_DEG,
 	RAINBOW_SUN_ALT_MIN_MAX_DEG,
 	RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG,
+	RAIN_RADIUS_DEFAULT_MI,
+	RAIN_RADIUS_MIN_MI,
+	RAIN_RADIUS_MAX_MI,
+	MAX_SUN_CLOUD_DEFAULT_PCT,
+	MAX_SUN_CLOUD_MIN_PCT,
+	MAX_SUN_CLOUD_MAX_PCT,
+	MIN_RAIN_PROB_DEFAULT_PCT,
+	MIN_RAIN_PROB_MIN_PCT,
+	MIN_RAIN_PROB_MAX_PCT,
+	ALTITUDE_MIN_M,
+	ALTITUDE_MAX_M,
+	METERS_TO_FEET,
 	formatMaxAngleHint,
+	formatRainRadiusHint,
+	formatMaxSunCloudHint,
+	formatMinRainProbHint,
+	formatAltitudeHint,
 } from '../../../shared/rainbow-hour/rainbow.js';
+
+/**
+ * @typedef {object} RainbowValues
+ * @property {string} [lat]
+ * @property {string} [lon]
+ * @property {string} [maxAngle]
+ * @property {string} [alt]
+ * @property {string} [rainRadius]
+ * @property {string} [maxCloud]
+ * @property {string} [minRainProb]
+ */
 
 /**
  * @typedef {object} RainbowData
  * @property {{ display_name: string } | null} [user]
  * @property {string} [error]
- * @property {{ lat?: string, lon?: string, maxAngle?: string }} [values]
+ * @property {RainbowValues} [values]
  * @property {{ latitude: number, longitude: number }} [coords]
  * @property {import('../../../shared/rainbow-hour/rainbow.js').RainbowAssessment} [assessment]
  * @property {number} [maxAngle]
+ * @property {number | null} [altitudeM]
+ * @property {number} [rainRadiusMi]
+ * @property {number} [maxSunCloudPct]
+ * @property {number} [minRainProbPct]
  * @property {boolean} [openManual]
  * @property {string} [vapidPublicKey]
  */
@@ -43,6 +74,7 @@ const utcDateTime = (ms) => {
 /** @param {import('../../../shared/rainbow-hour/rainbow.js').RainbowAssessment['state']} state */
 function skyTheme(state) {
 	if (state === 'rainbow') { return 'rainbow'; }
+	if (state === 'too-cloudy') { return 'too-cloudy'; }
 	if (state === 'rain-soon') { return 'rain-soon'; }
 	return 'clear-sky';
 }
@@ -51,6 +83,9 @@ function skyTheme(state) {
 function skyArtwork(state) {
 	if (state === 'rainbow') {
 		return html`<img src="./rainbow.svg" alt="Vibrant rainbow arching across a bright sunlit sky with rain clouds" width="480" height="280" data-sky-art />`;
+	}
+	if (state === 'too-cloudy') {
+		return html`<img src="./too-cloudy.svg" alt="Sun peeking behind thick clouds blocking beams from reaching nearby rain, leaving only a faint dashed rainbow outline" width="480" height="280" data-sky-art />`;
 	}
 	if (state === 'rain-soon') {
 		return html`<img src="./rain-clouds.svg" alt="Muted gray rain clouds dropping steady rain across an overcast sky" width="480" height="280" data-sky-art />`;
@@ -85,8 +120,49 @@ function solarWindowNote(assessment) {
 	return html`Today’s sun peaks at ${peak}°, giving one Rainbow Hour window under your ${max}° maximum.`;
 }
 
+/** @param {import('../../../shared/rainbow-hour/rainbow.js').RainbowAssessment} assessment */
+function skyChecksSummary(assessment) {
+	const { sunCorridor, rainCurtain, viewpoint } = assessment;
+	if (!sunCorridor || !rainCurtain || !viewpoint) {
+		return html``;
+	}
+	const cloudBaseFt = Math.round(rainCurtain.cloudBaseM * METERS_TO_FEET);
+	const elevFt = Math.round(viewpoint.observerElevationM * METERS_TO_FEET);
+
+	let rainLocationText = `No rain detected out to ~${rainCurtain.distanceMi} mi.`;
+	if (rainCurtain.hasVisibleRain || rainCurtain.hiddenByCurvature) {
+		rainLocationText = rainCurtain.sourceRole === 'observer'
+			? `Rain near your spot (${rainCurtain.maxProbability}% chance, ${rainCurtain.precipitationMm} mm/h).`
+			: `Rain ~${rainCurtain.distanceMi} mi ${assessment.direction} (${rainCurtain.maxProbability}% chance, ${rainCurtain.precipitationMm} mm/h).`;
+	}
+
+	let curveNote = `Horizon reach for rainclouds: ~${viewpoint.horizonMi} mi (${viewpoint.horizonKm} km).`;
+	if (rainCurtain.hiddenByCurvature) {
+		curveNote = `That distant rain under ~${rainCurtain.cloudBaseM} m clouds sits too low behind Earth’s curve; try a higher spot or higher sun (${rainCurtain.minSunForFullArchDeg}°+).`;
+	} else if (rainCurtain.hasVisibleRain && !rainCurtain.fullArcFits) {
+		curveNote = `A partial arc (~${rainCurtain.visibleArcHeightDeg}° tall) peeks out — a sun angle near ${rainCurtain.minSunForFullArchDeg}°+ fits a full arch under ~${rainCurtain.cloudBaseM} m clouds.`;
+	} else if (rainCurtain.hasVisibleRain) {
+		curveNote = `Full rainbow arch clears the curve! Horizon reach: ~${viewpoint.horizonMi} mi (${viewpoint.horizonKm} km).`;
+	}
+
+	return html`<dl data-sky-checks aria-label="Your sky check">
+		<div data-pass="${sunCorridor.isClear ? 'true' : 'false'}">
+			<dt>Sun side (${assessment.sunDirection}) <span data-pill>${sunCorridor.isClear ? 'Sunbeams pass!' : 'Too cloudy'}</span></dt>
+			<dd>Checked ~${sunCorridor.distanceMi} mi toward the sun: <strong>${sunCorridor.blockingCloudPct}%</strong> blocking clouds (limit ${sunCorridor.maxSunCloudPct}%)${sunCorridor.directRadiationWm2 !== null ? `, ~${sunCorridor.directRadiationWm2} W/m² direct sun` : ''}.</dd>
+		</div>
+		<div data-pass="${rainCurtain.hasVisibleRain ? 'true' : 'false'}">
+			<dt>Rain curtain (${assessment.direction}) <span data-pill>${rainCurtain.hasVisibleRain ? 'Drops ready!' : 'No visible rain'}</span></dt>
+			<dd>${rainLocationText} Estimated cloud base: ~${rainCurtain.cloudBaseM} m (${cloudBaseFt.toLocaleString('en-US')} ft).</dd>
+		</div>
+		<div data-pass="${rainCurtain.hiddenByCurvature ? 'false' : 'true'}">
+			<dt>Viewpoint &amp; Earth’s curve <span data-pill>${viewpoint.isManualAltitude ? 'Manual height' : 'Auto height'}</span></dt>
+			<dd>Elevation: <strong>${viewpoint.observerElevationM} m</strong> (${elevFt.toLocaleString('en-US')} ft). ${curveNote}</dd>
+		</div>
+	</dl>`;
+}
+
 /** @param {RainbowData} data @param {string} submitLabel */
-function manualLocationForm({ values = {}, openManual = false, maxAngle }, submitLabel) {
+function manualLocationForm({ values = {}, openManual = false, maxAngle, altitudeM, rainRadiusMi, maxSunCloudPct, minRainProbPct }, submitLabel) {
 	return html`<div id="manual-location" data-manual-form${openManual ? html` data-open="true"` : html``}>
 		<form method="get" action="${paths.rainbow}" data-target="#main" aria-label="Manual location">
 			<label for="lat">Latitude</label>
@@ -94,28 +170,69 @@ function manualLocationForm({ values = {}, openManual = false, maxAngle }, submi
 			<label for="lon">Longitude</label>
 			<input id="lon" name="lon" type="number" step="any" min="-180" max="180" required value="${values.lon ?? ''}" />
 			${values.maxAngle && maxAngle !== undefined ? html`<input type="hidden" name="maxAngle" value="${String(maxAngle)}" />` : html``}
+			${values.alt && altitudeM !== null && altitudeM !== undefined ? html`<input type="hidden" name="alt" value="${String(altitudeM)}" />` : html``}
+			${values.rainRadius && rainRadiusMi !== undefined ? html`<input type="hidden" name="rainRadius" value="${String(rainRadiusMi)}" />` : html``}
+			${values.maxCloud && maxSunCloudPct !== undefined ? html`<input type="hidden" name="maxCloud" value="${String(maxSunCloudPct)}" />` : html``}
+			${values.minRainProb && minRainProbPct !== undefined ? html`<input type="hidden" name="minRainProb" value="${String(minRainProbPct)}" />` : html``}
 			<button type="submit" class="btn">${submitLabel}</button>
 		</form>
 	</div>`;
 }
 
-/** @param {{ coords: { latitude: number, longitude: number }, values?: { lat?: string, lon?: string, maxAngle?: string }, maxAngle?: number }} data */
-function maxAngleForm({ coords, values = {}, maxAngle }) {
-	return html`<form method="get" action="${paths.rainbow}" data-target="#main" aria-label="Maximum sun angle" data-angle-form>
+/** @param {RainbowData & { coords: { latitude: number, longitude: number } }} data */
+function tuningForm({ coords, values = {}, maxAngle, altitudeM, rainRadiusMi, maxSunCloudPct, minRainProbPct, assessment }) {
+	const autoElevationM = assessment?.viewpoint?.autoElevationM ?? null;
+	const resolvedAngle = maxAngle ?? assessment?.maxAltitudeDeg;
+	const resolvedRadius = rainRadiusMi ?? assessment?.preferences?.rainRadiusMi;
+	const resolvedCloud = maxSunCloudPct ?? assessment?.preferences?.maxSunCloudPct;
+	const resolvedRainProb = minRainProbPct ?? assessment?.preferences?.minRainProbPct;
+	const resolvedAlt = altitudeM !== undefined ? altitudeM : (assessment?.preferences?.altitudeM ?? null);
+	let altValue = '';
+	if (values.alt !== undefined && values.alt !== '') {
+		altValue = values.alt;
+	} else if (resolvedAlt !== null) {
+		altValue = String(resolvedAlt);
+	}
+
+	return html`<form method="get" action="${paths.rainbow}" data-target="#main" aria-label="Rainbow forecast settings" data-tuning-form>
 		<input type="hidden" name="lat" value="${values.lat || String(coords.latitude)}" />
 		<input type="hidden" name="lon" value="${values.lon || String(coords.longitude)}" />
-		<label for="max-angle">Maximum sun angle (°)</label>
-		<div data-angle-inputs>
-			<input id="max-angle" name="maxAngle" type="number" inputmode="numeric" min="${RAINBOW_SUN_ALT_MIN_MAX_DEG}" max="${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}" step="1" required value="${values.maxAngle || String(maxAngle ?? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG)}" list="max-angle-presets" aria-describedby="max-angle-hint" />
-			<datalist id="max-angle-presets"><option value="10"></option><option value="15"></option><option value="20"></option><option value="25"></option><option value="30"></option><option value="42"></option></datalist>
-			<button type="submit" class="btn btn--outline">Apply angle</button>
+		<h3>Tune your rainbow radar</h3>
+		<div data-tuning-grid>
+			<div data-tuning-field>
+				<label for="max-angle">Maximum sun angle (°)</label>
+				<input id="max-angle" name="maxAngle" type="number" inputmode="numeric" min="${RAINBOW_SUN_ALT_MIN_MAX_DEG}" max="${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}" step="1" required value="${values.maxAngle || String(resolvedAngle ?? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG)}" list="max-angle-presets" aria-describedby="max-angle-hint" />
+				<datalist id="max-angle-presets"><option value="10"></option><option value="15"></option><option value="20"></option><option value="25"></option><option value="30"></option><option value="42"></option></datalist>
+				<p id="max-angle-hint" data-angle-hint>${formatMaxAngleHint(resolvedAngle)}</p>
+			</div>
+			<div data-tuning-field>
+				<label for="rain-radius">Rain search radius (miles)</label>
+				<input id="rain-radius" name="rainRadius" type="number" inputmode="numeric" min="${RAIN_RADIUS_MIN_MI}" max="${RAIN_RADIUS_MAX_MI}" step="1" required value="${values.rainRadius || String(resolvedRadius ?? RAIN_RADIUS_DEFAULT_MI)}" aria-describedby="rain-radius-hint" />
+				<p id="rain-radius-hint" data-radius-hint>${formatRainRadiusHint(resolvedRadius)}</p>
+			</div>
+			<div data-tuning-field>
+				<label for="max-cloud">Max sun-side clouds (%)</label>
+				<input id="max-cloud" name="maxCloud" type="number" inputmode="numeric" min="${MAX_SUN_CLOUD_MIN_PCT}" max="${MAX_SUN_CLOUD_MAX_PCT}" step="5" required value="${values.maxCloud || String(resolvedCloud ?? MAX_SUN_CLOUD_DEFAULT_PCT)}" aria-describedby="max-cloud-hint" />
+				<p id="max-cloud-hint" data-cloud-hint>${formatMaxSunCloudHint(resolvedCloud)}</p>
+			</div>
+			<div data-tuning-field>
+				<label for="min-rain-prob">Minimum rain chance (%)</label>
+				<input id="min-rain-prob" name="minRainProb" type="number" inputmode="numeric" min="${MIN_RAIN_PROB_MIN_PCT}" max="${MIN_RAIN_PROB_MAX_PCT}" step="5" required value="${values.minRainProb || String(resolvedRainProb ?? MIN_RAIN_PROB_DEFAULT_PCT)}" aria-describedby="min-rain-prob-hint" />
+				<p id="min-rain-prob-hint" data-rain-prob-hint>${formatMinRainProbHint(resolvedRainProb)}</p>
+			</div>
+			<div data-tuning-field>
+				<label for="altitude">Your altitude (m, optional)</label>
+				<input id="altitude" name="alt" type="number" inputmode="numeric" min="${ALTITUDE_MIN_M}" max="${ALTITUDE_MAX_M}" step="1" placeholder="Auto" value="${altValue}" aria-describedby="altitude-hint" />
+				<p id="altitude-hint" data-altitude-hint>${formatAltitudeHint(resolvedAlt, autoElevationM)}</p>
+			</div>
 		</div>
-		<p id="max-angle-hint" data-angle-hint>${formatMaxAngleHint(maxAngle)}</p>
+		<button type="submit" class="btn btn--outline">Apply settings</button>
 	</form>`;
 }
 
-/** @param {{ coords: { latitude: number, longitude: number }, values?: { lat?: string, lon?: string, maxAngle?: string }, openManual?: boolean, maxAngle?: number }} data */
-function locationControls({ coords, values = {}, openManual = false, maxAngle }) {
+/** @param {RainbowData & { coords: { latitude: number, longitude: number } }} data */
+function locationControls(data) {
+	const { coords, values = {} } = data;
 	return html`<div data-location-controls>
 		<p data-coords>Location: ${values.lat || String(coords.latitude)}°, ${values.lon || String(coords.longitude)}°</p>
 		<div data-location-actions>
@@ -123,56 +240,57 @@ function locationControls({ coords, values = {}, openManual = false, maxAngle })
 			<a href="#manual-location" data-manual-toggle>Manually input latitude/longitude</a>
 		</div>
 		<p role="status" aria-label="Location" data-location></p>
-		${manualLocationForm({ values, openManual, maxAngle }, 'Update location')}
+		${manualLocationForm(data, 'Update location')}
 	</div>`;
 }
 
 /** @param {RainbowData} data */
 function forecastSection(data) {
-	const { assessment, coords, values = {}, error, openManual = false, maxAngle } = data;
+	const { assessment, coords, values = {}, error, openManual = false } = data;
 	if (!coords) {
 		return html`<section aria-label="Rainbow Hour forecast" data-forecast>
 			<h2>Check your sky</h2>
-			<p>Rainbow Hour uses today’s date, your location, and the 48-hour forecast to spot rainbows when low sunlight meets rain.</p>
+			<p>Rainbow Hour checks distant rain opposite the sun, cloud breaks toward the sun, cloud height, your altitude, and Earth’s curve to spot real rainbow chances.</p>
 			${error && html`<p role="alert">${error}</p>`}
 			<button type="button" class="btn" data-check-rainbow>Is it Rainbow Hour?</button>
 			<p role="status" aria-label="Location" data-location></p>
 			<p><a href="#manual-location" data-manual-toggle>Manually input latitude/longitude</a></p>
-			${manualLocationForm({ values, openManual, maxAngle }, 'Check this location')}
+			${manualLocationForm({ ...data, values, openManual }, 'Check this location')}
 		</section>`;
 	}
 
 	if (!assessment) {
 		return html`<section aria-label="Rainbow Hour forecast" data-forecast>
 			${error && html`<p role="alert">${error}</p>`}
-			${maxAngleForm({ coords, values, maxAngle })}
-			${locationControls({ coords, values, openManual, maxAngle })}
+			${tuningForm({ ...data, coords })}
+			${locationControls({ ...data, coords })}
 		</section>`;
 	}
 
-	const activeMaxAngle = maxAngle ?? assessment.maxAltitudeDeg;
 	const calculatedIso = new Date(assessment.calculatedAtMs).toISOString();
 	return html`<section aria-label="Rainbow Hour forecast" data-forecast>
 		${skyArtwork(assessment.state)}
 		<p role="status" data-verdict>${assessment.message}</p>
 		${error && html`<p role="alert">${error}</p>`}
-		${assessment.state === 'rainbow' && html`<p data-direction>Turn your back to the sun and look <strong>${assessment.direction}</strong> for a rainbow.</p>`}
+		${assessment.state === 'rainbow' && html`<p data-direction>Turn your back to the sun (${assessment.sunDirection}) and look <strong>${assessment.direction}</strong> for a rainbow!</p>`}
+		${assessment.bestMomentMs && html`<p data-best-moment>Best rainbow chance around <time data-local-time="time" datetime="${new Date(assessment.bestMomentMs).toISOString()}">${utcTime(assessment.bestMomentMs)}</time><span data-utc-label> UTC</span> — look <strong>${assessment.direction}</strong>!</p>`}
 		${assessment.window && html`<p data-window>
 			${assessment.isActive ? 'Current' : 'Next'} Rainbow Hour:
 			${timeRange(assessment.window)}
 		</p>`}
+		${skyChecksSummary(assessment)}
 		<p data-solar-note>${solarWindowNote(assessment)}</p>
 		${assessment.state !== 'unavailable' && assessment.state !== 'no-window' && html`<p data-precip-summary>
 			${assessment.hasRain
-				? `Forecast precipitation during this window: up to ${assessment.maxProbability}% chance (${assessment.totalPrecipitationMm} mm expected).`
-				: 'No measurable rain or shower signal is in the forecast for this window.'}
+				? `Rain signal opposite the sun: up to ${assessment.maxProbability}% chance (${assessment.totalPrecipitationMm} mm/h expected).`
+				: 'No visible rain signal is lining up opposite the sun during this window.'}
 		</p>`}
 		<p data-calculated-at>
 			Calculated for <time data-local-time="datetime" datetime="${calculatedIso}">${utcDateTime(assessment.calculatedAtMs)} UTC</time> — sun height shifts daily with your latitude and the seasons.
 		</p>
 		<p role="status" aria-label="Sun position" data-sun></p>
-		${maxAngleForm({ coords, values, maxAngle: activeMaxAngle })}
-		${locationControls({ coords, values, openManual, maxAngle: activeMaxAngle })}
+		${tuningForm({ ...data, coords, assessment })}
+		${locationControls({ ...data, coords })}
 	</section>`;
 }
 
@@ -185,7 +303,7 @@ function notificationsSection({ coords, assessment, user, vapidPublicKey, maxAng
 		<h2>Rainbow Hour notifications</h2>
 		${user
 			? html`
-				<p>Get a Web Push alert whenever your Rainbow Hour (sun ${RAINBOW_SUN_ALT_MIN_DEG}°–${maxAngle}°) arrives with rain in the forecast. Adjust the maximum sun angle above for more or fewer alerts.</p>
+				<p>Every <strong>5 minutes</strong> during your Rainbow Hour (sun ${RAINBOW_SUN_ALT_MIN_DEG}°–${maxAngle}°), the server checks both distant rain opposite the sun and cloud breaks toward the sun. You’ll only get a ping when they line up for your altitude and radar settings above!</p>
 				${pushSubscription({
 					action: paths.rainbowPush,
 					returnTo: paths.rainbow,
@@ -195,9 +313,30 @@ function notificationsSection({ coords, assessment, user, vapidPublicKey, maxAng
 				<p role="status" aria-label="Browser features" data-browser-status></p>
 			`
 			: html`
-				<p>Sign in so the server can send you a Web Push alert when your Rainbow Hour (sun ${RAINBOW_SUN_ALT_MIN_DEG}°–${maxAngle}°) brings rain.</p>
+				<p>Sign in so the server can check the sky every 5 minutes during your Rainbow Hour (sun ${RAINBOW_SUN_ALT_MIN_DEG}°–${maxAngle}°) and alert you only when rain and sunbreaks actually line up.</p>
 				<p><a href="${paths.login}?returnTo=${encodeURIComponent(paths.rainbow)}" class="btn btn--outline">Enable Rainbow Hour Notifications</a></p>
 			`}
+	</section>`;
+}
+
+function visualGuideSection() {
+	return html`<section aria-label="How rainbow spotting works" data-rainbow-guide>
+		<h2>How Rainbow Spotting Works</h2>
+		<p>Rainbows are picky little light shows! Checking just rain at your feet misses half the magic — and sends alerts on gloomy, overcast days. Here’s how Rainbow Hour gets smarter:</p>
+		<div data-guide-grid>
+			<figure>
+				<img src="./diagram-sun-rain.svg" alt="Sun shining behind a dry observer through partly cloudy skies toward a rainbow inside a shower up to 20 miles away" width="480" height="260" loading="lazy" />
+				<figcaption><strong>1. Sun behind, rain ahead!</strong> You don’t need to get wet! Rainbows pop up in showers up to ~20 miles away — as long as the sky behind you toward the sun lets golden sunbeams sneak through.</figcaption>
+			</figure>
+			<figure>
+				<img src="./diagram-earth-curve.svg" alt="Earth's curved horizon dropping low distant rain clouds down so a slightly higher sun angle fits the 42-degree rainbow arc inside them" width="480" height="260" loading="lazy" />
+				<figcaption><strong>2. Earth’s curve &amp; cloud height.</strong> Faraway rain beneath low clouds curves down toward the horizon. A super-low sun aims its 42° rainbow cone over those clouds, while a slightly higher sun tucks the arch right inside the rain!</figcaption>
+			</figure>
+			<figure>
+				<img src="./diagram-altitude.svg" alt="Comparing a hilltop lookout seeing far over Earth's curve into a distant rainbow versus a shorter view from a valley floor" width="480" height="260" loading="lazy" />
+				<figcaption><strong>3. Higher up = farther view!</strong> Standing on a hill, rooftop, or mountain lookout pushes the horizon back, reveals more distant rain curtains, and even lets you spot rainbows slightly below eye level.</figcaption>
+			</figure>
+		</div>
 	</section>`;
 }
 
@@ -206,20 +345,25 @@ export function rainbowHourFragment(data = {}) {
 	const { coords, assessment } = data;
 	const accepted = Boolean(coords && assessment);
 	const maxAngle = data.maxAngle ?? assessment?.maxAltitudeDeg;
+	const altitudeM = data.altitudeM !== undefined ? data.altitudeM : (assessment?.preferences?.altitudeM ?? null);
+	const rainRadiusMi = data.rainRadiusMi ?? assessment?.preferences?.rainRadiusMi ?? RAIN_RADIUS_DEFAULT_MI;
+	const maxSunCloudPct = data.maxSunCloudPct ?? assessment?.preferences?.maxSunCloudPct ?? MAX_SUN_CLOUD_DEFAULT_PCT;
+	const minRainProbPct = data.minRainProbPct ?? assessment?.preferences?.minRainProbPct ?? MIN_RAIN_PROB_DEFAULT_PCT;
+	const autoElevationM = assessment?.viewpoint?.autoElevationM ?? null;
 	const skyState = assessment ? skyTheme(assessment.state) : 'default';
-	return html`<rainbow-hour${accepted && coords && maxAngle !== undefined ? html` data-lat="${String(coords.latitude)}" data-lon="${String(coords.longitude)}" data-max-angle="${String(maxAngle)}"` : html``}><article data-rainbow data-sky="${skyState}">
+
+	return html`<rainbow-hour${accepted && coords && maxAngle !== undefined
+		? html` data-lat="${String(coords.latitude)}" data-lon="${String(coords.longitude)}" data-max-angle="${String(maxAngle)}" data-rain-radius="${String(rainRadiusMi)}" data-max-cloud="${String(maxSunCloudPct)}" data-min-rain-prob="${String(minRainProbPct)}"${altitudeM !== null ? html` data-alt="${String(altitudeM)}"` : html``}${autoElevationM !== null ? html` data-auto-elev="${String(autoElevationM)}"` : html``}`
+		: html``}><article data-rainbow data-sky="${skyState}">
 		<header>
 			<img src="./icon.svg" alt="" width="112" height="112" />
-			<div><p>Raining with the sun out?</p><h1>Rainbow Hour</h1>
-			<p>Turn your back to the sun and look toward the rain.</p></div>
+			<div><p>Chasing sunbeams &amp; distant showers?</p><h1>Rainbow Hour</h1>
+			<p>Put the sun at your back and watch where rain and light collide.</p></div>
 		</header>
 		${forecastSection(data)}
 		${notificationsSection({ ...data, maxAngle: maxAngle ?? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG })}
-		<section aria-label="What makes a rainbow">
-			<h2>What makes a rainbow</h2>
-			<ul><li><strong>Rain in the air</strong> — falling now or forecast during your window.</li><li><strong>A low sun</strong> — physically below ${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}°, defaulting to ${RAINBOW_SUN_ALT_MIN_DEG}°–${RAINBOW_SUN_ALT_DEFAULT_MAX_DEG}° (customizable from ${RAINBOW_SUN_ALT_MIN_MAX_DEG}° to ${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}°) and recalculated daily for your date and latitude.</li><li><strong>Sunlight behind you</strong> — look opposite the sun toward the clouds.</li></ul>
-		</section>
-		<p>Forecasts come from Open-Meteo using your chosen coordinates. Saved alert locations are rounded to about 1 km and stored with your account while notifications are enabled.</p>
+		${visualGuideSection()}
+		<p>Forecasts come from Open-Meteo using 15-minute and hourly data across 5 directional points (your spot, 2 rain points opposite the sun, and 2 cloud points toward the sun). Saved alert locations are rounded to about 1 km and stored with your account while notifications are enabled.</p>
 		<p><a href="${paths.apps}">All apps</a> · <a href="${paths.rainbowDocs}">About Rainbow Hour</a></p>
 	</article></rainbow-hour>`;
 }
@@ -231,7 +375,7 @@ export function rainbowHourPage(data = {}) {
 		path: paths.rainbow,
 		app: 'rainbow-hour',
 		user: data.user,
-		description: 'Find out whether it is Rainbow Hour and whether rain is in the forecast.',
+		description: 'Spot real rainbow chances using directional rain forecasts, sun-side cloud breaks, cloud height, altitude, and Earth’s curve.',
 		body: rainbowHourFragment(data),
 		head: html`<meta name="theme-color" content="#38bdf8" /><link rel="manifest" href="./manifest.webmanifest" /><link rel="stylesheet" href="./styles.css" />`,
 		scripts: html`<script type="module" src="./app.js" data-service-worker="./sw.js"></script>`,

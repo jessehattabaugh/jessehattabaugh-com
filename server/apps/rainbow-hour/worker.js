@@ -3,9 +3,25 @@ import {
 	RAINBOW_SUN_ALT_DEFAULT_MAX_DEG,
 	RAINBOW_SUN_ALT_MIN_MAX_DEG,
 	RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG,
+	RAIN_RADIUS_DEFAULT_MI,
+	RAIN_RADIUS_MIN_MI,
+	RAIN_RADIUS_MAX_MI,
+	MAX_SUN_CLOUD_DEFAULT_PCT,
+	MAX_SUN_CLOUD_MIN_PCT,
+	MAX_SUN_CLOUD_MAX_PCT,
+	MIN_RAIN_PROB_DEFAULT_PCT,
+	MIN_RAIN_PROB_MIN_PCT,
+	MIN_RAIN_PROB_MAX_PCT,
+	ALTITUDE_MIN_M,
+	ALTITUDE_MAX_M,
 	assessRainbowHour,
 	parseMaxSunAngle,
+	parseOptionalAltitudeM,
+	parseRainRadiusMi,
+	parseMaxSunCloudPct,
+	parseMinRainProbPct,
 } from '../../../shared/rainbow-hour/rainbow.js';
+import { findCurrentOrNextRainbowHour } from '../../../shared/rainbow-hour/solar.js';
 import { fetchRainbowWeather } from '../../../shared/rainbow-hour/weather.js';
 import { saveRainbowSubscription, deleteRainbowSubscription, hasRainbowSubscription } from './data.js';
 import { paths } from '../../../shared/routes.js';
@@ -17,6 +33,57 @@ import { loginRedirect, sessionUser } from '../../auth/service.js';
 
 const page = createPageRenderer(rainbowHourPage, rainbowHourFragment);
 
+/**
+ * Parse and validate all five Rainbow Hour tuning controls from raw strings.
+ * Preserves the exact error copy required when `maxAngle` is invalid.
+ * @param {{ rawMaxAngle: string | null, rawAlt: string | null, rawRainRadius: string | null, rawMaxCloud: string | null, rawMinRainProb: string | null }} raw
+ */
+function parseTuningParams({ rawMaxAngle, rawAlt, rawRainRadius, rawMaxCloud, rawMinRainProb }) {
+	const maxAngleText = (rawMaxAngle ?? '').trim();
+	const altText = (rawAlt ?? '').trim();
+	const rainRadiusText = (rawRainRadius ?? '').trim();
+	const maxCloudText = (rawMaxCloud ?? '').trim();
+	const minRainProbText = (rawMinRainProb ?? '').trim();
+
+	const parsedMaxAngle = maxAngleText === '' ? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG : parseMaxSunAngle(maxAngleText);
+	const parsedAlt = parseOptionalAltitudeM(altText);
+	const parsedRainRadius = rainRadiusText === '' ? RAIN_RADIUS_DEFAULT_MI : parseRainRadiusMi(rainRadiusText);
+	const parsedMaxCloud = maxCloudText === '' ? MAX_SUN_CLOUD_DEFAULT_PCT : parseMaxSunCloudPct(maxCloudText);
+	const parsedMinRainProb = minRainProbText === '' ? MIN_RAIN_PROB_DEFAULT_PCT : parseMinRainProbPct(minRainProbText);
+
+	const errors = [];
+	if (parsedMaxAngle === null) {
+		errors.push(`Enter a maximum sun angle between ${RAINBOW_SUN_ALT_MIN_MAX_DEG}° and ${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}°.`);
+	}
+	if (Number.isNaN(parsedAlt)) {
+		errors.push(`Enter an altitude between ${ALTITUDE_MIN_M} and ${ALTITUDE_MAX_M} meters (or leave blank for auto).`);
+	}
+	if (parsedRainRadius === null) {
+		errors.push(`Enter a rain search radius between ${RAIN_RADIUS_MIN_MI} and ${RAIN_RADIUS_MAX_MI} miles.`);
+	}
+	if (parsedMaxCloud === null) {
+		errors.push(`Enter a max sun-side cloud cover between ${MAX_SUN_CLOUD_MIN_PCT}% and ${MAX_SUN_CLOUD_MAX_PCT}%.`);
+	}
+	if (parsedMinRainProb === null) {
+		errors.push(`Enter a minimum rain chance between ${MIN_RAIN_PROB_MIN_PCT}% and ${MIN_RAIN_PROB_MAX_PCT}%.`);
+	}
+
+	return {
+		valid: errors.length === 0,
+		error: errors.join(' '),
+		maxAngle: parsedMaxAngle ?? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG,
+		maxAngleValid: parsedMaxAngle !== null,
+		altitudeM: parsedAlt === null || Number.isNaN(parsedAlt) ? null : parsedAlt,
+		altitudeValid: !Number.isNaN(parsedAlt),
+		rainRadiusMi: parsedRainRadius ?? RAIN_RADIUS_DEFAULT_MI,
+		rainRadiusValid: parsedRainRadius !== null,
+		maxSunCloudPct: parsedMaxCloud ?? MAX_SUN_CLOUD_DEFAULT_PCT,
+		maxCloudValid: parsedMaxCloud !== null,
+		minRainProbPct: parsedMinRainProb ?? MIN_RAIN_PROB_DEFAULT_PCT,
+		minRainProbValid: parsedMinRainProb !== null,
+	};
+}
+
 /** Per-route handlers for Rainbow Hour. */
 export const rainbowHandlers = {
 	/** @param {RouteContext} context */
@@ -27,63 +94,112 @@ export const rainbowHandlers = {
 		const lat = url.searchParams.get('lat');
 		const lon = url.searchParams.get('lon');
 		const rawMaxAngle = url.searchParams.get('maxAngle');
-		const parsedMaxAngle = rawMaxAngle === null || rawMaxAngle.trim() === ''
-			? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG
-			: parseMaxSunAngle(rawMaxAngle);
-		const maxAngleValid = parsedMaxAngle !== null;
-		const maxAngle = parsedMaxAngle ?? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG;
-		const angleError = `Enter a maximum sun angle between ${RAINBOW_SUN_ALT_MIN_MAX_DEG}° and ${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}°.`;
-		const values = { lat: lat ?? '', lon: lon ?? '', maxAngle: rawMaxAngle ?? '' };
+		const rawAlt = url.searchParams.get('alt');
+		const rawRainRadius = url.searchParams.get('rainRadius');
+		const rawMaxCloud = url.searchParams.get('maxCloud');
+		const rawMinRainProb = url.searchParams.get('minRainProb');
+
+		const tuning = parseTuningParams({
+			rawMaxAngle,
+			rawAlt,
+			rawRainRadius,
+			rawMaxCloud,
+			rawMinRainProb,
+		});
+		const values = {
+			lat: lat ?? '',
+			lon: lon ?? '',
+			maxAngle: rawMaxAngle ?? '',
+			alt: rawAlt ?? '',
+			rainRadius: rawRainRadius ?? '',
+			maxCloud: rawMaxCloud ?? '',
+			minRainProb: rawMinRainProb ?? '',
+		};
+		const tuningProps = {
+			maxAngle: tuning.maxAngleValid ? tuning.maxAngle : undefined,
+			altitudeM: tuning.altitudeValid ? tuning.altitudeM : null,
+			rainRadiusMi: tuning.rainRadiusValid ? tuning.rainRadiusMi : undefined,
+			maxSunCloudPct: tuning.maxCloudValid ? tuning.maxSunCloudPct : undefined,
+			minRainProbPct: tuning.minRainProbValid ? tuning.minRainProbPct : undefined,
+		};
+
 		if (lat === null && lon === null) {
-			if (!maxAngleValid) {
-				return page(request, { user, values, vapidPublicKey, error: angleError }, 422);
+			if (!tuning.valid) {
+				return page(request, { user, values, ...tuningProps, vapidPublicKey, error: tuning.error }, 422);
 			}
-			return page(request, { user, values, maxAngle, vapidPublicKey });
+			return page(request, { user, values, ...tuningProps, vapidPublicKey });
 		}
+
 		const latitude = Number(lat);
 		const longitude = Number(lon);
 		if (!lat?.trim() || !lon?.trim() || !Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
 			return page(request, {
 				user,
 				values,
-				maxAngle: maxAngleValid ? maxAngle : undefined,
+				...tuningProps,
 				openManual: true,
 				vapidPublicKey,
 				error: 'Enter latitude within ±90 and longitude within ±180.',
 			}, 422);
 		}
+
 		const coords = { latitude, longitude };
-		if (!maxAngleValid) {
-			return page(request, { user, values, coords, vapidPublicKey, error: angleError }, 422);
+		if (!tuning.valid) {
+			return page(request, { user, values, coords, ...tuningProps, vapidPublicKey, error: tuning.error }, 422);
 		}
+
+		const assessmentOpts = {
+			maxAltitudeDeg: tuning.maxAngle,
+			altitudeM: tuning.altitudeM,
+			rainRadiusMi: tuning.rainRadiusMi,
+			maxSunCloudPct: tuning.maxSunCloudPct,
+			minRainProbPct: tuning.minRainProbPct,
+		};
+		const timing = findCurrentOrNextRainbowHour(nowMs, latitude, longitude, { maxAltitudeDeg: tuning.maxAngle });
+		if (!timing.window) {
+			const assessment = assessRainbowHour(nowMs, latitude, longitude, null, assessmentOpts);
+			return page(request, { user, values, coords, assessment, ...tuningProps, vapidPublicKey });
+		}
+
 		try {
 			const roundedLat = Math.round(latitude * 100) / 100;
 			const roundedLon = Math.round(longitude * 100) / 100;
-			const cacheKey = new Request(new URL(`/_cache/rainbow-weather/${roundedLat}/${roundedLon}`, url.origin));
+			const azimuthBucket = Math.round(timing.sun.azimuthDeg / 15) * 15;
+			const cacheKey = new Request(
+				new URL(`/_cache/rainbow-weather/v2/${roundedLat}/${roundedLon}/${azimuthBucket}/${tuning.rainRadiusMi}`, url.origin),
+			);
 			let weather = null;
 			try {
 				const cached = await caches.default.match(cacheKey);
-				if (cached) { weather = /** @type {import('../../../shared/rainbow-hour/weather.js').RainbowForecast} */ (await cached.json()); }
+				if (cached) {
+					weather = /** @type {import('../../../shared/rainbow-hour/weather.js').DirectionalRainbowForecast} */ (await cached.json());
+				}
 			} catch (cacheError) {
 				console.error('Rainbow weather cache read failed', cacheError);
 			}
 			if (!weather) {
-				weather = await fetchRainbowWeather(latitude, longitude);
+				weather = await fetchRainbowWeather(
+					latitude,
+					longitude,
+					timing.sun.azimuthDeg,
+					timing.sun.altitudeDeg,
+					{ rainRadiusMi: tuning.rainRadiusMi },
+				);
 				ctx.waitUntil(caches.default.put(cacheKey, Response.json(weather, {
 					headers: { 'Cache-Control': 'public, max-age=300' },
 				})).catch((cacheError) => { console.error('Rainbow weather cache write failed', cacheError); }));
 			}
-			const assessment = assessRainbowHour(nowMs, latitude, longitude, weather, { maxAltitudeDeg: maxAngle });
-			return page(request, { user, values, coords, assessment, maxAngle, vapidPublicKey });
+			const assessment = assessRainbowHour(nowMs, latitude, longitude, weather, assessmentOpts);
+			return page(request, { user, values, coords, assessment, ...tuningProps, vapidPublicKey });
 		} catch (error) {
 			console.error('Weather forecast check failed', error);
-			const assessment = assessRainbowHour(nowMs, latitude, longitude, null, { maxAltitudeDeg: maxAngle });
+			const assessment = assessRainbowHour(nowMs, latitude, longitude, null, assessmentOpts);
 			return page(request, {
 				user,
 				values,
 				coords,
 				assessment,
-				maxAngle,
+				...tuningProps,
 				vapidPublicKey,
 				error: 'Weather forecast is unavailable right now. Your Rainbow Hour timing is still shown; try again later.',
 			}, 503);
@@ -99,9 +215,21 @@ export const rainbowHandlers = {
 		const form = await readForm(request);
 		const latRaw = String(form.get('latitude') ?? '').trim();
 		const lonRaw = String(form.get('longitude') ?? '').trim();
-		const rawMaxAngle = form.get('maxAngle');
-		const maxAngleText = rawMaxAngle === null ? '' : String(rawMaxAngle).trim();
-		const values = { lat: latRaw, lon: lonRaw, maxAngle: maxAngleText };
+		const maxAngleText = form.get('maxAngle') === null ? '' : String(form.get('maxAngle')).trim();
+		const altText = form.get('alt') === null ? '' : String(form.get('alt')).trim();
+		const rainRadiusText = form.get('rainRadius') === null ? '' : String(form.get('rainRadius')).trim();
+		const maxCloudText = form.get('maxCloud') === null ? '' : String(form.get('maxCloud')).trim();
+		const minRainProbText = form.get('minRainProb') === null ? '' : String(form.get('minRainProb')).trim();
+
+		const values = {
+			lat: latRaw,
+			lon: lonRaw,
+			maxAngle: maxAngleText,
+			alt: altText,
+			rainRadius: rainRadiusText,
+			maxCloud: maxCloudText,
+			minRainProb: minRainProbText,
+		};
 		const endpoint = String(form.get('endpoint') ?? '');
 		if (!validPushEndpoint(endpoint, [url.origin, env.SITE_ORIGIN])) {
 			return page(request, { user, values, vapidPublicKey, error: 'A valid push subscription is required.' }, 422);
@@ -123,20 +251,35 @@ export const rainbowHandlers = {
 					timezoneValid = false;
 				}
 			}
-			const maxSunAngle = maxAngleText === '' ? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG : parseMaxSunAngle(maxAngleText);
+			const tuning = parseTuningParams({
+				rawMaxAngle: maxAngleText,
+				rawAlt: altText,
+				rawRainRadius: rainRadiusText,
+				rawMaxCloud: maxCloudText,
+				rawMinRainProb: minRainProbText,
+			});
 			const p256dh = String(form.get('p256dh') ?? '');
 			const auth = String(form.get('auth') ?? '');
-			if (!latRaw || !lonRaw || !Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180 || !timezoneValid || maxSunAngle === null || !validPushKeys(p256dh, auth)) {
-				const coords = latRaw && lonRaw && Number.isFinite(latitude) && Number.isFinite(longitude) && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180
-					? { latitude, longitude }
-					: undefined;
+			const coordsValid =
+				Boolean(latRaw) &&
+				Boolean(lonRaw) &&
+				Number.isFinite(latitude) &&
+				Number.isFinite(longitude) &&
+				Math.abs(latitude) <= 90 &&
+				Math.abs(longitude) <= 180;
+			if (!coordsValid || !timezoneValid || !tuning.valid || !validPushKeys(p256dh, auth)) {
+				const coords = coordsValid ? { latitude, longitude } : undefined;
 				return page(request, {
 					user,
 					values,
 					coords,
-					maxAngle: maxSunAngle ?? undefined,
+					maxAngle: tuning.maxAngleValid ? tuning.maxAngle : undefined,
+					altitudeM: tuning.altitudeValid ? tuning.altitudeM : null,
+					rainRadiusMi: tuning.rainRadiusValid ? tuning.rainRadiusMi : undefined,
+					maxSunCloudPct: tuning.maxCloudValid ? tuning.maxSunCloudPct : undefined,
+					minRainProbPct: tuning.minRainProbValid ? tuning.minRainProbPct : undefined,
 					vapidPublicKey,
-					error: `Valid coordinates, timezone, maximum sun angle (${RAINBOW_SUN_ALT_MIN_MAX_DEG}°–${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}°), and subscription keys are required.`,
+					error: `Valid coordinates, timezone, forecast tuning settings, and subscription keys are required. ${tuning.error}`.trim(),
 				}, 422);
 			}
 			await saveRainbowSubscription(env.DB, {
@@ -148,15 +291,24 @@ export const rainbowHandlers = {
 				latitude: Math.round(latitude * 100) / 100,
 				longitude: Math.round(longitude * 100) / 100,
 				timezone,
-				maxSunAngle,
+				maxSunAngle: tuning.maxAngle,
+				altitudeM: tuning.altitudeM,
+				rainRadiusMi: tuning.rainRadiusMi,
+				maxSunCloudPct: tuning.maxSunCloudPct,
+				minRainProbPct: tuning.minRainProbPct,
 			});
 		}
+
 		const redirectParams = new URLSearchParams();
 		if (latRaw && lonRaw) {
 			redirectParams.set('lat', latRaw);
 			redirectParams.set('lon', lonRaw);
 		}
 		if (maxAngleText) { redirectParams.set('maxAngle', maxAngleText); }
+		if (altText) { redirectParams.set('alt', altText); }
+		if (rainRadiusText) { redirectParams.set('rainRadius', rainRadiusText); }
+		if (maxCloudText) { redirectParams.set('maxCloud', maxCloudText); }
+		if (minRainProbText) { redirectParams.set('minRainProb', minRainProbText); }
 		const qs = redirectParams.toString();
 		return redirect(qs ? `${paths.rainbow}?${qs}` : paths.rainbow);
 	},
