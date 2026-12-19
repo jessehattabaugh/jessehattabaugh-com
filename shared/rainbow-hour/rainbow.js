@@ -49,7 +49,6 @@ import {
 	normalizeAltitudeM,
 	compassOctant,
 	estimateCloudBaseMeters,
-	horizonDistanceKm,
 	evaluateRainShaftGeometry,
 } from './geometry.js';
 
@@ -547,7 +546,6 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 
 	const autoElevationM = weather.observer.elevationM;
 	const observerElevationM = altitudeM ?? autoElevationM;
-	const eyeHeightM = Math.max(2, observerElevationM + 2);
 	const rainRadiusKm = rainRadiusMi * MILES_TO_KM;
 	const rainPoints = weather.rainPoints.filter((p) => { return p.distanceKm <= rainRadiusKm + 1; });
 
@@ -722,7 +720,6 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 	const selectedRain = spotlight.bestVisibleRain ?? spotlight.bestHiddenRain;
 	const fallbackCloudBase = estimateCloudBaseMeters(weather.observer.temperatureC, weather.observer.dewPointC);
 	const displayCloudBase = selectedRain?.cloudBaseM ?? fallbackCloudBase;
-	const horizonKm = Math.round(horizonDistanceKm(eyeHeightM, displayCloudBase) * 10) / 10;
 	const baseGeom = selectedRain?.geom ?? evaluateRainShaftGeometry({
 		distanceKm: 0,
 		observerElevationM,
@@ -730,6 +727,7 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 		cloudBaseM: fallbackCloudBase,
 		sunAltitudeDeg: spotlight.sun.altitudeDeg,
 	});
+	const horizonKm = Math.round(baseGeom.maxLineOfSightKm * 10) / 10;
 
 	const hasRain = Boolean(activeRainbowSlot || futureRainbowSlot || cloudyRainSlot);
 	const spotlightDirection = antiSolarDirection(spotlight.sun.azimuthDeg);
