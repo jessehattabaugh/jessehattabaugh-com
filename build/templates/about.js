@@ -41,6 +41,7 @@ function aboutFragment() {
 					alt="Jesse Hattabaugh holding an ice cream cone"
 					width="${PORTRAIT_DIMENSIONS.width}"
 					height="${PORTRAIT_DIMENSIONS.height}"
+					fetchpriority="high"
 				/>
 				<figcaption>
 					<span>Web standards</span>

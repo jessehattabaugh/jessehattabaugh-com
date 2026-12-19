@@ -106,7 +106,7 @@
 			color: #adc6d0;
 
 			label { display: grid; gap: .2rem; }
-			output { font-family: monospace; font-weight: 700; color: #f3dba1; font-size: clamp(.8rem, 2vw, 1.1rem); }
+			output { font-family: monospace; font-weight: 700; color: #f3dba1; font-size: clamp(.8rem, .7rem + .6vw, 1.1rem); }
 		}
 
 		game-input { display: flex; flex-direction: column; }
@@ -114,8 +114,8 @@
 		button[type="reset"] { align-self: start; }
 		[data-world-hud] { order: -1; }
 		[data-native-controls] { order: 2; margin-block: .5rem; display: flex; gap: .75rem; flex-wrap: wrap; border-color: #526c89; }
-		fieldset label { display: inline-flex; gap: .3rem; align-items: center; }
-		fieldset input { width: 1rem; height: 1rem; }
+		fieldset label { display: inline-flex; gap: .5rem; align-items: center; min-block-size: 44px; }
+		fieldset input { inline-size: 1.25rem; block-size: 1.25rem; accent-color: #7ec8ff; }
 		game-screen { border-radius: .3rem; }
 		[data-world-viewport]:focus-visible { outline: 3px solid #f2d393; outline-offset: -3px; }
 
@@ -138,7 +138,7 @@
 			cursor: pointer;
 
 			&:focus-visible { outline: 3px solid #f2d393; outline-offset: 2px; }
-			&:active { background: #416583; }
+			&:active:not(:disabled) { background: #416583; }
 			&:disabled { opacity: .5; cursor: default; }
 		}
 
@@ -151,13 +151,19 @@
 		[data-world-status] { min-block-size: 1.6em; margin-block: .65rem; color: #f3dba1; }
 		[data-world-controller] { font-size: .75rem; color: #adc6d0; margin-block: .5rem 0; }
 	}
-}
 
-/* Override the ground map's palette and repeat one runway tile on the same travel cycle. */
-game-layer > game-tilemap[data-citadel-runway] {
-	inset-inline: 35%;
-	background-image: var(--runway-texture);
-	background-size: 100% calc(var(--cell) * 2);
-	background-repeat: repeat-y;
-	animation-name: game-ground-travel;
+	/* Override the ground map's palette and repeat one runway tile on the same travel cycle. */
+	game-layer > game-tilemap[data-citadel-runway] {
+		inset-inline: 35%;
+		background-image: var(--runway-texture);
+		background-size: 100% calc(var(--cell) * 2);
+		background-repeat: repeat-y;
+		animation-name: game-ground-travel;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		game-layer > game-tilemap[data-citadel-runway] {
+			animation: none;
+		}
+	}
 }

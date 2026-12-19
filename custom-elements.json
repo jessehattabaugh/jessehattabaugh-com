@@ -2266,12 +2266,34 @@
 						},
 						{
 							"kind": "field",
+							"name": "#conditional",
+							"privacy": "private",
+							"type": {
+								"text": "AbortController | null"
+							},
+							"default": "null"
+						},
+						{
+							"kind": "field",
 							"name": "#busy",
 							"privacy": "private",
 							"type": {
 								"text": "boolean"
 							},
 							"default": "false"
+						},
+						{
+							"kind": "method",
+							"name": "#armConditional",
+							"privacy": "private",
+							"parameters": [
+								{
+									"name": "signal",
+									"type": {
+										"text": "AbortSignal"
+									}
+								}
+							]
 						},
 						{
 							"kind": "field",

@@ -248,7 +248,7 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 /**
  * Extract and validate an optional uploaded photo or video from a form.
  * @param {FormData} form
- * @returns {Promise<{ valid: true, media: { kind: 'image' | 'video', mime: string, bytes: Uint8Array } | null } | { valid: false }>}
+ * @returns {Promise<{ valid: true, media: { kind: 'image' | 'video', mime: string, bytes: Uint8Array, width: number | null, height: number | null } | null } | { valid: false }>}
  */
 async function readOptionalMedia(form) {
 	const file = form.get('media');
@@ -302,6 +302,8 @@ async function submitOwnerPost(request, env, ctx, url, form, user) {
 			mime: mediaCheck.media.mime,
 			byteSize: mediaCheck.media.bytes.byteLength,
 			alt,
+			width: mediaCheck.media.width ?? null,
+			height: mediaCheck.media.height ?? null,
 			chunks: splitMediaChunks(mediaCheck.media.bytes),
 		} : null,
 		previews,
@@ -387,6 +389,8 @@ async function submitMessage(request, env, ctx, url) {
 			mime: mediaCheck.media.mime,
 			byteSize: mediaCheck.media.bytes.byteLength,
 			alt,
+			width: mediaCheck.media.width ?? null,
+			height: mediaCheck.media.height ?? null,
 			chunks: splitMediaChunks(mediaCheck.media.bytes),
 		} : null,
 		previews,

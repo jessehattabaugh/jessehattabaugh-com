@@ -6,7 +6,17 @@ test('HEAD returns page headers without a body', async ({ request }, testInfo) =
 	const response = await request.head(paths.messages);
 	expect(response.status()).toBe(200);
 	expect(response.headers()['content-type']).toContain('text/html');
-	expect(response.headers()['content-security-policy']).toBeTruthy();
+	const csp = response.headers()['content-security-policy'] ?? '';
+	expect(csp).toContain("'inline-speculation-rules'");
+	expect(csp).toContain('blob:');
+	expect(csp).toContain("base-uri 'none'");
+	expect(csp.split(';').find((d) => { return d.trim().startsWith('script-src'); }) ?? '').not.toContain("'unsafe-inline'");
+	expect(response.headers()['content-security-policy-report-only']).toContain("require-trusted-types-for 'script'");
+	expect(response.headers()['strict-transport-security']).toContain('max-age=');
+	expect(response.headers()['cross-origin-opener-policy']).toBe('same-origin-allow-popups');
+	expect(response.headers()['cross-origin-resource-policy']).toBe('same-origin');
+	expect(response.headers()['permissions-policy']).toBeTruthy();
+	expect(response.headers()['cache-control']).toBe('no-cache');
 	expect(await response.body()).toHaveLength(0);
 });
 
@@ -64,4 +74,17 @@ test('oversized form submissions are rejected with 413 and unauthenticated mutat
 	});
 	expect(oversized.status()).toBe(413);
 	expect(oversized.headers()['content-type']).toContain('text/html');
+});
+
+test('logout clears cookies, storage, and cache via Clear-Site-Data', async ({ request, baseURL }, testInfo) => {
+	test.skip(testInfo.project.name !== 'Desktop Chrome', 'HTTP contract checks do not depend on browser viewport or JS.');
+	const { origin } = new URL(baseURL ?? '');
+	const response = await request.post(paths.logout, {
+		headers: { Origin: origin },
+		form: { returnTo: paths.messages },
+		maxRedirects: 0,
+	});
+	expect(response.status()).toBe(303);
+	expect(response.headers()['clear-site-data']).toBe('"cookies", "storage", "cache"');
+	expect(response.headers()['cache-control']).toContain('no-store');
 });

@@ -329,7 +329,9 @@ class SlippyMapController {
 			const target = document.querySelector(form.getAttribute('data-target') ?? '');
 			if (!target) { throw new Error('Missing map target'); }
 			const focused = document.activeElement === this.#svg;
+			const busyStatus = region.querySelector('[data-map-busy]');
 			region.setAttribute('aria-busy', 'true');
+			if (busyStatus instanceof HTMLElement) { busyStatus.hidden = false; }
 			await swapFragment(form.getAttribute('action') ?? '', {
 				target,
 				method: form.method,
@@ -350,7 +352,11 @@ class SlippyMapController {
 		} catch {
 			if (!signal.aborted && form.isConnected) { HTMLFormElement.prototype.submit.call(form); }
 		} finally {
-			if (this.#request?.signal === signal && region.isConnected) { region.removeAttribute('aria-busy'); }
+			if (this.#request?.signal === signal && region.isConnected) {
+				region.removeAttribute('aria-busy');
+				const busyStatus = region.querySelector('[data-map-busy]');
+				if (busyStatus instanceof HTMLElement) { busyStatus.hidden = true; }
+			}
 		}
 	}
 }

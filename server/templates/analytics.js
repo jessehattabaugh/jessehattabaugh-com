@@ -9,26 +9,27 @@ const regions = new Intl.DisplayNames('en-US', { type: 'region', fallback: 'none
 
 /** @param {string} title @param {string} column @param {Group[]} rows */
 function breakdown(title, column, rows) {
-	return html`<table>
-		<caption>${title}</caption>
+	const captionId = `analytics-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+	return html`<div data-table-wrap tabindex="0" role="region" aria-labelledby="${captionId}"><table>
+		<caption id="${captionId}">${title}</caption>
 		<thead><tr><th scope="col">${column}</th><th scope="col">Page views</th></tr></thead>
 		<tbody>${rows.map(({ dimensions: { label }, count }) => { return html`
 			<tr><th scope="row">${column === 'Country' && /^[A-Z]{2}$/.test(label) ? regions.of(label) ?? label : label || 'Unknown'}</th>
 			<td>${format.format(count)}</td></tr>`; })}</tbody>
-	</table>`;
+	</table></div>`;
 }
 
 /** @param {{days: number, notice?: string, report?: Analytics, views?: number}} data */
 export function analyticsFragment({ days, notice, report, views = 0 }) {
 	return html`<article data-analytics>
 			<h1>Visitor analytics</h1>
-			<form action="${paths.analytics}" method="get" data-target="#main">
+			<search><form action="${paths.analytics}" method="get" data-target="#main" aria-label="Filter analytics">
 				<label for="analytics-days">Date range</label>
 				<select id="analytics-days" name="days">
 					${[7, 30].map((value) => { return html`<option value="${value}" ${value === days && html`selected`}>Last ${value} days</option>`; })}
 				</select>
 				<button type="submit" class="btn">Apply</button>
-			</form>
+			</form></search>
 			${notice ? html`<p role="status">${notice}</p>` : html`
 				<p>${format.format(views)} page views in the last ${days} days. Cloudflare samples Web Analytics data.</p>
 				${views ? html`

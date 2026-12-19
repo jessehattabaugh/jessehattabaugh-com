@@ -5,7 +5,7 @@ test('catalog showcases components, links to documentation, and exposes catalog 
 	await page.goto(paths.components);
 	await expect(page.getByRole('region', { name: 'code-block', exact: true })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'web-counter', exact: true })).toBeVisible();
-	await page.getByRole('region', { name: 'web-counter', exact: true }).getByRole('link', { name: 'Documentation and examples' }).click();
+	await page.getByRole('region', { name: 'web-counter', exact: true }).getByRole('link', { name: 'Documentation and examples for Web Counter' }).click();
 	await expect(page.getByRole('heading', { name: 'Web Counter', level: 1 })).toBeVisible();
 	const catalog = await request.get('/components/catalog.json');
 	expect(catalog.ok()).toBe(true);

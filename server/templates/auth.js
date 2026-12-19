@@ -29,11 +29,11 @@ function content(data) {
 	const { screen = 'login', step = 'email', values = {}, returnTo = paths.messages } = data;
 	if (step === 'check-email') {
 		return html`
-			<form method="post" action="${paths.verify}" data-no-enhance>
+			<form method="post" action="${paths.verify}" aria-label="Verify email code" data-no-enhance>
 				<input type="hidden" name="returnTo" value="${returnTo}" />
 				<label for="email-code">Email code</label>
 				<p id="code-hint">Paste the code here to sign in. It expires in 15 minutes and works once.</p>
-				<input id="email-code" name="code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false"
+				<input id="email-code" name="code" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done"
 					aria-describedby="${data.error ? 'code-hint auth-error' : 'code-hint'}" ${data.error && html`aria-invalid="true"`}
 					required value="${values.code ?? ''}" />
 				<button type="submit" class="btn">Use code</button>
@@ -51,7 +51,7 @@ function content(data) {
 			instruction = 'Confirm this change only if you asked to use this address as your recovery email.';
 		}
 		return html`<p>${instruction}</p>
-		<form method="post" action="${paths.verify}" data-no-enhance>
+		<form method="post" action="${paths.verify}" aria-label="Confirm email" data-no-enhance>
 			<input type="hidden" name="token" value="${data.token}" />
 			<button type="submit" class="btn">Confirm email</button>
 		</form>`;
@@ -64,7 +64,7 @@ function content(data) {
 					<input type="hidden" name="returnTo" value="${returnTo}" />
 					<input type="hidden" name="email" value="${values.email ?? ''}" />
 					<label for="login-name">Name</label>
-					<input id="login-name" name="name" autocomplete="name" maxlength="100" required value="${values.name ?? ''}" />
+					<input id="login-name" name="name" autocomplete="name" maxlength="100" enterkeyhint="done"${data.error && html` aria-invalid="true" aria-describedby="auth-error"`} required value="${values.name ?? ''}" />
 					<button type="submit" class="btn">Email me a sign-in code</button>
 				</form>
 				<p><a href="${paths.login}?returnTo=${encodeURIComponent(returnTo)}" data-target="#main">Use a different email</a></p>
@@ -79,7 +79,7 @@ function content(data) {
 					<input type="hidden" name="returnTo" value="${returnTo}" />
 					<input type="hidden" name="mode" value="passkey" />
 					<label for="login-email">Email</label>
-					<input id="login-email" name="email" type="email" autocomplete="email" required value="${values.email ?? ''}" />
+					<input id="login-email" name="email" type="email" inputmode="email" autocomplete="username webauthn" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"${data.error && html` aria-invalid="true" aria-describedby="auth-error"`} required value="${values.email ?? ''}" />
 					<button type="submit" class="btn">Continue</button>
 				</form>
 				<p><a href="${paths.login}?returnTo=${encodeURIComponent(returnTo)}" data-target="#main">Use email sign-in instead</a></p>
@@ -94,7 +94,7 @@ function content(data) {
 					<input type="hidden" name="returnTo" value="${returnTo}" />
 					<input type="hidden" name="email" value="${values.email ?? ''}" />
 					<label for="login-name">Name</label>
-					<input id="login-name" name="name" autocomplete="name" maxlength="100" required value="${values.name ?? ''}" />
+					<input id="login-name" name="name" autocomplete="name" maxlength="100" enterkeyhint="done"${data.error && html` aria-invalid="true" aria-describedby="auth-error"`} required value="${values.name ?? ''}" />
 					<button type="submit" class="btn">Create passkey</button>
 				</form>
 				<p role="status" aria-label="Account features" data-auth-status></p>
@@ -117,16 +117,16 @@ function content(data) {
 		`;
 	}
 	return html`
-			<p>Enter your email address and I’ll send you a sign-in code. If you’ve sent me a message before, use the same address so you can pick up where you left off.</p>
+			<p id="signin-instructions">Enter your email address and I’ll send you a sign-in code. If you’ve sent me a message before, use the same address so you can pick up where you left off.</p>
 			<email-sign-in>
 				<form method="post" action="${paths.login}" data-target="#main" aria-label="Email sign-in">
 					<input type="hidden" name="returnTo" value="${returnTo}" />
 					<label for="login-email">Email</label>
-					<input id="login-email" name="email" type="email" autocomplete="email" required value="${values.email ?? ''}" />
+					<input id="login-email" name="email" type="email" inputmode="email" autocomplete="username webauthn" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" autofocus aria-describedby="${data.error ? 'signin-instructions auth-error' : 'signin-instructions'}"${data.error && html` aria-invalid="true"`} required value="${values.email ?? ''}" />
 					<button type="submit" class="btn">Email me a sign-in code</button>
 				</form>
 				<p><a href="${paths.login}?checkEmail=1&amp;returnTo=${encodeURIComponent(returnTo)}" data-target="#main">I already have a code</a></p>
-				<form method="post" action="${paths.loginBegin}" data-passkey="login" data-complete="${paths.loginComplete}" data-fallback="${paths.login}?mode=passkey&returnTo=${encodeURIComponent(returnTo)}" data-no-enhance hidden>
+				<form method="post" action="${paths.loginBegin}" aria-label="Passkey sign-in" data-passkey="login" data-complete="${paths.loginComplete}" data-fallback="${paths.login}?mode=passkey&returnTo=${encodeURIComponent(returnTo)}" data-no-enhance hidden>
 					<input type="hidden" name="returnTo" value="${returnTo}" />
 					<button type="submit" class="btn btn--outline">Sign in with a passkey</button>
 				</form>

@@ -1,6 +1,7 @@
 import { html } from '../../shared/html.js';
 import { paths } from '../../shared/routes.js';
 import { layout } from '../../shared/templates/layout.js';
+import { breadcrumb } from '../shared/breadcrumb.js';
 
 /**
  * @typedef {object} AppDocOptions
@@ -24,7 +25,7 @@ function appDocPage(options) {
 		description: options.description,
 		body: html`
 			<article data-app-doc>
-				<nav data-breadcrumb aria-label="Breadcrumb"><a href="${paths.apps}">Apps</a> / ${options.name}</nav>
+				${breadcrumb([{ label: 'Apps', href: paths.apps }, { label: options.name, href: options.path }])}
 				<header>
 					<div data-app-doc-hero>
 						<img src="${options.appPath}icon.svg" alt="" width="64" height="64" />

@@ -35,7 +35,7 @@ function finalize(response, env, { head = false, noStore = false } = {}) {
 
 /** @param {number} status @param {Record<string, string>} [headers] */
 function failure(status, headers = {}) {
-	return new Response(render(errorPage()), { status, headers: { 'Content-Type': 'text/html;charset=utf-8', ...headers } });
+	return new Response(render(errorPage()), { status, headers: { 'Content-Type': 'text/html;charset=utf-8', 'Cache-Control': 'no-store', ...headers } });
 }
 
 /** @param {unknown} error @param {Record<string, unknown>} [fields] */
@@ -114,6 +114,8 @@ router.use('*', async (context, next) => {
 // Keep the existing standard error page even for exceptions caught inside Hono.
 router.onError((error, context) => { return errorResponse(error, context.env, context.req.raw, context.get('url')); });
 
+const PUBLIC_GET_APP_ROUTES = new Set(['messages', 'rainbow', 'lightsfinder', 'crunch']);
+
 for (const route of dynamicRoutes) {
 	const methods = route.methods ?? ['GET'];
 	const allowed = methods.includes('GET') ? [...methods, 'HEAD'] : methods;
@@ -130,10 +132,22 @@ for (const route of dynamicRoutes) {
 			const request = context.req.raw;
 			const url = context.get('url');
 			if (request.method !== 'GET' && !isSameOriginRequest(request, url)) {
+				context.set('noStore', true);
 				return failure(403);
 			}
-			context.set('noStore', true);
-			return handle({ request, env: context.env, ctx: context.get('execution'), url });
+			const hasSession = Boolean(request.headers.get('Cookie')?.includes('__Host-msgsession='));
+			const isPublicGetPage = request.method === 'GET' && !hasSession && PUBLIC_GET_APP_ROUTES.has(route.name);
+			context.set('noStore', !isPublicGetPage);
+			const response = await handle({ request, env: context.env, ctx: context.get('execution'), url });
+			if (isPublicGetPage && !response.headers.has('Cache-Control') && !response.headers.has('Set-Cookie') && response.status >= 200 && response.status < 300) {
+				const headers = new Headers(response.headers);
+				headers.set('Cache-Control', 'no-cache');
+				return new Response(response.body, { status: response.status, headers });
+			}
+			if (isPublicGetPage && !response.headers.has('Cache-Control')) {
+				context.set('noStore', true);
+			}
+			return response;
 		});
 	}
 	router.all(route.path, () => { return failure(405, { Allow: allowed.join(', ') }); });

@@ -347,6 +347,27 @@
 		game-sprite[invulnerable] > img { animation: game-hit-flash .14s step-end infinite var(--world-motion); }
 		button[data-action] { touch-action: none; user-select: none; }
 	}
+
+	@media (forced-colors: active) {
+		game-sprite[data-instance="shot"],
+		game-sprite[data-instance="projectile"] {
+			forced-color-adjust: none;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		game-world:not([data-world-ready]) [data-world-viewport] * {
+			animation-duration: 12s;
+		}
+		game-world [data-world-viewport] :is(game-layer, game-tilemap, game-sprite, game-sprite > img) {
+			animation: none;
+			transition: none;
+		}
+		game-world game-sprite[invulnerable] > img {
+			animation: none;
+			opacity: .6;
+		}
+	}
 }
 
 @keyframes game-layer-drift { to { transform: translateX(calc(var(--drift) * -25%)); } }
@@ -361,7 +382,3 @@
 	to { --object-z: 2; }
 }
 @keyframes game-hit-flash { 50% { opacity: .25; } }
-
-@media (prefers-reduced-motion: reduce) {
-	game-world:not([data-world-ready]) [data-world-viewport] * { animation-duration: 12s; }
-}

@@ -16,6 +16,8 @@ const IMAGE_TIMEOUT_MS = 3000;
  * @property {string} siteName
  * @property {string | null} imageMime
  * @property {Uint8Array | null} imageBlob
+ * @property {number | null} imageWidth
+ * @property {number | null} imageHeight
  */
 
 /**
@@ -210,6 +212,8 @@ export async function fetchOpenGraph(rawUrl, blockedOrigins = []) {
 
 		let imageMime = null;
 		let imageBlob = null;
+		let imageWidth = null;
+		let imageHeight = null;
 		if (meta.imageUrl) {
 			try {
 				const imageFetch = await safeFetchBounded(
@@ -228,6 +232,8 @@ export async function fetchOpenGraph(rawUrl, blockedOrigins = []) {
 					if (cleaned) {
 						imageMime = cleaned.mime;
 						imageBlob = cleaned.bytes;
+						imageWidth = cleaned.width;
+						imageHeight = cleaned.height;
 					}
 				}
 			} catch {
@@ -241,6 +247,8 @@ export async function fetchOpenGraph(rawUrl, blockedOrigins = []) {
 			siteName: meta.siteName,
 			imageMime,
 			imageBlob,
+			imageWidth,
+			imageHeight,
 		};
 	} catch {
 		return null;

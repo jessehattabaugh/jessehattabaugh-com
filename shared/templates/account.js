@@ -6,8 +6,8 @@ import { paths } from '../routes.js';
  */
 export function siteAccount({ user, returnTo = paths.messages }) {
 	return html`<site-account><nav aria-label="Site account">
-		<a href="${paths.home}" aria-label="Jesse Hattabaugh home" title="Jesse Hattabaugh"><img src="${paths.avatar}" alt="Jesse Hattabaugh portrait" width="36" height="36" /></a>
-		${user ? html`<p>Signed in as ${user.display_name}.</p><a href="${paths.profile}?returnTo=${encodeURIComponent(returnTo)}">Your account</a><form method="post" action="${paths.logout}" data-no-enhance><input type="hidden" name="returnTo" value="${returnTo}" /><button type="submit">Sign out</button></form>` : html`<span>Signed out</span><a href="${paths.login}?returnTo=${encodeURIComponent(returnTo)}">Sign in</a>`}
+		<a href="${paths.home}" aria-label="Jesse Hattabaugh home"><img src="${paths.avatar}" alt="" width="36" height="36" /></a>
+		${user ? html`<p>Signed in as ${user.display_name}.</p><a href="${paths.profile}?returnTo=${encodeURIComponent(returnTo)}">Your account</a><form method="post" action="${paths.logout}" aria-label="Sign out" data-no-enhance><input type="hidden" name="returnTo" value="${returnTo}" /><button type="submit">Sign out</button></form>` : html`<span>Signed out</span><a href="${paths.login}?returnTo=${encodeURIComponent(returnTo)}">Sign in</a>`}
 	</nav></site-account>`;
 }
 
@@ -21,22 +21,22 @@ export function accountSettings({ user, email = '', canRegister, canUpdateEmail,
 	return html`<account-settings>
 				${canSetup && html`
 					<details><summary>Set up the site owner</summary>
-						<form method="post" action="${paths.setup}" data-target="#main">
+						<form method="post" action="${paths.setup}" aria-label="Set up site owner" data-target="#main">
 							<label for="setup-token">Owner setup token</label>
-							<input id="setup-token" name="setupToken" type="password" required />
+							<input id="setup-token" name="setupToken" type="password" autocomplete="off" enterkeyhint="done" required />
 							<button type="submit" class="btn">Become site owner</button>
 						</form>
 					</details>`}
-		${user && canRegister && html`<form method="post" action="${paths.registerBegin}" data-passkey="register" data-complete="${paths.registerComplete}" data-no-enhance hidden>
+		${user && canRegister && html`<form method="post" action="${paths.registerBegin}" aria-label="Add a passkey" data-passkey="register" data-complete="${paths.registerComplete}" data-no-enhance hidden>
 			<input type="hidden" name="returnTo" value="${returnTo}" />
 			<button type="submit" class="btn btn--outline">Add a passkey</button>
 		</form>`}
 		${user && canUpdateEmail && html`<details><summary>Recovery email</summary>
-			<p>Confirm an email address to sign in to all apps on another device.</p>
+			<p id="recovery-email-hint">Confirm an email address to sign in to all apps on another device.</p>
 			<form method="post" action="${paths.profile}" data-no-enhance aria-label="Recovery email">
 				<input type="hidden" name="returnTo" value="${returnTo}" />
 				<label for="recovery-email">Recovery email</label>
-				<input id="recovery-email" name="email" type="email" autocomplete="email" required value="${email}" />
+				<input id="recovery-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-describedby="recovery-email-hint" required value="${email}" />
 				<button type="submit" class="btn">Confirm recovery email</button>
 			</form>
 		</details>`}

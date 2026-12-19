@@ -82,15 +82,15 @@ function skyTheme(state) {
 /** @param {import('../../../shared/rainbow-hour/rainbow.js').RainbowAssessment['state']} state */
 function skyArtwork(state) {
 	if (state === 'rainbow') {
-		return html`<img src="./rainbow.svg" alt="Vibrant rainbow arching across a bright sunlit sky with rain clouds" width="480" height="280" data-sky-art />`;
+		return html`<img src="./rainbow.svg" alt="Vibrant rainbow arching across a bright sunlit sky with rain clouds" width="480" height="280" fetchpriority="high" data-sky-art />`;
 	}
 	if (state === 'too-cloudy') {
-		return html`<img src="./too-cloudy.svg" alt="Sun peeking behind thick clouds blocking beams from reaching nearby rain, leaving only a faint dashed rainbow outline" width="480" height="280" data-sky-art />`;
+		return html`<img src="./too-cloudy.svg" alt="Sun peeking behind thick clouds blocking beams from reaching nearby rain, leaving only a faint dashed rainbow outline" width="480" height="280" fetchpriority="high" data-sky-art />`;
 	}
 	if (state === 'rain-soon') {
-		return html`<img src="./rain-clouds.svg" alt="Muted gray rain clouds dropping steady rain across an overcast sky" width="480" height="280" data-sky-art />`;
+		return html`<img src="./rain-clouds.svg" alt="Muted gray rain clouds dropping steady rain across an overcast sky" width="480" height="280" fetchpriority="high" data-sky-art />`;
 	}
-	return html`<img src="./clear-sky.svg" alt="Bright blue sky with fluffy white clouds and no rain" width="480" height="280" data-sky-art />`;
+	return html`<img src="./clear-sky.svg" alt="Bright blue sky with fluffy white clouds and no rain" width="480" height="280" fetchpriority="high" data-sky-art />`;
 }
 
 /** @param {{ startMs: number, endMs: number }} win */
@@ -167,18 +167,18 @@ function skyChecksSummary(assessment) {
 /** @param {RainbowData} data @param {string} submitLabel */
 function manualLocationForm({ values = {}, openManual = false, maxAngle, altitudeM, rainRadiusMi, maxSunCloudPct, minRainProbPct }, submitLabel) {
 	return html`<div id="manual-location" data-manual-form${openManual ? html` data-open="true"` : html``}>
-		<form method="get" action="${paths.rainbow}" data-target="#main" aria-label="Manual location">
+		<search><form method="get" action="${paths.rainbow}" data-target="#main" aria-label="Manual location">
 			<label for="lat">Latitude</label>
-			<input id="lat" name="lat" type="number" step="any" min="-90" max="90" required value="${values.lat ?? ''}" />
+			<input id="lat" name="lat" type="number" step="any" min="-90" max="90" enterkeyhint="next" required value="${values.lat ?? ''}" />
 			<label for="lon">Longitude</label>
-			<input id="lon" name="lon" type="number" step="any" min="-180" max="180" required value="${values.lon ?? ''}" />
+			<input id="lon" name="lon" type="number" step="any" min="-180" max="180" enterkeyhint="done" required value="${values.lon ?? ''}" />
 			${values.maxAngle && maxAngle !== undefined ? html`<input type="hidden" name="maxAngle" value="${String(maxAngle)}" />` : html``}
 			${values.alt && altitudeM !== null && altitudeM !== undefined ? html`<input type="hidden" name="alt" value="${String(altitudeM)}" />` : html``}
 			${values.rainRadius && rainRadiusMi !== undefined ? html`<input type="hidden" name="rainRadius" value="${String(rainRadiusMi)}" />` : html``}
 			${values.maxCloud && maxSunCloudPct !== undefined ? html`<input type="hidden" name="maxCloud" value="${String(maxSunCloudPct)}" />` : html``}
 			${values.minRainProb && minRainProbPct !== undefined ? html`<input type="hidden" name="minRainProb" value="${String(minRainProbPct)}" />` : html``}
 			<button type="submit" class="btn">${submitLabel}</button>
-		</form>
+		</form></search>
 	</div>`;
 }
 
@@ -197,10 +197,10 @@ function tuningForm({ coords, values = {}, maxAngle, altitudeM, rainRadiusMi, ma
 		altValue = String(resolvedAlt);
 	}
 
-	return html`<form method="get" action="${paths.rainbow}" data-target="#main" aria-label="Rainbow forecast settings" data-tuning-form>
+	return html`<search><form method="get" action="${paths.rainbow}" data-target="#main" aria-label="Rainbow forecast settings" data-tuning-form>
 		<input type="hidden" name="lat" value="${values.lat || String(coords.latitude)}" />
 		<input type="hidden" name="lon" value="${values.lon || String(coords.longitude)}" />
-		<h3>Tune your rainbow radar</h3>
+		<fieldset><legend>Tune your rainbow radar</legend>
 		<div data-tuning-grid>
 			<div data-tuning-field>
 				<label for="max-angle">Maximum sun angle (°)</label>
@@ -225,12 +225,13 @@ function tuningForm({ coords, values = {}, maxAngle, altitudeM, rainRadiusMi, ma
 			</div>
 			<div data-tuning-field>
 				<label for="altitude">Your altitude (m, optional)</label>
-				<input id="altitude" name="alt" type="number" inputmode="numeric" min="${ALTITUDE_MIN_M}" max="${ALTITUDE_MAX_M}" step="1" placeholder="Auto" value="${altValue}" aria-describedby="altitude-hint" />
+				<input id="altitude" name="alt" type="number" min="${ALTITUDE_MIN_M}" max="${ALTITUDE_MAX_M}" step="1" placeholder="Auto" value="${altValue}" aria-describedby="altitude-hint" />
 				<p id="altitude-hint" data-altitude-hint>${formatAltitudeHint(resolvedAlt, autoElevationM)}</p>
 			</div>
 		</div>
+		</fieldset>
 		<button type="submit" class="btn btn--outline">Apply settings</button>
-	</form>`;
+	</form></search>`;
 }
 
 /** @param {RainbowData & { coords: { latitude: number, longitude: number } }} data */
@@ -263,18 +264,20 @@ function forecastSection(data) {
 	}
 
 	if (!assessment) {
-		return html`<section aria-label="Rainbow Hour forecast" data-forecast>
-			${error && html`<p role="alert">${error}</p>`}
+		return html`<section aria-labelledby="forecast-heading" data-forecast>
+			<h2 id="forecast-heading">Your sky forecast</h2>
+			${error && html`<p id="rainbow-error" role="alert">${error}</p>`}
 			${tuningForm({ ...data, coords })}
 			${locationControls({ ...data, coords })}
 		</section>`;
 	}
 
 	const calculatedIso = new Date(assessment.calculatedAtMs).toISOString();
-	return html`<section aria-label="Rainbow Hour forecast" data-forecast>
+	return html`<section aria-labelledby="forecast-heading" data-forecast>
+		<h2 id="forecast-heading">Your sky forecast</h2>
 		${skyArtwork(assessment.state)}
 		<p role="status" data-verdict>${assessment.message}</p>
-		${error && html`<p role="alert">${error}</p>`}
+		${error && html`<p id="rainbow-error" role="alert">${error}</p>`}
 		${assessment.state === 'rainbow' && html`<p data-direction>Turn your back to the sun (${assessment.sunDirection}) and look <strong>${assessment.direction}</strong> for a rainbow!</p>`}
 		${assessment.bestMomentMs && html`<p data-best-moment>Best rainbow chance around <time data-local-time="time" datetime="${new Date(assessment.bestMomentMs).toISOString()}">${utcTime(assessment.bestMomentMs)}</time><span data-utc-label> UTC</span> — look <strong>${assessment.direction}</strong>!</p>`}
 		${assessment.window && html`<p data-window>
@@ -302,8 +305,8 @@ function notificationsSection({ coords, assessment, user, vapidPublicKey, maxAng
 	if (!coords || !assessment || !vapidPublicKey) {
 		return html``;
 	}
-	return html`<section aria-label="Rainbow Hour notifications" data-notifications>
-		<h2>Rainbow Hour notifications</h2>
+	return html`<section aria-labelledby="rainbow-notifications-heading" data-notifications>
+		<h2 id="rainbow-notifications-heading">Rainbow Hour notifications</h2>
 		${user
 			? html`
 				<p>Every <strong>5 minutes</strong> during your Rainbow Hour (sun ${RAINBOW_SUN_ALT_MIN_DEG}°–${maxAngle}°), the server checks both distant rain opposite the sun and cloud breaks toward the sun. You’ll only get a ping when they line up for your altitude and radar settings above!</p>
@@ -323,8 +326,8 @@ function notificationsSection({ coords, assessment, user, vapidPublicKey, maxAng
 }
 
 function visualGuideSection() {
-	return html`<section aria-label="How rainbow spotting works" data-rainbow-guide>
-		<h2>How Rainbow Spotting Works</h2>
+	return html`<section aria-labelledby="rainbow-guide-heading" data-rainbow-guide>
+		<h2 id="rainbow-guide-heading">How Rainbow Spotting Works</h2>
 		<p>Rainbows are picky little light shows! Checking just rain at your feet misses half the magic — and sends alerts on gloomy, overcast days. Here’s how Rainbow Hour gets smarter:</p>
 		<div data-guide-grid>
 			<figure>

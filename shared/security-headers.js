@@ -4,13 +4,20 @@
  */
 export const CSP_DIRECTIVES = {
 	'default-src': ["'self'"],
-	'base-uri': ["'self'"],
+	'base-uri': ["'none'"],
 	'object-src': ["'none'"],
 	'frame-ancestors': ["'none'"],
-	// Cloudflare injects the Web Analytics script and reports to the same origin.
-	'script-src': ["'self'", "'unsafe-inline'", 'https://static.cloudflareinsights.com'],
+	// Authorize the static highlight.js importmap, site-nav speculation rules, and Cloudflare Web Analytics.
+	'script-src': [
+		"'self'",
+		"'inline-speculation-rules'",
+		"'sha256-JHQ+pdqx4lgcP0eKDNsKvrndjO1USuOfeuFj9UJ+h2U='",
+		"'sha256-z7aAs1FQHRXe2D3omTkfgHpbCtnNG9DCLkR714Vk6r4='",
+		'https://static.cloudflareinsights.com',
+	],
 	'style-src': ["'self'", "'unsafe-inline'"],
-	'img-src': ["'self'", 'data:', 'https://tile.openstreetmap.org'],
+	'img-src': ["'self'", 'data:', 'blob:', 'https://tile.openstreetmap.org'],
+	'media-src': ["'self'", 'blob:'],
 	'connect-src': ["'self'", 'https://api.open-meteo.com'],
 	'form-action': ["'self'"],
 };
@@ -31,6 +38,11 @@ export function buildCsp(overrides = {}) {
 
 export const SECURITY_HEADERS = {
 	'Content-Security-Policy': buildCsp(),
+	'Content-Security-Policy-Report-Only': "require-trusted-types-for 'script'",
+	'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+	'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+	'Cross-Origin-Resource-Policy': 'same-origin',
+	'Permissions-Policy': 'camera=(), microphone=(), geolocation=(self)',
 	'Referrer-Policy': 'strict-origin-when-cross-origin',
 	'X-Content-Type-Options': 'nosniff',
 	'X-Frame-Options': 'DENY',

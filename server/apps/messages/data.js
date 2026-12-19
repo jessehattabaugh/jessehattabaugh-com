@@ -8,6 +8,8 @@
  * @property {string} mime
  * @property {number} byteSize
  * @property {string} alt
+ * @property {number | null} [width]
+ * @property {number | null} [height]
  */
 
 /**
@@ -19,6 +21,8 @@
  * @property {string} description
  * @property {string} siteName
  * @property {boolean} hasImage
+ * @property {number | null} [imageWidth]
+ * @property {number | null} [imageHeight]
  */
 
 /**
@@ -56,14 +60,14 @@ async function hydrateMessages(db, rows) {
 		const placeholders = chunk.map(() => { return '?'; }).join(', ');
 		statements.push(
 			db.prepare(
-				`SELECT id, message_id AS messageId, kind, mime, byte_size AS byteSize, alt
+				`SELECT id, message_id AS messageId, kind, mime, byte_size AS byteSize, alt, width, height
 				 FROM message_media
 				 WHERE message_id IN (${placeholders})
 				 ORDER BY created_at ASC, rowid ASC`,
 			).bind(...chunk),
 			db.prepare(
 				`SELECT id, message_id AS messageId, url, title, description, site_name AS siteName,
-				   (image_blob IS NOT NULL) AS hasImage
+				   (image_blob IS NOT NULL) AS hasImage, image_width AS imageWidth, image_height AS imageHeight
 				 FROM message_link_previews
 				 WHERE message_id IN (${placeholders})
 				 ORDER BY created_at ASC, rowid ASC`,
@@ -381,8 +385,8 @@ export function getUserConversation(db, userId) {
  *   verified?: boolean,
  *   verificationId?: string | null,
  *   isPublic?: boolean,
- *   media?: { id: string, kind: 'image' | 'video', mime: string, byteSize: number, alt: string, chunks: Uint8Array[] } | null,
- *   previews?: Array<{ url: string, title: string, description: string, siteName: string, imageMime: string | null, imageBlob: Uint8Array | null }>,
+ *   media?: { id: string, kind: 'image' | 'video', mime: string, byteSize: number, alt: string, width?: number | null, height?: number | null, chunks: Uint8Array[] } | null,
+ *   previews?: Array<{ url: string, title: string, description: string, siteName: string, imageMime: string | null, imageBlob: Uint8Array | null, imageWidth?: number | null, imageHeight?: number | null }>,
  * }} opts
  */
 export async function createMessage(db, { id, conversationId, senderUserId, content, verified = true, verificationId = null, isPublic = false, media = null, previews = [] }) {
@@ -395,8 +399,8 @@ export async function createMessage(db, { id, conversationId, senderUserId, cont
 	if (media) {
 		statements.push(
 			db.prepare(
-				'INSERT INTO message_media (id, message_id, kind, mime, byte_size, alt) VALUES (?, ?, ?, ?, ?, ?)',
-			).bind(media.id, id, media.kind, media.mime, media.byteSize, media.alt),
+				'INSERT INTO message_media (id, message_id, kind, mime, byte_size, alt, width, height) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+			).bind(media.id, id, media.kind, media.mime, media.byteSize, media.alt, media.width ?? null, media.height ?? null),
 			...media.chunks.map((chunk, index) => {
 				return db.prepare(
 					'INSERT INTO message_media_chunks (media_id, chunk_index, data) VALUES (?, ?, ?)',
@@ -407,8 +411,8 @@ export async function createMessage(db, { id, conversationId, senderUserId, cont
 	for (const preview of previews) {
 		statements.push(
 			db.prepare(
-				`INSERT INTO message_link_previews (id, message_id, url, title, description, site_name, image_mime, image_blob)
-				 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+				`INSERT INTO message_link_previews (id, message_id, url, title, description, site_name, image_mime, image_blob, image_width, image_height)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			).bind(
 				crypto.randomUUID(),
 				id,
@@ -418,6 +422,8 @@ export async function createMessage(db, { id, conversationId, senderUserId, cont
 				preview.siteName,
 				preview.imageMime,
 				preview.imageBlob,
+				preview.imageWidth ?? null,
+				preview.imageHeight ?? null,
 			),
 		);
 	}

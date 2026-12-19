@@ -226,11 +226,7 @@ export class PushSubscriptionControl extends HTMLElement {
 		this.#syncController?.abort();
 		const syncController = new AbortController();
 		this.#syncController = syncController;
-		const onDisconnect = () => {
-			syncController.abort(signal.reason);
-		};
-		signal.addEventListener('abort', onDisconnect, { once: true });
-		const { signal: syncSignal } = syncController;
+		const syncSignal = AbortSignal.any([signal, syncController.signal]);
 		try {
 			const reg = await registerAppWorker();
 			if (syncSignal.aborted || this.#submitting || !this.isConnected) { return; }
@@ -286,7 +282,6 @@ export class PushSubscriptionControl extends HTMLElement {
 			if (status) { status.textContent = error instanceof Error ? error.message : 'Could not check notification settings.'; }
 			button.disabled = false;
 		} finally {
-			signal.removeEventListener('abort', onDisconnect);
 			if (this.#syncController === syncController) { this.#syncController = null; }
 		}
 	}
@@ -317,33 +312,26 @@ export class PushSubscriptionControl extends HTMLElement {
 				await new Promise((resolve, reject) => {
 					const worker = reg.installing ?? reg.waiting;
 					if (!worker) { reject(new Error('Service worker is unavailable.')); return; }
+					const deadline = AbortSignal.any([signal, AbortSignal.timeout(15000)]);
 					const listener = new AbortController();
-					let timeout = 0;
-					const onDisconnect = () => {
-						clearTimeout(timeout);
+					const stop = AbortSignal.any([deadline, listener.signal]);
+					deadline.addEventListener('abort', () => {
 						listener.abort();
-						reject(signal.reason);
-					};
-					timeout = window.setTimeout(() => {
-						listener.abort();
-						signal.removeEventListener('abort', onDisconnect);
-						reject(new Error('Service worker activation timed out.'));
-					}, 15000);
-					signal.addEventListener('abort', onDisconnect, { once: true });
+						const { reason } = deadline;
+						reject(reason instanceof DOMException && reason.name === 'TimeoutError'
+							? new Error('Service worker activation timed out.')
+							: reason);
+					}, { once: true, signal: listener.signal });
 					worker.addEventListener('statechange', () => {
 						if (worker.state === 'activated') {
-							clearTimeout(timeout);
 							listener.abort();
-							signal.removeEventListener('abort', onDisconnect);
 							resolve(undefined);
 						}
 						if (worker.state === 'redundant') {
-							clearTimeout(timeout);
 							listener.abort();
-							signal.removeEventListener('abort', onDisconnect);
 							reject(new Error('Service worker activation failed.'));
 						}
-					}, { signal: listener.signal });
+					}, { signal: stop });
 				});
 			}
 			if (signal.aborted || !this.isConnected) { return; }

@@ -3,9 +3,10 @@
 		> nav {
 			display: flex;
 			flex-wrap: wrap;
-			align-items: baseline;
+			align-items: center;
 			gap: .5rem 1rem;
 			margin-block: 1rem;
+			a { display: inline-flex; align-items: center; min-block-size: 44px; }
 		}
 
 		> nav:has(ol) {
@@ -17,7 +18,7 @@
 			margin-block: 1.5rem;
 			h2 { margin-block-start: 0; }
 			ol { columns: 2 15rem; padding-inline-start: 1.5rem; max-inline-size: none; }
-			li { break-inside: avoid; padding-block: .2rem; }
+			li { break-inside: avoid; }
 		}
 
 		section {

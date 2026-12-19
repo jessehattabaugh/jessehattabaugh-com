@@ -3,6 +3,7 @@
 	body[data-app='messages'],
 	:root:has([data-messages]) {
 		color-scheme: light dark;
+		accent-color: var(--color-accent);
 		--color-bg: light-dark(#fff, #000);
 		--color-surface: light-dark(#fff, #000);
 		--color-surface-elevated: light-dark(#f7f9f9, #16181c);
@@ -110,8 +111,8 @@
 				align-items: center;
 				justify-content: center;
 				gap: var(--space-sm);
-				inline-size: 3.5rem;
-				block-size: 3.5rem;
+				min-inline-size: 3.5rem;
+				min-block-size: 3.5rem;
 				border: 0;
 				border-radius: var(--radius-pill);
 				background: var(--color-compose-bg);
@@ -251,6 +252,9 @@
 				gap: .35rem;
 
 				> a {
+					display: inline-flex;
+					align-items: center;
+					min-block-size: 44px;
 					font-size: .85rem;
 					color: var(--color-text-muted);
 					text-decoration: none;
@@ -301,12 +305,15 @@
 			img, video {
 				display: block;
 				inline-size: 100%;
+				block-size: auto;
 				max-block-size: 28rem;
 				object-fit: contain;
 				border-radius: 1rem;
 				border: 1px solid var(--color-border);
 				background: var(--color-media-bg);
 			}
+			img:not([width]) { aspect-ratio: 4 / 3; }
+			video:not([width]) { aspect-ratio: 16 / 9; }
 			figcaption {
 				margin-block-start: .25rem;
 				font-size: .85rem;
@@ -328,10 +335,12 @@
 				> img {
 					display: block;
 					inline-size: 100%;
+					block-size: auto;
 					max-block-size: 14rem;
 					object-fit: cover;
 					border-block-end: 1px solid var(--color-border);
 				}
+				> img:not([width]) { aspect-ratio: 1.91 / 1; }
 
 				> div {
 					display: grid;
@@ -491,8 +500,8 @@
 			a[data-dialog-close] {
 				display: grid;
 				place-items: center;
-				inline-size: 2.75rem;
-				block-size: 2.75rem;
+				min-inline-size: 2.75rem;
+				min-block-size: 2.75rem;
 				border: 0;
 				border-radius: var(--radius-pill);
 				background: transparent;
@@ -546,8 +555,8 @@
 				a[data-compose-trigger] {
 					position: static;
 					margin-block-start: .75rem;
-					inline-size: 3.25rem;
-					block-size: 3.25rem;
+					min-inline-size: 3.25rem;
+					min-block-size: 3.25rem;
 					box-shadow: none;
 				}
 			}
@@ -591,6 +600,7 @@
 				a[data-compose-trigger] {
 					inline-size: 100%;
 					padding-inline: 1.25rem;
+					padding-block: .65rem;
 					> span {
 						position: static;
 						inline-size: auto;
@@ -608,6 +618,25 @@
 				align-self: start;
 				padding-block-start: .75rem;
 			}
+		}
+	}
+
+	@media (forced-colors: active) {
+		[data-messages] {
+			a[data-compose-trigger],
+			article[data-post] header > [data-badge],
+			ol[aria-label='Messages'] li {
+				border: 1px solid CanvasText;
+			}
+			[data-feed-header] > nav a {
+				border-block-end-color: transparent;
+				&[aria-current='page'] {
+					border-block-end-color: Highlight;
+				}
+			}
+		}
+		dialog[data-compose-dialog] > header a[data-dialog-close] {
+			border: 1px solid ButtonText;
 		}
 	}
 

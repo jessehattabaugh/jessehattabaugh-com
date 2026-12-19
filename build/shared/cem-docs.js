@@ -14,10 +14,15 @@ export function declarationFor(manifest, tag) {
 }
 
 /** @param {string} label @param {ApiEntry[]} [entries] */
-export function apiTable(label, entries) {
+let tableSequence = 0;
+
+/** @param {string} label @param {ApiEntry[]} [entries] @param {string} [idPrefix] */
+export function apiTable(label, entries, idPrefix) {
 	if (!entries?.length) { return html`<h3>${label}</h3><p>None.</p>`; }
-	return html`<table>
-		<caption>${label}</caption>
+	const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+	const captionId = idPrefix ? `${idPrefix}-${slug}` : `api-table-${slug}-${++tableSequence}`;
+	return html`<div data-table-wrap tabindex="0" role="region" aria-labelledby="${captionId}"><table>
+		<caption id="${captionId}">${label}</caption>
 		<thead><tr><th scope="col">Name</th><th scope="col">Type or default</th><th scope="col">Behavior</th></tr></thead>
 		<tbody>${entries.map(({ name, description = '', type, default: initial }) => {
 			const typeText = typeof type === 'string' ? type : type?.text;
@@ -26,5 +31,5 @@ export function apiTable(label, entries) {
 					${initial === undefined ? html`` : html`<span>Default <code>${initial}</code></span>`}</td>
 				<td>${description}</td></tr>`;
 		})}</tbody>
-	</table>`;
+	</table></div>`;
 }

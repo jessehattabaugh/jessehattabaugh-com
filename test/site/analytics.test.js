@@ -29,7 +29,7 @@ test('the site owner can open analytics and switch date ranges on a preview', as
 	await signIn(page, await identities.owner());
 	await page.getByRole('link', { name: 'Visitor analytics' }).click();
 	await expect(page.getByRole('heading', { name: 'Visitor analytics', level: 1 })).toBeVisible();
-	await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
+	await expect(page.getByRole('navigation', { name: 'Main', exact: true })).toBeVisible();
 	await expect(page.getByRole('status').filter({ hasText: 'Cloudflare Web Analytics is unavailable in this environment.' })).toBeVisible();
 	const range = page.getByLabel('Date range');
 	await expect(range).toHaveValue('30');

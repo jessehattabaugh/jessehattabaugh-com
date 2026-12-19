@@ -4,6 +4,7 @@ import { layout } from '../../shared/templates/layout.js';
 import { gameKitElements, gameKitReference, paths } from '../../shared/routes.js';
 import { gameKitCatalog } from '../component-catalog.js';
 import { apiTable } from '../shared/cem-docs.js';
+import { breadcrumb } from '../shared/breadcrumb.js';
 import { lessons } from './game-kit-examples.js';
 
 /** @import { Raw } from '../../shared/html.js' */
@@ -37,7 +38,7 @@ export function gameKit() {
 		head, scripts, title: 'Game Kit', path: paths.gameKit,
 		description: 'Build Aether Wing step by step with Game Kit. Try live HTML examples and read the reference for every element.',
 		body: html`<article data-components data-game-kit-docs>
-			<nav data-breadcrumb aria-label="Breadcrumb"><a href="${paths.components}#kits">Kits</a></nav>
+			${breadcrumb([{ label: 'Kits', href: `${paths.components}#kits` }, { label: 'Game Kit', href: paths.gameKit }])}
 			<h1>Game Kit</h1>
 			<p>Build a single-sector slice of Aether Wing from a blank viewport up to a launch menu—one HTML element per step, with live demos and reference tables.</p>
 			<nav aria-label="Game Kit resources">
@@ -86,7 +87,7 @@ export function gameKitElement(tag, api) {
 		head, scripts, title: tag, path: gameKitReference(tag),
 		description: `${tag} reference with live examples, attributes, events, and CSS properties.`,
 		body: html`<article data-components data-game-kit-docs>
-			<nav data-breadcrumb aria-label="Breadcrumb"><a href="${paths.components}#kits">Kits</a> / <a href="${paths.gameKit}">Game Kit</a></nav>
+			${breadcrumb([{ label: 'Kits', href: `${paths.components}#kits` }, { label: 'Game Kit', href: paths.gameKit }, { label: tag, href: gameKitReference(tag) }])}
 			<h1>${tag}</h1>
 			<p>${api.description}</p>
 			<nav aria-label="On this page"><a href="#examples">Examples</a> <a href="#api">API</a></nav>
@@ -101,11 +102,11 @@ export function gameKitElement(tag, api) {
 			</section>
 			<section aria-labelledby="api">
 				<h2 id="api">API</h2>
-				${apiTable('Attributes', api.attributes)}
-				${apiTable('Emitted events', api.events)}
-				${apiTable('Listened-for events', api['x-listens'])}
-				${apiTable('CSS custom properties', api.cssProperties)}
-				${api['x-markup'] && apiTable('Markup hooks', api['x-markup'])}
+				${apiTable('Attributes', api.attributes, tag)}
+				${apiTable('Emitted events', api.events, tag)}
+				${apiTable('Listened-for events', api['x-listens'], tag)}
+				${apiTable('CSS custom properties', api.cssProperties, tag)}
+				${api['x-markup'] && apiTable('Markup hooks', api['x-markup'], tag)}
 				<p><a href="${gameKitCatalog.manifest}">View the Game Kit manifest</a></p>
 			</section>
 			<nav aria-label="Game Kit element reference">

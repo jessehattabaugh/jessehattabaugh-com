@@ -31,7 +31,7 @@ test('a code signs in the chosen browser and invalidates the link in another bro
 		await expect(mail.getByRole('button', { name: 'Confirm email' })).toBeVisible();
 		await page.goto(paths.login);
 		await page.getByRole('link', { name: 'I already have a code' }).click();
-		const input = page.getByLabel('Email code');
+		const input = page.getByRole('textbox', { name: 'Email code' });
 		const submit = page.getByRole('button', { name: 'Use code' });
 		const wrong = (code.startsWith('A') ? 'B' : 'A') + code.slice(1);
 		await input.fill(wrong);
@@ -45,7 +45,7 @@ test('a code signs in the chosen browser and invalidates the link in another bro
 		await mail.getByRole('button', { name: 'Confirm email' }).click();
 		await expect(mail.getByRole('alert')).toContainText('expired or is invalid');
 		await mail.goto(`${paths.login}?checkEmail=1`);
-		await mail.getByLabel('Email code').fill(code);
+		await mail.getByRole('textbox', { name: 'Email code' }).fill(code);
 		await mail.getByRole('button', { name: 'Use code' }).click();
 		await expect(mail.getByRole('alert')).toContainText('already used');
 		await mail.goto(paths.rainbow);
@@ -63,7 +63,7 @@ test('an expired code or a code whose link was confirmed cannot sign in', async 
 	/** @param {string} code */
 	async function expectRejected(code) {
 		await page.goto(`${paths.login}?checkEmail=1`);
-		await page.getByLabel('Email code').fill(code);
+		await page.getByRole('textbox', { name: 'Email code' }).fill(code);
 		await page.getByRole('button', { name: 'Use code' }).click();
 		await expect(page.getByRole('alert')).toContainText('invalid, expired or already used');
 		await page.goto(paths.rainbow);
@@ -80,7 +80,7 @@ test.describe('real email delivery and verification', () => {
 		const visitor = identities.create();
 		await page.goto(paths.rainbow);
 		await page.getByRole('navigation', { name: 'Site account' }).getByRole('link', { name: 'Sign in', exact: true }).click();
-		await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
+		await expect(page.getByRole('navigation', { name: 'Main', exact: true })).toBeVisible();
 		await expect(page.getByLabel('Name', { exact: true })).toHaveCount(0);
 		await page.getByLabel('Email', { exact: true }).fill(visitor.email);
 		await page.getByRole('button', { name: 'Email me a sign-in code', exact: true }).click();

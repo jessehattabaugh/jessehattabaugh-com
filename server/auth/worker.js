@@ -1,7 +1,7 @@
 import { getOrCreateUserByEmail, getUserById, getUserByEmailAny, normalizeEmail } from '../data/accounts.js';
-import { createPasskey, getPasskeyById, updatePasskeyCounter, createChallenge, consumeChallenge } from '../data/passkeys.js';
+import { createPasskey, getPasskeyById, getPasskeysByUserId, updatePasskeyCounter, createChallenge, consumeChallenge } from '../data/passkeys.js';
 import { getOrCreateConversation } from '../apps/messages/data.js';
-import { getEmailVerification, completeEmailVerification } from '../data/email-verification.js';
+import { getEmailVerification, completeEmailVerification, hasPendingPasskeyVerification } from '../data/email-verification.js';
 import { verifyRegistration, verifyAuthentication, createRegistrationOptions, createAuthenticationOptions } from './webauthn.js';
 import { createSession, sessionCookieHeader } from './session.js';
 import { emailCodeToken } from './email-code.js';
@@ -84,7 +84,10 @@ async function completePasskey(request, env, url, registration) {
 	} else {
 		const credentialId = body.credential && typeof body.credential === 'object' && 'id' in body.credential ? String(body.credential.id ?? '') : '';
 		const passkey = await getPasskeyById(env.DB, credentialId);
-		if (!passkey) { return json({ error: 'The passkey could not be verified.' }, 422); }
+		if (!passkey) {
+			const pending = await hasPendingPasskeyVerification(env.DB, credentialId);
+			return json({ error: 'That passkey is no longer recognized. Try another passkey or sign in with email.' }, pending ? 422 : 404);
+		}
 		let info;
 		try {
 			info = await verifyAuthentication({ credential: body.credential, expectedChallenge: stored.challenge, expectedOrigin: origin, expectedRPID: rpId, storedPublicKey: passkey.public_key, storedCounter: passkey.counter });
@@ -102,6 +105,7 @@ async function completePasskey(request, env, url, registration) {
 		return json({ error: 'Verify your email address before signing in with a passkey.' }, 422);
 	}
 	if (!authenticatedUser.is_owner) { await getOrCreateConversation(env.DB, authenticatedUser.id); }
+	if (!env.SESSION_SECRET) { throw new Error('SESSION_SECRET is not configured'); }
 	return json({ location: returnTarget(body.returnTo) }, 200, { 'Set-Cookie': sessionCookieHeader(await createSession(env.SESSION_SECRET, authenticatedUser.id)) });
 }
 
@@ -212,7 +216,10 @@ export const authHandlers = {
 	/** @param {RouteContext} context */
 	async logout({ request }) {
 		const form = await readForm(request);
-		return redirect(returnTarget(form.get('returnTo')), { 'Set-Cookie': sessionCookieHeader('', true) });
+		return redirect(returnTarget(form.get('returnTo')), {
+			'Set-Cookie': sessionCookieHeader('', true),
+			'Clear-Site-Data': '"cookies", "storage", "cache"',
+		});
 	},
 	/** @param {RouteContext} context */
 	async profile({ request, env, url }) {
@@ -238,7 +245,14 @@ export const authHandlers = {
 			if (!validEmail(email)) { return json({ error: 'Enter a valid email address.' }, 422); }
 			const existing = await getUserByEmailAny(env.DB, email);
 			if (existing) {
-				const { challenge, options } = createRegistrationOptions({ rpName: 'Jesse Hattabaugh', rpId: url.hostname, userId: existing.id, displayName: existing.display_name });
+				const passkeys = await getPasskeysByUserId(env.DB, existing.id);
+				const excludeCredentials = passkeys.map((row) => {
+					/** @type {string[]} */
+					let transports = [];
+					try { transports = JSON.parse(row.transports || '[]'); } catch { /* ignore malformed transports */ }
+					return { id: row.id, transports };
+				});
+				const { challenge, options } = createRegistrationOptions({ rpName: 'Jesse Hattabaugh', rpId: url.hostname, userId: existing.id, displayName: existing.display_name, excludeCredentials });
 				const challengeId = crypto.randomUUID();
 				await createChallenge(env.DB, { id: challengeId, challenge, userId: existing.id, type: 'register-link', payload: JSON.stringify({ email: existing.email ?? email, returnTo }) });
 				return json({ challengeId, options, returnTo });
@@ -256,7 +270,14 @@ export const authHandlers = {
 		if (user.email && user.email_verified !== 1) {
 			return json({ error: 'Verify your email address before adding a passkey.' }, 403);
 		}
-		const { challenge, options } = createRegistrationOptions({ rpName: 'Jesse Hattabaugh', rpId: url.hostname, userId: user.id, displayName: user.display_name });
+		const passkeys = await getPasskeysByUserId(env.DB, user.id);
+		const excludeCredentials = passkeys.map((row) => {
+			/** @type {string[]} */
+			let transports = [];
+			try { transports = JSON.parse(row.transports || '[]'); } catch { /* ignore malformed transports */ }
+			return { id: row.id, transports };
+		});
+		const { challenge, options } = createRegistrationOptions({ rpName: 'Jesse Hattabaugh', rpId: url.hostname, userId: user.id, displayName: user.display_name, excludeCredentials });
 		const challengeId = crypto.randomUUID();
 		await createChallenge(env.DB, { id: challengeId, challenge, userId: user.id, type: 'register' });
 		return json({ challengeId, options, returnTo });

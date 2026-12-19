@@ -10,23 +10,23 @@ export function crunchFragment(data) {
 	const mood = data.reps === 0 ? 'Ready to meet you' : 'Happy to be your workout buddy';
 	return html`<crunch-time><article aria-label="Crunch Time">
 		<header><a href="${paths.apps}">← All apps</a><span>SMALL REPS. BIG FRIENDSHIP.</span><h1>Crunch Time</h1><p>A little stronger. A little happier. Together.</p></header>
-		${data.error && html`<p role="alert">${data.error}</p>`}
+		${data.error && html`<p id="crunch-error" role="alert">${data.error}</p>`}
 		${data.notice && html`<p role="status">${data.notice}</p>`}
 		<div data-dashboard>
 			<section aria-labelledby="pet-heading" data-mood="${data.reps > 0 ? 'happy' : 'ready'}">
 				<div data-pet-title><h2 id="pet-heading">Meet Mochi</h2><span>YOUR POCKET POWERHOUSE</span></div>
-				<div data-pet-stage><span aria-hidden="true">✦</span><img src="./mochi.svg" width="300" height="330" alt="Mochi, a smiling peach-colored kitten with a headband, tiny strong arms, and six-pack abs" /><span aria-hidden="true">✧</span></div>
+				<div data-pet-stage><span aria-hidden="true">✦</span><img src="./mochi.svg" width="300" height="330" fetchpriority="high" alt="Mochi, a smiling peach-colored kitten with a headband, tiny strong arms, and six-pack abs" /><span aria-hidden="true">✧</span></div>
 				<p data-cheer role="status">${data.reps > 0 ? 'You showed up for me. I’m so proud of you!' : 'Hi, I’m Mochi! Let’s get stronger together.'}</p>
 				<p>${mood} · Level ${1 + Math.floor(data.reps / 50)}</p>
 				<label for="pet-fullness">Snack happiness</label><meter id="pet-fullness" min="0" max="100" value="${fullness}">${fullness}%</meter>
 				<p>Snacks keep Mochi satisfied. Your progress never disappears when you rest.</p>
 				<dl><div><dt>Lifetime situps</dt><dd>${data.reps}</dd></div><div><dt>Snack points</dt><dd>${points}</dd></div><div><dt>Meals shared</dt><dd>${data.meals}</dd></div></dl>
-				${points >= 10 ? html`<form action="${paths.crunch}" method="post" data-no-enhance><input type="hidden" name="action" value="feed" /><input type="hidden" name="id" value="${data.mealId}" /><button>Feed Mochi · 10 points</button></form>` : html`<p>Save ${10 - points} more situps to feed Mochi a snack.</p>`}
+				${points >= 10 ? html`<form action="${paths.crunch}" method="post" aria-label="Feed Mochi" data-no-enhance><input type="hidden" name="action" value="feed" /><input type="hidden" name="id" value="${data.mealId}" /><button type="submit">Feed Mochi · 10 points</button></form>` : html`<p>Save ${10 - points} more situps to feed Mochi a snack.</p>`}
 			</section>
 			<section aria-labelledby="workout-heading">
 				<p data-eyebrow>YOUR NEXT LITTLE WIN</p><h2 id="workout-heading">Let’s do some situps.</h2><p>One situp = one snack point. Every effort counts.</p>
 				<p data-storage-status role="status" hidden></p>
-				<form action="${paths.crunch}" method="post" data-workout data-no-enhance>
+				<form action="${paths.crunch}" method="post" aria-label="Log situps" data-workout data-no-enhance>
 					<input type="hidden" name="action" value="workout" /><input type="hidden" name="id" value="${data.workoutId}" />
 					<label for="workout-style">Workout style</label><select id="workout-style" name="style"><option value="standard" ${data.values.style === 'standard' && html`selected`}>Standard situps</option><option value="twist" ${data.values.style === 'twist' && html`selected`}>Situps with a twist</option></select>
 					<div data-motion-controls hidden>
@@ -37,7 +37,7 @@ export function crunchFragment(data) {
 						<label><input type="checkbox" data-speaking checked /> Spoken counts and encouragement</label>
 						<button type="button" data-listen>Enable voice commands</button><p data-voice-status role="status">Optional microphone: say “pause”, “resume”, or “finish”. Recognition may send audio to your browser’s speech service.</p>
 					</div>
-					<label for="workout-reps">Situps completed</label><input id="workout-reps" name="reps" type="number" min="1" max="1000" step="1" value="${data.values.reps}" required inputmode="numeric" aria-describedby="manual-help" /><p id="manual-help">Enter or correct your count, then save to earn points. Manual logging always works.</p>
+					<label for="workout-reps">Situps completed</label><input id="workout-reps" name="reps" type="number" min="1" max="1000" step="1" value="${data.values.reps}" required inputmode="numeric" enterkeyhint="done" aria-describedby="${data.error ? 'manual-help crunch-error' : 'manual-help'}"${data.error && html` aria-invalid="true"`} /><p id="manual-help">Enter or correct your count, then save to earn points. Manual logging always works.</p>
 					<button type="submit">Save workout &amp; earn points</button>
 				</form>
 			</section>

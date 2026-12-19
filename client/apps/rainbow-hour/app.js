@@ -444,7 +444,22 @@ export class RainbowHour extends HTMLElement {
 			return;
 		}
 		try {
-			await swapFragment(url, { target, method: 'GET', signal, pushState, focusHeading: false });
+			const hadFocusInside = Boolean(document.activeElement && target.contains(document.activeElement));
+			await swapFragment(url, {
+				target,
+				method: 'GET',
+				signal,
+				pushState,
+				focusHeading: false,
+				onAfterSwap: () => {
+					if (!hadFocusInside) { return; }
+					const heading = target.querySelector('h2, h1');
+					if (heading instanceof HTMLElement) {
+						heading.tabIndex = -1;
+						heading.focus();
+					}
+				},
+			});
 		} catch {
 			if (signal.aborted || !this.isConnected) { return; }
 			if (pushState) {
