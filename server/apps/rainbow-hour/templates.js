@@ -366,7 +366,7 @@ export function rainbowHourFragment(data = {}) {
 		${forecastSection(data)}
 		${notificationsSection({ ...data, maxAngle: maxAngle ?? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG })}
 		${visualGuideSection()}
-		<p>Forecasts come from Open-Meteo using 15-minute and hourly data across 5 directional points (your spot, 2 rain points opposite the sun, and 2 cloud points toward the sun). Saved alert locations are rounded to about 1 km and stored with your account while notifications are enabled.</p>
+		<p>Forecasts come from Open-Meteo using 15-minute and hourly data across directional points along the sun and antisolar bearings swept during your Rainbow Hour window. Saved alert locations are rounded to about 1 km and stored with your account while notifications are enabled.</p>
 		<p><a href="${paths.apps}">All apps</a> · <a href="${paths.rainbowDocs}">About Rainbow Hour</a></p>
 	</article></rainbow-hour>`;
 }

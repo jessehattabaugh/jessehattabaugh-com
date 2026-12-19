@@ -16,6 +16,7 @@ import {
 	ALTITUDE_MAX_M,
 	MAX_AUTO_TERRAIN_ALLOWANCE_DEG,
 	altitudeSunAllowanceDeg,
+	buildWindowSamplePoints,
 	assessRainbowHour,
 	parseMaxSunAngle,
 	parseOptionalAltitudeM,
@@ -24,7 +25,7 @@ import {
 	parseMinRainProbPct,
 } from '../../../shared/rainbow-hour/rainbow.js';
 import { findCurrentOrNextRainbowHour } from '../../../shared/rainbow-hour/solar.js';
-import { fetchRainbowWeather } from '../../../shared/rainbow-hour/weather.js';
+import { fetchDirectionalRainbowWeather } from '../../../shared/rainbow-hour/weather.js';
 import { saveRainbowSubscription, deleteRainbowSubscription, hasRainbowSubscription } from './data.js';
 import { paths } from '../../../shared/routes.js';
 import { readForm } from '../../http/request.js';
@@ -177,12 +178,25 @@ export const rainbowHandlers = {
 			timing = !baseTiming.window || elevatedTiming.isActive ? elevatedTiming : baseTiming;
 		}
 
+		if (!timing.window) {
+			const assessment = assessRainbowHour(nowMs, latitude, longitude, null, assessmentOpts);
+			return page(request, { user, values, coords, assessment, ...tuningProps, vapidPublicKey });
+		}
+		const activeWindow = timing.window;
+
 		try {
 			const roundedLat = Math.round(latitude * 100) / 100;
 			const roundedLon = Math.round(longitude * 100) / 100;
-			const azimuthBucket = Math.round(timing.sun.azimuthDeg / 15) * 15;
+			const evalStartMs = timing.isActive ? nowMs : activeWindow.startMs;
+			const evalEndMs = activeWindow.endMs;
+			const samplePoints = buildWindowSamplePoints(evalStartMs, evalEndMs, latitude, longitude, {
+				rainRadiusMi: tuning.rainRadiusMi,
+			});
+			const bearingSig = [...new Set(samplePoints.filter((p) => { return p.distanceKm > 0; }).map((p) => { return p.bearingDeg; }))]
+				.sort((a, b) => { return a - b; })
+				.join('-') || 'local';
 			const cacheKey = new Request(
-				new URL(`/_cache/rainbow-weather/v2/${roundedLat}/${roundedLon}/${azimuthBucket}/${tuning.rainRadiusMi}`, url.origin),
+				new URL(`/_cache/rainbow-weather/v3/${roundedLat}/${roundedLon}/${bearingSig}/${tuning.rainRadiusMi}`, url.origin),
 			);
 			let weather = null;
 			try {
@@ -194,13 +208,7 @@ export const rainbowHandlers = {
 				console.error('Rainbow weather cache read failed', cacheError);
 			}
 			if (!weather) {
-				weather = await fetchRainbowWeather(
-					latitude,
-					longitude,
-					timing.sun.azimuthDeg,
-					timing.sun.altitudeDeg,
-					{ rainRadiusMi: tuning.rainRadiusMi },
-				);
+				weather = await fetchDirectionalRainbowWeather(samplePoints);
 				ctx.waitUntil(caches.default.put(cacheKey, Response.json(weather, {
 					headers: { 'Cache-Control': 'public, max-age=300' },
 				})).catch((cacheError) => { console.error('Rainbow weather cache write failed', cacheError); }));

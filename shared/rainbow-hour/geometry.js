@@ -5,6 +5,8 @@
  * Pure, runtime-independent module shared by the Worker, browser UI, and tests.
  */
 
+import { sunPosition } from './solar.js';
+
 const RAD = Math.PI / 180;
 const DEG = 180 / Math.PI;
 
@@ -62,6 +64,11 @@ export const ALTITUDE_MAX_M = 9000;
 export const ALTITUDE_DIP_THRESHOLD_M = 30;
 /** Conservative pre-filter allowance (degrees) when terrain elevation is auto-detected before DEM load. */
 export const MAX_AUTO_TERRAIN_ALLOWANCE_DEG = 2;
+
+/** Maximum angular mismatch (degrees) between a slot's solar/antisolar bearing and a matched sample point. */
+export const MAX_DIRECTIONAL_BEARING_DIFF_DEG = 30;
+/** Rotation threshold (degrees) above which a window fetches multi-bearing 45° compass sectors. */
+export const MULTI_BEARING_ROTATION_THRESHOLD_DEG = 22.5;
 
 const OCTANTS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 
@@ -283,6 +290,54 @@ export function computeSunCorridorDistanceKm(sunAltitudeDeg, cloudBaseM = DEFAUL
  */
 
 /**
+ * Shortest angular distance (degrees in [0, 180]) between two compass bearings.
+ * @param {number} a
+ * @param {number} b
+ * @returns {number}
+ */
+export function angularDiffDeg(a, b) {
+	const diff = ((((a - b) % 360) + 540) % 360) - 180;
+	return Math.abs(diff);
+}
+
+/**
+ * Build candidate evaluation timestamps across `[startMs, endMs]`.
+ * @param {number} startMs
+ * @param {number} endMs
+ * @returns {number[]}
+ */
+export function buildSampleSlots(startMs, endMs) {
+	const FIFTEEN_MIN_MS = 15 * 60_000;
+	if (endMs <= startMs) {
+		return [startMs];
+	}
+	const slots = [startMs];
+	const firstAligned = Math.ceil((startMs + 60_000) / FIFTEEN_MIN_MS) * FIFTEEN_MIN_MS;
+	const maxSamples = 24;
+	const span = Math.max(0, endMs - startMs);
+	const step = span / FIFTEEN_MIN_MS > maxSamples ? Math.ceil(span / (maxSamples * FIFTEEN_MIN_MS)) * FIFTEEN_MIN_MS : FIFTEEN_MIN_MS;
+	for (let t = firstAligned; t < endMs; t += step) {
+		slots.push(t);
+	}
+	return slots;
+}
+
+/**
+ * Compute near and far antisolar rain sample distances (km) for a rain scan radius.
+ * @param {number} [rainRadiusMi]
+ * @returns {{ rainNearKm: number, rainFarKm: number }}
+ */
+function rainDistancesKm(rainRadiusMi) {
+	const radiusKm = normalizeRainRadiusMi(rainRadiusMi) * MILES_TO_KM;
+	if (radiusKm <= 8.5) {
+		return { rainNearKm: 4, rainFarKm: Math.round(radiusKm) };
+	}
+	const rainNearKm = Math.max(5, Math.round(radiusKm * 0.45));
+	const rainFarKm = Math.max(rainNearKm + 3, Math.round(radiusKm * 0.95));
+	return { rainNearKm, rainFarKm };
+}
+
+/**
  * Build the 5-point directional constellation queried in one batched Open-Meteo call:
  * observer, two antisolar rain-curtain points, and two solar-corridor cloud points.
  * @param {number} latitudeDeg
@@ -293,20 +348,9 @@ export function computeSunCorridorDistanceKm(sunAltitudeDeg, cloudBaseM = DEFAUL
  * @returns {SamplePointDescriptor[]}
  */
 export function buildDirectionalSamplePoints(latitudeDeg, longitudeDeg, sunAzimuthDeg, sunAltitudeDeg, opts = {}) {
-	const rainRadiusMi = normalizeRainRadiusMi(opts.rainRadiusMi);
-	const rainRadiusKm = rainRadiusMi * MILES_TO_KM;
+	const { rainNearKm, rainFarKm } = rainDistancesKm(opts.rainRadiusMi);
 	const sunAzimuth = ((sunAzimuthDeg % 360) + 360) % 360;
 	const antiAzimuth = (sunAzimuth + 180) % 360;
-
-	let rainNearKm;
-	let rainFarKm;
-	if (rainRadiusKm <= 8.5) {
-		rainNearKm = 4;
-		rainFarKm = Math.round(rainRadiusKm);
-	} else {
-		rainNearKm = Math.max(5, Math.round(rainRadiusKm * 0.45));
-		rainFarKm = Math.max(rainNearKm + 3, Math.round(rainRadiusKm * 0.95));
-	}
 
 	const sunTargetKm = computeSunCorridorDistanceKm(sunAltitudeDeg);
 	const sunNearKm = Math.max(6, Math.round(sunTargetKm * 0.65));
@@ -332,6 +376,82 @@ export function buildDirectionalSamplePoints(latitudeDeg, longitudeDeg, sunAzimu
 			longitude: dest.longitude,
 		};
 	});
+}
+
+/**
+ * Build a deduplicated directional sample constellation covering every solar and
+ * antisolar bearing swept during `[evalStartMs, evalEndMs]`.
+ *
+ * Short windows (rotating ≤ 22.5°) return the compact 5-point constellation.
+ * Longer or all-day polar windows sample snapped 45° compass sectors so every
+ * evaluated slot has weather data within ≤ 22.5° of its true solar/antisolar bearing.
+ * @param {number} evalStartMs
+ * @param {number} evalEndMs
+ * @param {number} latitudeDeg
+ * @param {number} longitudeDeg
+ * @param {{ rainRadiusMi?: number }} [opts]
+ * @returns {SamplePointDescriptor[]}
+ */
+export function buildWindowSamplePoints(evalStartMs, evalEndMs, latitudeDeg, longitudeDeg, opts = {}) {
+	const slots = buildSampleSlots(evalStartMs, evalEndMs);
+	const slotSuns = slots.map((t) => { return sunPosition(t, latitudeDeg, longitudeDeg); });
+	const [firstSun] = slotSuns;
+	const maxRotation = Math.max(...slotSuns.map((s) => { return angularDiffDeg(s.azimuthDeg, firstSun.azimuthDeg); }));
+
+	if (maxRotation <= MULTI_BEARING_ROTATION_THRESHOLD_DEG) {
+		return buildDirectionalSamplePoints(latitudeDeg, longitudeDeg, firstSun.azimuthDeg, firstSun.altitudeDeg, opts);
+	}
+
+	const { rainNearKm, rainFarKm } = rainDistancesKm(opts.rainRadiusMi);
+	const obsDest = destinationPoint(latitudeDeg, longitudeDeg, 0, 0);
+	/** @type {SamplePointDescriptor[]} */
+	const points = [{
+		role: 'observer',
+		distanceKm: 0,
+		distanceMi: 0,
+		bearingDeg: 0,
+		latitude: obsDest.latitude,
+		longitude: obsDest.longitude,
+	}];
+
+	/**
+	 * @param {SamplePointRole} role
+	 * @param {number} bearingDeg
+	 * @param {number} distanceKm
+	 */
+	const addPoint = (role, bearingDeg, distanceKm) => {
+		const roundedBearing = Math.round(bearingDeg) % 360;
+		const exists = points.some((p) => {
+			return p.distanceKm > 0 && p.bearingDeg === roundedBearing && Math.abs(p.distanceKm - distanceKm) <= 3;
+		});
+		if (exists) {
+			return;
+		}
+		const dest = destinationPoint(latitudeDeg, longitudeDeg, roundedBearing, distanceKm);
+		points.push({
+			role,
+			distanceKm,
+			distanceMi: Math.round((distanceKm / MILES_TO_KM) * 10) / 10,
+			bearingDeg: roundedBearing,
+			latitude: dest.latitude,
+			longitude: dest.longitude,
+		});
+	};
+
+	for (const sun of slotSuns) {
+		const sunSector = (Math.round((((sun.azimuthDeg % 360) + 360) % 360) / 45) * 45) % 360;
+		const antiSector = (sunSector + 180) % 360;
+		const sunTargetKm = computeSunCorridorDistanceKm(sun.altitudeDeg);
+		const sunNearKm = Math.max(6, Math.round(sunTargetKm * 0.65));
+		const sunFarKm = Math.max(sunNearKm + 6, Math.min(32, Math.round(sunTargetKm * 1.4)));
+
+		addPoint('rain-near', antiSector, rainNearKm);
+		addPoint('rain-far', antiSector, rainFarKm);
+		addPoint('sun-near', sunSector, sunNearKm);
+		addPoint('sun-far', sunSector, sunFarKm);
+	}
+
+	return points;
 }
 
 /**
