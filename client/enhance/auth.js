@@ -28,25 +28,29 @@ async function openFallback(form) {
 	return true;
 }
 
-/** @param {HTMLFormElement} form */
-async function passkey(form) {
+/** @param {HTMLFormElement} form @param {AbortSignal} signal */
+async function passkey(form, signal) {
 	const registering = form.dataset.passkey === 'register';
 	const [webauthn, response] = await Promise.all([
 		import('./webauthn.js'),
-		fetch(form.action, { method: form.method, headers: { Accept: 'application/json' }, body: new FormData(form) }),
+		fetch(form.action, { method: form.method, headers: { Accept: 'application/json' }, body: new FormData(form), signal }),
 	]);
+	if (signal.aborted || !form.isConnected) { return; }
 	if (response.redirected) { location.assign(response.url); return; }
 	if (!response.ok) { throw new Error(await errorMessage(response, 'Could not start the passkey request. Use email sign-in instead.')); }
 	const { options, challengeId, returnTo } = await response.json();
+	if (signal.aborted || !form.isConnected) { return; }
 	let credential;
 	try {
 		credential = registering
 			? await navigator.credentials.create({ publicKey: webauthn.parseRegistrationOptions(options) })
 			: await navigator.credentials.get({ publicKey: webauthn.parseAuthenticationOptions(options) });
 	} catch (error) {
+		if (signal.aborted || !form.isConnected) { return; }
 		if (!registering && await openFallback(form)) { return; }
 		throw error;
 	}
+	if (signal.aborted || !form.isConnected) { return; }
 	if (!(credential instanceof window.PublicKeyCredential)) {
 		if (!registering && await openFallback(form)) { return; }
 		throw new Error('No passkey was selected.');
@@ -55,6 +59,7 @@ async function passkey(form) {
 	if (!complete) { throw new Error('Missing credential control'); }
 	const result = await fetch(complete, {
 		method: form.method, headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+		signal,
 		body: JSON.stringify({
 			challengeId, returnTo,
 			credential: registering
@@ -62,12 +67,14 @@ async function passkey(form) {
 				: webauthn.serializeAuthenticationCredential(credential),
 		}),
 	});
+	if (signal.aborted || !form.isConnected) { return; }
 	if (result.redirected) { location.assign(result.url); return; }
 	if (!result.ok || !result.headers.get('Content-Type')?.includes('application/json')) {
 		if (!registering && result.status === 422 && await openFallback(form)) { return; }
 		throw new Error(await errorMessage(result, 'The passkey request failed. Try again or use email sign-in.'));
 	}
 	const data = await result.json();
+	if (signal.aborted || !form.isConnected) { return; }
 	location.assign(data.location);
 }
 
@@ -76,6 +83,7 @@ async function passkey(form) {
 export class AccountControl extends HTMLElement {
 	/** @type {AbortController | null} */
 	#connection = null;
+	#busy = false;
 
 	/** @internal */
 	connectedCallback() {
@@ -101,9 +109,25 @@ export class AccountControl extends HTMLElement {
 		const form = event.target;
 		if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-passkey')) { return; }
 		event.preventDefault();
-		try { await passkey(form); } catch (error) {
-			const status = this.querySelector('[data-auth-status]');
-			if (status) { status.textContent = error instanceof Error ? error.message : 'Use email sign-in instead.'; }
+		const signal = this.#connection?.signal;
+		if (this.#busy || !signal) { return; }
+		this.#busy = true;
+		const submit = event.submitter instanceof HTMLButtonElement || event.submitter instanceof HTMLInputElement
+			? event.submitter
+			: form.querySelector('button[type="submit"], button:not([type])');
+		if (submit instanceof HTMLButtonElement || submit instanceof HTMLInputElement) { submit.disabled = true; }
+		try {
+			await passkey(form, signal);
+		} catch (error) {
+			if (!signal.aborted && this.isConnected) {
+				const status = this.querySelector('[data-auth-status]');
+				if (status) { status.textContent = error instanceof Error ? error.message : 'Use email sign-in instead.'; }
+			}
+		} finally {
+			this.#busy = false;
+			if (!signal.aborted && this.isConnected && (submit instanceof HTMLButtonElement || submit instanceof HTMLInputElement)) {
+				submit.disabled = false;
+			}
 		}
 	};
 }

@@ -2223,6 +2223,15 @@
 						},
 						{
 							"kind": "field",
+							"name": "#busy",
+							"privacy": "private",
+							"type": {
+								"text": "boolean"
+							},
+							"default": "false"
+						},
+						{
+							"kind": "field",
 							"name": "#onSubmit",
 							"privacy": "private",
 							"parameters": [

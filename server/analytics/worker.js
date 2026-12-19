@@ -48,7 +48,7 @@ export function addAnalytics(request, response, env, ctx, url) {
 	const origin = env.SITE_ORIGIN ? new URL(env.SITE_ORIGIN) : null;
 	if (!origin || (requestUrl.origin !== origin.origin && requestUrl.origin !== `${origin.protocol}//www.${origin.host}`)) { return response; }
 
-	const transformed = new HTMLRewriter().on('body > footer > web-counter', {
+	const transformed = new HTMLRewriter().on('body > footer web-counter', {
 		async element(element) {
 			const count = await publicCount(origin, requestUrl.pathname, env, ctx);
 			if (count !== null) { element.replace(render(webCounter(count, element.getAttribute('leading-zeros'))), { html: true }); }

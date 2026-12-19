@@ -37,8 +37,11 @@
  * @property {MessageLinkPreview[]} previews
  */
 
+const HYDRATE_CHUNK_SIZE = 90;
+
 /**
- * Attach media and OpenGraph link previews to a list of message rows in two queries.
+ * Attach media and OpenGraph link previews to a list of message rows in chunked queries
+ * to stay under Cloudflare D1's 100-bound-parameter limit.
  * @param {D1Database} db
  * @param {Array<Omit<HydratedMessage, 'media' | 'previews'>>} rows
  * @returns {Promise<HydratedMessage[]>}
@@ -46,38 +49,44 @@
 async function hydrateMessages(db, rows) {
 	if (rows.length === 0) { return []; }
 	const ids = rows.map((row) => { return row.id; });
-	const placeholders = ids.map(() => { return '?'; }).join(', ');
-
-	const [mediaResult, previewResult] = await Promise.all([
-		db.prepare(
-			`SELECT id, message_id AS messageId, kind, mime, byte_size AS byteSize, alt
-			 FROM message_media
-			 WHERE message_id IN (${placeholders})
-			 ORDER BY created_at ASC, rowid ASC`,
-		).bind(...ids).all(),
-		db.prepare(
-			`SELECT id, message_id AS messageId, url, title, description, site_name AS siteName,
-			   (image_blob IS NOT NULL) AS hasImage
-			 FROM message_link_previews
-			 WHERE message_id IN (${placeholders})
-			 ORDER BY created_at ASC, rowid ASC`,
-		).bind(...ids).all(),
-	]);
+	/** @type {Array<ReturnType<D1Database['prepare']>>} */
+	const statements = [];
+	for (let i = 0; i < ids.length; i += HYDRATE_CHUNK_SIZE) {
+		const chunk = ids.slice(i, i + HYDRATE_CHUNK_SIZE);
+		const placeholders = chunk.map(() => { return '?'; }).join(', ');
+		statements.push(
+			db.prepare(
+				`SELECT id, message_id AS messageId, kind, mime, byte_size AS byteSize, alt
+				 FROM message_media
+				 WHERE message_id IN (${placeholders})
+				 ORDER BY created_at ASC, rowid ASC`,
+			).bind(...chunk),
+			db.prepare(
+				`SELECT id, message_id AS messageId, url, title, description, site_name AS siteName,
+				   (image_blob IS NOT NULL) AS hasImage
+				 FROM message_link_previews
+				 WHERE message_id IN (${placeholders})
+				 ORDER BY created_at ASC, rowid ASC`,
+			).bind(...chunk),
+		);
+	}
+	const results = await db.batch(statements);
 
 	/** @type {Map<string, MessageMediaItem[]>} */
 	const mediaByMessage = new Map();
-	for (const raw of /** @type {MessageMediaItem[]} */ (mediaResult.results)) {
-		const list = mediaByMessage.get(raw.messageId) ?? [];
-		list.push(raw);
-		mediaByMessage.set(raw.messageId, list);
-	}
-
 	/** @type {Map<string, MessageLinkPreview[]>} */
 	const previewsByMessage = new Map();
-	for (const raw of /** @type {Array<Omit<MessageLinkPreview, 'hasImage'> & { hasImage: number }>} */ (previewResult.results)) {
-		const list = previewsByMessage.get(raw.messageId) ?? [];
-		list.push({ ...raw, hasImage: Boolean(raw.hasImage) });
-		previewsByMessage.set(raw.messageId, list);
+	for (let i = 0; i < results.length; i += 2) {
+		for (const raw of /** @type {MessageMediaItem[]} */ (results[i].results)) {
+			const list = mediaByMessage.get(raw.messageId) ?? [];
+			list.push(raw);
+			mediaByMessage.set(raw.messageId, list);
+		}
+		for (const raw of /** @type {Array<Omit<MessageLinkPreview, 'hasImage'> & { hasImage: number }>} */ (results[i + 1].results)) {
+			const list = previewsByMessage.get(raw.messageId) ?? [];
+			list.push({ ...raw, hasImage: Boolean(raw.hasImage) });
+			previewsByMessage.set(raw.messageId, list);
+		}
 	}
 
 	return rows.map((row) => {
@@ -139,9 +148,11 @@ export async function getAllConversations(db) {
 /**
  * @param {D1Database} db
  * @param {string} conversationId
+ * @param {number} [limit]
  * @returns {Promise<HydratedMessage[]>}
  */
-export async function getMessages(db, conversationId) {
+export async function getMessages(db, conversationId, limit = 100) {
+	const bounded = Math.max(1, Math.min(limit, 500));
 	const { results } = await db
 		.prepare(
 			`SELECT m.id, m.conversation_id AS conversationId, m.sender_user_id, m.content,
@@ -149,12 +160,16 @@ export async function getMessages(db, conversationId) {
 			   u.display_name AS senderName, u.is_owner AS senderIsOwner,
 			   strftime('%Y-%m-%dT%H:%M:%fZ', m.created_at) AS createdAt,
 			   CASE WHEN m.published_at IS NOT NULL THEN strftime('%Y-%m-%dT%H:%M:%fZ', m.published_at) ELSE NULL END AS publishedAt
-			 FROM messages m
+			 FROM (
+			   SELECT *, rowid AS rid FROM messages
+			   WHERE conversation_id = ?
+			   ORDER BY created_at DESC, rowid DESC
+			   LIMIT ?
+			 ) m
 			 JOIN users u ON u.id = m.sender_user_id
-			 WHERE m.conversation_id = ?
-			 ORDER BY m.created_at ASC, m.rowid ASC`,
+			 ORDER BY m.created_at ASC, m.rid ASC`,
 		)
-		.bind(conversationId)
+		.bind(conversationId, bounded)
 		.all();
 	return hydrateMessages(db, /** @type {Array<Omit<HydratedMessage, 'media' | 'previews'>>} */ (results));
 }

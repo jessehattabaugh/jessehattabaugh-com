@@ -115,14 +115,22 @@ export async function swapFragment(url, options) {
 		// fragments (including validation/conflict/unavailable responses) stay visible.
 		if (/<!doctype|<html[\s>]/i.test(markup)) { throw new Error('Expected a fragment'); }
 		let swapped = false;
-		await document.startViewTransition(() => {
+		const applySwap = () => {
 			if (controller.signal.aborted || (canSwap && !canSwap())) { return; }
 			if (signal) { signal.removeEventListener('abort', onExternalAbort); }
 			setHTML(target, markup);
 			if (shouldPush) { history.pushState(null, '', requestUrl); }
 			document.dispatchEvent(new Event('fragment-loaded'));
 			swapped = true;
-		}).finished;
+		};
+		if ('startViewTransition' in document && typeof document.startViewTransition === 'function') {
+			const transition = document.startViewTransition(applySwap);
+			// Await updateCallbackDone so an aborted transition animation after a successful
+			// DOM swap never rejects and triggers a duplicate native form submission.
+			await transition.updateCallbackDone;
+		} else {
+			applySwap();
+		}
 		if (!swapped || controller.signal.aborted) { return false; }
 		if (focusHeading) {
 			const heading = target.querySelector('h1');

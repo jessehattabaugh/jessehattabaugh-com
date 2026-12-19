@@ -176,18 +176,23 @@ export class CrunchTime extends HTMLElement {
 				listener.continuous = true;
 				listener.interimResults = false;
 				listener.onresult = (event) => {
+					if (signal.aborted || !this.isConnected) { return; }
 					if (('speechSynthesis' in window && speechSynthesis.speaking) || performance.now() - this.#lastSpoken < 1500) { return; }
 					const command = event.results[event.results.length - 1][0].transcript.trim().toLowerCase().replace(/[.!?]/g, '');
 					if (command === 'pause' && (this.#state === 'working' || this.#state === 'calibrating')) { this.#pause(); }
 					if (command === 'resume' && this.#state === 'paused') { this.#pause(); }
 					if (command === 'finish' && this.#state !== 'idle') { this.#finish(); }
 				};
-				listener.onerror = () => { voiceStatus.textContent = 'Speech recognition failed or microphone permission was denied. Use the buttons; try enabling voice again.'; };
+				listener.onerror = () => {
+					if (signal.aborted || !this.isConnected) { return; }
+					voiceStatus.textContent = 'Speech recognition failed or microphone permission was denied. Use the buttons; try enabling voice again.';
+				};
 				listener.onend = () => {
+					if (signal.aborted || !this.isConnected) { return; }
 					if (this.#recognition === listener) {
 						this.#recognition = null;
 						listenButton.textContent = 'Enable voice commands';
-						voiceStatus.textContent += ' Microphone stopped.';
+						voiceStatus.textContent = 'Microphone stopped.';
 					}
 				};
 				listener.start();
@@ -254,7 +259,7 @@ export class CrunchTime extends HTMLElement {
 
 	/** @param {string} text */
 	#say(text) {
-		if (!this.#speaking?.checked || !('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) { return; }
+		if (document.hidden || !this.#speaking?.checked || !('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) { return; }
 		try {
 			this.#lastSpoken = performance.now();
 			speechSynthesis.cancel();

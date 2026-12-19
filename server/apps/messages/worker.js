@@ -181,7 +181,7 @@ async function submitOwnerPost(request, env, ctx, url, form, user) {
 
 	const feedConversation = await getOrCreateConversation(env.DB, user.id);
 	const postId = crypto.randomUUID();
-	const previews = content ? await fetchPostOpenGraph(content) : [];
+	const previews = content ? await fetchPostOpenGraph(content, [url.origin, env.SITE_ORIGIN]) : [];
 	await createMessage(env.DB, {
 		id: postId,
 		conversationId: feedConversation.id,
@@ -214,7 +214,7 @@ async function submitOwnerPost(request, env, ctx, url, form, user) {
 async function submitMessage(request, env, ctx, url) {
 	const user = await sessionUser(request, env);
 	if (!user) {
-		await readForm(request, { maxBytes: MAX_URLENCODED_BYTES });
+		await request.body?.cancel();
 		return redirect(`${paths.login}?returnTo=${encodeURIComponent(paths.messages)}`, {}, 302);
 	}
 	if (user.email_verified !== 1) {
@@ -258,7 +258,7 @@ async function submitMessage(request, env, ctx, url) {
 		return renderMessagesPage(request, env, url, { error: 'Select a conversation before sending a reply.', values }, 422, user);
 	}
 	const messageId = crypto.randomUUID();
-	const previews = message ? await fetchPostOpenGraph(message) : [];
+	const previews = message ? await fetchPostOpenGraph(message, [url.origin, env.SITE_ORIGIN]) : [];
 	await createMessage(env.DB, {
 		id: messageId,
 		conversationId,
@@ -282,6 +282,7 @@ async function submitMessage(request, env, ctx, url) {
 			senderIsOwner: !!user.is_owner,
 			senderName: user.display_name,
 			content: message || (mediaCheck.media ? `Sent a ${mediaCheck.media.kind}` : ''),
+			verified: true,
 		}).catch((error) => { console.error('Message notification failed', error); }),
 	);
 	return redirect(`${paths.messages}?conversationId=${encodeURIComponent(conversationId)}&sent=1`);
@@ -318,14 +319,17 @@ export const messagesHandlers = {
 		}
 		const operation = form.get('operation');
 		if (operation === 'status') {
-			const enabled = user
-				? await hasUserPushSubscription(env.DB, endpoint, user.id)
-				: await hasFeedPushSubscription(env.DB, endpoint);
-			return json({ enabled });
+			const [userEnabled, feedEnabled] = await Promise.all([
+				user ? hasUserPushSubscription(env.DB, endpoint, user.id) : Promise.resolve(false),
+				hasFeedPushSubscription(env.DB, endpoint),
+			]);
+			return json({ enabled: userEnabled || feedEnabled });
 		}
 		if (operation === 'unsubscribe') {
-			if (user) { await deleteUserPushSubscription(env.DB, endpoint, user.id); }
-			else { await deleteFeedPushSubscription(env.DB, endpoint); }
+			await Promise.all([
+				user ? deleteUserPushSubscription(env.DB, endpoint, user.id) : Promise.resolve(),
+				deleteFeedPushSubscription(env.DB, endpoint),
+			]);
 		} else {
 			const p256dh = String(form.get('p256dh') ?? '');
 			const auth = String(form.get('auth') ?? '');

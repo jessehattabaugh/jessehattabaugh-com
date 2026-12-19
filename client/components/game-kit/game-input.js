@@ -255,19 +255,24 @@ export class GameInput extends HTMLElement {
 					? (Math.sign(input) * (Math.abs(input) - deadzone)) / (1 - deadzone)
 					: 0;
 			};
-			x =
+			const padX =
 				axis(pad.axes[0] ?? 0) +
 				Number(pad.buttons[15]?.pressed ?? false) -
 				Number(pad.buttons[14]?.pressed ?? false);
-			y =
+			const padY =
 				-axis(pad.axes[1] ?? 0) +
 				Number(pad.buttons[12]?.pressed ?? false) -
 				Number(pad.buttons[13]?.pressed ?? false);
-			fire = Boolean(
+			const padFire = Boolean(
 				pad.buttons[Math.floor(value(this, 'fire-button', 0, 0, 31))]?.pressed ||
 				pad.buttons[7]?.pressed,
 			);
-			source = `Gamepad · ${pad.id}`;
+			if (padX !== 0 || padY !== 0 || padFire) {
+				x = padX;
+				y = padY;
+				fire = padFire;
+				source = `Gamepad · ${pad.id}`;
+			}
 		}
 		const clampedX = clamp(x, -1, 1);
 		const clampedY = clamp(y, -1, 1);

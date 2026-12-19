@@ -33,7 +33,6 @@ export class MessageShare extends HTMLElement {
 					?? document.querySelector('[data-browser-status]');
 				try {
 					await navigator.clipboard.writeText(url);
-					copyButton.setAttribute('aria-label', 'Link copied');
 					if (status) { status.textContent = 'Post link copied to clipboard.'; }
 				} catch {
 					if (status) { status.textContent = 'Could not copy link.'; }
@@ -270,10 +269,18 @@ export class MessageThread extends HTMLElement {
 	/** @param {AbortSignal} signal */
 	async #checkPushState(signal) {
 		try {
-			const reg = await registerAppWorker();
-			const sub = await reg?.pushManager?.getSubscription();
-			if (signal.aborted || !this.isConnected) { return; }
-			this.#pushSubscribed = Boolean(sub);
+			const button = document.querySelector('push-subscription form button[aria-pressed]');
+			if (button instanceof HTMLButtonElement) {
+				this.#pushSubscribed = button.getAttribute('aria-pressed') === 'true';
+			} else {
+				const reg = await registerAppWorker();
+				const sub = await reg?.pushManager?.getSubscription();
+				if (signal.aborted || !this.isConnected) { return; }
+				// Without a server-verified button state, stay responsive instead of assuming
+				// a browser-level subscription belongs to the current signed-in user.
+				this.#pushSubscribed = false;
+				void sub;
+			}
 		} catch {
 			if (signal.aborted || !this.isConnected) { return; }
 			this.#pushSubscribed = false;

@@ -73,6 +73,11 @@ export const layout = ({
 }) => {
 	const normalizedPath = path !== '/' && path.endsWith('/') ? path.slice(0, -1) : path;
 	const iconRoot = app ? '.' : '/branding';
+	const activeNavRoute = navigationRoutes
+		.filter((route) => {
+			return normalizedPath === route.path.replace(/\/$/, '') || (route.path.endsWith('/') && path.startsWith(route.path));
+		})
+		.sort((a, b) => { return b.path.length - a.path.length; })[0] ?? null;
 
 	return html`<!doctype html>
 		<html lang="en">
@@ -117,7 +122,7 @@ export const layout = ({
 						>
 						<ul>
 							${navigationRoutes.map((route) => {
-								const current = normalizedPath === route.path.replace(/\/$/, '') || (route.path.endsWith('/') && path.startsWith(route.path));
+								const current = route === activeNavRoute;
 								return html`<li><a href="${route.path}"${current && html` aria-current="page"`}>${route.navigation ?? ''}</a></li>`;
 							})}
 						</ul>

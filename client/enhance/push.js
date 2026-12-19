@@ -276,6 +276,7 @@ export class PushSubscriptionControl extends HTMLElement {
 			}
 			const status = this.#status();
 			if (status) { status.textContent = error instanceof Error ? error.message : 'Could not check notification settings.'; }
+			button.disabled = false;
 		} finally {
 			signal.removeEventListener('abort', onDisconnect);
 			if (this.#syncController === syncController) { this.#syncController = null; }

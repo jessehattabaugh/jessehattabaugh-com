@@ -44,6 +44,8 @@ if ('startViewTransition' in document && 'fetch' in window && 'FormData' in wind
 			// submit() has no submitter. Retain its named action without re-entering
 			// this enhancement's submit handler through requestSubmit().
 			const {submitter} = event;
+			/** @type {HTMLInputElement | null} */
+			let injected = null;
 			if (submitter instanceof HTMLButtonElement || submitter instanceof HTMLInputElement) {
 				if (submitter.name) {
 					const action = document.createElement('input');
@@ -51,9 +53,14 @@ if ('startViewTransition' in document && 'fetch' in window && 'FormData' in wind
 					action.name = submitter.name;
 					action.value = submitter.value;
 					form.append(action);
+					injected = action;
 				}
 			}
-			HTMLFormElement.prototype.submit.call(form);
+			try {
+				HTMLFormElement.prototype.submit.call(form);
+			} finally {
+				injected?.remove();
+			}
 		}
 	});
 

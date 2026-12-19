@@ -97,15 +97,25 @@ export const rainbowHandlers = {
 		if (form.get('operation') === 'unsubscribe') {
 			await deleteRainbowSubscription(env.DB, endpoint, user.id);
 		} else {
-			const latitude = Number(form.get('latitude'));
-			const longitude = Number(form.get('longitude'));
-			const timezone = String(form.get('timezone') ?? '');
+			const latRaw = String(form.get('latitude') ?? '').trim();
+			const lonRaw = String(form.get('longitude') ?? '').trim();
+			const latitude = Number(latRaw);
+			const longitude = Number(lonRaw);
+			const timezone = String(form.get('timezone') ?? '').trim();
+			let timezoneValid = Boolean(timezone) && timezone.length <= 100;
+			if (timezoneValid) {
+				try {
+					Intl.DateTimeFormat(undefined, { timeZone: timezone });
+				} catch {
+					timezoneValid = false;
+				}
+			}
 			const rawMaxAngle = form.get('maxAngle');
 			const maxAngleText = rawMaxAngle === null ? '' : String(rawMaxAngle).trim();
 			const maxSunAngle = maxAngleText === '' ? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG : parseMaxSunAngle(maxAngleText);
 			const p256dh = String(form.get('p256dh') ?? '');
 			const auth = String(form.get('auth') ?? '');
-			if (!form.get('latitude') || !form.get('longitude') || !Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180 || !timezone || timezone.length > 100 || maxSunAngle === null || !validPushKeys(p256dh, auth)) {
+			if (!latRaw || !lonRaw || !Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180 || !timezoneValid || maxSunAngle === null || !validPushKeys(p256dh, auth)) {
 				return page(request, {
 					user,
 					error: `Valid coordinates, timezone, maximum sun angle (${RAINBOW_SUN_ALT_MIN_MAX_DEG}°–${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}°), and subscription keys are required.`,
