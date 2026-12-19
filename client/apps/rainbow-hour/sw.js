@@ -1,5 +1,5 @@
 /**
- * Rainbow Hour service worker (module type — imports shared solar, weather, and rainbow assessment).
+ * Rainbow Hour service worker.
  *
  * The Cloudflare Worker cron checks subscribed users every 15 minutes and sends
  * a Web Push notification when Rainbow Hour is active and rain is in the forecast.
@@ -9,10 +9,6 @@ const sw = /** @type {ServiceWorkerGlobalScope} */ (/** @type {unknown} */ (self
 
 const APP_URL = sw.registration.scope;
 const ICON_URL = new URL('./icon.svg', APP_URL).pathname;
-
-import { assessRainbowHour, normalizeMaxSunAngle } from '../../../shared/rainbow-hour/rainbow.js';
-import { fetchRainbowWeather } from '../../../shared/rainbow-hour/weather.js';
-import { loadLocation } from './storage.js';
 
 // ── Install / activate: take over promptly ───────────────────────────────────
 
@@ -25,48 +21,6 @@ sw.addEventListener('activate', /** @param {ExtendableEvent} event */ (event) =>
 });
 
 // ── Push: display server-scheduled rainbow alerts ────────────────────────────
-
-/** Fallback device-side check for legacy wake pushes during rollout. */
-async function handleLegacyWakeCheck() {
-	const location = await loadLocation().catch(() => {
-		return null;
-	});
-	if (!location) {
-		await sw.registration.showNotification('Rainbow Hour', {
-			body: 'Tap to set your location for rainbow alerts.',
-			icon: ICON_URL,
-			badge: ICON_URL,
-			data: { url: APP_URL },
-		});
-		return;
-	}
-
-	let assessment;
-	try {
-		const weather = await fetchRainbowWeather(location.latitude, location.longitude);
-		assessment = assessRainbowHour(
-			Date.now(),
-			location.latitude,
-			location.longitude,
-			weather,
-			{ maxAltitudeDeg: normalizeMaxSunAngle(location.maxSunAngle) },
-		);
-	} catch {
-		return;
-	}
-
-	if (assessment.state !== 'rainbow') {
-		return;
-	}
-
-	await sw.registration.showNotification('🌈 It’s Rainbow Hour!', {
-		body: `${assessment.message} Look ${assessment.direction}.`,
-		icon: ICON_URL,
-		badge: ICON_URL,
-		tag: 'rainbow-hour',
-		data: { url: APP_URL },
-	});
-}
 
 /** @param {string | undefined} rawPayload */
 async function handlePush(rawPayload) {
@@ -99,11 +53,6 @@ async function handlePush(rawPayload) {
 			tag: 'rainbow-hour',
 			data: { url: targetUrl },
 		});
-		return;
-	}
-
-	if (payload?.type === 'rainbow-check') {
-		await handleLegacyWakeCheck();
 		return;
 	}
 
@@ -146,16 +95,5 @@ sw.addEventListener(
 					return sw.clients.openWindow(targetUrl);
 				}),
 		);
-	},
-);
-
-// ── Message from page ─────────────────────────────────────────────────────────
-
-sw.addEventListener(
-	'message',
-	/** @param {ExtendableMessageEvent} event */ (event) => {
-		if (event.data?.type === 'SKIP_WAITING') {
-			sw.skipWaiting();
-		}
 	},
 );

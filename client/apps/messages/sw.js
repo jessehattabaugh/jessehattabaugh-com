@@ -165,14 +165,3 @@ sw.addEventListener(
 		);
 	},
 );
-
-// ── Message from app: trigger refresh ────────────────────────────────────────
-
-sw.addEventListener(
-	'message',
-	/** @param {ExtendableMessageEvent} event */ (event) => {
-		if (event.data?.type === 'SKIP_WAITING') {
-			sw.skipWaiting();
-		}
-	},
-);

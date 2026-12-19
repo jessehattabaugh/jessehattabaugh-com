@@ -1,9 +1,9 @@
 /** Cache only public assets and a fixed offline page, never device history. */
 export {};
 const service = /** @type {ServiceWorkerGlobalScope} */ (/** @type {unknown} */ (self));
-const CACHE = 'crunch-time-public-v4';
+const CACHE = 'crunch-time-public-v5';
 const offline = new URL('./offline.html', service.registration.scope).href;
-const assets = [offline, '/styles/app.css', '/styles/base.css', '/components/web-counter/styles.css', './style.css', './mochi.svg', './icon.svg', './apple-touch-icon.png'].map((asset) => { return new URL(asset, service.registration.scope).href; });
+const assets = [offline, '/styles/app.css', '/styles/base.css', '/components/web-counter/styles.css', './styles.css', './mochi.svg', './icon.svg', './apple-touch-icon.png'].map((asset) => { return new URL(asset, service.registration.scope).href; });
 service.addEventListener('install', /** @param {ExtendableEvent} event */ (event) => { event.waitUntil(caches.open(CACHE).then((cache) => { return cache.addAll(assets); }).then(() => { return service.skipWaiting(); })); });
 service.addEventListener('activate', /** @param {ExtendableEvent} event */ (event) => { event.waitUntil(caches.keys().then((keys) => { return Promise.all(keys.filter((key) => { return key.startsWith('crunch-time-public-') && key !== CACHE; }).map((key) => { return caches.delete(key); })); }).then(() => { return service.clients.claim(); })); });
 service.addEventListener('fetch', /** @param {FetchEvent} event */ (event) => {

@@ -1,5 +1,4 @@
 /** Enhance server-rendered Jessages; never remove the baseline. */
-import '../../enhance/push.js';
 import { parseHTML } from '../../enhance/fragments.js';
 import { registerAppWorker } from '../../enhance/worker.js';
 
@@ -232,7 +231,7 @@ export class MessageThread extends HTMLElement {
 	/** @param {AbortSignal} signal */
 	async #refreshMessages(signal) {
 		const link = this.querySelector('a[data-poll]');
-		if (!(link instanceof HTMLAnchorElement) || document.hidden || this.#polling || !('startViewTransition' in document)) { return; }
+		if (!(link instanceof HTMLAnchorElement) || document.hidden || this.#polling) { return; }
 		this.#polling = true;
 		try {
 			const response = await fetch(link.href, { headers: { 'X-Fragment': 'true' }, signal });
@@ -241,11 +240,12 @@ export class MessageThread extends HTMLElement {
 			const next = parsed.querySelector('ol[aria-label="Messages"]');
 			const current = this.querySelector('ol[aria-label="Messages"]');
 			if (!next || !current || next.innerHTML === current.innerHTML || this.querySelector('a[data-poll]')?.getAttribute('href') !== link.getAttribute('href')) { return; }
-			await document.startViewTransition(() => {
-				if (!signal.aborted && this.isConnected) {
-					current.replaceChildren(...next.childNodes);
-				}
-			}).finished;
+			// Don't disrupt active video playback or trigger full-document view transitions during background polls.
+			const playingVideo = Array.from(current.querySelectorAll('video')).some((video) => { return !video.paused && !video.ended; });
+			if (playingVideo) { return; }
+			if (!signal.aborted && this.isConnected) {
+				current.replaceChildren(...next.childNodes);
+			}
 		} catch { /* The refresh link remains usable after a network failure. */ }
 		// The polling flag prevents another refresh from acquiring this lock.
 		finally { this.#polling = false; }

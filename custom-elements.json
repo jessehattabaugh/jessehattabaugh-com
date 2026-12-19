@@ -459,11 +459,11 @@
 					"x-listens": [
 						{
 							"name": "push-before-subscribe",
-							"description": "Validates active coordinates, saves coarse coordinates to IndexedDB, and attaches them to the push subscription POST."
+							"description": "Validates active coordinates and attaches them to the push subscription POST."
 						},
 						{
 							"name": "push-unsubscribe",
-							"description": "Clears stored push coordinates from IndexedDB when alerts are disabled."
+							"description": "Clears stored push coordinates when alerts are disabled."
 						},
 						{
 							"name": "push-change",

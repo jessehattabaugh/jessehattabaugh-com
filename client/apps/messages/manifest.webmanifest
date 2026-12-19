@@ -3,7 +3,7 @@
 	"name": "Jessages — Messages to Jesse",
 	"short_name": "Jessages",
 	"description": "Read my posts, send me a message and get notified when I reply.",
-	"start_url": "./?pwa=1",
+	"start_url": "./",
 	"scope": "./",
 	"display": "standalone",
 	"orientation": "any",

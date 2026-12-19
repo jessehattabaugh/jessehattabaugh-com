@@ -1,6 +1,7 @@
-@layer app {
+@layer theme {
 	/* Keep sky palettes light enough in any OS theme so dark ink stays high contrast. */
-	:root {
+	body[data-app='rainbow-hour'],
+	:root:has([data-rainbow]) {
 		color-scheme: light;
 		--color-bg: #bae6fd;
 		--color-surface: #ffffff;
@@ -40,8 +41,10 @@
 		--color-border: #7dd3fc;
 		background: linear-gradient(160deg, #a5defc 0%, #bae6fd 52%, #f0f9ff 100%);
 	}
+}
 
-	body > main { max-width: 72rem; }
+@layer app {
+	body[data-app='rainbow-hour'] > main { max-inline-size: 72rem; }
 	rainbow-hour { display: block; }
 
 	@media (scripting: none) {
@@ -76,8 +79,8 @@
 			border-radius: 1.5rem;
 			background: var(--color-surface);
 			border: 1px solid var(--color-border);
-			border-top: .5rem solid #8b5cf6;
-			h2:first-child { margin-top: 0; }
+			border-block-start: .5rem solid #8b5cf6;
+			h2:first-child { margin-block-start: 0; }
 		}
 		[data-forecast] {
 			grid-column: 1;
@@ -86,7 +89,7 @@
 			&::before {
 				content: '';
 				display: block;
-				height: .5rem;
+				block-size: .5rem;
 				border-radius: 1rem;
 				background: linear-gradient(to right, #ef4444 16.66%, #f97316 16.66% 33.33%, #facc15 33.33% 50%, #22c55e 50% 66.66%, #3b82f6 66.66% 83.33%, #8b5cf6 83.33%);
 			}
@@ -96,9 +99,10 @@
 				justify-self: start;
 			}
 		}
+		[data-sun] { font-variant-numeric: tabular-nums; }
 		[data-sky-art] {
-			width: 100%;
-			height: auto;
+			inline-size: 100%;
+			block-size: auto;
 			aspect-ratio: 12 / 7;
 			border-radius: 1rem;
 		}
@@ -134,7 +138,7 @@
 			margin: 0;
 		}
 		[data-angle-form] {
-			border-top: 1px solid var(--color-border);
+			border-block-start: 1px solid var(--color-border);
 			padding-block-start: 1rem;
 			display: grid;
 			gap: .5rem;
@@ -154,8 +158,8 @@
 			}
 		}
 		[data-location-controls] {
-			border-top: 1px solid var(--color-border);
-			padding-top: 1rem;
+			border-block-start: 1px solid var(--color-border);
+			padding-block-start: 1rem;
 			display: grid;
 			gap: .75rem;
 			> p { margin: 0; }
@@ -174,25 +178,24 @@
 		}
 		[data-notifications] {
 			grid-column: 1 / -1;
-			border-top-color: #0ea5e9;
-			push-subscription { margin-top: 1rem; }
+			border-block-start-color: #0ea5e9;
+			push-subscription { margin-block-start: 1rem; }
 		}
 		> section[aria-label='What makes a rainbow'] {
 			background: #fef9c3;
 			border-color: #facc15;
-			border-top-color: #f97316;
-			ul { padding-left: 1.25rem; }
-			li + li { margin-top: 1rem; }
+			border-block-start-color: #f97316;
+			ul { padding-inline-start: 1.25rem; }
+			li + li { margin-block-start: 1rem; }
 		}
 		> p { grid-column: 1 / -1; margin: 0; }
 		> p:last-child { font-size: .875rem; color: var(--color-text-muted); }
 		[role='status']:empty { display: none; }
 	}
 	@media (width <= 52rem) {
-		rainbow-hour { display: block; }
 		[data-rainbow] {
 			grid-template-columns: minmax(0, 1fr);
-			> header { align-items: flex-start; gap: 1rem; img { width: 72px; height: 72px; } }
+			> header { align-items: flex-start; gap: 1rem; img { inline-size: 72px; block-size: 72px; } }
 		}
 	}
 }

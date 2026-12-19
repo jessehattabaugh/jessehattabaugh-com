@@ -29,46 +29,64 @@ export class SitupDetector {
 		this.options = options;
 		/** @type {Vector | null} */ this.gravity = null;
 		/** @type {Vector | null} */ this.rest = null;
+		this.restMag = 0;
 		/** @type {number[]} */ this.angles = [];
 		/** @type {Example[]} */ this.examples = [];
 		this.settling = 0; this.last = 0; this.started = 0; this.peak = 0; this.twist = 0; this.gyroSeen = false; this.cooldown = 0;
 	}
 	reset() {
-		this.gravity = null; this.rest = null; this.settling = 0; this.last = 0;
+		this.gravity = null; this.rest = null; this.restMag = 0; this.settling = 0; this.last = 0;
 		this.clearCycle();
 	}
 	clearCycle() { this.started = 0; this.peak = 0; this.twist = 0; this.angles = []; this.gyroSeen = false; }
 	/** @param {DeviceMotionEvent} event */
 	sample(event) {
 		const raw = event.accelerationIncludingGravity;
-		if (!raw || ![raw.x, raw.y, raw.z].every((n) => { return typeof n === 'number' && Number.isFinite(n); })) { return; }
+		if (!raw || typeof raw.x !== 'number' || typeof raw.y !== 'number' || typeof raw.z !== 'number'
+			|| !Number.isFinite(raw.x) || !Number.isFinite(raw.y) || !Number.isFinite(raw.z)) { return; }
+		const { x, y, z } = raw;
 		const now = performance.now();
 		const dt = Math.min((now - (this.last || now)) / 1000, .1);
 		if (this.last && now - this.last > 500) { this.reset(); this.options.cue('Sensor interrupted. Recline and hold still to reset.'); }
 		this.last = now;
-		const vector = /** @type {Vector} */ ([raw.x, raw.y, raw.z]);
-		const magnitude = Math.hypot(...vector);
+		const magnitude = Math.hypot(x, y, z);
 		if (magnitude < 6 || magnitude > 15) { this.clearCycle(); return; }
 		// Time-based low-pass filtering suppresses acceleration spikes without
 		// treating differing browser sensor delivery rates as differing rhythms.
-		const weight = 1 - Math.exp(-Math.max(dt, .01) / .15);
+		const safeDt = Math.max(dt, .01);
+		const weight = 1 - Math.exp(-safeDt / .15);
 		const previous = this.gravity;
-		this.gravity = previous ? /** @type {Vector} */ (vector.map((n, i) => { return previous[i] + weight * (n - previous[i]); })) : vector;
+		let gx = x, gy = y, gz = z;
+		let dgx = 0, dgy = 0, dgz = 0;
+		if (previous) {
+			dgx = weight * (x - previous[0]);
+			dgy = weight * (y - previous[1]);
+			dgz = weight * (z - previous[2]);
+			gx = previous[0] + dgx;
+			gy = previous[1] + dgy;
+			gz = previous[2] + dgz;
+			previous[0] = gx;
+			previous[1] = gy;
+			previous[2] = gz;
+		} else {
+			this.gravity = [gx, gy, gz];
+		}
 		if (!this.rest) {
 			if (!this.settling) { this.settling = now; this.options.cue('Recline and hold still for 3 seconds.'); }
 			const speed = Math.hypot(event.rotationRate?.alpha ?? 0, event.rotationRate?.beta ?? 0, event.rotationRate?.gamma ?? 0);
-			const gravityChange = previous ? Math.hypot(...this.gravity.map((n, i) => { return n - previous[i]; })) / Math.max(dt, .01) : 0;
+			const gravityChange = previous ? Math.hypot(dgx, dgy, dgz) / safeDt : 0;
 			if (speed > 8 || gravityChange > 1 || Math.abs(magnitude - 9.81) > 1.2) { this.settling = now; return; }
 			if (now - this.settling >= 3000) {
-				this.rest = /** @type {Vector} */ ([...this.gravity]);
+				this.rest = [gx, gy, gz];
+				this.restMag = Math.hypot(gx, gy, gz);
 				this.options.cue(this.options.calibrating ? 'Ready! Do 3 complete situps, returning to this reclined position each time.' : 'Ready! Sit up and return to your starting position.');
 			}
 			return;
 		}
 		if (now < this.cooldown) { return; }
 		const { rest } = this;
-		const dot = this.gravity.reduce((sum, n, i) => { return sum + n * rest[i]; }, 0);
-		const angle = Math.acos(Math.max(-1, Math.min(1, dot / (Math.hypot(...this.gravity) * Math.hypot(...this.rest))))) * 180 / Math.PI;
+		const dot = gx * rest[0] + gy * rest[1] + gz * rest[2];
+		const angle = Math.acos(Math.max(-1, Math.min(1, dot / (Math.hypot(gx, gy, gz) * this.restMag)))) * 180 / Math.PI;
 		if (!this.started && angle > 15) { this.started = now; }
 		if (!this.started) { return; }
 		if (now - this.started > 10000) { this.clearCycle(); this.options.cue('Return to your reclined starting position. That movement was not counted.'); return; }

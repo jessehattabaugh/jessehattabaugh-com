@@ -91,6 +91,20 @@ export class GameWorld extends HTMLElement {
 	/** @type {AbortController | null} */
 	#loadController = null;
 	#state = 'loading';
+	/** @type {Element | null} */
+	#statusEl = null;
+	/** @type {Element | null} */
+	#controllerEl = null;
+	/** @type {Record<string, Element | null>} */
+	#hudEls = {};
+	/** @type {HTMLButtonElement | null} */
+	#pauseBtn = null;
+	/** @type {HTMLButtonElement | null} */
+	#launchBtn = null;
+	/** @type {HTMLButtonElement[]} */
+	#actionButtons = [];
+	/** @type {HTMLElement | null} */
+	#viewport = null;
 	#children = new MutationObserver(() => { void this.#load(); });
 
 	/** @internal */
@@ -118,6 +132,19 @@ export class GameWorld extends HTMLElement {
 		this.removeAttribute('data-world-ready');
 	}
 
+	/** @param {string} selector */
+	#own(selector) {
+		for (const el of this.querySelectorAll(selector)) {
+			if (el.closest('game-world') === this) { return el; }
+		}
+		return null;
+	}
+
+	/** @param {string} selector */
+	#ownAll(selector) {
+		return Array.from(this.querySelectorAll(selector)).filter((el) => { return el.closest('game-world') === this; });
+	}
+
 	async #load() {
 		this.#loadController?.abort();
 		const { signal } = (this.#loadController = new AbortController());
@@ -127,12 +154,27 @@ export class GameWorld extends HTMLElement {
 		this.setAttribute('state', 'loading');
 		this.#world = null;
 		this.#renderer = null;
+		this.#statusEl = this.#own('[data-world-status]');
+		this.#controllerEl = this.#own('[data-world-controller]');
+		this.#hudEls = {
+			shield: this.#own('[data-world-shield]'),
+			score: this.#own('[data-world-score]'),
+			sector: this.#own('[data-world-sector]'),
+			progress: this.#own('[data-world-progress]'),
+		};
+		const pauseEl = this.#own('button[data-action="pause"]');
+		this.#pauseBtn = pauseEl instanceof HTMLButtonElement ? pauseEl : null;
+		const launchEl = this.#own('button[data-action="start"]');
+		this.#launchBtn = launchEl instanceof HTMLButtonElement ? launchEl : null;
+		this.#actionButtons = this.#ownAll('game-input button[data-action]').filter((el) => { return el instanceof HTMLButtonElement; });
+		const viewportEl = this.#own('game-screen[data-world-viewport]');
+		this.#viewport = viewportEl instanceof HTMLElement ? viewportEl : null;
 		this.removeAttribute('data-world-ready');
 		this.#buttons(false);
 		try {
-			const viewport = this.querySelector('game-screen[data-world-viewport]');
-			const player = this.querySelector('game-screen > game-sprite[actor="player"]');
-			this.#stages = Array.from(this.querySelectorAll('game-screen > game-stage')).filter((stage) => { return stage instanceof HTMLElement; });
+			const viewport = this.#viewport;
+			const player = this.#own('game-screen > game-sprite[actor="player"]');
+			this.#stages = this.#ownAll('game-screen > game-stage').filter((stage) => { return stage instanceof HTMLElement; });
 			if (!(viewport instanceof HTMLElement) || !(player instanceof HTMLElement) || !this.#stages.length) {
 				throw new Error('A world screen needs a player sprite and at least one stage.');
 			}
@@ -212,8 +254,7 @@ export class GameWorld extends HTMLElement {
 		const detail = /** @type {Control} */ (event.detail ?? {});
 		if (!Number.isFinite(detail.x) || !Number.isFinite(detail.y) || typeof detail.fire !== 'boolean') { return; }
 		this.#control = { x: clamp(detail.x, -1, 1), y: clamp(detail.y, -1, 1), fire: detail.fire, source: String(detail.source) };
-		const source = this.querySelector('[data-world-controller]');
-		if (source) { source.textContent = this.#control.source; }
+		if (this.#controllerEl) { this.#controllerEl.textContent = this.#control.source; }
 		switch (detail.command) {
 			case 'start':
 				if (['ready', 'won', 'lost', 'paused'].includes(this.#state)) { this.#launch(); }
@@ -252,8 +293,7 @@ export class GameWorld extends HTMLElement {
 		}
 		this.#lastFrame = 0;
 		this.#setState('playing', this.#stageConfig.name || 'Flying');
-		const viewport = this.querySelector('[data-world-viewport]');
-		if (viewport instanceof HTMLElement) { viewport.focus({ preventScroll: true }); }
+		if (this.#viewport) { this.#viewport.focus({ preventScroll: true }); }
 		cancelAnimationFrame(this.#frame);
 		this.#frame = 0;
 		this.#frame = requestAnimationFrame(this.#tick);
@@ -334,8 +374,8 @@ export class GameWorld extends HTMLElement {
 
 	/** @param {boolean} enabled */
 	#buttons(enabled) {
-		for (const button of this.querySelectorAll('game-input button[data-action]')) {
-			if (button instanceof HTMLButtonElement) { button.disabled = !enabled; }
+		for (const button of this.#actionButtons) {
+			button.disabled = !enabled;
 		}
 	}
 
@@ -344,15 +384,13 @@ export class GameWorld extends HTMLElement {
 		this.#state = state;
 		this.setAttribute('state', state);
 		this.#status(message);
-		const pause = this.querySelector('button[data-action="pause"]');
-		if (pause instanceof HTMLButtonElement) {
-			pause.textContent = state === 'paused' ? 'Resume' : 'Pause';
-			pause.disabled = !['playing', 'paused'].includes(state);
+		if (this.#pauseBtn) {
+			this.#pauseBtn.textContent = state === 'paused' ? 'Resume' : 'Pause';
+			this.#pauseBtn.disabled = !['playing', 'paused'].includes(state);
 		}
-		const launch = this.querySelector('button[data-action="start"]');
-		if (launch instanceof HTMLButtonElement) {
-			launch.hidden = ['playing', 'paused'].includes(state);
-			launch.textContent = ['won', 'lost'].includes(state) ? 'Fly again' : 'Launch';
+		if (this.#launchBtn) {
+			this.#launchBtn.hidden = ['playing', 'paused'].includes(state);
+			this.#launchBtn.textContent = ['won', 'lost'].includes(state) ? 'Fly again' : 'Launch';
 		}
 		this.#hud();
 		report(this, 'game-world-change', { state, score: this.#world?.score ?? 0, health: this.#world?.player.health ?? 0, stage: this.#world?.stage.id ?? '' });
@@ -360,20 +398,20 @@ export class GameWorld extends HTMLElement {
 
 	/** @param {string} text */
 	#status(text) {
-		const status = this.querySelector('[data-world-status]');
-		if (status) { status.textContent = text; }
+		if (this.#statusEl) { this.#statusEl.textContent = text; }
 	}
 
 	#hud() {
 		const world = this.#world;
 		if (!world) { return; }
 		const fields = {
-			shield: String(world.player.health), score: String(world.score).padStart(6, '0'),
+			shield: String(world.player.health),
+			score: String(world.score).padStart(6, '0'),
 			sector: this.#stageConfig.name,
 			progress: `${Math.min(100, Math.floor(world.distance / this.#stageConfig.length * 100))}%`,
 		};
 		for (const [name, text] of Object.entries(fields)) {
-			const output = this.querySelector(`[data-world-${name}]`);
+			const output = this.#hudEls[name];
 			if (output) { output.textContent = text; }
 		}
 		world.playerElement.setAttribute('position-x', world.player.x.toFixed(3));

@@ -235,6 +235,6 @@ export function rainbowHourPage(data = {}) {
 		description: 'Find out whether it is Rainbow Hour and whether rain is in the forecast.',
 		body: rainbowHourFragment(data),
 		head: html`<meta name="theme-color" content="#38bdf8" /><link rel="manifest" href="./manifest.webmanifest" /><link rel="stylesheet" href="./styles.css" />`,
-		scripts: html`<script type="module" src="./app.js" data-service-worker="./sw.js" data-scope="./"></script>`,
+		scripts: html`<script type="module" src="./app.js" data-service-worker="./sw.js"></script>`,
 	});
 }

@@ -1,20 +1,23 @@
 /** Optional navigation acceleration. The markup owns URLs, methods and targets. */
-import './install.js';
 import { swapFragment } from './fragments.js';
 
 /** Load custom-element definitions only when matching markup is in the document. */
 function upgradeElements() {
-	if (document.querySelector('web-counter')) {
+	if (!customElements.get('app-install') && document.querySelector('app-install')) {
+		import('./install.js').catch((error) => { console.error('Install enhancement unavailable', error); });
+	}
+	if (!customElements.get('web-counter') && document.querySelector('web-counter')) {
 		import('../components/web-counter/index.js').catch((error) => { console.error('Web Counter unavailable', error); });
 	}
-	if (document.querySelector('site-account, account-settings, email-sign-in')) {
+	if ((!customElements.get('site-account') || !customElements.get('account-settings') || !customElements.get('email-sign-in'))
+		&& document.querySelector('site-account, account-settings, email-sign-in')) {
 		import('./auth.js').catch((error) => { console.error('Account enhancement unavailable', error); });
 	}
-	if (document.querySelector('push-subscription')) {
+	if (!customElements.get('push-subscription') && document.querySelector('push-subscription')) {
 		import('./push.js').catch((error) => { console.error('Push notification enhancement unavailable', error); });
 	}
 	// Server-rendered examples already have their syntax colors.
-	if (document.querySelector('code-block:not([data-highlighted])')) {
+	if (!customElements.get('code-block') && document.querySelector('code-block:not([data-highlighted])')) {
 		import('../components/code-block/index.js').catch((error) => { console.error('Syntax highlighting unavailable', error); });
 	}
 }

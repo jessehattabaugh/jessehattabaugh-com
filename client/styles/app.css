@@ -4,7 +4,6 @@
 @layer shell {
 	body > footer {
 		padding: .75rem 1rem;
-		text-align: center;
 		color: var(--color-text-muted);
 	}
 	body > header {
@@ -31,7 +30,7 @@
 			border-radius: var(--radius);
 			transition: background-color 0.15s, color 0.15s, border-color 0.15s;
 			&:not(:has(> [data-install]:not([hidden]))) {
-				min-height: 44px;
+				min-block-size: 44px;
 				padding: .5rem 1rem;
 				background-color: var(--color-surface);
 				color: var(--color-accent);
@@ -41,13 +40,9 @@
 					background-color: var(--color-accent);
 					color: var(--color-on-accent);
 				}
-				&:focus-visible {
-					outline: 2px solid var(--color-accent);
-					outline-offset: 3px;
-				}
 			}
 			> [data-install] {
-				min-height: 44px;
+				min-block-size: 44px;
 				padding: .5rem 1rem;
 				font-size: .875rem;
 				background-color: var(--color-surface);
@@ -82,14 +77,14 @@
 		flex-wrap: wrap;
 		gap: .5rem .75rem;
 		font-size: .8rem;
-		max-width: 100%;
+		max-inline-size: 100%;
 		padding: .35rem .85rem;
 		background: var(--color-surface);
 		color: var(--color-text);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-pill, 999px);
 		box-shadow: 0 1px 3px rgb(0 0 0 / 0.06);
-		p { overflow-wrap: anywhere; min-width: 0; }
+		p { overflow-wrap: anywhere; min-inline-size: 0; }
 		a:first-child { flex-shrink: 0; }
 		img { border-radius: 50%; }
 		a { font-weight: 600; text-underline-offset: 3px; }
@@ -102,18 +97,17 @@
 			text-underline-offset: 3px;
 			cursor: pointer;
 		}
-		a, button { min-height: 44px; display: inline-flex; align-items: center; }
+		a, button { min-block-size: 44px; display: inline-flex; align-items: center; }
 	}
 	body > main {
-		flex: 1;
-		width: 100%;
-		max-width: 80ch;
-		margin-inline: auto;
+		max-inline-size: 80ch;
 		padding: 1rem clamp(1rem, 4vw, 2rem) 4rem;
 	}
-	article {
-		h1 { margin-block: .5rem 1rem; }
-		h2 { margin-bottom: .5rem; }
-		ul, ol { margin-top: .5rem; }
+	article h1 { margin-block-start: .5rem; }
+
+	@media (prefers-reduced-motion: reduce) {
+		body > header app-install > install {
+			transition: none;
+		}
 	}
 }

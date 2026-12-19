@@ -9,7 +9,6 @@ const assets = [
 	['client/styles/main.css', '/styles/main.css'],
 	['client/apps/rainbow-hour/app.js', '/apps/rainbow-hour/app.js'],
 	['client/apps/rainbow-hour/sw.js', '/apps/rainbow-hour/sw.js'],
-	['client/apps/rainbow-hour/storage.js', '/apps/rainbow-hour/storage.js'],
 	['shared/rainbow-hour/solar.js', '/shared/rainbow-hour/solar.js'],
 	['client/apps/rainbow-hour/icon.svg', '/apps/rainbow-hour/icon.svg'],
 	['client/apps/rainbow-hour/manifest.webmanifest', '/apps/rainbow-hour/manifest.webmanifest'],

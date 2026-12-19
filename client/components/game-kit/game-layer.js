@@ -30,7 +30,10 @@ export class GameScreen extends HTMLElement {
 		if (!this.isConnected) { return; }
 		for (const layer of this.querySelectorAll(':scope > game-layer')) {
 			for (const name of GameScreen.observedAttributes) {
-				layer.setAttribute(name, String(value(this, name, 0, -Infinity, Infinity)));
+				const next = String(value(this, name, 0, -Infinity, Infinity));
+				if (layer.getAttribute(name) !== next) {
+					layer.setAttribute(name, next);
+				}
 			}
 		}
 	}
@@ -62,7 +65,8 @@ export class GameLayer extends HTMLElement {
 	/** @internal */
 	static observedAttributes = ['mode', 'width', 'height', 'scroll-x', 'scroll-y', 'camera-x', 'camera-y',
 		'factor', 'scale', 'angle', 'amplitude', 'phase'];
-	#canvas = document.createElement('canvas');
+	/** @type {HTMLCanvasElement | null} */
+	#canvas = null;
 	#frame = 0;
 	/** @type {CanvasRenderingContext2D | null} */
 	#context = null;
@@ -72,17 +76,12 @@ export class GameLayer extends HTMLElement {
 	#patternImage = null;
 	#patternSrc = '';
 	#patternRepeat = '';
-	#matrix = new DOMMatrix();
+	/** @type {DOMMatrix | null} */
+	#matrix = null;
+	#attachingCanvas = false;
 	/** @type {AbortController | null} */
 	#connection = null;
-	#children = new MutationObserver(() => { this.#queue(); });
-
-	constructor() {
-		super();
-		this.#canvas.setAttribute('aria-hidden', 'true');
-		/** @internal */
-		this.#canvas.hidden = true;
-	}
+	#children = new MutationObserver(() => { if (!this.#attachingCanvas) { this.#queue(); } });
 
 	/** @internal */
 	connectedCallback() {
@@ -115,15 +114,25 @@ export class GameLayer extends HTMLElement {
 	};
 
 	#draw() {
-		const image = this.querySelector(':scope > img');
-		if (!(image instanceof HTMLImageElement) || !image.complete || !image.naturalWidth) {
-			this.#canvas.hidden = true;
+		const mode = this.getAttribute('mode');
+		if (mode === 'perspective') {
+			if (this.#canvas) { this.#canvas.hidden = true; }
 			return;
 		}
-		this.#context ??= this.#canvas.getContext('2d');
+		const image = this.querySelector(':scope > img');
+		if (!(image instanceof HTMLImageElement) || !image.complete || !image.naturalWidth) {
+			if (this.#canvas) { this.#canvas.hidden = true; }
+			return;
+		}
+		if (!this.#canvas) {
+			this.#canvas = document.createElement('canvas');
+			this.#canvas.setAttribute('aria-hidden', 'true');
+			this.#canvas.hidden = true;
+		}
+		const canvas = this.#canvas;
+		this.#context ??= canvas.getContext('2d');
 		const context = this.#context;
-		if (!context) { this.#canvas.hidden = true; return; }
-		const mode = this.getAttribute('mode');
+		if (!context) { canvas.hidden = true; return; }
 		const repeat = mode === 'road' ? 'repeat-y' : 'repeat';
 		const src = image.currentSrc || image.src;
 		if (!this.#pattern || this.#patternImage !== image || this.#patternSrc !== src || this.#patternRepeat !== repeat) {
@@ -133,13 +142,13 @@ export class GameLayer extends HTMLElement {
 			this.#patternRepeat = repeat;
 		}
 		const pattern = this.#pattern;
-		if (!pattern) { this.#canvas.hidden = true; return; }
+		if (!pattern) { canvas.hidden = true; return; }
 
 		const width = Math.round(value(this, 'width', 128, 1, 512));
 		const height = Math.round(value(this, 'height', 96, 1, 512));
-		if (this.#canvas.width !== width || this.#canvas.height !== height) {
-			this.#canvas.width = width;
-			this.#canvas.height = height;
+		if (canvas.width !== width || canvas.height !== height) {
+			canvas.width = width;
+			canvas.height = height;
 		} else {
 			context.clearRect(0, 0, width, height);
 		}
@@ -152,6 +161,7 @@ export class GameLayer extends HTMLElement {
 		const scale = value(this, 'scale', 1, 0.125, 16);
 		const phase = value(this, 'phase', 0, -Infinity, Infinity) * Math.PI / 180;
 		const amplitude = value(this, 'amplitude', 0, -Infinity, Infinity);
+		this.#matrix ??= new DOMMatrix();
 		const matrix = this.#matrix;
 
 		// Offset one strip at a time. The road also changes texture scale with depth.
@@ -199,8 +209,11 @@ export class GameLayer extends HTMLElement {
 			pattern.setTransform(matrix);
 			context.fillRect(0, 0, width, height);
 		}
-		if (this.#canvas.parentElement !== this) { this.append(this.#canvas); }
-		this.#canvas.hidden = false;
+		if (canvas.parentElement !== this) {
+			this.#attachingCanvas = true;
+			try { this.append(canvas); } finally { this.#attachingCanvas = false; }
+		}
+		canvas.hidden = false;
 	}
 }
 

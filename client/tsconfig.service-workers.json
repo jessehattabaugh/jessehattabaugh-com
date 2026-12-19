@@ -10,7 +10,6 @@
 	},
 	"include": [
 		"apps/*/sw.js",
-		"apps/rainbow-hour/storage.js",
 		"../shared/rainbow-hour/**/*.js"
 	]
 }

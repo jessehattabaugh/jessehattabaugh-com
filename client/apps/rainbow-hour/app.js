@@ -1,7 +1,5 @@
 /** Progressive enhancement for Rainbow Hour: geolocation CTA, localStorage memory, local time formatting, and push location sync. */
-import '../../enhance/push.js';
 import { swapFragment } from '../../enhance/fragments.js';
-import { saveLocation, clearLocation } from './storage.js';
 import { sunPosition } from '../../../shared/rainbow-hour/solar.js';
 import {
 	RAINBOW_SUN_ALT_DEFAULT_MAX_DEG,
@@ -15,6 +13,8 @@ void registerAppWorker();
 
 const LOCATION_STORAGE_KEY = 'rainbow-hour:location';
 const PUSH_LOCATION_STORAGE_KEY = 'rainbow-hour:push-location';
+const dateTimeFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const timeFormatter = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
 
 /** @param {number} value */
 function roundCoord(value) {
@@ -75,8 +75,8 @@ function removeStoredLocation(key) {
  * @markup data-location - Status region announcing geolocation progress, auto-loading, and errors.
  * @markup data-sun - Status region updated with the sun's current altitude above the horizon.
  * @markup data-local-time - Time elements upgraded from UTC to the browser's local timezone.
- * @listens push-before-subscribe - Validates active coordinates, saves coarse coordinates to IndexedDB, and attaches them to the push subscription POST.
- * @listens push-unsubscribe - Clears stored push coordinates from IndexedDB when alerts are disabled.
+ * @listens push-before-subscribe - Validates active coordinates and attaches them to the push subscription POST.
+ * @listens push-unsubscribe - Clears stored push coordinates when alerts are disabled.
  * @listens push-change - Syncs updated coordinates to an active push subscription when the user changes location.
  */
 export class RainbowHour extends HTMLElement {
@@ -103,9 +103,7 @@ export class RainbowHour extends HTMLElement {
 				if (isOpen) {
 					delete container.dataset.open;
 				} else {
-					container.dataset.open = 'true';
-					const latInput = container.querySelector('#lat');
-					if (latInput instanceof HTMLElement) { latInput.focus(); }
+					this.#openManualForm();
 				}
 			}, { signal });
 		}
@@ -142,7 +140,6 @@ export class RainbowHour extends HTMLElement {
 				maxSunAngle: normalizeMaxSunAngle(coords.maxSunAngle),
 			};
 			writeStoredLocation(PUSH_LOCATION_STORAGE_KEY, rounded);
-			event.detail.tasks.push(saveLocation(rounded));
 			Object.assign(event.detail.fields, {
 				latitude: String(rounded.latitude),
 				longitude: String(rounded.longitude),
@@ -151,11 +148,8 @@ export class RainbowHour extends HTMLElement {
 			});
 		}, { signal });
 
-		this.addEventListener('push-unsubscribe', (event) => {
+		this.addEventListener('push-unsubscribe', () => {
 			removeStoredLocation(PUSH_LOCATION_STORAGE_KEY);
-			if (event instanceof CustomEvent && Array.isArray(event.detail?.tasks)) {
-				event.detail.tasks.push(clearLocation());
-			}
 		}, { signal });
 
 		this.addEventListener('push-change', (event) => {
@@ -219,12 +213,7 @@ export class RainbowHour extends HTMLElement {
 			const date = new Date(iso);
 			if (Number.isNaN(date.getTime())) { continue; }
 			const mode = el.getAttribute('data-local-time');
-			el.textContent = new Intl.DateTimeFormat(
-				undefined,
-				mode === 'datetime'
-					? { dateStyle: 'medium', timeStyle: 'short' }
-					: { hour: '2-digit', minute: '2-digit' },
-			).format(date);
+			el.textContent = (mode === 'datetime' ? dateTimeFormatter : timeFormatter).format(date);
 		}
 		for (const label of this.querySelectorAll('[data-utc-label]')) {
 			if (label instanceof HTMLElement) { label.hidden = true; }
@@ -311,14 +300,6 @@ export class RainbowHour extends HTMLElement {
 	#persistLocation(coords) {
 		const maxSunAngle = normalizeMaxSunAngle(coords.maxSunAngle);
 		writeStoredLocation(LOCATION_STORAGE_KEY, { ...coords, maxSunAngle });
-		void saveLocation({
-			latitude: roundCoord(coords.latitude),
-			longitude: roundCoord(coords.longitude),
-			timezone: coords.timezone,
-			maxSunAngle,
-		}).catch(() => {
-			return undefined;
-		});
 	}
 
 	/** @param {AbortSignal} signal */
@@ -328,8 +309,11 @@ export class RainbowHour extends HTMLElement {
 			this.#openManualForm();
 			return;
 		}
+		const updateButton = this.querySelector('[data-update-location]');
+		if (updateButton instanceof HTMLButtonElement) { updateButton.disabled = true; }
 		this.#setLocationStatus('Finding your location…');
 		navigator.geolocation.getCurrentPosition((position) => {
+			if (updateButton instanceof HTMLButtonElement) { updateButton.disabled = false; }
 			if (signal.aborted || !this.isConnected) { return; }
 			const coords = {
 				latitude: roundCoord(position.coords.latitude),
@@ -341,6 +325,7 @@ export class RainbowHour extends HTMLElement {
 			this.#setLocationStatus('Checking the 48-hour forecast…');
 			void this.#loadForecast(coords, signal, { pushState: true });
 		}, () => {
+			if (updateButton instanceof HTMLButtonElement) { updateButton.disabled = false; }
 			if (signal.aborted || !this.isConnected) { return; }
 			this.#setLocationStatus('Location unavailable — enter your latitude and longitude manually below.');
 			this.#openManualForm();
@@ -400,7 +385,6 @@ export class RainbowHour extends HTMLElement {
 			});
 			if (response.ok && response.redirected) {
 				writeStoredLocation(PUSH_LOCATION_STORAGE_KEY, rounded);
-				await saveLocation(rounded).catch(() => { return undefined; });
 			}
 		} catch {
 			// Best-effort sync; user can still toggle notifications explicitly.
@@ -422,7 +406,8 @@ export class RainbowHour extends HTMLElement {
 	}
 
 	#syncTimer() {
-		if (!this.isConnected || document.hidden) {
+		const hasCoords = Boolean(this.#inputCoordinates() ?? this.#datasetCoordinates());
+		if (!this.isConnected || document.hidden || !hasCoords) {
 			if (this.#timer) { clearInterval(this.#timer); this.#timer = 0; }
 		} else if (!this.#timer) {
 			this.#timer = window.setInterval(() => { this.#readout(); }, 60000);
