@@ -16,8 +16,8 @@ import { loadLocation } from './storage.js';
 
 // ── Install / activate: take over promptly ───────────────────────────────────
 
-sw.addEventListener('install', () => {
-	sw.skipWaiting();
+sw.addEventListener('install', /** @param {ExtendableEvent} event */ (event) => {
+	event.waitUntil(sw.skipWaiting());
 });
 
 sw.addEventListener('activate', /** @param {ExtendableEvent} event */ (event) => {
@@ -81,7 +81,17 @@ async function handlePush(rawPayload) {
 	}
 
 	if (payload?.type === 'rainbow-alert') {
-		const targetUrl = payload.url ? new URL(payload.url, sw.location.origin).href : APP_URL;
+		let targetUrl = APP_URL;
+		if (typeof payload.url === 'string' && payload.url) {
+			try {
+				const candidate = new URL(payload.url, sw.location.origin);
+				if (candidate.origin === sw.location.origin && candidate.href.startsWith(APP_URL)) {
+					targetUrl = candidate.href;
+				}
+			} catch {
+				// Fall back to APP_URL on malformed notification URLs.
+			}
+		}
 		await sw.registration.showNotification(payload.title || '🌈 It’s Rainbow Hour!', {
 			body: payload.body || 'Rainbow Hour is active and rain is in the forecast.',
 			icon: ICON_URL,
@@ -123,9 +133,13 @@ sw.addEventListener(
 		event.waitUntil(
 			sw.clients
 				.matchAll({ type: 'window', includeUncontrolled: true })
-				.then((clientList) => {
+				.then(async (clientList) => {
 					for (const client of clientList) {
-						if (client.url.includes(APP_URL)) {
+						if (client.url.startsWith(APP_URL)) {
+							if (client.url !== targetUrl && 'navigate' in client) {
+								// eslint-disable-next-line no-await-in-loop
+								await client.navigate(targetUrl).catch(() => { return undefined; });
+							}
 							return client.focus();
 						}
 					}

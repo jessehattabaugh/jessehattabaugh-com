@@ -109,6 +109,7 @@ export class GameWorld extends HTMLElement {
 		this.#loadController?.abort();
 		this.#loadController = null;
 		cancelAnimationFrame(this.#frame);
+		this.#frame = 0;
 		this.#children.disconnect();
 		this.#connection?.abort();
 		this.#connection = null;
@@ -121,6 +122,7 @@ export class GameWorld extends HTMLElement {
 		this.#loadController?.abort();
 		const { signal } = (this.#loadController = new AbortController());
 		cancelAnimationFrame(this.#frame);
+		this.#frame = 0;
 		this.#state = 'loading';
 		this.setAttribute('state', 'loading');
 		this.#world = null;
@@ -220,7 +222,8 @@ export class GameWorld extends HTMLElement {
 				if (this.#world) { this.#reset(); this.#launch(); }
 				break;
 			case 'pause':
-				if (this.#state === 'playing') { this.#pause(); } else { this.#launch(); }
+				if (this.#state === 'playing') { this.#pause(); }
+				else if (this.#state === 'paused') { this.#launch(); }
 				break;
 			case 'fire':
 				if (this.#state === 'playing') { this.#shoot(); }
@@ -252,12 +255,14 @@ export class GameWorld extends HTMLElement {
 		const viewport = this.querySelector('[data-world-viewport]');
 		if (viewport instanceof HTMLElement) { viewport.focus({ preventScroll: true }); }
 		cancelAnimationFrame(this.#frame);
+		this.#frame = 0;
 		this.#frame = requestAnimationFrame(this.#tick);
 	}
 
 	#pause = () => {
 		if (this.#state !== 'playing') { return; }
 		cancelAnimationFrame(this.#frame);
+		this.#frame = 0;
 		this.#setState('paused', 'Paused. Resume when you are ready.');
 	};
 

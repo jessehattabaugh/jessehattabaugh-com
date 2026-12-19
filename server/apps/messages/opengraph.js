@@ -6,7 +6,7 @@ const MAX_HTML_BYTES = 65_536;
 const MAX_REDIRECTS = 3;
 const FETCH_TIMEOUT_MS = 4000;
 const IMAGE_TIMEOUT_MS = 3000;
-const BLOCKED_HOST_SUFFIXES = ['.localhost', '.local', '.internal', '.arpa', '.lan', '.invalid', '.test'];
+const BLOCKED_HOST_SUFFIXES = ['.localhost', '.local', '.internal', '.arpa', '.lan', '.example', '.invalid', '.test', '.workers.dev'];
 
 /**
  * @typedef {object} OpenGraphPreview
@@ -30,11 +30,12 @@ function hasWhitespaceOrControl(value) {
 
 /**
  * Check whether a URL is a safe public HTTP(S) target for server-side metadata fetches.
- * Rejects IP literals, loopback/internal hostnames, credentials, and non-default ports.
+ * Rejects IP literals, loopback/internal hostnames, credentials, non-default ports, and blocked origins.
  * @param {string} rawUrl
+ * @param {Array<string | undefined>} [blockedOrigins]
  * @returns {URL | null}
  */
-export function parseSafePublicUrl(rawUrl) {
+export function parseSafePublicUrl(rawUrl, blockedOrigins = []) {
 	if (!rawUrl || rawUrl.length > 2048 || hasWhitespaceOrControl(rawUrl)) { return null; }
 	let url;
 	try { url = new URL(rawUrl); } catch { return null; }
@@ -54,21 +55,34 @@ export function parseSafePublicUrl(rawUrl) {
 	) {
 		return null;
 	}
+	for (const blocked of blockedOrigins) {
+		if (!blocked) { continue; }
+		try {
+			const blockedUrl = new URL(blocked);
+			const blockedHost = blockedUrl.hostname.toLowerCase();
+			if (url.origin === blockedUrl.origin || host === blockedHost || host.endsWith(`.${blockedHost}`)) {
+				return null;
+			}
+		} catch {
+			// Ignore malformed configured origins.
+		}
+	}
 	return url;
 }
 
 /**
  * @param {string} text
+ * @param {Array<string | undefined>} [blockedOrigins]
  * @returns {string[]}
  */
-export function extractUrls(text) {
+export function extractUrls(text, blockedOrigins = []) {
 	const matches = text.match(/https?:\/\/[^\s<>()[\]"']+/gi) ?? [];
 	/** @type {string[]} */
 	const urls = [];
 	const seen = new Set();
 	for (const raw of matches) {
 		const cleaned = raw.replace(/[.,!?;:)'"]+$/, '');
-		const parsed = parseSafePublicUrl(cleaned);
+		const parsed = parseSafePublicUrl(cleaned, blockedOrigins);
 		if (!parsed) { continue; }
 		const normalized = parsed.href;
 		if (seen.has(normalized)) { continue; }
@@ -103,8 +117,9 @@ function decodeEntities(value) {
 /**
  * @param {string} markup
  * @param {URL} baseUrl
+ * @param {Array<string | undefined>} [blockedOrigins]
  */
-function parseMetadata(markup, baseUrl) {
+function parseMetadata(markup, baseUrl, blockedOrigins = []) {
 	/** @type {Map<string, string>} */
 	const meta = new Map();
 	const metaPattern = /<meta\s+([^>]*?)>/gi;
@@ -128,7 +143,7 @@ function parseMetadata(markup, baseUrl) {
 	let imageUrl = '';
 	if (rawImage) {
 		try {
-			const resolved = parseSafePublicUrl(new URL(rawImage, baseUrl).href);
+			const resolved = parseSafePublicUrl(new URL(rawImage, baseUrl).href, blockedOrigins);
 			if (resolved) { imageUrl = resolved.href; }
 		} catch {
 			// Ignore malformed og:image URLs.
@@ -138,16 +153,18 @@ function parseMetadata(markup, baseUrl) {
 }
 
 /**
- * Fetch a URL safely with manual redirect validation and a byte cap.
+ * Fetch a URL safely with manual redirect validation, a single timeout across hops, and a byte cap.
  * @param {string} startUrl
  * @param {number} maxBytes
  * @param {number} timeoutMs
  * @param {string} accept
+ * @param {{ allowedType: (mime: string) => boolean, rejectOversized?: boolean, blockedOrigins?: Array<string | undefined> }} options
  * @returns {Promise<{ finalUrl: URL, contentType: string, bytes: Uint8Array } | null>}
  */
-async function safeFetchBounded(startUrl, maxBytes, timeoutMs, accept) {
-	let current = parseSafePublicUrl(startUrl);
+async function safeFetchBounded(startUrl, maxBytes, timeoutMs, accept, { allowedType, rejectOversized = false, blockedOrigins = [] }) {
+	let current = parseSafePublicUrl(startUrl, blockedOrigins);
 	if (!current) { return null; }
+	const deadline = AbortSignal.timeout(timeoutMs);
 	for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
 		// Redirect hops and stream reads are inherently sequential.
 		/* eslint-disable no-await-in-loop */
@@ -158,14 +175,14 @@ async function safeFetchBounded(startUrl, maxBytes, timeoutMs, accept) {
 				Accept: accept,
 				'User-Agent': 'JessagesBot/1.0 (+https://jessehattabaugh.com/apps/messages/)',
 			},
-			signal: AbortSignal.timeout(timeoutMs),
+			signal: deadline,
 		});
 		if (response.status >= 300 && response.status < 400) {
 			const location = response.headers.get('Location');
 			await response.body?.cancel();
 			if (!location || hop === MAX_REDIRECTS) { return null; }
 			try {
-				current = parseSafePublicUrl(new URL(location, current).href);
+				current = parseSafePublicUrl(new URL(location, current).href, blockedOrigins);
 			} catch {
 				return null;
 			}
@@ -177,6 +194,12 @@ async function safeFetchBounded(startUrl, maxBytes, timeoutMs, accept) {
 			return null;
 		}
 		const contentType = response.headers.get('Content-Type') ?? '';
+		const mime = contentType.split(';')[0].trim().toLowerCase();
+		const declaredLength = Number(response.headers.get('Content-Length'));
+		if (!allowedType(mime) || (rejectOversized && Number.isFinite(declaredLength) && declaredLength > maxBytes)) {
+			await response.body.cancel();
+			return null;
+		}
 		const reader = response.body.getReader();
 		/** @type {Uint8Array[]} */
 		const chunks = [];
@@ -207,23 +230,41 @@ async function safeFetchBounded(startUrl, maxBytes, timeoutMs, accept) {
 
 /**
  * @param {string} rawUrl
+ * @param {Array<string | undefined>} [blockedOrigins]
  * @returns {Promise<OpenGraphPreview | null>}
  */
-export async function fetchOpenGraph(rawUrl) {
+export async function fetchOpenGraph(rawUrl, blockedOrigins = []) {
 	try {
-		const fetched = await safeFetchBounded(rawUrl, MAX_HTML_BYTES, FETCH_TIMEOUT_MS, 'text/html, application/xhtml+xml;q=0.9');
+		const fetched = await safeFetchBounded(
+			rawUrl,
+			MAX_HTML_BYTES,
+			FETCH_TIMEOUT_MS,
+			'text/html, application/xhtml+xml;q=0.9',
+			{
+				allowedType: (mime) => { return !mime || mime === 'text/html' || mime === 'application/xhtml+xml'; },
+				blockedOrigins,
+			},
+		);
 		if (!fetched) { return null; }
-		const type = fetched.contentType.split(';')[0].trim().toLowerCase();
-		if (type && type !== 'text/html' && type !== 'application/xhtml+xml') { return null; }
 		const markup = new TextDecoder().decode(fetched.bytes);
-		const meta = parseMetadata(markup, fetched.finalUrl);
+		const meta = parseMetadata(markup, fetched.finalUrl, blockedOrigins);
 		if (!meta.title && !meta.description && !meta.imageUrl) { return null; }
 
 		let imageMime = null;
 		let imageBlob = null;
 		if (meta.imageUrl) {
 			try {
-				const imageFetch = await safeFetchBounded(meta.imageUrl, MAX_OG_IMAGE_BYTES + 1, IMAGE_TIMEOUT_MS, 'image/jpeg, image/png, image/webp, image/gif');
+				const imageFetch = await safeFetchBounded(
+					meta.imageUrl,
+					MAX_OG_IMAGE_BYTES + 1,
+					IMAGE_TIMEOUT_MS,
+					'image/jpeg, image/png, image/webp, image/gif',
+					{
+						allowedType: (mime) => { return !mime || mime.startsWith('image/'); },
+						rejectOversized: true,
+						blockedOrigins,
+					},
+				);
 				if (imageFetch && imageFetch.bytes.byteLength <= MAX_OG_IMAGE_BYTES) {
 					const cleaned = cleanRasterImage(/** @type {ArrayBuffer} */ (imageFetch.bytes.buffer), MAX_OG_IMAGE_BYTES);
 					if (cleaned) {
@@ -250,12 +291,13 @@ export async function fetchOpenGraph(rawUrl) {
 
 /**
  * @param {string} text
+ * @param {Array<string | undefined>} [blockedOrigins]
  * @returns {Promise<OpenGraphPreview[]>}
  */
-export async function fetchPostOpenGraph(text) {
-	const urls = extractUrls(text);
+export async function fetchPostOpenGraph(text, blockedOrigins = []) {
+	const urls = extractUrls(text, blockedOrigins);
 	if (urls.length === 0) { return []; }
-	const settled = await Promise.allSettled(urls.map((url) => { return fetchOpenGraph(url); }));
+	const settled = await Promise.allSettled(urls.map((url) => { return fetchOpenGraph(url, blockedOrigins); }));
 	/** @type {OpenGraphPreview[]} */
 	const previews = [];
 	for (const result of settled) {

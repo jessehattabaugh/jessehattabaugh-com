@@ -71,8 +71,8 @@ sw.addEventListener(
 				caches.open(CACHE).then(async (cache) => {
 					const cached = await cache.match(event.request);
 					const refreshed = fetch(event.request)
-						.then((response) => {
-							if (response.ok) { void cache.put(event.request, response.clone()); }
+						.then(async (response) => {
+							if (response.ok) { await cache.put(event.request, response.clone()); }
 							return response;
 						})
 						.catch(() => { return cached; });

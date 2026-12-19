@@ -175,12 +175,12 @@ export class LightsfinderMap extends HTMLElement {
 		function up(event) {
 			if (!pointers.delete(event.pointerId)) { return; }
 			if (svg.hasPointerCapture(event.pointerId)) { svg.releasePointerCapture(event.pointerId); }
-			if (!pointers.size) { delete svg.dataset.dragging; if (moved) { magnify(Math.round(zoom)); settle(); } }
+			if (!pointers.size) { delete svg.dataset.dragging; if (moved) { magnify(Math.round(zoom)); settle(); window.setTimeout(() => { if (!pointers.size) { moved = false; } }, 0); } }
 		}
 		window.addEventListener('pointerup', up, options);
 		window.addEventListener('pointercancel', up, options);
 		window.addEventListener('scroll', () => { rectDirty = true; }, { ...options, passive: true });
-		svg.addEventListener('click', (event) => { if (moved) { event.preventDefault(); event.stopPropagation(); } }, { ...options, capture: true });
+		svg.addEventListener('click', (event) => { if (moved && event.detail > 0) { event.preventDefault(); event.stopPropagation(); } }, { ...options, capture: true });
 		svg.addEventListener('wheel', (event) => {
 			event.preventDefault(); cancelPending();
 			const bounds = getBounds(); magnify(zoom - Math.sign(event.deltaY), event.clientX - bounds.left, event.clientY - bounds.top); settle();

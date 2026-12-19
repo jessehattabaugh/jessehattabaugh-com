@@ -132,9 +132,8 @@ for (const route of dynamicRoutes) {
 			if (request.method !== 'GET' && !isSameOriginRequest(request, url)) {
 				return failure(403);
 			}
-			const response = await handle({ request, env: context.env, ctx: context.get('execution'), url });
 			context.set('noStore', true);
-			return response;
+			return handle({ request, env: context.env, ctx: context.get('execution'), url });
 		});
 	}
 	router.all(route.path, () => { return failure(405, { Allow: allowed.join(', ') }); });

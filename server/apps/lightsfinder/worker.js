@@ -100,12 +100,13 @@ function validPublishValues(v, lat, lon, season, today, currentYear) {
 	const coordsOk = Boolean(v.lat?.trim() && v.lon?.trim())
 		&& Number.isFinite(lat) && Math.abs(lat) <= 85
 		&& Number.isFinite(lon) && Math.abs(lon) <= 180;
-	const seasonOk = Number.isInteger(season) && season >= 2000 && season <= currentYear;
+	const observedYear = Number(v.observed.slice(0, 4));
+	const seasonOk = Number.isInteger(season) && season >= 2000 && season <= currentYear + 1 && (season <= currentYear || v.holiday === 'newyear');
 	const holidayOk = validHoliday(v.holiday) && v.holiday !== 'other';
 	const datesOk = validDate(v.observed)
 		&& validDate(v.ends)
 		&& v.observed <= today
-		&& Number(v.observed.slice(0, 4)) === season
+		&& (observedYear === season || (season === currentYear + 1 && v.holiday === 'newyear' && observedYear === currentYear))
 		&& v.ends >= v.observed
 		&& Date.parse(v.ends) - Date.parse(v.observed) <= 366 * 86400000;
 	return hasRequired && descriptionOk && coordsOk && seasonOk && holidayOk && datesOk && v.consent === 'yes';
@@ -335,7 +336,7 @@ export async function handleLightsfinder({ request, env, ctx, url }) {
 	const now = new Date();
 	const today = now.toISOString().slice(0, 10);
 	const currentYear = now.getUTCFullYear();
-	const upcoming = upcomingHoliday();
+	const upcoming = upcomingHoliday(now);
 	const account = await sessionUser(request, env);
 	const user = account?.email_verified ? account : null;
 	const filters = parseFilters(q, upcoming);

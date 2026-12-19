@@ -133,7 +133,7 @@ export class WorldRenderer {
 				loopLength: copies * spacing,
 				x: value(sprite, 'x', 4),
 				y: value(sprite, 'y', 0),
-				idPrefix: `${stage.id}scenery-${sprite.getAttribute('tileset')}-${sprite.getAttribute('x')}-`,
+				idPrefix: `${stage.id}scenery-${specs.length}-${sprite.getAttribute('tileset')}-${sprite.getAttribute('x')}-`,
 			});
 		}
 		this.#scenerySpecs = specs;

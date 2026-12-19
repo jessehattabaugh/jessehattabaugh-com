@@ -84,7 +84,8 @@ export class LightsfinderShare extends HTMLElement {
 					await navigator.clipboard.writeText(location.href);
 					if (status && this.isConnected) { status.textContent = 'Sighting link copied.'; }
 				}
-			} catch {
+			} catch (error) {
+				if (error instanceof DOMException && error.name === 'AbortError') { return; }
 				if (status && this.isConnected) { status.textContent = 'Use the page address to share this sighting.'; }
 			}
 		}, { signal });
@@ -105,6 +106,7 @@ export class LightsfinderShare extends HTMLElement {
 export class LightsfinderPhotoInput extends HTMLElement {
 	/** @type {AbortController | null} */
 	#connection = null;
+	#resizeToken = 0;
 
 	/** @internal */
 	connectedCallback() {
@@ -115,12 +117,16 @@ export class LightsfinderPhotoInput extends HTMLElement {
 		input.addEventListener('change', async (event) => {
 			const field = event.currentTarget;
 			if (!(field instanceof HTMLInputElement) || !field.files?.[0]) { return; }
+			const token = ++this.#resizeToken;
 			const [original] = field.files;
 			const status = field.form?.querySelector('[data-upload-status]');
 			const submit = field.form?.querySelector('button:not([type="button"])');
 			if (submit instanceof HTMLButtonElement) { submit.disabled = true; }
+			/** @type {ImageBitmap | null} */
+			let image = null;
 			try {
-				const image = await createImageBitmap(original, { imageOrientation: 'from-image' });
+				image = await createImageBitmap(original, { imageOrientation: 'from-image' });
+				if (token !== this.#resizeToken || signal.aborted || !this.isConnected) { return; }
 				let edge = 1400;
 				let blob;
 				for (let attempt = 0; attempt < 4; attempt++) {
@@ -136,22 +142,22 @@ export class LightsfinderPhotoInput extends HTMLElement {
 					// Re-encode at a smaller size only if the previous blob exceeds the limit.
 					// eslint-disable-next-line no-await-in-loop
 					blob = await new Promise((resolve) => { canvas.toBlob(resolve, 'image/jpeg', .82); });
+					if (token !== this.#resizeToken || signal.aborted || !this.isConnected) { return; }
 					if (blob && blob.size <= 750000) { break; }
 					edge *= .7;
 				}
-				image.close();
-				if (signal.aborted || !this.isConnected) { return; }
 				if (!blob || blob.size > 750000) { throw new Error('Photo too large'); }
 				const transfer = new DataTransfer();
 				transfer.items.add(new File([blob], 'lights.jpg', { type: 'image/jpeg' }));
 				field.files = transfer.files;
 				if (status) { status.textContent = `Photo ready · ${Math.ceil(blob.size / 1000)} KB. Location metadata removed.`; }
 			} catch {
-				if (status && !signal.aborted && this.isConnected) {
+				if (status && token === this.#resizeToken && !signal.aborted && this.isConnected) {
 					status.textContent = 'Automatic resizing unavailable. Choose a JPEG, PNG, or WebP up to 750 KB.';
 				}
 			} finally {
-				if (submit instanceof HTMLButtonElement && !signal.aborted && this.isConnected) {
+				image?.close();
+				if (submit instanceof HTMLButtonElement && token === this.#resizeToken && !signal.aborted && this.isConnected) {
 					submit.disabled = false;
 				}
 			}

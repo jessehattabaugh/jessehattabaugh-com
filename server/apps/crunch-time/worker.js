@@ -3,13 +3,14 @@ import { crunchTime, crunchFragment } from './templates.js';
 import { crunchHistory, saveCrunchWorkout, feedCrunchPet } from './data.js';
 import { createSession, verifySession } from '../../auth/session.js';
 import { sessionUser } from '../../auth/service.js';
-import { readForm } from '../../http/request.js';
+import { readForm, ServiceError } from '../../http/request.js';
 import { htmlResponse, redirect } from '../../http/responses.js';
 
 const COOKIE = '__Host-crunch';
 /** Uses a separate 30-day sliding device cookie rather than the site account so anonymous workouts work immediately.
  * @param {{ request: Request, env: import('../../types.js').Env, url: URL }} context */
 export async function handleCrunchTime({ request, env, url }) {
+	if (!env.SESSION_SECRET) { throw new ServiceError('SESSION_SECRET_MISSING'); }
 	const cookie = request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-crunch=([^;]+)/)?.[1];
 	const existing = cookie ? await verifySession(env.SESSION_SECRET, cookie) : null;
 	const owner = existing ?? crypto.randomUUID();
