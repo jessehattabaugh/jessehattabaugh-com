@@ -15,9 +15,11 @@ test('HEAD returns page headers without a body', async ({ request }, testInfo) =
 	expect(response.headers()['strict-transport-security']).toContain('max-age=');
 	expect(response.headers()['cross-origin-opener-policy']).toBe('same-origin-allow-popups');
 	expect(response.headers()['cross-origin-resource-policy']).toBe('same-origin');
-	expect(response.headers()['permissions-policy']).toBeTruthy();
+	expect(response.headers()['permissions-policy']).toBe('camera=(), microphone=(self), geolocation=(self)');
 	expect(response.headers()['cache-control']).toBe('no-cache');
 	expect(await response.body()).toHaveLength(0);
+	const crunch = await request.head(paths.crunch);
+	expect(crunch.headers()['permissions-policy']).toBe('camera=(), microphone=(self), geolocation=(self)');
 });
 
 test('app root redirects retain query parameters', async ({ request }, testInfo) => {

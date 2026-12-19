@@ -42,7 +42,7 @@ export const SECURITY_HEADERS = {
 	'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
 	'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
 	'Cross-Origin-Resource-Policy': 'same-origin',
-	'Permissions-Policy': 'camera=(), microphone=(), geolocation=(self)',
+	'Permissions-Policy': 'camera=(), microphone=(self), geolocation=(self)',
 	'Referrer-Policy': 'strict-origin-when-cross-origin',
 	'X-Content-Type-Options': 'nosniff',
 	'X-Frame-Options': 'DENY',
