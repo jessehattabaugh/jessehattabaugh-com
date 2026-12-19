@@ -439,6 +439,50 @@ test('the owner can publish a video post served with byte-range support', async 
 	expect((await rangeResponse.body()).length).toBe(8);
 });
 
+test('videos larger than 2 MiB return a complete 200 body without Range and bounded 206 slices with Range', async ({ page, request, identities }, testInfo) => {
+	test.skip(testInfo.project.name !== 'Desktop Chrome', 'HTTP media streaming semantics do not depend on viewport or JS.');
+	const owner = await identities.owner();
+	await signIn(page, owner);
+	const marker = `Large video ${randomUUID()}`;
+	const sentinel = Buffer.from('END-OF-VIDEO-OK!');
+	const largeMp4 = Buffer.alloc(2 * 1024 * 1024 + 64 * 1024);
+	SAMPLE_MP4.copy(largeMp4, 0);
+	sentinel.copy(largeMp4, largeMp4.length - sentinel.length);
+
+	await page.getByRole('link', { name: 'New message', exact: true }).click();
+	await page.getByLabel('What’s happening?', { exact: true }).fill(marker);
+	await page.getByLabel('Photo or video', { exact: true }).setInputFiles({
+		name: 'large.mp4',
+		mimeType: 'video/mp4',
+		buffer: largeMp4,
+	});
+	await page.getByRole('button', { name: 'Post', exact: true }).click();
+
+	const item = page.getByRole('list', { name: 'All messages', exact: true }).getByRole('listitem').filter({ hasText: marker });
+	await expect(item).toBeVisible();
+	const videoSrc = await item.locator('video').getAttribute('src');
+	expect(videoSrc).toContain('/apps/messages/media?id=');
+
+	const fullResponse = await request.get(videoSrc ?? '');
+	expect(fullResponse.status()).toBe(200);
+	expect(fullResponse.headers()['content-range']).toBeUndefined();
+	expect(fullResponse.headers()['content-length']).toBe(String(largeMp4.length));
+	const fullBody = await fullResponse.body();
+	expect(fullBody.length).toBe(largeMp4.length);
+	expect(fullBody.subarray(fullBody.length - sentinel.length).toString()).toBe('END-OF-VIDEO-OK!');
+
+	const openSlice = await request.get(videoSrc ?? '', { headers: { Range: 'bytes=0-' } });
+	expect(openSlice.status()).toBe(206);
+	expect(openSlice.headers()['content-range']).toBe(`bytes 0-2097151/${largeMp4.length}`);
+	expect((await openSlice.body()).length).toBe(2 * 1024 * 1024);
+
+	const tailStart = largeMp4.length - sentinel.length;
+	const tailSlice = await request.get(videoSrc ?? '', { headers: { Range: `bytes=${tailStart}-` } });
+	expect(tailSlice.status()).toBe(206);
+	expect(tailSlice.headers()['content-range']).toBe(`bytes ${tailStart}-${largeMp4.length - 1}/${largeMp4.length}`);
+	expect((await tailSlice.body()).toString()).toBe('END-OF-VIDEO-OK!');
+});
+
 test('visitor messages stay private to everyone except the owner until flagged public', async ({ page, browser, request, identities }, testInfo) => {
 	const visitor = identities.create();
 	const owner = await identities.owner();
