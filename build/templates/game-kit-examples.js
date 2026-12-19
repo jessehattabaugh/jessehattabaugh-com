@@ -31,7 +31,7 @@ function example(title, text, markup, controls) {
 }
 
 const pilot = html`<game-sprite x="144" y="142" width="32" height="32" style="overflow:hidden">
-	<img src="${art}/pilot.png" alt="Aether Wing pilot"
+	<img src="${art}/pilot.png" width="160" height="32" loading="lazy" alt="Aether Wing pilot"
 		style="width:500%;max-width:none;transform:translateX(-40%)">
 </game-sprite>`;
 
@@ -50,7 +50,7 @@ const plane = example('Parallax layers', 'Move the camera to see the Emerald Rea
 function bitmap(id, mode) {
 	return html`<game-screen${mode === 'road' && html` style="--game-screen-background:linear-gradient(#191e42 33.33%, #4b527d 33.33%)"`}>
 	<game-layer id="${id}" mode="${mode}" amplitude="12">
-		<img src="${runway.src}" width="${runway.width}" height="${runway.height}" alt="Violet Citadel runway texture">
+		<img src="${runway.src}" width="${runway.width}" height="${runway.height}" loading="lazy" alt="Violet Citadel runway texture">
 	</game-layer>
 </game-screen>`;
 }
@@ -65,7 +65,7 @@ const flatMap = example('Tilemap', 'The map fills the screen. Cells appear in ro
 </game-screen>`);
 
 const atlas = example('Read a bitmap pattern bank', 'The bank describes a single row of five 32 × 32 pilot frames. The map reads frames 0, 2, and 4 from the same image using CSS background positions. The visible image inside the bank is useful when inspecting an atlas.', html`<game-tileset id="pilot-bank" tile-width="32" tile-height="32" style="display:block">
-	<img src="${art}/pilot.png" width="160" height="32" alt="Pilot frame sheet">
+	<img src="${art}/pilot.png" width="160" height="32" loading="lazy" alt="Pilot frame sheet">
 </game-tileset>
 <game-screen width="96" height="32">
 	<game-tilemap tileset="pilot-bank" columns="3" rows="1" style="--sheet-columns:5"
@@ -91,11 +91,11 @@ const world = example('Fly the training course', 'Launch, steer, and fire. With 
 
 const flow = example('Scene switching', 'Follow a fragment link to switch scenes. Browser Back returns to the previous scene.', html`<game-flow start="demo-dock">
 	<game-scene id="demo-dock" data-start tabindex="-1">
-		<h3>Dock</h3>
+		<h4>Dock</h4>
 		<a href="#demo-bridge">Go to the bridge</a>
 	</game-scene>
 	<game-scene id="demo-bridge" tabindex="-1">
-		<h3>Bridge</h3>
+		<h4>Bridge</h4>
 		<a href="#demo-dock">Return to the dock</a>
 	</game-scene>
 </game-flow>`, status('game-scene-change'));
@@ -111,10 +111,10 @@ const menu = example('Menu actions', 'Follow the links normally. With scripting 
 
 const modal = example('Modal dialog', 'Open the native dialog. Close it with the form button or Escape to return focus to the opener.', html`<button type="button" command="show-modal" commandfor="demo-inventory">Open inventory</button>
 <game-modal>
-	<dialog id="demo-inventory" aria-labelledby="inventory-title">
-		<h3 id="inventory-title">Inventory</h3>
+	<dialog id="demo-inventory" closedby="any" aria-labelledby="inventory-title">
+		<h4 id="inventory-title">Inventory</h4>
 		<p>One spare battery.</p>
-		<form method="dialog"><button autofocus>Close inventory</button></form>
+		<form method="dialog"><button type="submit" autofocus>Close inventory</button></form>
 	</dialog>
 </game-modal>`, status('game-modal-change'));
 
@@ -137,15 +137,15 @@ export const lessons = {
 		examples: [
 			example('Bitmap sprite', 'Scale the sprite from its top-left corner.', html`<game-screen width="128" height="64">
 	<game-sprite id="sprite-pine" x="24" y="12" width="16" height="24" scale="2">
-		<img src="${art}/pine.png" alt="Emerald Reach pine">
+		<img src="${art}/pine.png" width="32" height="48" loading="lazy" alt="Emerald Reach pine">
 	</game-sprite>
 </game-screen>`, slider('Pine scale', 'sprite-pine', 'scale', 2, 3, 0.5, 0.25)),
 			example('Overlapping sprites', 'The moth paints above the mirrored tree because its priority is higher, even though it appears first in the markup. Ties follow document order. Perspective worlds use depth instead.', html`<game-screen width="128" height="64" role="group" aria-label="Sprite drawing order">
 	<game-sprite id="priority-moth" x="42" y="24" width="28" height="28" priority="2" style="overflow:hidden">
-		<img src="${art}/moth.png" alt="Priority moth" style="width:800%;max-width:none">
+		<img src="${art}/moth.png" width="256" height="32" loading="lazy" alt="Priority moth" style="width:800%;max-width:none">
 	</game-sprite>
-	<game-sprite x="55" y="6" width="30" height="48" priority="1" flip-x>
-		<img src="${art}/pine.png" alt="Mirrored pine">
+	<game-sprite x="55" y="6" width="32" height="48" priority="1" flip-x>
+		<img src="${art}/pine.png" width="32" height="48" loading="lazy" alt="Mirrored pine">
 	</game-sprite>
 </game-screen>`, slider('Moth priority', 'priority-moth', 'priority', 2, 4, 0)),
 			example('Sprites in a perspective world', 'Launch and steer to see the pilot bank. Scenery and enemies scale with distance, and their depth controls overlap.', world.markup),
@@ -245,8 +245,8 @@ export const lessons = {
 				<game-tile index="0" style="background:#265c67"></game-tile>
 			</game-tilemap>
 		</game-layer>
-		<game-sprite x="22" y="24" width="22" height="36">
-			<img src="${art}/pine.png" alt="Trackside pine">
+		<game-sprite x="22" y="24" width="24" height="36">
+			<img src="${art}/pine.png" width="32" height="48" loading="lazy" alt="Trackside pine">
 		</game-sprite>
 	</game-stage>
 </game-screen>`),
@@ -280,7 +280,7 @@ export const lessons = {
 		title: 'Add a preflight briefing',
 		summary: html`A scene holds an ordinary HTML screen. Use a unique <code>id</code> as its fragment destination. A flow uses <code>data-start</code> for its native default and reflects the current selection with <code>active</code>.`,
 		examples: [example('Standalone scene', 'A scene can hold a briefing, a map, or the game itself.', html`<game-scene id="observation">
-	<h3>Observation deck</h3>
+	<h4>Observation deck</h4>
 	<div>Fly through Emerald Reach, Amber Expanse, and Violet Citadel.</div>
 </game-scene>`), flow],
 	},
@@ -308,14 +308,14 @@ export const lessons = {
 		examples: [modal, example('Initially visible dialog', 'The native open attribute shows a nonmodal dialog on load. Close it with its form button.', html`<game-modal open>
 	<dialog open aria-label="Briefing note" style="position:static;margin:0">
 		<p>Shields recharge between sectors.</p>
-		<form method="dialog"><button>Dismiss briefing note</button></form>
+		<form method="dialog"><button type="submit">Dismiss briefing note</button></form>
 	</dialog>
 </game-modal>`, status('game-modal-change'))],
 		tutorial: example('Flight controls dialog', 'Open the controls briefing and close it with the button or Escape.', html`<button type="button" command="show-modal" commandfor="flight-controls-dialog">Show flight controls</button>
 <game-modal>
-	<dialog id="flight-controls-dialog" aria-label="Flight controls briefing">
+	<dialog id="flight-controls-dialog" closedby="any" aria-label="Flight controls briefing">
 		<p>Steer with the arrow keys or WASD. Hold Space to fire.</p>
-		<form method="dialog"><button autofocus>Close flight controls</button></form>
+		<form method="dialog"><button type="submit" autofocus>Close flight controls</button></form>
 	</dialog>
 </game-modal>`, status('game-modal-change')),
 	},
@@ -328,11 +328,11 @@ export const lessons = {
 </game-flow>`, status('game-scene-change'))],
 		tutorial: example('Briefing and launch scenes', 'Follow Prepare to launch to switch screens. The next link opens the full course.', html`<game-flow start="aether-briefing">
 	<game-scene id="aether-briefing" data-start tabindex="-1">
-		<h3>Mission briefing</h3>
+		<h4>Mission briefing</h4>
 		<game-menu><a href="#aether-launch" data-key="1">Prepare to launch</a></game-menu>
 	</game-scene>
 	<game-scene id="aether-launch" tabindex="-1">
-		<h3>Ready to fly</h3>
+		<h4>Ready to fly</h4>
 		<a href="${paths.aetherWing}">Launch the full game</a>
 		<a href="#aether-briefing">Return to briefing</a>
 	</game-scene>

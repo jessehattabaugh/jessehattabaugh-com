@@ -104,6 +104,24 @@ export async function completeEmailVerification(db, verification, content = null
 }
 
 /**
+ * Returns whether a passkey credential is still awaiting email confirmation so
+ * login can return 422 instead of 404 (avoiding `signalUnknownCredential` pruning).
+ * @param {D1Database} db
+ * @param {string} credentialId
+ * @returns {Promise<boolean>}
+ */
+export async function hasPendingPasskeyVerification(db, credentialId) {
+	if (!credentialId) { return false; }
+	const row = await db
+		.prepare(
+			"SELECT 1 AS found FROM email_verifications WHERE purpose = 'passkey-link' AND consumed_at IS NULL AND expires_at >= ? AND json_extract(payload, '$.passkey.id') = ? LIMIT 1",
+		)
+		.bind(Date.now(), credentialId)
+		.first();
+	return Boolean(row);
+}
+
+/**
  * @param {D1Database} db
  * @param {string} id
  */

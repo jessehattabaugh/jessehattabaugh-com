@@ -26,6 +26,20 @@ export function getPasskeyById(db, id) {
 }
 
 /**
+ * List existing passkey IDs and transports for a user so registration can exclude duplicates.
+ * @param {D1Database} db
+ * @param {string} userId
+ * @returns {Promise<Array<{ id: string, transports: string }>>}
+ */
+export async function getPasskeysByUserId(db, userId) {
+	const { results } = await db
+		.prepare('SELECT id, transports FROM passkeys WHERE user_id = ?')
+		.bind(userId)
+		.all();
+	return /** @type {Array<{ id: string, transports: string }>} */ (results);
+}
+
+/**
  * @param {D1Database} db
  * @param {{ id: string, counter: number, backedUp?: boolean }} opts
  */

@@ -5,6 +5,7 @@ import { webCounter } from './web-counter.js';
 
 const speculationRules = new Raw(
 	JSON.stringify({
+		tag: 'site-nav',
 		prerender: [
 			{
 				where: {
@@ -17,8 +18,10 @@ const speculationRules = new Raw(
 									paths.verify,
 									`${paths.verify}/*`,
 									paths.logout,
+									`${paths.logout}/*`,
 									paths.profile,
 									'/auth/*',
+									'/admin',
 									'/admin/*',
 									paths.contact,
 									'/apps/*/push',
@@ -84,6 +87,8 @@ export const layout = ({
 			<head>
 				<meta charset="utf-8" />
 				<meta name="viewport" content="width=device-width, initial-scale=1" />
+				<meta name="color-scheme" content="light dark" />
+				<meta name="text-scale" content="scale" />
 				<title>${app ? title : `${title} — Jesse Hattabaugh`}</title>
 				<meta name="description" content="${description}" />
 				<link rel="stylesheet" href="/styles/base.css" />
@@ -93,11 +98,12 @@ export const layout = ({
 				<link rel="icon" href="${iconRoot}/icon.svg" type="image/svg+xml" sizes="any" />
 				<link rel="apple-touch-icon" href="${iconRoot}/apple-touch-icon.png" sizes="180x180" />
 				${app || !path ? html`` : html`<link rel="manifest" href="/manifest.webmanifest" />`}
+				${viewTransitions ? html`<link rel="expect" href="#main" blocking="render" />` : html``}
 				${head}
 				<style>
 					/* Chromium can leave transition snapshots intercepting native controls
 					   when scripting is disabled. Keep the no-JS baseline interactive. */
-					@media (scripting: enabled) {
+					@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
 						@view-transition {
 							navigation: ${viewTransitions ? 'auto' : 'none'};
 						}
@@ -116,9 +122,9 @@ export const layout = ({
 						<a href="#main">Continue to app</a>
 					</p>
 				</header>` : html`<header>
-					<nav aria-label="Main navigation">
-						<a href="/" aria-label="Jesse Hattabaugh"${normalizedPath === '/' && html` aria-current="page"`}
-							><img src="${paths.avatar}" alt="Jesse Hattabaugh portrait" width="36" height="36" />Jesse Hattabaugh</a
+					<nav aria-label="Main">
+						<a href="/"${normalizedPath === '/' && html` aria-current="page"`}
+							><img src="${paths.avatar}" alt="" width="36" height="36" />Jesse Hattabaugh</a
 						>
 						<ul>
 							${navigationRoutes.map((route) => {

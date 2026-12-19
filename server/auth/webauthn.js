@@ -77,10 +77,10 @@ export function coseToPublicKey(coseKey) {
 }
 
 /**
- * @param {{ rpName: string, rpId: string, userId: string, displayName: string }} opts
+ * @param {{ rpName: string, rpId: string, userId: string, displayName: string, excludeCredentials?: Array<{ id: string, transports?: string[] }> }} opts
  * @returns {{ challenge: string, options: object }}
  */
-export function createRegistrationOptions({ rpName, rpId, userId, displayName }) {
+export function createRegistrationOptions({ rpName, rpId, userId, displayName, excludeCredentials = [] }) {
 	const challenge = toBase64url(crypto.getRandomValues(new Uint8Array(32)));
 	return {
 		challenge,
@@ -91,6 +91,9 @@ export function createRegistrationOptions({ rpName, rpId, userId, displayName })
 			pubKeyCredParams: [
 				{ type: 'public-key', alg: -7 }, // ES256
 			],
+			excludeCredentials: excludeCredentials.map(({ id, transports }) => {
+				return transports?.length ? { type: 'public-key', id, transports } : { type: 'public-key', id };
+			}),
 			timeout: 60000,
 			attestation: 'none',
 			authenticatorSelection: {

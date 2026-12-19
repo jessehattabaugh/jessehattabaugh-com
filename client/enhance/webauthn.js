@@ -4,7 +4,7 @@ import { base64urlToBuf, bufToBase64url } from './base64url.js';
 /** @param {unknown} value @returns {BufferSource} */
 function toUserIdBuffer(value) {
 	if (typeof value === 'string') {
-		return new TextEncoder().encode(value);
+		return base64urlToBuf(value);
 	}
 	if (value instanceof ArrayBuffer) {
 		return value;

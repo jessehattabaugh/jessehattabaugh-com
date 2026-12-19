@@ -72,6 +72,7 @@ export async function swapFragment(url, options) {
 	const method = rawMethod.toUpperCase();
 	const shouldPush = options.pushState ?? method === 'GET';
 	const requestUrl = new URL(url, location.href);
+	if (requestUrl.origin !== location.origin) { throw new Error('Cross-origin fragment blocked'); }
 	if (method === 'GET' && body) {
 		requestUrl.search = '';
 		for (const [name, value] of body) {
@@ -82,16 +83,10 @@ export async function swapFragment(url, options) {
 	inflight.get(target)?.abort();
 	const controller = new AbortController();
 	inflight.set(target, controller);
-	const onExternalAbort = () => {
-		controller.abort(signal?.reason);
-	};
-	if (signal) {
-		if (signal.aborted) {
-			controller.abort(signal.reason);
-			if (inflight.get(target) === controller) { inflight.delete(target); }
-			return false;
-		}
-		signal.addEventListener('abort', onExternalAbort, { once: true });
+	const requestSignal = signal ? AbortSignal.any([controller.signal, signal]) : controller.signal;
+	if (requestSignal.aborted) {
+		if (inflight.get(target) === controller) { inflight.delete(target); }
+		return false;
 	}
 
 	try {
@@ -99,9 +94,9 @@ export async function swapFragment(url, options) {
 			method,
 			body: method === 'GET' ? undefined : body,
 			headers: { 'X-Fragment': 'true', Accept: 'text/html' },
-			signal: controller.signal,
+			signal: requestSignal,
 		});
-		if (controller.signal.aborted) { return false; }
+		if (requestSignal.aborted) { return false; }
 		if (response.redirected) {
 			if (!allowRedirect) { throw new Error('Unexpected fragment redirect'); }
 			location.assign(response.url);
@@ -110,14 +105,13 @@ export async function swapFragment(url, options) {
 		if (requireOk && !response.ok) { throw new Error('Fragment request failed'); }
 		if (!response.headers.get('Content-Type')?.includes('text/html')) { throw new Error('Expected HTML'); }
 		const markup = await response.text();
-		if (controller.signal.aborted) { return false; }
+		if (requestSignal.aborted) { return false; }
 		// Unformatted infrastructure errors use native navigation. Server-rendered
 		// fragments (including validation/conflict/unavailable responses) stay visible.
 		if (/<!doctype|<html[\s>]/i.test(markup)) { throw new Error('Expected a fragment'); }
 		let swapped = false;
 		const applySwap = () => {
-			if (controller.signal.aborted || (canSwap && !canSwap())) { return; }
-			if (signal) { signal.removeEventListener('abort', onExternalAbort); }
+			if (requestSignal.aborted || (canSwap && !canSwap())) { return; }
 			setHTML(target, markup);
 			if (shouldPush) { history.pushState(null, '', requestUrl); }
 			document.dispatchEvent(new Event('fragment-loaded'));
@@ -133,7 +127,7 @@ export async function swapFragment(url, options) {
 		}
 		if (!swapped || controller.signal.aborted) { return false; }
 		if (focusHeading) {
-			const heading = target.querySelector('h1');
+			const heading = target.querySelector('h1, h2, [role="alert"]') ?? (target instanceof HTMLElement ? target : null);
 			if (heading instanceof HTMLElement) {
 				heading.tabIndex = -1;
 				heading.focus();
@@ -142,10 +136,9 @@ export async function swapFragment(url, options) {
 		onAfterSwap?.();
 		return true;
 	} catch (error) {
-		if (controller.signal.aborted) { return false; }
+		if (requestSignal.aborted) { return false; }
 		throw error;
 	} finally {
-		if (signal) { signal.removeEventListener('abort', onExternalAbort); }
 		if (inflight.get(target) === controller) { inflight.delete(target); }
 	}
 }

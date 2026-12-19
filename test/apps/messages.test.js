@@ -99,7 +99,7 @@ test('unauthenticated conversation and inbox links offer email sign-in', async (
 	await expect(link).toBeVisible();
 	await link.click();
 	await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
-	await expect(page.getByRole('navigation', { name: 'Main navigation', exact: true })).toBeVisible();
+	await expect(page.getByRole('navigation', { name: 'Main', exact: true })).toBeVisible();
 	await expect(page.getByRole('contentinfo')).toBeVisible();
 });
 
@@ -119,7 +119,7 @@ test('shared account controls validate, reject conflicting emails, and retain hi
 
 	await page.getByRole('navigation', { name: 'Site account' }).getByRole('link', { name: 'Your account', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'Your account', exact: true })).toBeVisible();
-	await expect(page.getByRole('navigation', { name: 'Main navigation', exact: true })).toBeVisible();
+	await expect(page.getByRole('navigation', { name: 'Main', exact: true })).toBeVisible();
 
 	await page.getByText('Recovery email', { exact: true }).first().click();
 	const input = page.getByRole('textbox', { name: 'Recovery email', exact: true });
@@ -353,7 +353,7 @@ test('the owner publishes a post with a photo, OpenGraph link preview, share lin
 	const postText = `${marker} https://example.com/`;
 	const altText = `Alt ${randomUUID()}`;
 
-	await page.getByRole('link', { name: 'New message', exact: true }).click();
+	await page.getByRole('link', { name: 'New post', exact: true }).click();
 	await page.getByLabel('What’s happening?', { exact: true }).fill(postText);
 	await page.getByLabel('Photo or video', { exact: true }).setInputFiles({
 		name: 'photo.png',
@@ -372,6 +372,8 @@ test('the owner publishes a post with a photo, OpenGraph link preview, share lin
 	await expect(item.getByRole('link', { name: 'https://example.com/' })).toBeVisible();
 	const img = item.getByRole('img', { name: altText, exact: true });
 	await expect(img).toBeVisible();
+	await expect(img).toHaveAttribute('width', /^\d+$/);
+	await expect(img).toHaveAttribute('height', /^\d+$/);
 	await expect.poll(() => {
 		return img.evaluate((el) => { return el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0; });
 	}).toBe(true);
@@ -379,13 +381,13 @@ test('the owner publishes a post with a photo, OpenGraph link preview, share lin
 
 	// Verify Share links (Bluesky, Twitter / X, Threads, Permalink, Copy link) work and link back.
 	await item.getByText('Share', { exact: true }).click();
-	await expect(item.getByRole('link', { name: 'Bluesky', exact: true })).toHaveAttribute('href', /bsky\.app\/intent\/compose/);
-	await expect(item.getByRole('link', { name: 'Twitter / X', exact: true })).toHaveAttribute('href', /twitter\.com\/intent\/tweet/);
-	await expect(item.getByRole('link', { name: 'Threads', exact: true })).toHaveAttribute('href', /threads\.net\/intent\/post/);
+	await expect(item.getByRole('link', { name: /^Bluesky\b/ })).toHaveAttribute('href', /bsky\.app\/intent\/compose/);
+	await expect(item.getByRole('link', { name: /^Twitter \/ X\b/ })).toHaveAttribute('href', /twitter\.com\/intent\/tweet/);
+	await expect(item.getByRole('link', { name: /^Threads\b/ })).toHaveAttribute('href', /threads\.net\/intent\/post/);
 	if (javaScriptEnabled) {
 		await expect(item.getByRole('button', { name: 'Copy link', exact: true })).toBeVisible();
 	}
-	const permalinkHref = await item.getByRole('link', { name: 'Permalink', exact: true }).getAttribute('href');
+	const permalinkHref = await item.getByRole('link', { name: /^Permalink\b/ }).getAttribute('href');
 	expect(permalinkHref).toContain('?post=');
 
 	// Verify logged-out visitor can open the permalink, return to feed, see 404 for unknown posts, and read RSS.
@@ -418,7 +420,7 @@ test('the owner can publish a video post served with byte-range support', async 
 	await signIn(page, owner);
 	const marker = `Video ${randomUUID()}`;
 
-	await page.getByRole('link', { name: 'New message', exact: true }).click();
+	await page.getByRole('link', { name: 'New post', exact: true }).click();
 	await page.getByLabel('What’s happening?', { exact: true }).fill(marker);
 	await page.getByLabel('Photo or video', { exact: true }).setInputFiles({
 		name: 'clip.mp4',
@@ -449,7 +451,7 @@ test('videos larger than 2 MiB return a complete 200 body without Range and boun
 	SAMPLE_MP4.copy(largeMp4, 0);
 	sentinel.copy(largeMp4, largeMp4.length - sentinel.length);
 
-	await page.getByRole('link', { name: 'New message', exact: true }).click();
+	await page.getByRole('link', { name: 'New post', exact: true }).click();
 	await page.getByLabel('What’s happening?', { exact: true }).fill(marker);
 	await page.getByLabel('Photo or video', { exact: true }).setInputFiles({
 		name: 'large.mp4',
@@ -525,14 +527,14 @@ test('visitor messages stay private to everyone except the owner until flagged p
 		await expect(ownerFeedItem).toBeVisible();
 		await expect(ownerFeedItem.getByText('Private', { exact: true })).toBeVisible();
 		await expect(ownerFeedItem.getByRole('button', { name: 'Make public', exact: true })).toBeVisible();
-		await expect(ownerFeedItem.getByRole('link', { name: 'Reply', exact: true })).toBeVisible();
+		await expect(ownerFeedItem.getByRole('link', { name: /^Reply\b/ })).toBeVisible();
 
 		await ownerPage.getByRole('navigation', { name: 'Feed views', exact: true }).getByRole('link', { name: 'Public', exact: true }).click();
 		await expect(ownerPage.getByText(message)).toHaveCount(0);
 
 		// Owner flags it public from the visitor's conversation via Reply.
 		await ownerPage.getByRole('navigation', { name: 'Feed views', exact: true }).getByRole('link', { name: 'All messages', exact: true }).click();
-		await ownerFeedItem.getByRole('link', { name: 'Reply', exact: true }).click();
+		await ownerFeedItem.getByRole('link', { name: /^Reply\b/ }).click();
 		const bubble = ownerPage.getByRole('list', { name: 'Messages', exact: true }).getByRole('listitem').filter({ hasText: message });
 		await bubble.getByRole('button', { name: 'Make public', exact: true }).click();
 		await expect(bubble.getByText('Public', { exact: true })).toBeVisible();

@@ -1,6 +1,7 @@
 import { html } from '../../shared/html.js';
 import { paths } from '../../shared/routes.js';
 import { layout } from '../../shared/templates/layout.js';
+import { breadcrumb } from '../shared/breadcrumb.js';
 
 /** Static help page explaining how to allow Web Push notifications per browser. */
 export function notificationsHelp() {
@@ -10,7 +11,7 @@ export function notificationsHelp() {
 		description: 'How to allow Web Push notifications in Brave, Chrome, Microsoft Edge, Firefox, and Safari.',
 		body: html`
 			<article data-app-doc>
-				<nav data-breadcrumb aria-label="Breadcrumb"><a href="${paths.apps}">Apps</a> / Push notifications</nav>
+				${breadcrumb([{ label: 'Apps', href: paths.apps }, { label: 'Push notifications', href: paths.notifications }])}
 				<header>
 					<h1>Enable Push Notifications</h1>
 					<p>If a site says your browser doesn’t allow push notifications, check these settings for your browser and make sure you aren’t in a private or incognito window.</p>

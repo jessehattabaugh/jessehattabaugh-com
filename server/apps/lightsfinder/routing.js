@@ -19,7 +19,7 @@ async function roads(base, service, points, query) {
  * @param {{km: number, minutes: number, preference: string, base: string}} options */
 export async function planCircuit(posts, start, options) {
 	const unique = new Map();
-	for (const p of [...posts].sort((a, b) => { return b.average - a.average; })) { if (!unique.has(p.address_key)) { unique.set(p.address_key, p); } }
+	for (const p of posts.toSorted((a, b) => { return b.average - a.average; })) { if (!unique.has(p.address_key)) { unique.set(p.address_key, p); } }
 	const candidates = /** @type {Post[]} */ ([...unique.values()]).filter((p) => { return distance(start, p) * 2 <= options.km; })
 		.sort((a, b) => { return distance(start, a) - distance(start, b); }).slice(0, 20);
 	if (!candidates.length) { return null; }

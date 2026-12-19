@@ -70,6 +70,8 @@ CREATE TABLE IF NOT EXISTS message_media (
   mime       TEXT NOT NULL,
   byte_size  INTEGER NOT NULL,
   alt        TEXT NOT NULL DEFAULT '',
+  width      INTEGER,
+  height     INTEGER,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -81,15 +83,17 @@ CREATE TABLE IF NOT EXISTS message_media_chunks (
 );
 
 CREATE TABLE IF NOT EXISTS message_link_previews (
-  id          TEXT PRIMARY KEY,
-  message_id  TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
-  url         TEXT NOT NULL,
-  title       TEXT NOT NULL DEFAULT '',
-  description TEXT NOT NULL DEFAULT '',
-  site_name   TEXT NOT NULL DEFAULT '',
-  image_mime  TEXT,
-  image_blob  BLOB,
-  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+  id           TEXT PRIMARY KEY,
+  message_id   TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+  url          TEXT NOT NULL,
+  title        TEXT NOT NULL DEFAULT '',
+  description  TEXT NOT NULL DEFAULT '',
+  site_name    TEXT NOT NULL DEFAULT '',
+  image_mime   TEXT,
+  image_blob   BLOB,
+  image_width  INTEGER,
+  image_height INTEGER,
+  created_at   TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE TABLE IF NOT EXISTS jessages_feed_subscriptions (

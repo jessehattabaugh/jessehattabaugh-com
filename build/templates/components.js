@@ -5,6 +5,7 @@ import { webCounter } from '../../shared/templates/web-counter.js';
 import { paths } from '../../shared/routes.js';
 import { componentCatalog, componentDeclarations, kitCatalog } from '../component-catalog.js';
 import { apiTable } from '../shared/cem-docs.js';
+import { breadcrumb } from '../shared/breadcrumb.js';
 
 /** @param {string} label @param {string} language @param {string} source */
 function code(label, language, source) {
@@ -42,9 +43,9 @@ export function components() {
 						<p>${component.description}</p>
 						${showcase && html`<div data-live-example>${showcase()}</div>`}
 						<p>
-							<a href="${component.path}">Documentation and examples</a> &middot;
-							<a href="${component.source}">Source on GitHub</a> &middot;
-							<a href="${component.manifest}">Custom Elements Manifest</a>
+							<a href="${component.path}" aria-label="Documentation and examples for ${component.name ?? component.tag}">Documentation and examples</a> &middot;
+							<a href="${component.source}" aria-label="Source on GitHub for ${component.name ?? component.tag}">Source on GitHub</a> &middot;
+							<a href="${component.manifest}" aria-label="Custom Elements Manifest for ${component.name ?? component.tag}">Custom Elements Manifest</a>
 						</p>
 					</section>`;
 				})}
@@ -61,10 +62,10 @@ export function components() {
 						<h3><a href="${kit.path}">${kit.name}</a></h3>
 						<p>${kit.description}</p>
 						<p>
-							<a href="${kit.path}">Tutorial and element reference</a> &middot;
-							<a href="${kit.manifest}">Custom Elements Manifest</a> &middot;
-							<a href="${kit.module}">ES module</a> &middot;
-							<a href="${kit.stylesheet}">Stylesheet</a>
+							<a href="${kit.path}" aria-label="Tutorial and element reference for ${kit.name}">Tutorial and element reference</a> &middot;
+							<a href="${kit.manifest}" aria-label="Custom Elements Manifest for ${kit.name}">Custom Elements Manifest</a> &middot;
+							<a href="${kit.module}" aria-label="ES module for ${kit.name}">ES module</a> &middot;
+							<a href="${kit.stylesheet}" aria-label="Stylesheet for ${kit.name}">Stylesheet</a>
 						</p>
 					</section>`;
 				})}
@@ -105,10 +106,10 @@ export function webCounterPage() {
 	return layout({ head: codeBlockHead, title: 'Web Counter', path: paths.webCounter,
 		description: 'Display a page view count with a reusable custom element and native HTML fallback.',
 		body: html`<article data-components>
-			<nav data-breadcrumb aria-label="Breadcrumb"><a href="${paths.components}">All components</a> / Web Counter</nav>
+			${breadcrumb([{ label: 'All components', href: paths.components }, { label: 'Web Counter', href: paths.webCounter }])}
 			<h1>Web Counter</h1>
 			<p>${api?.description ?? 'Display a page-view count on rolling digits styled like a mechanical odometer.'}</p>
-			<section aria-label="Sample counter"><h2>Sample counter</h2><div data-live-example>${webCounter(1234, '2')}</div></section>
+			<section aria-labelledby="sample-counter"><h2 id="sample-counter">Sample counter</h2><div data-live-example>${webCounter(1234, '2')}</div></section>
 			<section aria-labelledby="web-counter-usage">
 				<h2 id="web-counter-usage">Usage</h2>
 				${code('Web Counter HTML', 'HTML', `<script type="module" src="./index.js"></script>
@@ -122,8 +123,8 @@ export function webCounterPage() {
 			</section>
 			${api && html`<section aria-labelledby="web-counter-api">
 				<h2 id="web-counter-api">API</h2>
-				${apiTable('Attributes', api.attributes)}
-				${apiTable('Slots', api.slots)}
+				${apiTable('Attributes', api.attributes, 'web-counter')}
+				${apiTable('Slots', api.slots, 'web-counter')}
 			</section>`}
 			<p><a href="${paths.webCounter}index.js">ES module</a> &middot; <a href="${paths.webCounter}styles.css">Stylesheet</a> &middot; <a href="${paths.webCounter}custom-elements.json">Custom Elements Manifest</a> &middot; <a href="${paths.webCounter}README.md">Component README</a> &middot; <a href="${paths.webCounter}LICENSE">MIT License</a></p>
 		</article>` });
@@ -134,7 +135,7 @@ export function codeBlockPage() {
 	return layout({ head: codeBlockHead, title: 'Code Block', path: paths.codeBlock,
 		description: 'Display syntax-highlighted source with the code-block custom element.',
 		body: html`<article data-components>
-			<nav data-breadcrumb aria-label="Breadcrumb"><a href="${paths.components}">All components</a> / Code Block</nav>
+			${breadcrumb([{ label: 'All components', href: paths.components }, { label: 'Code Block', href: paths.codeBlock }])}
 			<h1>Code Block</h1>
 			<p>${api?.description ?? 'Use <code-block> to display source that readers can select, copy, and scroll with the keyboard.'}</p>
 			<section aria-labelledby="code-block-examples">
@@ -161,8 +162,8 @@ export function codeBlockPage() {
 			</section>
 			${api && html`<section aria-labelledby="code-block-api">
 				<h2 id="code-block-api">API</h2>
-				${apiTable('Attributes', api.attributes)}
-				${apiTable('CSS custom properties', api.cssProperties)}
+				${apiTable('Attributes', api.attributes, 'code-block')}
+				${apiTable('CSS custom properties', api.cssProperties, 'code-block')}
 			</section>`}
 			<p><a href="${paths.codeBlock}index.js">ES module</a> &middot; <a href="${paths.codeBlock}styles.css">Stylesheet</a> &middot; <a href="${paths.codeBlock}custom-elements.json">Custom Elements Manifest</a> &middot; <a href="${paths.codeBlock}README.md">Component README</a> &middot; <a href="${paths.codeBlock}LICENSE">MIT License</a></p>
 		</article>` });

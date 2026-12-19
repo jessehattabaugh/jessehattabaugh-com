@@ -179,6 +179,7 @@ export class GameModal extends HTMLElement {
 		this.#open = this.#dialog.open;
 		const { signal } = (this.#dialogController = new AbortController());
 		this.#dialog.addEventListener('toggle', this.#toggle, { signal });
+		this.#dialog.addEventListener('close', this.#toggle, { signal });
 	}
 
 	#apply() {

@@ -16,7 +16,7 @@
 			display: inline-flex;
 			align-items: center;
 			color: #fff3d8;
-			font: 700 clamp(.875rem, 4vw, 1.25rem)/1.45 ui-monospace, monospace;
+			font: 700 clamp(.875rem, .75rem + 1.25vw, 1.25rem)/1.45 ui-monospace, monospace;
 			font-variant-numeric: tabular-nums;
 			text-shadow: 0 1px #1e160f;
 		}
@@ -57,6 +57,7 @@
 			&:not([data-empty])::before {
 				/* A complete turn followed by the digit where the wheel stops. */
 				content: "0\a 1\a 2\a 3\a 4\a 5\a 6\a 7\a 8\a 9\a 0\a 1\a 2\a 3\a 4\a 5\a 6\a 7\a 8\a 9";
+				content: "0\a 1\a 2\a 3\a 4\a 5\a 6\a 7\a 8\a 9\a 0\a 1\a 2\a 3\a 4\a 5\a 6\a 7\a 8\a 9" / "";
 				display: block;
 				white-space: pre;
 				transform: translateY(calc(-1.45em * (10 + var(--digit))));

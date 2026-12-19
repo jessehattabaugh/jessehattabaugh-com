@@ -14,7 +14,7 @@ for (const { path, heading, handler } of pages) {
 		await expect(page.getByRole('heading', { name: heading, level: 1, exact: true })).toBeVisible();
 		const footer = page.getByRole('contentinfo');
 		await expect(footer.getByRole('status', { name: 'Page views' })).toBeVisible();
-		const portrait = page.getByRole('img', { name: 'Jesse Hattabaugh portrait', exact: true });
+		const portrait = page.getByRole('navigation', { name: /Main|Site account/ }).locator('a img').first();
 		await expect(portrait).toBeVisible();
 		await expectImageLoaded(portrait);
 		if (handler && path.startsWith('/apps/')) {
@@ -22,12 +22,12 @@ for (const { path, heading, handler } of pages) {
 			await expect(account.getByRole('link', { name: 'Jesse Hattabaugh home', exact: true })).toBeVisible();
 			await expect(account.getByText('Signed out', { exact: true })).toBeVisible();
 			await expect(account.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
-			await expect(page.getByRole('navigation', { name: 'Main navigation', exact: true })).toHaveCount(0);
+			await expect(page.getByRole('navigation', { name: 'Main', exact: true })).toHaveCount(0);
 			await account.getByRole('link', { name: 'Jesse Hattabaugh home', exact: true }).click();
 			await expect(page.getByRole('heading', { level: 1, name: routes.home.heading, exact: true })).toBeVisible();
 			return;
 		}
-		const nav = page.getByRole('navigation', { name: 'Main navigation' });
+		const nav = page.getByRole('navigation', { name: 'Main', exact: true });
 		await Promise.all(navigationLabels.map((name) => {
 			return expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
 		}));
@@ -48,7 +48,7 @@ test('unknown URLs show the site’s 404 page and link back home', async ({ page
 	const response = await page.goto(`/missing-${crypto.randomUUID()}/nested/page`);
 	expect(response?.status()).toBe(404);
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('Page not found');
-	await expectImageLoaded(page.getByRole('img', { name: 'Jesse Hattabaugh portrait', exact: true }));
+	await expectImageLoaded(page.getByRole('navigation', { name: 'Main', exact: true }).locator('a img').first());
 	await page.getByRole('link', { name: 'Back to home', exact: true }).click();
 	await expect(page.getByRole('heading', { level: 1, name: routes.home.heading, exact: true })).toBeVisible();
 });

@@ -213,7 +213,7 @@ test('publishing an owner post pushes a notification to anonymous Jessages subsc
 		await expect(page.getByRole('button', { name: 'Disable notifications', exact: true })).toBeVisible({ timeout: 60000 });
 		const ownerPage = await ownerContext.newPage();
 		await signIn(ownerPage, owner);
-		await ownerPage.getByRole('link', { name: 'New message', exact: true }).click();
+		await ownerPage.getByRole('link', { name: 'New post', exact: true }).click();
 		await ownerPage.getByLabel('What’s happening?', { exact: true }).fill(marker);
 		await ownerPage.getByRole('button', { name: 'Post', exact: true }).click();
 		await expect.poll(() => { return page.evaluate(async (prefix) => {

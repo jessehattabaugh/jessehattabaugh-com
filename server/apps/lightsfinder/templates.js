@@ -64,12 +64,13 @@ function renderMap(data) {
 		return `${p.x - left},${p.y - top}`;
 	}).join(' ');
 	return html`<lightsfinder-map><section aria-label="Lights map" data-map>
-		<form action="${paths.lightsfinder}" method="get" data-map-form data-target="#main" hidden>${filterInputs(f)}</form>
+		<form action="${paths.lightsfinder}" method="get" aria-label="Map viewport" data-map-form data-target="#main" hidden>${filterInputs(f)}</form>
 		<div data-map-caption>
-			<span>✦ Your next little adventure</span>
+			<span><span aria-hidden="true">✦</span> Your next little adventure</span>
+			<span data-map-busy role="status" hidden>Finding lights…</span>
 			<span>${data.posts.length} sightings nearby</span>
 		</div>
-		<svg viewBox="0 0 768 512" aria-label="Street map with holiday light sightings" role="img" tabindex="0">
+		<svg viewBox="0 0 768 512" width="768" height="512" aria-label="Street map with holiday light sightings" role="group" tabindex="0">
 			<title>Holiday lights near ${f.lat.toFixed(3)}, ${f.lon.toFixed(3)}</title>
 			<g data-map-tiles>${tiles}</g>
 			<g data-map-features>
@@ -107,19 +108,19 @@ function renderMap(data) {
 function renderSearchForm(data) {
 	const f = data.filters;
 	const v = data.values ?? {};
-	return html`<form action="${paths.lightsfinder}" method="get" aria-label="Find lights" data-target="#main" data-location-form>
-		<div data-fields>
-			<label>Holiday<select name="holiday" aria-label="Holiday">${holidayOptions(v.holiday ?? f.holiday)}</select></label>
-			<label>Season<input name="season" type="number" min="2000" max="${new Date(data.today).getUTCFullYear() + 1}" value="${v.season ?? f.season}" required /></label>
-			<label>Within (km)<input name="radius" type="number" min="1" max="100" value="${v.radius ?? f.radius}" required /></label>
+	return html`<search><form action="${paths.lightsfinder}" method="get" aria-label="Find lights" data-target="#main" data-location-form>
+		<fieldset><legend>Map filters</legend><div data-fields>
+			<div><label for="search-holiday">Holiday</label><select id="search-holiday" name="holiday">${holidayOptions(v.holiday ?? f.holiday)}</select></div>
+			<div><label for="search-season">Season</label><input id="search-season" name="season" type="number" inputmode="numeric" min="2000" max="${new Date(data.today).getUTCFullYear() + 1}" value="${v.season ?? f.season}" required /></div>
+			<div><label for="search-radius">Within (km)</label><input id="search-radius" name="radius" type="number" inputmode="numeric" min="1" max="100" value="${v.radius ?? f.radius}" required /></div>
 		</div>
-		<label>Other holiday name (optional)<input name="customHoliday" maxlength="100" value="${v.customHoliday ?? ''}" placeholder="Use with Other holiday / festival" /></label>
+		<div><label for="search-custom-holiday">Other holiday name (optional)</label><input id="search-custom-holiday" name="customHoliday" maxlength="100" value="${v.customHoliday ?? ''}" placeholder="Use with Other holiday / festival" /></div></fieldset>
 		<input type="hidden" name="lat" value="${v.lat ?? f.lat}" />
 		<input type="hidden" name="lon" value="${v.lon ?? f.lon}" />
 		<input type="hidden" name="zoom" value="${v.zoom ?? f.zoom}" />
-		<label data-check><input name="history" type="checkbox" value="1" ${(v.history !== undefined ? v.history === '1' : f.history) && html`checked`} /> Include likely spots from the last 3 seasons</label>
-		<button type="submit">Find lights ↗</button>
-	</form>`;
+		<div data-check><input id="search-history" name="history" type="checkbox" value="1" ${(v.history !== undefined ? v.history === '1' : f.history) && html`checked`} /><label for="search-history">Include likely spots from the last 3 seasons</label></div>
+		<button type="submit">Find lights <span aria-hidden="true">↗</span></button>
+	</form></search>`;
 }
 
 /** @param {Post} p @param {Filters} f @param {boolean} active */
@@ -141,7 +142,7 @@ function renderCard(p, data, detail = false) {
 			<h3><a href="${lightsHref(f, { post: p.id })}">${p.title}</a></h3>
 			<p>${p.address}</p>
 			<p>${p.description}</p>
-			<p data-rating>★ ${p.votes ? p.average.toFixed(1) : 'New'} <span>· ${p.votes} ratings · Seen ${p.observed}</span></p>
+			<p data-rating><span aria-hidden="true">★</span> ${p.votes ? p.average.toFixed(1) : 'New'} <span>· ${p.votes} ratings · Seen ${p.observed}</span></p>
 			${detail && html`
 				<p>${p.county} · ${p.state} · ${p.country}</p>
 				<p>Expected through ${p.ends}. Public viewing only; do not enter private property.</p>
@@ -152,21 +153,21 @@ function renderCard(p, data, detail = false) {
 					${active && user.id !== p.user_id && html`<form method="post" action="${lightsHref(f)}" aria-label="Rate ${p.title}">
 						<input type="hidden" name="action" value="rate" />
 						<input type="hidden" name="id" value="${p.id}" />
-						<label>Your rating<select name="score">
+						<label for="rate-${p.id}">Your rating</label><select id="rate-${p.id}" name="score">
 							${[['5', '5 — Spectacular'], ['4', '4 — Lovely'], ['3', '3 — Nice'], ['2', '2 — A little sparkle'], ['1', '1 — Disappointing']].map(([score, label]) => {
 								return html`<option value="${score}" ${(data.values?.score ?? '5') === score && html`selected`}>${label}</option>`;
 							})}
-						</select></label>
-						<button>Save rating</button>
+						</select>
+						<button type="submit">Save rating</button>
 					</form>`}
 					<form method="post" action="${lightsHref(f)}" aria-label="Report ${p.title}">
 						<input type="hidden" name="action" value="report" />
 						<input type="hidden" name="id" value="${p.id}" />
-						<label>Report reason<select name="reason">
+						<label for="report-${p.id}">Report reason</label><select id="report-${p.id}" name="reason">
 							<option value="gone">Lights have been taken down</option>
 							<option value="spam">Spam or inappropriate content</option>
-						</select></label>
-						<button data-secondary>Send report</button>
+						</select>
+						<button type="submit" data-secondary>Send report</button>
 					</form>
 				` : signInLink({ returnTo: paths.lightsfinder, label: 'Sign in to rate or report' })}
 			`}
@@ -198,33 +199,37 @@ function renderShareForm(data) {
 					<img data-preview src="${paths.lightsfinder}?photo=${v.photoId}" alt="Your saved photo, ready to publish" width="320" height="210" />
 					<p>Your photo is saved for 24 hours while you finish this form.</p>
 				`}
-				<lightsfinder-photo-input><label>Photo<input type="file" name="photo" accept="image/jpeg,image/png,image/webp" capture="environment" ${!v.photoId && html`required`} /></label></lightsfinder-photo-input>
-				<p>JPEG, PNG, or WebP, up to 750 KB. Supported browsers resize camera photos before upload.</p>
-				<label>Display title<input name="title" maxlength="100" required value="${v.title ?? ''}" placeholder="The pumpkin house on the corner" /></label>
-				<label>What makes it special?<textarea name="description" maxlength="1000" rows="3">${v.description ?? ''}</textarea></label>
-				<label>Street address<input name="address" maxlength="200" required value="${v.address ?? ''}" /></label>
+				<lightsfinder-photo-input><div><label for="share-photo">Photo</label><input id="share-photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp" capture="environment" aria-describedby="share-photo-hint"${data.error && html` aria-invalid="true"`} ${!v.photoId && html`required`} /></div></lightsfinder-photo-input>
+				<p id="share-photo-hint">JPEG, PNG, or WebP, up to 750 KB. Supported browsers resize camera photos before upload.</p>
+				<div><label for="share-title">Display title</label><input id="share-title" name="title" maxlength="100" required value="${v.title ?? ''}" placeholder="The pumpkin house on the corner" /></div>
+				<div><label for="share-description">What makes it special?</label><textarea id="share-description" name="description" maxlength="1000" rows="3">${v.description ?? ''}</textarea></div>
+				<fieldset><legend>Location</legend>
+				<div><label for="share-address">Street address</label><input id="share-address" name="address" maxlength="200" autocomplete="street-address" required value="${v.address ?? ''}" /></div>
 				<div data-fields>
-					<label>County / district<input name="county" maxlength="100" required value="${v.county ?? ''}" /></label>
-					<label>State / province<input name="state" maxlength="100" required value="${v.state ?? ''}" /></label>
-					<label>Country<input name="country" maxlength="100" required value="${v.country ?? ''}" /></label>
+					<div><label for="share-county">County / district</label><input id="share-county" name="county" maxlength="100" autocomplete="address-level2" aria-describedby="share-region-hint" required value="${v.county ?? ''}" /></div>
+					<div><label for="share-state">State / province</label><input id="share-state" name="state" maxlength="100" autocomplete="address-level1" aria-describedby="share-region-hint" required value="${v.state ?? ''}" /></div>
+					<div><label for="share-country">Country</label><input id="share-country" name="country" maxlength="100" autocomplete="country-name" aria-describedby="share-region-hint" required value="${v.country ?? ''}" /></div>
 				</div>
-				<p>Use the same spelling as other sightings nearby so the houses compete for the same awards.</p>
+				<p id="share-region-hint">Use the same spelling as other sightings nearby so the houses compete for the same awards.</p>
+				</fieldset>
 				<input name="lat" type="hidden" value="${v.lat ?? f.lat}" />
 				<input name="lon" type="hidden" value="${v.lon ?? f.lon}" />
 				<p>Use your browser location while at the display, or use the location you selected on the map.</p>
 				<lightsfinder-location><button type="button" data-locate hidden>Use my location</button>
 				<p role="status" data-location-status></p></lightsfinder-location>
+				<fieldset><legend>Holiday &amp; dates</legend>
 				<div data-fields>
-					<label>Holiday<select name="holiday" aria-label="Holiday">${holidayOptions(v.holiday ?? f.holiday)}</select></label>
-					<label>Season<input name="season" type="number" min="2000" max="${new Date(data.today).getUTCFullYear() + 1}" required value="${v.season ?? f.season}" /></label>
+					<div><label for="share-holiday">Holiday</label><select id="share-holiday" name="holiday">${holidayOptions(v.holiday ?? f.holiday)}</select></div>
+					<div><label for="share-season">Season</label><input id="share-season" name="season" type="number" inputmode="numeric" min="2000" max="${new Date(data.today).getUTCFullYear() + 1}" required value="${v.season ?? f.season}" /></div>
 				</div>
-				<label>Other holiday name (required for Other)<input name="customHoliday" maxlength="100" value="${v.customHoliday ?? ''}" placeholder="e.g. Diwali or Hanukkah" /></label>
+				<div><label for="share-custom-holiday">Other holiday name (required for Other)</label><input id="share-custom-holiday" name="customHoliday" maxlength="100" value="${v.customHoliday ?? ''}" placeholder="e.g. Diwali or Hanukkah" /></div>
 				<div data-fields>
-					<label>Date seen<input name="observed" type="date" max="${data.today}" required value="${v.observed ?? data.today}" /></label>
-					<label>Expected last night<input name="ends" type="date" required value="${v.ends ?? ''}" /></label>
+					<div><label for="share-observed">Date seen</label><input id="share-observed" name="observed" type="date" max="${data.today}" required value="${v.observed ?? data.today}" /></div>
+					<div><label for="share-ends">Expected last night</label><input id="share-ends" name="ends" type="date" required value="${v.ends ?? ''}" /></div>
 				</div>
-				<label data-check><input type="checkbox" name="consent" value="yes" required ${v.consent === 'yes' && html`checked`} /> I took this photo, may share it, and confirm this is a public viewing location.</label>
-				<button>Publish sighting ✦</button>
+				</fieldset>
+				<div data-check><input id="share-consent" type="checkbox" name="consent" value="yes" required ${v.consent === 'yes' && html`checked`} /><label for="share-consent">I took this photo, may share it, and confirm this is a public viewing location.</label></div>
+				<button type="submit">Publish sighting <span aria-hidden="true">✦</span></button>
 				<p role="status" data-upload-status></p>
 			</form>
 		`}
@@ -242,23 +247,23 @@ function renderRouteForm(data) {
 		<form action="${paths.lightsfinder}" method="get" aria-label="Plan a lights loop" data-location-form>
 			<input type="hidden" name="view" value="route" />
 			<input type="hidden" name="plan" value="1" />
-			<label>Holiday<select name="holiday" aria-label="Holiday">${holidayOptions(f.holiday)}</select></label>
-			<label>Other holiday name (optional)<input name="customHoliday" maxlength="100" value="${v.customHoliday ?? ''}" /></label>
+			<div><label for="route-holiday">Holiday</label><select id="route-holiday" name="holiday">${holidayOptions(f.holiday)}</select></div>
+			<div><label for="route-custom-holiday">Other holiday name (optional)</label><input id="route-custom-holiday" name="customHoliday" maxlength="100" value="${v.customHoliday ?? ''}" /></div>
 			<input name="season" type="hidden" value="${f.season}" />
 			<input name="lat" type="hidden" value="${v.lat ?? f.lat}" />
 			<input name="lon" type="hidden" value="${v.lon ?? f.lon}" />
 			<p>Your drive starts at the map center. Use your location or move the map to change it.</p>
 			<lightsfinder-location><button type="button" data-locate hidden>Use my location</button>
 			<p role="status" data-location-status></p></lightsfinder-location>
-			<div data-fields>
-				<label>Maximum distance (km)<input name="km" type="number" min="1" max="100" required value="${v.km ?? '20'}" /></label>
-				<label>Maximum driving time (minutes)<input name="minutes" type="number" min="5" max="240" required value="${v.minutes ?? '45'}" /></label>
-			</div>
-			<label>Which lights should I include?<select name="preference">
+			<fieldset><legend>Trip budget</legend><div data-fields>
+				<div><label for="route-km">Maximum distance (km)</label><input id="route-km" name="km" type="number" inputmode="numeric" min="1" max="100" required value="${v.km ?? '20'}" /></div>
+				<div><label for="route-minutes">Maximum driving time (minutes)</label><input id="route-minutes" name="minutes" type="number" inputmode="numeric" min="5" max="240" required value="${v.minutes ?? '45'}" /></div>
+			</div></fieldset>
+			<div><label for="route-preference">Which lights should I include?</label><select id="route-preference" name="preference">
 				<option value="most" ${v.preference !== 'best' && html`selected`}>As many lights as possible</option>
 				<option value="best" ${v.preference === 'best' && html`selected`}>Highest rated lights first</option>
-			</select></label>
-			<button>Make my lights loop ↗</button>
+			</select></div>
+			<button type="submit">Make my lights loop <span aria-hidden="true">↗</span></button>
 		</form>
 		<p>I send the coordinates to the public OSRM routing service to plan a loop with up to 8 stops. The estimates include the trip back. Allow extra time for traffic and stops. You might find a shorter route.</p>
 	</section>`;
@@ -276,7 +281,7 @@ function renderCircuit(data) {
 			${route.posts.map((p) => { return html`<li><a href="${lightsHref(data.filters, { post: p.id })}">${p.title}</a> — ${p.address}</li>`; })}
 			<li>Return to your starting point</li>
 		</ol>
-		<a data-button href="${route.navigation}" target="_blank" rel="noopener">Open driving directions ↗</a>
+		<a data-button href="${route.navigation}" target="_blank" rel="noopener noreferrer">Open driving directions <span aria-hidden="true">↗</span><span> (opens in a new tab)</span></a>
 		<p>Your navigation app may change the route and distance. Follow posted signs.</p>
 		<details>
 			<summary>Turn-by-turn road directions</summary>
@@ -297,23 +302,25 @@ function renderAwards(data) {
 		<p data-eyebrow>Season awards</p>
 		<h2>Who has the best lights?</h2>
 		<p>Pick a county, state or country to see how the houses stack up.</p>
-		<form action="${paths.lightsfinder}" method="get" aria-label="Award region">
+		<search><form action="${paths.lightsfinder}" method="get" aria-label="Award region">
 			<input type="hidden" name="view" value="awards" />
+			<fieldset><legend>Awards filter</legend>
 			<div data-fields>
-				<label>Holiday<select name="holiday" aria-label="Holiday">${holidayOptions(v.holiday ?? f.holiday)}</select></label>
-				<label>Season<input name="season" type="number" min="2000" max="${new Date(data.today).getUTCFullYear() + 1}" value="${v.season ?? f.season}" required /></label>
-				<label>Award scope<select name="scope">${['county', 'state', 'country'].map((s) => {
+				<div><label for="awards-holiday">Holiday</label><select id="awards-holiday" name="holiday">${holidayOptions(v.holiday ?? f.holiday)}</select></div>
+				<div><label for="awards-season">Season</label><input id="awards-season" name="season" type="number" inputmode="numeric" min="2000" max="${new Date(data.today).getUTCFullYear() + 1}" value="${v.season ?? f.season}" required /></div>
+				<div><label for="awards-scope">Award scope</label><select id="awards-scope" name="scope">${['county', 'state', 'country'].map((s) => {
 					return html`<option value="${s}" ${s === (v.scope ?? f.scope) && html`selected`}>${s}</option>`;
-				})}</select></label>
+				})}</select></div>
 			</div>
-			<label>Other holiday name (optional)<input name="customHoliday" maxlength="100" value="${v.customHoliday ?? ''}" /></label>
-			<label>Region name<input name="region" maxlength="100" required value="${v.region ?? f.region}" placeholder="e.g. King County" /></label>
+			<div><label for="awards-custom-holiday">Other holiday name (optional)</label><input id="awards-custom-holiday" name="customHoliday" maxlength="100" value="${v.customHoliday ?? ''}" /></div>
+			<div><label for="awards-region">Region name</label><input id="awards-region" name="region" maxlength="100" required value="${v.region ?? f.region}" placeholder="e.g. King County" /></div>
 			<div data-fields>
-				<label>Country of region (for county/state)<input name="countryRegion" maxlength="100" value="${v.countryRegion ?? f.countryRegion}" /></label>
-				<label>State of county (for county)<input name="stateRegion" maxlength="100" value="${v.stateRegion ?? f.stateRegion}" /></label>
+				<div><label for="awards-country">Country of region (for county/state)</label><input id="awards-country" name="countryRegion" maxlength="100" value="${v.countryRegion ?? f.countryRegion}" /></div>
+				<div><label for="awards-state">State of county (for county)</label><input id="awards-state" name="stateRegion" maxlength="100" value="${v.stateRegion ?? f.stateRegion}" /></div>
 			</div>
-			<button>Show standings ✦</button>
-		</form>
+			</fieldset>
+			<button type="submit">Show standings <span aria-hidden="true">✦</span></button>
+		</form></search>
 		${winner ? html`<aside data-award>
 			<span aria-hidden="true">🏆</span>
 			<p data-eyebrow>${closed ? 'Community season award' : 'Current frontrunner'} · ${f.region} · ${f.season}</p>
@@ -339,15 +346,15 @@ function renderModeration(data) {
 				<img src="${paths.lightsfinder}?photo=${p.photo_id}" alt="${p.title} under review" width="320" height="210" loading="lazy" />
 				<p>${p.description}</p>
 				<p>${p.address} · ${p.status} · ${p.spam_reports} spam reports · ${p.gone_reports} taken-down reports</p>
-				<form action="${paths.lightsfinder}" method="post">
+				<form action="${paths.lightsfinder}" method="post" aria-label="Moderate ${p.title}">
 					<input type="hidden" name="action" value="moderate" />
 					<input type="hidden" name="id" value="${p.id}" />
-					<label>Decision for ${p.title}<select name="status">
+					<label for="moderate-${p.id}">Decision for ${p.title}</label><select id="moderate-${p.id}" name="status">
 						<option value="active">Restore</option>
 						<option value="gone">Taken down</option>
 						<option value="hidden">Hide spam</option>
-					</select></label>
-					<button>Resolve report</button>
+					</select>
+					<button type="submit">Resolve report</button>
 				</form>
 			</article>`;
 		})}
@@ -414,27 +421,27 @@ export function lightsfinderFragment(data) {
 	else if (f.view === 'moderation') { content = renderModeration(data); }
 	else { content = renderExplorer(data, holiday); }
 	return html`<article data-lightsfinder data-theme="${holiday.theme}">
-		<nav aria-label="Lightsfinder navigation">
-			<a href="${paths.lightsfinder}" data-brand>✦ lightsfinder<span>take the scenic route</span></a>
+		<nav aria-label="Lightsfinder">
+			<a href="${paths.lightsfinder}" data-brand><span aria-hidden="true">✦</span> lightsfinder<span>take the scenic route</span></a>
 			<div>
 				<a href="${lightsHref(f, { view: 'explore' })}" ${f.view === 'explore' && html`aria-current="page"`}>Explore</a>
 				<a href="${lightsHref(f, { view: 'route' })}" ${f.view === 'route' && html`aria-current="page"`}>Plan a drive</a>
 				<a href="${lightsHref(f, { view: 'awards' })}" ${f.view === 'awards' && html`aria-current="page"`}>Season awards</a>
-				<a href="${lightsHref(f, { view: 'share' })}" data-button ${f.view === 'share' && html`aria-current="page"`}>＋ Share lights</a>
+				<a href="${lightsHref(f, { view: 'share' })}" data-button ${f.view === 'share' && html`aria-current="page"`}><span aria-hidden="true">＋</span> Share lights</a>
 			</div>
 		</nav>
 		<header data-hero>
 			<div>
-				<p data-eyebrow>${holiday.icon} ${holiday.name} ${f.season}</p>
+				<p data-eyebrow><span aria-hidden="true">${holiday.icon}</span> ${holiday.name} ${f.season}</p>
 				<h1>Lightsfinder</h1>
 				<h2>Find holiday decorations<br /><em>near you.</em></h2>
 				<p>Start where you are or move the map to a neighborhood you’d like to visit.</p>
-				<form action="${paths.lightsfinder}" method="get" aria-label="Find decorations near you" data-location-form data-locate-search data-target="#main">
+				<search><form action="${paths.lightsfinder}" method="get" aria-label="Find decorations near you" data-location-form data-locate-search data-target="#main">
 					${filterInputs({ ...f, view: 'explore', zoom: 12 })}
 					<lightsfinder-location><button type="button" data-locate hidden>Use my location</button>
 					<p role="status" data-location-status>Allow location access when your browser asks, or explore using the map controls.</p></lightsfinder-location>
 					<noscript><p>Browser location needs JavaScript. Use the map’s zoom and direction links to choose an area, then search or share there.</p></noscript>
-				</form>
+				</form></search>
 			</div>
 			<div data-illustration aria-hidden="true">
 				<span>${holiday.icon}</span>
@@ -445,7 +452,7 @@ export function lightsfinderFragment(data) {
 				<p>I think it’s the next house.</p>
 			</div>
 		</header>
-		${data.error && html`<p role="alert">${data.error}</p>`}
+		${data.error && html`<p id="lightsfinder-error" role="alert">${data.error}</p>`}
 		${data.notice && html`<p role="status">${data.notice}</p>`}
 		${Boolean(data.user?.is_owner) && html`<p data-account><a href="${lightsHref(f, { view: 'moderation' })}">Review reports</a></p>`}
 		${content}

@@ -11,6 +11,8 @@ import { pushSubscription } from '../../../shared/templates/push-subscription.js
  * @property {string} mime
  * @property {number} byteSize
  * @property {string} alt
+ * @property {number | null} [width]
+ * @property {number | null} [height]
  */
 
 /**
@@ -21,6 +23,8 @@ import { pushSubscription } from '../../../shared/templates/push-subscription.js
  * @property {string} description
  * @property {string} siteName
  * @property {boolean} hasImage
+ * @property {number | null} [imageWidth]
+ * @property {number | null} [imageHeight]
  */
 
 /**
@@ -97,14 +101,15 @@ function mediaAttachments(media) {
 	if (!media?.length) { return html``; }
 	return html`${media.map((item) => {
 		const src = `${paths.messagesMedia}?id=${encodeURIComponent(item.id)}`;
+		const hasDims = Boolean(item.width && item.height);
 		if (item.kind === 'video') {
 			return html`<figure data-media="video">
-				<video src="${src}" controls playsinline preload="metadata"></video>
+				<video src="${src}"${hasDims && html` width="${item.width}" height="${item.height}"`} controls playsinline preload="metadata"></video>
 				${item.alt && html`<figcaption>${item.alt}</figcaption>`}
 			</figure>`;
 		}
 		return html`<figure data-media="image">
-			<img src="${src}" alt="${item.alt}" loading="lazy" />
+			<img src="${src}" alt="${item.alt}"${hasDims && html` width="${item.width}" height="${item.height}"`} loading="lazy" />
 		</figure>`;
 	})}`;
 }
@@ -114,9 +119,10 @@ function linkPreviewCards(previews) {
 	if (!previews?.length) { return html``; }
 	return html`${previews.map((preview) => {
 		const imgSrc = preview.hasImage ? `${paths.messagesMedia}?preview=${encodeURIComponent(preview.id)}` : '';
+		const hasDims = Boolean(preview.imageWidth && preview.imageHeight);
 		return html`<aside aria-label="Link preview" data-og-card>
 			<a href="${preview.url}" rel="noopener noreferrer">
-				${imgSrc && html`<img src="${imgSrc}" alt="" loading="lazy" />`}
+				${imgSrc && html`<img src="${imgSrc}" alt=""${hasDims && html` width="${preview.imageWidth}" height="${preview.imageHeight}"`} loading="lazy" />`}
 				<div>
 					<span>${preview.siteName}</span>
 					<strong>${preview.title}</strong>
@@ -139,10 +145,10 @@ function shareControls(post, origin) {
 	return html`<message-share><details data-share data-share-title="${post.senderName} on Jessages" data-share-text="${snippet}" data-share-url="${postUrl}">
 		<summary>Share</summary>
 		<ul>
-			<li><a href="${bskyHref}" rel="noopener noreferrer">Bluesky</a></li>
-			<li><a href="${twitterHref}" rel="noopener noreferrer">Twitter / X</a></li>
-			<li><a href="${threadsHref}" rel="noopener noreferrer">Threads</a></li>
-			<li><a href="${postUrl}">Permalink</a></li>
+			<li><a href="${bskyHref}" rel="noopener noreferrer" aria-label="Bluesky share for ${post.senderName}">Bluesky</a></li>
+			<li><a href="${twitterHref}" rel="noopener noreferrer" aria-label="Twitter / X share for ${post.senderName}">Twitter / X</a></li>
+			<li><a href="${threadsHref}" rel="noopener noreferrer" aria-label="Threads share for ${post.senderName}">Threads</a></li>
+			<li><a href="${postUrl}" aria-label="Permalink to post by ${post.senderName}">Permalink</a></li>
 			<li><button type="button" data-copy-link="${postUrl}" hidden>Copy link</button></li>
 		</ul>
 	</details></message-share>`;
@@ -168,7 +174,7 @@ function postCard(post, { origin, isOwner, single = false, returnTo = 'feed' }) 
 	return html`<article data-post="${post.id}">
 		<div data-post-avatar>
 			${post.senderIsOwner
-		? html`<img src="${paths.avatar}" alt="" width="40" height="40" />`
+		? html`<img src="${paths.avatar}" alt="" width="40" height="40" loading="lazy" />`
 		: html`<span aria-hidden="true">${initial}</span>`}
 		</div>
 		<div data-post-content>
@@ -183,9 +189,9 @@ function postCard(post, { origin, isOwner, single = false, returnTo = 'feed' }) 
 			${linkPreviewCards(post.previews)}
 			<footer>
 				${isPublic && shareControls(post, origin)}
-				${canReply && html`<a href="${paths.messages}?conversationId=${encodeURIComponent(post.conversationId ?? '')}" data-target="#main" data-action-link>${icon('reply')}<span>Reply</span></a>`}
+				${canReply && html`<a href="${paths.messages}?conversationId=${encodeURIComponent(post.conversationId ?? '')}" data-target="#main" data-action-link aria-label="Reply to ${post.senderName}">${icon('reply')}<span>Reply</span></a>`}
 				${isOwner && !single && html`
-					<form method="post" action="${paths.messagesVisibility}" data-target="#main">
+					<form method="post" action="${paths.messagesVisibility}" aria-label="Change post visibility" data-target="#main">
 						<input type="hidden" name="messageId" value="${post.id}" />
 						<input type="hidden" name="public" value="${isPublic ? '0' : '1'}" />
 						<input type="hidden" name="returnTo" value="${returnTo}" />
@@ -201,7 +207,7 @@ function ownerPostComposer(data) {
 	return html`<message-composer><form method="post" action="${paths.messages}" enctype="multipart/form-data" data-target="#main" data-composer aria-label="New post">
 		<input type="hidden" name="mode" value="post" />
 		<label for="post-content">What’s happening?</label>
-		<textarea id="post-content" name="content" rows="4" maxlength="10000" placeholder="Write something or attach a photo or video.">${data.postValues?.content ?? ''}</textarea>
+		<textarea id="post-content" name="content" rows="4" maxlength="10000" placeholder="Write something or attach a photo or video."${data.error && data.openCompose && html` aria-invalid="true" aria-describedby="compose-error"`}>${data.postValues?.content ?? ''}</textarea>
 		<div data-composer-fields>
 			<label for="post-media">Photo or video</label>
 			<input id="post-media" name="media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" />
@@ -227,13 +233,13 @@ function composer(data, { modal = false } = {}) {
 				${(data.conversations ?? []).map((conversation) => { return html`<option value="${conversation.id}">${conversation.display_name}</option>`; })}
 			</select>`}
 		<label for="message">Message</label>
-		<textarea id="message" name="message" rows="4" maxlength="10000"${!canAttachMedia && html` required`}>${data.values?.message ?? ''}</textarea>
+		<textarea id="message" name="message" rows="4" maxlength="10000"${modal && !data.user?.is_owner && html` aria-describedby="${data.error && data.openCompose ? 'message-hint compose-error' : 'message-hint'}"`}${!modal && data.error && !data.openCompose && html` aria-describedby="messages-error"`}${data.error && html` aria-invalid="true"`}${!canAttachMedia && html` required`}>${data.values?.message ?? ''}</textarea>
 		${canAttachMedia && html`<div data-composer-fields>
 			<label for="message-media">Photo or video (optional)</label>
 			<input id="message-media" name="media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" />
 		</div>
 		<div data-media-preview hidden></div>`}
-		${modal && !data.user?.is_owner && html`<p data-hint>Only you and I can see this at first. I can publish your message and any attachment under your name on the public feed and in RSS.</p>`}
+		${modal && !data.user?.is_owner && html`<p id="message-hint" data-hint>Only you and I can see this at first. I can publish your message and any attachment under your name on the public feed and in RSS.</p>`}
 		<button type="submit" class="btn">Send</button>
 	</form></message-composer>`;
 }
@@ -284,7 +290,7 @@ export function messagesFragment(data = {}) {
 						${linkPreviewCards(message.previews)}
 						<p><strong>${message.senderName}</strong> · <span>${message.verified ? 'Verified' : 'Unverified'}</span>${Boolean(message.isPublic) && html` · <span>Public</span>`} · <time datetime="${message.createdAt}">${formatTimestamp(message.createdAt)}</time></p>
 						${isOwner && !message.sent && html`
-							<form method="post" action="${paths.messagesVisibility}" data-target="#main">
+							<form method="post" action="${paths.messagesVisibility}" aria-label="Change message visibility" data-target="#main">
 								<input type="hidden" name="messageId" value="${message.id}" />
 								<input type="hidden" name="public" value="${message.isPublic ? '0' : '1'}" />
 								<input type="hidden" name="returnTo" value="conversation" />
@@ -359,7 +365,7 @@ export function messagesFragment(data = {}) {
 					<a href="${paths.messagesDocs}">${icon('info')}<span>About Jessages</span></a>
 					${isOwner && html`<a href="${paths.analytics}">${icon('analytics')}<span>Visitor analytics</span></a>`}
 				</nav>
-				<a href="${composeHref}" data-compose-trigger aria-label="New message">${icon('compose')}<span>New message</span></a>
+				<a href="${composeHref}" data-compose-trigger>${icon('compose')}<span>${isOwner ? 'New post' : 'New message'}</span></a>
 			</aside>
 			<div data-timeline>
 				<header data-feed-header>
@@ -370,7 +376,7 @@ export function messagesFragment(data = {}) {
 					${data.selectedPost && html`<a href="${paths.messages}" data-target="#main">Back to feed</a>`}
 					${tabs}
 				</header>
-				${error && !data.openCompose && html`<p role="alert">${error}</p>`}
+				${error && !data.openCompose && html`<p id="messages-error" role="alert">${error}</p>`}
 				${notice && html`<p role="status">${notice}</p>`}
 				${emailUnverified && unverifiedNotice}
 				${timeline}
@@ -396,7 +402,7 @@ export function messagesFragment(data = {}) {
 					<h2 id="compose-dialog-title">${isOwner ? 'New post' : 'New message'}</h2>
 					<a href="${closeComposeHref}" aria-label="Close composer" data-dialog-close>${icon('close')}</a>
 				</header>
-				${error && data.openCompose && html`<p role="alert">${error}</p>`}
+				${error && data.openCompose && html`<p id="compose-error" role="alert">${error}</p>`}
 				${composeBody}
 			</dialog></compose-dialog>
 			<p role="status" aria-label="Browser features" data-browser-status></p>

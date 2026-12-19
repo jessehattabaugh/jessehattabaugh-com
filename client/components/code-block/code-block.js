@@ -18,6 +18,11 @@ export class CodeBlock extends HTMLElement {
 	}
 
 	/** @internal */
+	disconnectedCallback() {
+		this.#renderId++;
+	}
+
+	/** @internal */
 	attributeChangedCallback() {
 		if (this.isConnected) {
 			void this.#render();
@@ -42,7 +47,8 @@ export class CodeBlock extends HTMLElement {
 		if (highlighted === undefined) {
 			code.textContent = source;
 		} else {
-			code.innerHTML = highlighted;
+			const doc = new DOMParser().parseFromString(highlighted, 'text/html');
+			code.replaceChildren(...doc.body.childNodes);
 		}
 		this.dataset.highlighted = language;
 	}

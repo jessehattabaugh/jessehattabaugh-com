@@ -136,6 +136,7 @@ export class ComposeDialog extends HTMLElement {
 	connectedCallback() {
 		const dialog = this.querySelector('dialog');
 		if (!(dialog instanceof HTMLDialogElement)) { return; }
+		const openedOnLoad = dialog.open;
 		if (dialog.open && !dialog.matches(':modal')) {
 			dialog.close();
 			dialog.showModal();
@@ -161,6 +162,10 @@ export class ComposeDialog extends HTMLElement {
 			}
 		}, { signal });
 		dialog.addEventListener('close', () => {
+			if (openedOnLoad) {
+				const trigger = scope.querySelector('a[data-compose-trigger]');
+				if (trigger instanceof HTMLElement) { trigger.focus(); }
+			}
 			if (new URL(location.href).searchParams.get('compose') !== '1') { return; }
 			const closer = this.querySelector('a[data-dialog-close]');
 			if (closer instanceof HTMLAnchorElement) {

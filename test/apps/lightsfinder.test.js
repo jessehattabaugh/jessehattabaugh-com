@@ -49,7 +49,7 @@ test('all Lightsfinder screens have an accessible heading and controls', async (
 	// Each navigation and assertion must finish before the next screen opens.
 	/* eslint-disable no-await-in-loop */
 	for (const [link, heading] of [['Plan a drive', 'How far do you want to drive?'], ['Season awards', 'Who has the best lights?'], ['Share lights', 'Where did you see the lights?']]) {
-		await page.getByRole('navigation', { name: 'Lightsfinder navigation' }).getByRole('link', { name: new RegExp(link) }).click();
+		await page.getByRole('navigation', { name: 'Lightsfinder', exact: true }).getByRole('link', { name: new RegExp(link) }).click();
 		await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
 	}
 	/* eslint-enable no-await-in-loop */
@@ -239,7 +239,7 @@ test('denied location permission leaves map navigation available and allows retr
 test('dragging the map searches its new center, wheel zooms, and back restores the area', async ({ page, javaScriptEnabled }) => {
 	test.skip(!javaScriptEnabled, 'Pointer gestures enhance native map links.');
 	await page.goto(`${paths.lightsfinder}?lat=51.5&lon=0&zoom=12`);
-	const map = page.getByRole('img', { name: 'Street map with holiday light sightings' });
+	const map = page.getByRole('group', { name: 'Street map with holiday light sightings' });
 	await expect(map).toHaveAttribute('data-slippy', 'true');
 	await map.scrollIntoViewIfNeeded();
 	const bounds = await map.boundingBox();
@@ -259,7 +259,7 @@ test('dragging the map searches its new center, wheel zooms, and back restores t
 test('touch dragging and pinch zoom search the selected area', async ({ page, context, javaScriptEnabled, hasTouch }) => {
 	test.skip(!javaScriptEnabled || !hasTouch, 'Touch gestures run on the mobile JavaScript browser.');
 	await page.goto(`${paths.lightsfinder}?lat=51.5&lon=0&zoom=12`);
-	const map = page.getByRole('img', { name: 'Street map with holiday light sightings' });
+	const map = page.getByRole('group', { name: 'Street map with holiday light sightings' });
 	await expect(map).toHaveAttribute('data-slippy', 'true');
 	await map.scrollIntoViewIfNeeded();
 	const bounds = await map.boundingBox(); if (!bounds) { throw new Error('Map missing'); }
@@ -275,7 +275,7 @@ test('touch dragging and pinch zoom search the selected area', async ({ page, co
 test('keyboard navigation pans and zooms the map while keeping focus', async ({ page, javaScriptEnabled }) => {
 	test.skip(!javaScriptEnabled, 'Keyboard shortcuts enhance native map links.');
 	await page.goto(`${paths.lightsfinder}?lat=51.5&lon=0&zoom=12`);
-	const map = page.getByRole('img', { name: 'Street map with holiday light sightings' });
+	const map = page.getByRole('group', { name: 'Street map with holiday light sightings' });
 	await expect(map).toHaveAttribute('data-slippy', 'true');
 	await map.scrollIntoViewIfNeeded();
 	await map.focus();
