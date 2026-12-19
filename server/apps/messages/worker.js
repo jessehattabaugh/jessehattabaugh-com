@@ -36,7 +36,8 @@ import { validPushEndpoint, validPushKeys, vapidConfig } from '../../push/vapid.
 
 const MAX_MULTIPART_BYTES = 11 * 1024 * 1024; // 10 MiB video + multipart overhead
 const MAX_URLENCODED_BYTES = 131_072; // 128 KiB for plain text forms
-const MAX_STREAM_RANGE_BYTES = 2 * 1024 * 1024; // Cap single-response video slices to keep Worker RAM bounded
+const MAX_STREAM_RANGE_BYTES = 2 * 1024 * 1024; // Cap single-range video slices to keep Worker RAM bounded
+const STREAM_CHUNK_BATCH = 4; // 4 × 512 KiB = 2 MiB per pull
 const CONVERSATIONS_PAGE_SIZE = 100;
 
 /** @param {string} origin @param {'id' | 'preview'} kind @param {string} assetId */
@@ -49,6 +50,43 @@ const page = createPageRenderer(messagesPage, messagesFragment);
 /** @param {ArrayBuffer | number[]} raw */
 function toUint8Array(raw) {
 	return raw instanceof ArrayBuffer ? new Uint8Array(raw) : new Uint8Array(raw);
+}
+
+/**
+ * Stream a byte range `[start, end]` of stored media chunks from D1 in bounded batches.
+ * @param {import('@cloudflare/workers-types').D1Database} db
+ * @param {string} mediaId
+ * @param {number} start
+ * @param {number} end
+ * @returns {ReadableStream<Uint8Array>}
+ */
+function streamMediaRange(db, mediaId, start, end) {
+	const endChunk = Math.floor(end / MEDIA_CHUNK_BYTES);
+	let nextChunk = Math.floor(start / MEDIA_CHUNK_BYTES);
+	return new ReadableStream({
+		async pull(controller) {
+			if (nextChunk > endChunk) {
+				controller.close();
+				return;
+			}
+			const batchStart = nextChunk;
+			const batchEnd = Math.min(endChunk, batchStart + STREAM_CHUNK_BATCH - 1);
+			nextChunk = batchEnd + 1;
+			const chunks = await getMediaChunks(db, mediaId, batchStart, batchEnd);
+			for (const chunk of chunks) {
+				const chunkStart = chunk.chunkIndex * MEDIA_CHUNK_BYTES;
+				const bytes = toUint8Array(chunk.data);
+				const sliceStart = Math.max(0, start - chunkStart);
+				const sliceEnd = Math.min(bytes.byteLength, end - chunkStart + 1);
+				if (sliceEnd > sliceStart) {
+					controller.enqueue(bytes.subarray(sliceStart, sliceEnd));
+				}
+			}
+			if (nextChunk > endChunk) {
+				controller.close();
+			}
+		},
+	});
 }
 
 /** @param {Request} request @param {import('../../types.js').Env} env @param {URL} url @param {import('./templates.js').MessagesData} [extra] @param {number} [status] @param {Awaited<ReturnType<typeof sessionUser>>} [resolvedUser] */
@@ -494,46 +532,46 @@ export const messagesHandlers = {
 			});
 		}
 
-		// Bound single-request video slices so open-ended requests never buffer 10 MiB in isolate RAM.
-		let range = null;
-		if (parsedRange) {
-			range = { start: parsedRange.start, end: Math.min(parsedRange.end, parsedRange.start + MAX_STREAM_RANGE_BYTES - 1) };
-		} else if (meta.kind === 'video' && meta.byteSize > MAX_STREAM_RANGE_BYTES) {
-			range = { start: 0, end: MAX_STREAM_RANGE_BYTES - 1 };
-		}
+		const range = parsedRange
+			? { start: parsedRange.start, end: Math.min(parsedRange.end, parsedRange.start + MAX_STREAM_RANGE_BYTES - 1) }
+			: null;
 		const start = range ? range.start : 0;
 		const end = range ? range.end : meta.byteSize - 1;
-		const startChunk = Math.floor(start / MEDIA_CHUNK_BYTES);
-		const endChunk = Math.floor(end / MEDIA_CHUNK_BYTES);
-		const chunks = await getMediaChunks(env.DB, meta.id, startChunk, endChunk);
-		const assembled = new Uint8Array(end - start + 1);
-		let destOffset = 0;
-		for (const chunk of chunks) {
-			const chunkStart = chunk.chunkIndex * MEDIA_CHUNK_BYTES;
-			const bytes = toUint8Array(chunk.data);
-			const sliceStart = Math.max(0, start - chunkStart);
-			const sliceEnd = Math.min(bytes.byteLength, end - chunkStart + 1);
-			if (sliceEnd > sliceStart) {
-				assembled.set(bytes.subarray(sliceStart, sliceEnd), destOffset);
-				destOffset += sliceEnd - sliceStart;
-			}
-		}
+		const length = end - start + 1;
 
 		/** @type {Record<string, string>} */
 		const headers = {
 			'Content-Type': meta.mime,
 			'Content-Disposition': 'inline',
 			'Accept-Ranges': 'bytes',
-			'Content-Length': String(assembled.byteLength),
+			'Content-Length': String(length),
 			'Cache-Control': cacheControl,
 		};
 		if (range) {
 			headers['Content-Range'] = `bytes ${start}-${end}/${meta.byteSize}`;
-		} else if (meta.isPublic && meta.kind === 'image') {
-			ctx.waitUntil(caches.default.put(mediaCacheKey(url.origin, 'id', meta.id), new Response(assembled, { status: 200, headers })).catch((error) => {
-				console.error('Messages media cache write failed', error);
-			}));
+		} else if (meta.kind === 'image') {
+			const startChunk = Math.floor(start / MEDIA_CHUNK_BYTES);
+			const endChunk = Math.floor(end / MEDIA_CHUNK_BYTES);
+			const chunks = await getMediaChunks(env.DB, meta.id, startChunk, endChunk);
+			const assembled = new Uint8Array(length);
+			let destOffset = 0;
+			for (const chunk of chunks) {
+				const chunkStart = chunk.chunkIndex * MEDIA_CHUNK_BYTES;
+				const bytes = toUint8Array(chunk.data);
+				const sliceStart = Math.max(0, start - chunkStart);
+				const sliceEnd = Math.min(bytes.byteLength, end - chunkStart + 1);
+				if (sliceEnd > sliceStart) {
+					assembled.set(bytes.subarray(sliceStart, sliceEnd), destOffset);
+					destOffset += sliceEnd - sliceStart;
+				}
+			}
+			if (meta.isPublic) {
+				ctx.waitUntil(caches.default.put(cacheKey, new Response(assembled, { status: 200, headers })).catch((error) => {
+					console.error('Messages media cache write failed', error);
+				}));
+			}
+			return new Response(assembled, { status: 200, headers });
 		}
-		return new Response(assembled, { status: range ? 206 : 200, headers });
+		return new Response(streamMediaRange(env.DB, meta.id, start, end), { status: range ? 206 : 200, headers });
 	},
 };
