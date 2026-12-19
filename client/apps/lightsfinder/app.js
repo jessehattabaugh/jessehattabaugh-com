@@ -3,14 +3,50 @@ import { registerAppWorker } from '../../enhance/worker.js';
 
 void registerAppWorker();
 
-/** Lazy-load the slippy map only on views that actually render `<lightsfinder-map>`. */
-function upgradeMap() {
-	if (!customElements.get('lightsfinder-map') && document.querySelector('lightsfinder-map')) {
-		import('./map.js').catch((error) => { console.error('Lightsfinder map unavailable', error); });
+/** @type {Promise<typeof import('./map.js')> | null} */
+let mapModule = null;
+
+/**
+ * Enhances a server-rendered Lightsfinder map region with slippy-tile dragging, pinch/wheel zoom, and keyboard navigation.
+ * Lazily imports `./map.js` when mounted so non-map views never download the map controller.
+ * @markup data-map - Region container wrapping the SVG map and search form.
+ * @markup data-map-form - Hidden GET form carrying filter parameters and map center/zoom.
+ * @markup data-map-tiles - SVG group receiving dynamically loaded street tile `<image>` elements.
+ * @markup data-map-features - SVG group transformed during pan and zoom before fragment refresh.
+ */
+export class LightsfinderMap extends HTMLElement {
+	/** @type {AbortController | null} */
+	#connection = null;
+	/** @type {(() => void) | null} */
+	#teardown = null;
+
+	/** @internal */
+	connectedCallback() {
+		this.disconnectedCallback();
+		if (!('PointerEvent' in window) || !('fetch' in window) || !('FormData' in window)) { return; }
+		const { signal } = (this.#connection = new AbortController());
+		if (!mapModule) {
+			mapModule = import('./map.js').catch((error) => {
+				mapModule = null;
+				throw error;
+			});
+		}
+		mapModule.then(({ mountLightsfinderMap }) => {
+			if (signal.aborted || !this.isConnected) { return; }
+			this.#teardown = mountLightsfinderMap(this);
+		}).catch((error) => {
+			console.error('Lightsfinder map unavailable', error);
+		});
+	}
+
+	/** @internal */
+	disconnectedCallback() {
+		this.#connection?.abort();
+		this.#connection = null;
+		this.#teardown?.();
+		this.#teardown = null;
 	}
 }
-upgradeMap();
-document.addEventListener('fragment-loaded', upgradeMap);
 
 /**
  * Reveals a geolocation button inside a form and populates its `lat`/`lon` inputs from the browser.
@@ -182,3 +218,4 @@ export class LightsfinderPhotoInput extends HTMLElement {
 if (!customElements.get('lightsfinder-location')) { customElements.define('lightsfinder-location', LightsfinderLocation); }
 if (!customElements.get('lightsfinder-share')) { customElements.define('lightsfinder-share', LightsfinderShare); }
 if (!customElements.get('lightsfinder-photo-input')) { customElements.define('lightsfinder-photo-input', LightsfinderPhotoInput); }
+if (!customElements.get('lightsfinder-map')) { customElements.define('lightsfinder-map', LightsfinderMap); }

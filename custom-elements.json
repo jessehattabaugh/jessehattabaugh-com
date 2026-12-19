@@ -72,6 +72,34 @@
 			"declarations": [
 				{
 					"kind": "class",
+					"description": "Enhances a server-rendered Lightsfinder map region with slippy-tile dragging, pinch/wheel zoom, and keyboard navigation.\nLazily imports `./map.js` when mounted so non-map views never download the map controller.",
+					"name": "LightsfinderMap",
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-map",
+							"description": "Region container wrapping the SVG map and search form."
+						},
+						{
+							"name": "data-map-form",
+							"description": "Hidden GET form carrying filter parameters and map center/zoom."
+						},
+						{
+							"name": "data-map-tiles",
+							"description": "SVG group receiving dynamically loaded street tile `<image>` elements."
+						},
+						{
+							"name": "data-map-features",
+							"description": "SVG group transformed during pan and zoom before fragment refresh."
+						}
+					],
+					"tagName": "lightsfinder-map",
+					"customElement": true
+				},
+				{
+					"kind": "class",
 					"description": "Reveals a geolocation button inside a form and populates its `lat`/`lon` inputs from the browser.",
 					"name": "LightsfinderLocation",
 					"superclass": {
@@ -134,6 +162,14 @@
 			"exports": [
 				{
 					"kind": "js",
+					"name": "LightsfinderMap",
+					"declaration": {
+						"name": "LightsfinderMap",
+						"module": "client/apps/lightsfinder/app.js"
+					}
+				},
+				{
+					"kind": "js",
 					"name": "LightsfinderLocation",
 					"declaration": {
 						"name": "LightsfinderLocation",
@@ -179,57 +215,13 @@
 						"name": "LightsfinderPhotoInput",
 						"module": "client/apps/lightsfinder/app.js"
 					}
-				}
-			]
-		},
-		{
-			"kind": "javascript-module",
-			"path": "client/apps/lightsfinder/map.js",
-			"declarations": [
-				{
-					"kind": "class",
-					"description": "Enhances a server-rendered Lightsfinder map region with slippy-tile dragging, pinch/wheel zoom, and keyboard navigation.",
-					"name": "LightsfinderMap",
-					"superclass": {
-						"name": "HTMLElement"
-					},
-					"x-markup": [
-						{
-							"name": "data-map",
-							"description": "Region container wrapping the SVG map and search form."
-						},
-						{
-							"name": "data-map-form",
-							"description": "Hidden GET form carrying filter parameters and map center/zoom."
-						},
-						{
-							"name": "data-map-tiles",
-							"description": "SVG group receiving dynamically loaded street tile `<image>` elements."
-						},
-						{
-							"name": "data-map-features",
-							"description": "SVG group transformed during pan and zoom before fragment refresh."
-						}
-					],
-					"tagName": "lightsfinder-map",
-					"customElement": true
-				}
-			],
-			"exports": [
-				{
-					"kind": "js",
-					"name": "LightsfinderMap",
-					"declaration": {
-						"name": "LightsfinderMap",
-						"module": "client/apps/lightsfinder/map.js"
-					}
 				},
 				{
 					"kind": "custom-element-definition",
 					"name": "lightsfinder-map",
 					"declaration": {
 						"name": "LightsfinderMap",
-						"module": "client/apps/lightsfinder/map.js"
+						"module": "client/apps/lightsfinder/app.js"
 					}
 				}
 			]

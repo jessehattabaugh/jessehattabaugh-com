@@ -3,14 +3,9 @@
 import { swapFragment } from '../../enhance/fragments.js';
 const namespace = 'http://www.w3.org/2000/svg';
 
-/**
- * Enhances a server-rendered Lightsfinder map region with slippy-tile dragging, pinch/wheel zoom, and keyboard navigation.
- * @markup data-map - Region container wrapping the SVG map and search form.
- * @markup data-map-form - Hidden GET form carrying filter parameters and map center/zoom.
- * @markup data-map-tiles - SVG group receiving dynamically loaded street tile `<image>` elements.
- * @markup data-map-features - SVG group transformed during pan and zoom before fragment refresh.
- */
-export class LightsfinderMap extends HTMLElement {
+class SlippyMapController {
+	/** @type {HTMLElement} */
+	#host;
 	/** @type {AbortController | null} */
 	#connection = null;
 	/** @type {AbortController | null} */
@@ -49,11 +44,15 @@ export class LightsfinderMap extends HTMLElement {
 	/** @type {Map<string, SVGImageElement>} */
 	#images = new Map();
 
-	/** @internal */
-	connectedCallback() {
-		this.disconnectedCallback();
+	/** @param {HTMLElement} host */
+	constructor(host) {
+		this.#host = host;
+	}
+
+	connect() {
+		this.disconnect();
 		if (!('PointerEvent' in window) || !('fetch' in window) || !('FormData' in window)) { return; }
-		const region = this.querySelector('[data-map]');
+		const region = this.#host.querySelector('[data-map]');
 		const svg = region?.querySelector('svg');
 		const form = region?.querySelector('[data-map-form]');
 		const tiles = svg?.querySelector('[data-map-tiles]');
@@ -151,8 +150,7 @@ export class LightsfinderMap extends HTMLElement {
 		this.#observer.observe(svg);
 	}
 
-	/** @internal */
-	disconnectedCallback() {
+	disconnect() {
 		this.#connection?.abort();
 		this.#connection = null;
 		this.#request?.abort();
@@ -357,6 +355,13 @@ export class LightsfinderMap extends HTMLElement {
 	}
 }
 
-if (!customElements.get('lightsfinder-map')) {
-	customElements.define('lightsfinder-map', LightsfinderMap);
+/**
+ * Mount slippy-tile panning, pinch/wheel zoom, and keyboard navigation onto a `<lightsfinder-map>` host.
+ * @param {HTMLElement} host
+ * @returns {() => void} Teardown callback for `disconnectedCallback`.
+ */
+export function mountLightsfinderMap(host) {
+	const controller = new SlippyMapController(host);
+	controller.connect();
+	return () => { controller.disconnect(); };
 }
