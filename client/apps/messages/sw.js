@@ -1,54 +1,14 @@
-export {};
+import { registerPrecacheLifecycle, staleWhileRevalidate } from '../../enhance/sw.js';
+
 const sw = /** @type {ServiceWorkerGlobalScope} */ (/** @type {unknown} */ (self));
 const APP_URL = sw.registration.scope;
 const ICON_URL = new URL('./icon.svg', APP_URL).pathname;
 
+const CACHE_PREFIX = 'messages-';
 const CACHE = 'messages-v7';
 const PRECACHE = ['./icon.svg', './icons.svg', '/styles/base.css', '/styles/app.css', '/components/web-counter/styles.css', './styles.css'].map((asset) => { return new URL(asset, APP_URL).href; });
 
-// ── Install: pre-cache app shell ──────────────────────────────────────────────
-
-sw.addEventListener(
-	'install',
-	/** @param {ExtendableEvent} event */ (event) => {
-		event.waitUntil(
-			caches
-				.open(CACHE)
-				.then((c) => {
-					return c.addAll(PRECACHE);
-				})
-				.then(() => {
-					return sw.skipWaiting();
-				}),
-		);
-	},
-);
-
-// ── Activate: claim clients ───────────────────────────────────────────────────
-
-sw.addEventListener(
-	'activate',
-	/** @param {ExtendableEvent} event */ (event) => {
-		event.waitUntil(
-			caches
-				.keys()
-				.then((keys) => {
-					return Promise.all(
-						keys
-							.filter((k) => {
-								return k.startsWith('messages-') && k !== CACHE;
-							})
-							.map((k) => {
-								return caches.delete(k);
-							}),
-					);
-				})
-				.then(() => {
-					return sw.clients.claim();
-				}),
-		);
-	},
-);
+registerPrecacheLifecycle(sw, { cacheName: CACHE, cachePrefix: CACHE_PREFIX, assets: PRECACHE });
 
 // ── Fetch: pass-through for dynamic/HTML, stale-while-revalidate for shell assets ──
 
@@ -62,27 +22,8 @@ sw.addEventListener(
 			return;
 		}
 
-		// App shell and unhashed shared CSS: serve cached copy immediately and revalidate in the background.
-		if (
-			url.origin === sw.location.origin &&
-			PRECACHE.includes(url.href)
-		) {
-			event.respondWith(
-				caches.open(CACHE).then(async (cache) => {
-					const cached = await cache.match(event.request);
-					const refreshed = fetch(event.request)
-						.then(async (response) => {
-							if (response.ok) { await cache.put(event.request, response.clone()); }
-							return response;
-						})
-						.catch(() => { return cached; });
-					if (cached) {
-						event.waitUntil(refreshed);
-						return cached;
-					}
-					return refreshed.then((response) => { return response ?? Response.error(); });
-				}),
-			);
+		if (url.origin === sw.location.origin && PRECACHE.includes(url.href)) {
+			staleWhileRevalidate(event, CACHE);
 		}
 	},
 );

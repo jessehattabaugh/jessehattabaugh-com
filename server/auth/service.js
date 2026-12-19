@@ -5,13 +5,20 @@ import { createEmailCode, emailCodeToken } from './email-code.js';
 import { paths } from '../../shared/routes.js';
 import { html } from '../../shared/html.js';
 import { ServiceError } from '../http/request.js';
+import { redirect } from '../http/responses.js';
 
 /** Only server-known app destinations can receive a successful sign-in.
  * @param {unknown} value
  */
 export function returnTarget(value) {
-	if (value === 'lightsfinder') { return paths.lightsfinder; }
 	return [paths.home, paths.messages, paths.rainbow, paths.lightsfinder, paths.crunch, paths.analytics].find((path) => { return path === value; }) ?? paths.messages;
+}
+
+/** Redirect unauthenticated protected requests to `/login` with a validated return destination.
+ * @param {string} [returnTo] */
+export function loginRedirect(returnTo) {
+	if (!returnTo) { return redirect(paths.login, {}, 302); }
+	return redirect(`${paths.login}?returnTo=${encodeURIComponent(returnTarget(returnTo))}`, {}, 302);
 }
 
 /** @param {Request} request @param {import('../types.js').Env} env */

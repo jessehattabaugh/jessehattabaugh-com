@@ -141,6 +141,12 @@ export async function getAllConversations(db, limit = 100) {
 	);
 }
 
+const MESSAGE_SELECT = `m.id, m.conversation_id AS conversationId, m.sender_user_id, m.content,
+			   (m.verified_at IS NOT NULL) AS verified, m.is_public AS isPublic,
+			   u.display_name AS senderName, u.is_owner AS senderIsOwner,
+			   strftime('%Y-%m-%dT%H:%M:%fZ', m.created_at) AS createdAt,
+			   CASE WHEN m.published_at IS NOT NULL THEN strftime('%Y-%m-%dT%H:%M:%fZ', m.published_at) ELSE NULL END AS publishedAt`;
+
 /**
  * @param {D1Database} db
  * @param {string} conversationId
@@ -151,11 +157,7 @@ export async function getMessages(db, conversationId, limit = 100) {
 	const bounded = Math.max(1, Math.min(limit, 500));
 	const { results } = await db
 		.prepare(
-			`SELECT m.id, m.conversation_id AS conversationId, m.sender_user_id, m.content,
-			   (m.verified_at IS NOT NULL) AS verified, m.is_public AS isPublic,
-			   u.display_name AS senderName, u.is_owner AS senderIsOwner,
-			   strftime('%Y-%m-%dT%H:%M:%fZ', m.created_at) AS createdAt,
-			   CASE WHEN m.published_at IS NOT NULL THEN strftime('%Y-%m-%dT%H:%M:%fZ', m.published_at) ELSE NULL END AS publishedAt
+			`SELECT ${MESSAGE_SELECT}
 			 FROM (
 			   SELECT *, rowid AS rid FROM messages
 			   WHERE conversation_id = ?
@@ -179,11 +181,7 @@ export async function getMessages(db, conversationId, limit = 100) {
 export async function getPublicPosts(db, limit = 50) {
 	const { results } = await db
 		.prepare(
-			`SELECT m.id, m.conversation_id AS conversationId, m.sender_user_id, m.content,
-			   (m.verified_at IS NOT NULL) AS verified, m.is_public AS isPublic,
-			   u.display_name AS senderName, u.is_owner AS senderIsOwner,
-			   strftime('%Y-%m-%dT%H:%M:%fZ', m.created_at) AS createdAt,
-			   CASE WHEN m.published_at IS NOT NULL THEN strftime('%Y-%m-%dT%H:%M:%fZ', m.published_at) ELSE NULL END AS publishedAt
+			`SELECT ${MESSAGE_SELECT}
 			 FROM messages m
 			 JOIN users u ON u.id = m.sender_user_id
 			 WHERE m.is_public = 1
@@ -204,11 +202,7 @@ export async function getPublicPosts(db, limit = 50) {
 export async function getAllMessagesFeed(db, limit = 50) {
 	const { results } = await db
 		.prepare(
-			`SELECT m.id, m.conversation_id AS conversationId, m.sender_user_id, m.content,
-			   (m.verified_at IS NOT NULL) AS verified, m.is_public AS isPublic,
-			   u.display_name AS senderName, u.is_owner AS senderIsOwner,
-			   strftime('%Y-%m-%dT%H:%M:%fZ', m.created_at) AS createdAt,
-			   CASE WHEN m.published_at IS NOT NULL THEN strftime('%Y-%m-%dT%H:%M:%fZ', m.published_at) ELSE NULL END AS publishedAt
+			`SELECT ${MESSAGE_SELECT}
 			 FROM messages m
 			 JOIN users u ON u.id = m.sender_user_id
 			 ORDER BY COALESCE(m.published_at, m.created_at) DESC, m.rowid DESC
@@ -229,11 +223,7 @@ export async function getAllMessagesFeed(db, limit = 50) {
 export async function getPostById(db, postId, viewer) {
 	const row = await db
 		.prepare(
-			`SELECT m.id, m.conversation_id AS conversationId, m.sender_user_id, m.content,
-			   (m.verified_at IS NOT NULL) AS verified, m.is_public AS isPublic,
-			   u.display_name AS senderName, u.is_owner AS senderIsOwner,
-			   strftime('%Y-%m-%dT%H:%M:%fZ', m.created_at) AS createdAt,
-			   CASE WHEN m.published_at IS NOT NULL THEN strftime('%Y-%m-%dT%H:%M:%fZ', m.published_at) ELSE NULL END AS publishedAt
+			`SELECT ${MESSAGE_SELECT}
 			 FROM messages m
 			 JOIN users u ON u.id = m.sender_user_id
 			 JOIN conversations c ON c.id = m.conversation_id

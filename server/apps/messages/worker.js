@@ -21,17 +21,18 @@ import {
 	deleteFeedPushSubscription,
 	hasFeedPushSubscription,
 } from './data.js';
-import { sessionUser } from '../../auth/service.js';
+import { loginRedirect, sessionUser } from '../../auth/service.js';
 import { notifyNewMessage, notifyNewPublicPost } from './notifications.js';
 import { validateMedia, splitMediaChunks, parseByteRange, MEDIA_CHUNK_BYTES } from './media.js';
 import { fetchPostOpenGraph } from './opengraph.js';
 import { renderRssFeed } from './rss.js';
-import { htmlResponse, json, redirect } from '../../http/responses.js';
+import { createPageRenderer, json, redirect } from '../../http/responses.js';
 import { messagesPage, messagesFragment } from './templates.js';
 import { paths } from '../../../shared/routes.js';
-import { readForm } from '../../http/request.js';
+import { readForm, RequestBodyError } from '../../http/request.js';
 import { timingSafeEqualStrings } from '../../crypto/timing-safe.js';
-import { validPushEndpoint, validPushKeys } from '../../push/vapid.js';
+import { validPushEndpoint, validPushKeys, vapidConfig } from '../../push/vapid.js';
+/** @import { RouteContext } from '../../types.js' */
 
 const MAX_MULTIPART_BYTES = 11 * 1024 * 1024; // 10 MiB video + multipart overhead
 const MAX_URLENCODED_BYTES = 131_072; // 128 KiB for plain text forms
@@ -42,10 +43,7 @@ function mediaCacheKey(origin, kind, assetId) {
 	return new Request(new URL(`/_cache/messages-media/${kind}/${encodeURIComponent(assetId)}`, origin));
 }
 
-/** @param {Request} request @param {import('./templates.js').MessagesData} data @param {number} [status] */
-function page(request, data, status = 200) {
-	return htmlResponse(request, () => { return messagesPage(data); }, () => { return messagesFragment(data); }, { status });
-}
+const page = createPageRenderer(messagesPage, messagesFragment);
 
 /** @param {ArrayBuffer | number[]} raw */
 function toUint8Array(raw) {
@@ -71,7 +69,7 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 			origin,
 			selectedPost,
 			openCompose: extra.openCompose ?? url.searchParams.get('compose') === '1',
-			vapidPublicKey: env.VAPID_PRIVATE_KEY ? env.VAPID_PUBLIC_KEY : undefined,
+			vapidPublicKey: vapidConfig(env)?.vapidPublicKey,
 			...extra,
 		}, status);
 	}
@@ -118,7 +116,7 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 		notice,
 		view,
 		openCompose: extra.openCompose ?? url.searchParams.get('compose') === '1',
-		vapidPublicKey: env.VAPID_PRIVATE_KEY ? env.VAPID_PUBLIC_KEY : undefined,
+		vapidPublicKey: vapidConfig(env)?.vapidPublicKey,
 		posts,
 	};
 
@@ -180,7 +178,7 @@ async function readOptionalMedia(form) {
 
 /** @param {Request} request @param {import('../../types.js').Env} env @param {ExecutionContext} ctx @param {URL} url @param {FormData} form @param {NonNullable<Awaited<ReturnType<typeof sessionUser>>> | null} user */
 async function submitOwnerPost(request, env, ctx, url, form, user) {
-	if (!user) { return redirect(`${paths.login}?returnTo=${encodeURIComponent(paths.messages)}`, {}, 302); }
+	if (!user) { return loginRedirect(paths.messages); }
 	if (!user.is_owner) {
 		return renderMessagesPage(request, env, url, { error: 'Only the site owner can publish directly to the public feed.' }, 403, user);
 	}
@@ -240,7 +238,7 @@ async function submitMessage(request, env, ctx, url) {
 	const user = await sessionUser(request, env);
 	if (!user) {
 		await request.body?.cancel();
-		return redirect(`${paths.login}?returnTo=${encodeURIComponent(paths.messages)}`, {}, 302);
+		return loginRedirect(paths.messages);
 	}
 	if (user.email_verified !== 1) {
 		return renderMessagesPage(request, env, url, { error: 'Verify your email address before sending messages.' }, 403, user);
@@ -248,7 +246,15 @@ async function submitMessage(request, env, ctx, url) {
 
 	const contentType = request.headers.get('Content-Type') ?? '';
 	const isMultipart = contentType.split(';')[0].trim().toLowerCase() === 'multipart/form-data';
-	const form = await readForm(request, { maxBytes: isMultipart ? MAX_MULTIPART_BYTES : MAX_URLENCODED_BYTES });
+	let form;
+	try {
+		form = await readForm(request, { maxBytes: isMultipart ? MAX_MULTIPART_BYTES : MAX_URLENCODED_BYTES });
+	} catch (error) {
+		if (!(error instanceof RequestBodyError)) { throw error; }
+		return renderMessagesPage(request, env, url, {
+			error: 'The upload was too large or unreadable. Choose a JPEG, PNG, WebP, or GIF photo (up to 2 MB) or an MP4, WebM, or MOV video (up to 10 MB).',
+		}, error.status, user);
+	}
 
 	if (String(form.get('mode') ?? '') === 'post') {
 		return submitOwnerPost(request, env, ctx, url, form, user);
@@ -280,7 +286,7 @@ async function submitMessage(request, env, ctx, url) {
 		}
 		conversationId = own.id;
 	} else if (!conversationId || !(await getConversation(env.DB, conversationId))) {
-		return renderMessagesPage(request, env, url, { error: 'Select a conversation before sending a reply.', values }, 422, user);
+		return renderMessagesPage(request, env, url, { view: 'inbox', error: 'Select a conversation before sending a reply.', values }, 422, user);
 	}
 	const messageId = crypto.randomUUID();
 	const previews = message ? await fetchPostOpenGraph(message, [url.origin, env.SITE_ORIGIN]) : [];
@@ -313,8 +319,6 @@ async function submitMessage(request, env, ctx, url) {
 	return redirect(`${paths.messages}?conversationId=${encodeURIComponent(conversationId)}&sent=1`);
 }
 
-/** @typedef {{ request: Request, env: import('../../types.js').Env, ctx: ExecutionContext, url: URL }} RouteContext */
-
 /** Per-route handlers for the Messages / Jessages app. */
 export const messagesHandlers = {
 	/** @param {RouteContext} context */
@@ -324,7 +328,10 @@ export const messagesHandlers = {
 	/** @param {RouteContext} context */
 	async setup({ request, env, url }) {
 		const user = await sessionUser(request, env);
-		if (!user) { return redirect(paths.login, {}, 302); }
+		if (!user) { return loginRedirect(); }
+		if (user.email_verified !== 1) {
+			return renderMessagesPage(request, env, url, { error: 'Verify your email address before claiming site ownership.' }, 403, user);
+		}
 		const token = String((await readForm(request)).get('setupToken') ?? '');
 		if (!env.OWNER_SETUP_TOKEN || !(await timingSafeEqualStrings(token, env.OWNER_SETUP_TOKEN))) {
 			return renderMessagesPage(request, env, url, { error: 'The owner setup token is invalid.' }, 422, user);

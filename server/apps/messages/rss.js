@@ -37,8 +37,9 @@ export function renderRssFeed(posts, origin) {
 		const postUrl = `${siteUrl}?post=${encodeURIComponent(post.id)}`;
 		const pubDate = new Date(post.publishedAt ?? post.createdAt).toUTCString();
 		const firstLine = post.content.split(/\r?\n/).find((line) => { return line.trim().length > 0; }) ?? '';
-		const summary = firstLine ? Array.from(firstLine).slice(0, 80).join('') : `${post.senderName} shared ${post.media[0]?.kind ?? 'a post'}`;
-		const title = firstLine.length > 80 ? `${summary}…` : summary;
+		const firstLineChars = Array.from(firstLine);
+		const summary = firstLine ? firstLineChars.slice(0, 80).join('') : `${post.senderName} shared ${post.media[0]?.kind ?? 'a post'}`;
+		const title = firstLineChars.length > 80 ? `${summary}…` : summary;
 
 		const descriptionParts = [];
 		if (post.content) {

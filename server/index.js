@@ -64,7 +64,7 @@ function errorResponse(error, env, request, url) {
 }
 
 /** Bind each catalog route directly to its handler. Hono owns path and method dispatch.
- * @type {Record<string, (context: { request: Request, env: import('./types.js').Env, ctx: ExecutionContext, url: URL }) => Promise<Response>>} */
+ * @type {Record<string, (context: import('./types.js').RouteContext) => Promise<Response>>} */
 const routeHandlers = {
 	...authHandlers,
 	...messagesHandlers,

@@ -2398,6 +2398,33 @@
 					"kind": "class",
 					"description": "Enhances a server-rendered push toggle form with PushManager subscription sync and submission.",
 					"name": "PushSubscriptionControl",
+					"members": [
+						{
+							"kind": "method",
+							"name": "syncFields",
+							"parameters": [
+								{
+									"name": "fields",
+									"type": {
+										"text": "Record<string, string>"
+									}
+								},
+								{
+									"name": "signal",
+									"optional": true,
+									"type": {
+										"text": "AbortSignal"
+									}
+								}
+							],
+							"description": "Sync extra server-side fields (such as updated coordinates) for an existing active push subscription.",
+							"return": {
+								"type": {
+									"text": "Promise<boolean>"
+								}
+							}
+						}
+					],
 					"events": [
 						{
 							"name": "push-change",

@@ -1,34 +1,9 @@
 import { ecdsaDerToRaw, fromBase64url, toBase64url } from '../crypto/encoding.js';
+import { parseSafePublicUrl } from '../http/url.js';
 
 const encoder = new TextEncoder();
 const DEFAULT_VAPID_CONTACT = 'mailto:notifications@jessehattabaugh.com';
 const PUSH_TIMEOUT_MS = 8000;
-const MAX_PUSH_ENDPOINT_LENGTH = 2048;
-const BLOCKED_PUSH_HOST_SUFFIXES = [
-	'.localhost',
-	'.local',
-	'.internal',
-	'.arpa',
-	'.lan',
-	'.example',
-	'.invalid',
-	'.test',
-	'.workers.dev',
-];
-
-/** @param {string} value */
-function hasWhitespaceOrControl(value) {
-	if (/\s/.test(value)) {
-		return true;
-	}
-	for (let i = 0; i < value.length; i++) {
-		const code = value.charCodeAt(i);
-		if (code <= 0x20 || code === 0x7f) {
-			return true;
-		}
-	}
-	return false;
-}
 
 /**
  * Validate a Web Push subscription endpoint against SSRF targets.
@@ -39,56 +14,7 @@ function hasWhitespaceOrControl(value) {
  * @returns {boolean}
  */
 export function validPushEndpoint(endpoint, blockedOrigins = []) {
-	if (
-		typeof endpoint !== 'string' ||
-		endpoint.length === 0 ||
-		endpoint.length > MAX_PUSH_ENDPOINT_LENGTH ||
-		hasWhitespaceOrControl(endpoint)
-	) {
-		return false;
-	}
-	let url;
-	try {
-		url = new URL(endpoint);
-	} catch {
-		return false;
-	}
-	if (url.protocol !== 'https:' || url.port !== '' || url.username || url.password || url.hash) {
-		return false;
-	}
-	const host = url.hostname.toLowerCase();
-	if (
-		!host ||
-		!host.includes('.') ||
-		host.endsWith('.') ||
-		host.startsWith('[') ||
-		host.includes(':') ||
-		/^\d+(?:\.\d+)*$/.test(host) ||
-		BLOCKED_PUSH_HOST_SUFFIXES.some((suffix) => {
-			return host.endsWith(suffix);
-		})
-	) {
-		return false;
-	}
-	for (const blocked of blockedOrigins) {
-		if (!blocked) {
-			continue;
-		}
-		try {
-			const blockedUrl = new URL(blocked);
-			const blockedHost = blockedUrl.hostname.toLowerCase();
-			if (
-				url.origin === blockedUrl.origin ||
-				host === blockedHost ||
-				host.endsWith(`.${blockedHost}`)
-			) {
-				return false;
-			}
-		} catch {
-			// Ignore malformed configured origins.
-		}
-	}
-	return true;
+	return parseSafePublicUrl(endpoint, { httpsOnly: true, allowFragment: false, blockedOrigins }) !== null;
 }
 
 /**

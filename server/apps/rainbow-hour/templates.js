@@ -19,7 +19,6 @@ import {
  * @property {import('../../../shared/rainbow-hour/rainbow.js').RainbowAssessment} [assessment]
  * @property {number} [maxAngle]
  * @property {boolean} [openManual]
- * @property {number} [nowMs]
  * @property {string} [vapidPublicKey]
  */
 

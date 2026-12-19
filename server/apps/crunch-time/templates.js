@@ -1,12 +1,12 @@
 import { html } from '../../../shared/html.js';
 import { layout } from '../../../shared/templates/layout.js';
 import { paths } from '../../../shared/routes.js';
-/** @typedef {{ reps: number, meals: number, fed: string, history: { id: string, reps: number, style: string, created_at: string }[], user?: {display_name: string} | null, workoutId: string, mealId: string, values: { reps: string, style: string }, error: string, notice: string }} CrunchData */
+/** @typedef {{ reps: number, meals: number, fed: string, nowMs: number, history: { id: string, reps: number, style: string, created_at: string }[], user?: {display_name: string} | null, workoutId: string, mealId: string, values: { reps: string, style: string }, error: string, notice: string }} CrunchData */
 
 /** @param {CrunchData} data */
 export function crunchFragment(data) {
 	const points = data.reps - data.meals * 10;
-	const fullness = data.fed ? Math.min(100, Math.max(0, 100 - Math.floor((Date.now() - Date.parse(`${data.fed.replace(' ', 'T')}Z`)) / 3600000) * 4)) : 0;
+	const fullness = data.fed ? Math.min(100, Math.max(0, 100 - Math.floor((data.nowMs - Date.parse(`${data.fed.replace(' ', 'T')}Z`)) / 3600000) * 4)) : 0;
 	const mood = data.reps === 0 ? 'Ready to meet you' : 'Happy to be your workout buddy';
 	return html`<crunch-time><article aria-label="Crunch Time">
 		<header><a href="${paths.apps}">← All apps</a><span>SMALL REPS. BIG FRIENDSHIP.</span><h1>Crunch Time</h1><p>A little stronger. A little happier. Together.</p></header>
