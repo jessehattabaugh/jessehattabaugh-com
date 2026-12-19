@@ -1,8 +1,8 @@
 import { html, render } from '../../../shared/html.js';
 import { paths } from '../../../shared/routes.js';
-import { sessionUser } from '../../auth/service.js';
+import { loginRedirect, sessionUser } from '../../auth/service.js';
 import { readForm, RequestBodyError } from '../../http/request.js';
-import { htmlResponse, redirect } from '../../http/responses.js';
+import { createPageRenderer, redirect } from '../../http/responses.js';
 import {
 	listLights, getLight, draftPhoto, savePhoto, getPhoto, publishLight,
 	rateLight, reportLight, moderateLight, moderationQueue, awardStandings,
@@ -25,10 +25,7 @@ const NOTICES = {
 	resolved: 'Report resolved.',
 };
 
-/** @param {Request} request @param {LightsData} data @param {number} [status] */
-function page(request, data, status = 200) {
-	return htmlResponse(request, () => { return lightsfinder(data); }, () => { return lightsfinderFragment(data); }, { status });
-}
+const page = createPageRenderer(lightsfinder, lightsfinderFragment);
 
 /** @param {URLSearchParams | Record<string, string>} source @param {string} name @param {number} fallback */
 function numeric(source, name, fallback) {
@@ -205,7 +202,7 @@ async function handlePublish(request, env, form, rawValues, filters, user, base,
 
 /** @param {Request} request @param {import('../../types.js').Env} env @param {ExecutionContext} ctx @param {URL} url @param {Filters} filters @param {Account | null} user @param {LightsData} base @param {string} today @param {number} currentYear */
 async function handlePost(request, env, ctx, url, filters, user, base, today, currentYear) {
-	if (!user) { return redirect(`${paths.login}?returnTo=lightsfinder`, {}, 302); }
+	if (!user) { return loginRedirect(paths.lightsfinder); }
 	let form;
 	try {
 		form = await readForm(request, { maxBytes: 850_000 });
@@ -213,7 +210,6 @@ async function handlePost(request, env, ctx, url, filters, user, base, today, cu
 		if (!(error instanceof RequestBodyError)) { throw error; }
 		return page(request, {
 			...base,
-			filters: { ...filters, view: 'share' },
 			error: 'The upload was too large or unreadable. Choose a supported photo up to 750 KB.',
 		}, error.status);
 	}
@@ -242,7 +238,7 @@ async function handlePost(request, env, ctx, url, filters, user, base, today, cu
 	}
 	if (values.action === 'report') {
 		if (values.reason !== 'spam' && values.reason !== 'gone') {
-			return page(request, { ...base, values, error: 'Choose a report reason.' }, 422);
+			return page(request, { ...base, values, selected: post, error: 'Choose a report reason.' }, 422);
 		}
 		await reportLight(env.DB, post.id, user.id, values.reason);
 		if (values.reason === 'spam') {
@@ -255,7 +251,7 @@ async function handlePost(request, env, ctx, url, filters, user, base, today, cu
 			return page(request, { ...base, values, error: 'Only the site owner can moderate reports.' }, 403);
 		}
 		if (!['active', 'gone', 'hidden'].includes(values.status)) {
-			return page(request, { ...base, values, error: 'Choose a moderation decision.' }, 422);
+			return page(request, { ...base, values, queue: await moderationQueue(env.DB), error: 'Choose a moderation decision.' }, 422);
 		}
 		await moderateLight(env.DB, post.id, /** @type {'active' | 'gone' | 'hidden'} */ (values.status));
 		if (values.status === 'hidden') {
@@ -263,7 +259,7 @@ async function handlePost(request, env, ctx, url, filters, user, base, today, cu
 		}
 		return redirect(lightsHref(filters, { view: 'moderation', notice: 'resolved' }));
 	}
-	return page(request, { ...base, values, error: 'Choose a supported action.' }, 400);
+	return page(request, { ...base, values, error: 'Choose a supported action.' }, 422);
 }
 
 /** @param {Request} request @param {import('../../types.js').Env} env @param {URLSearchParams} q @param {Filters} filters @param {LightsData} base @param {string} today */
@@ -331,7 +327,7 @@ async function handleExplore(request, env, q, filters, user, base, today, curren
 	return page(request, { ...base, posts, truncated, selected });
 }
 
-/** @param {{ request: Request, env: import('../../types.js').Env, ctx: ExecutionContext, url: URL }} context */
+/** @param {import('../../types.js').RouteContext} context */
 export async function handleLightsfinder({ request, env, ctx, url }) {
 	const q = url.searchParams;
 	if (q.has('photo') && request.method === 'GET') {
@@ -373,7 +369,7 @@ export async function handleLightsfinder({ request, env, ctx, url }) {
 	const notice = NOTICES[/** @type {keyof typeof NOTICES} */ (q.get('notice') ?? '')];
 	const viewBase = { ...base, notice };
 	if (filters.view === 'moderation') {
-		if (!user) { return redirect(`${paths.login}?returnTo=lightsfinder`, {}, 302); }
+		if (!user) { return loginRedirect(paths.lightsfinder); }
 		if (!user.is_owner) {
 			return page(request, { ...viewBase, error: 'Only the site owner can review reports.' }, 403);
 		}

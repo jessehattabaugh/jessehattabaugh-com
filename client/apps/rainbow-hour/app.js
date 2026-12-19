@@ -363,27 +363,17 @@ export class RainbowHour extends HTMLElement {
 	/** @param {{ latitude: number, longitude: number, timezone: string, maxSunAngle: number }} rounded @param {AbortSignal} signal */
 	async #syncPushLocation(rounded, signal) {
 		try {
-			const form = this.querySelector('push-subscription form');
-			if (!(form instanceof HTMLFormElement)) { return; }
-			const reg = await registerAppWorker();
-			const subscription = await reg?.pushManager.getSubscription();
-			if (!subscription || signal.aborted || !this.isConnected) { return; }
-			const body = new FormData(form);
-			body.set('endpoint', subscription.endpoint);
-			body.set('operation', 'subscribe');
-			const { keys } = subscription.toJSON();
-			body.set('p256dh', keys?.p256dh ?? '');
-			body.set('auth', keys?.auth ?? '');
-			body.set('latitude', String(rounded.latitude));
-			body.set('longitude', String(rounded.longitude));
-			body.set('timezone', rounded.timezone);
-			body.set('maxAngle', String(rounded.maxSunAngle));
-			const response = await fetch(form.getAttribute('action') ?? '', {
-				method: form.getAttribute('method') ?? 'post',
-				body,
-				signal,
-			});
-			if (response.ok && response.redirected) {
+			const pushEl = /** @type {(HTMLElement & { syncFields?: (fields: Record<string, string>, signal?: AbortSignal) => Promise<boolean> }) | null} */ (
+				this.querySelector('push-subscription')
+			);
+			if (!pushEl?.syncFields) { return; }
+			const synced = await pushEl.syncFields({
+				latitude: String(rounded.latitude),
+				longitude: String(rounded.longitude),
+				timezone: rounded.timezone,
+				maxAngle: String(rounded.maxSunAngle),
+			}, signal);
+			if (synced) {
 				writeStoredLocation(PUSH_LOCATION_STORAGE_KEY, rounded);
 			}
 		} catch {

@@ -10,23 +10,19 @@ import { fetchRainbowWeather } from '../../../shared/rainbow-hour/weather.js';
 import { saveRainbowSubscription, deleteRainbowSubscription, hasRainbowSubscription } from './data.js';
 import { paths } from '../../../shared/routes.js';
 import { readForm } from '../../http/request.js';
-import { htmlResponse, redirect } from '../../http/responses.js';
-import { validPushEndpoint, validPushKeys } from '../../push/vapid.js';
-import { sessionUser } from '../../auth/service.js';
+import { createPageRenderer, json, redirect } from '../../http/responses.js';
+import { validPushEndpoint, validPushKeys, vapidConfig } from '../../push/vapid.js';
+import { loginRedirect, sessionUser } from '../../auth/service.js';
+/** @import { RouteContext } from '../../types.js' */
 
-/** @param {Request} request @param {import('./templates.js').RainbowData} data @param {number} [status] */
-function page(request, data, status = 200) {
-	return htmlResponse(request, () => { return rainbowHourPage(data); }, () => { return rainbowHourFragment(data); }, { status });
-}
-
-/** @typedef {{ request: Request, env: import('../../types.js').Env, ctx: ExecutionContext, url: URL }} RouteContext */
+const page = createPageRenderer(rainbowHourPage, rainbowHourFragment);
 
 /** Per-route handlers for Rainbow Hour. */
 export const rainbowHandlers = {
 	/** @param {RouteContext} context */
 	async rainbow({ request, env, ctx, url }) {
 		const user = await sessionUser(request, env);
-		const vapidPublicKey = env.VAPID_PRIVATE_KEY ? env.VAPID_PUBLIC_KEY : undefined;
+		const vapidPublicKey = vapidConfig(env)?.vapidPublicKey;
 		const nowMs = Date.now();
 		const lat = url.searchParams.get('lat');
 		const lon = url.searchParams.get('lon');
@@ -40,9 +36,9 @@ export const rainbowHandlers = {
 		const values = { lat: lat ?? '', lon: lon ?? '', maxAngle: rawMaxAngle ?? '' };
 		if (lat === null && lon === null) {
 			if (!maxAngleValid) {
-				return page(request, { user, values, vapidPublicKey, nowMs, error: angleError }, 422);
+				return page(request, { user, values, vapidPublicKey, error: angleError }, 422);
 			}
-			return page(request, { user, values, maxAngle, vapidPublicKey, nowMs });
+			return page(request, { user, values, maxAngle, vapidPublicKey });
 		}
 		const latitude = Number(lat);
 		const longitude = Number(lon);
@@ -53,13 +49,12 @@ export const rainbowHandlers = {
 				maxAngle: maxAngleValid ? maxAngle : undefined,
 				openManual: true,
 				vapidPublicKey,
-				nowMs,
 				error: 'Enter latitude within ±90 and longitude within ±180.',
 			}, 422);
 		}
 		const coords = { latitude, longitude };
 		if (!maxAngleValid) {
-			return page(request, { user, values, coords, vapidPublicKey, nowMs, error: angleError }, 422);
+			return page(request, { user, values, coords, vapidPublicKey, error: angleError }, 422);
 		}
 		try {
 			const roundedLat = Math.round(latitude * 100) / 100;
@@ -79,7 +74,7 @@ export const rainbowHandlers = {
 				})).catch((cacheError) => { console.error('Rainbow weather cache write failed', cacheError); }));
 			}
 			const assessment = assessRainbowHour(nowMs, latitude, longitude, weather, { maxAltitudeDeg: maxAngle });
-			return page(request, { user, values, coords, assessment, maxAngle, vapidPublicKey, nowMs });
+			return page(request, { user, values, coords, assessment, maxAngle, vapidPublicKey });
 		} catch (error) {
 			console.error('Weather forecast check failed', error);
 			const assessment = assessRainbowHour(nowMs, latitude, longitude, null, { maxAltitudeDeg: maxAngle });
@@ -90,7 +85,6 @@ export const rainbowHandlers = {
 				assessment,
 				maxAngle,
 				vapidPublicKey,
-				nowMs,
 				error: 'Weather forecast is unavailable right now. Your Rainbow Hour timing is still shown; try again later.',
 			}, 503);
 		}
@@ -99,21 +93,25 @@ export const rainbowHandlers = {
 	async rainbowPush({ request, env, url }) {
 		const user = await sessionUser(request, env);
 		if (!user) {
-			return redirect(`${paths.login}?returnTo=${encodeURIComponent(paths.rainbow)}`, {}, 302);
+			return loginRedirect(paths.rainbow);
 		}
+		const vapidPublicKey = vapidConfig(env)?.vapidPublicKey;
 		const form = await readForm(request);
+		const latRaw = String(form.get('latitude') ?? '').trim();
+		const lonRaw = String(form.get('longitude') ?? '').trim();
+		const rawMaxAngle = form.get('maxAngle');
+		const maxAngleText = rawMaxAngle === null ? '' : String(rawMaxAngle).trim();
+		const values = { lat: latRaw, lon: lonRaw, maxAngle: maxAngleText };
 		const endpoint = String(form.get('endpoint') ?? '');
 		if (!validPushEndpoint(endpoint, [url.origin, env.SITE_ORIGIN])) {
-			return page(request, { user, error: 'A valid push subscription is required.' }, 422);
+			return page(request, { user, values, vapidPublicKey, error: 'A valid push subscription is required.' }, 422);
 		}
 		if (form.get('operation') === 'status') {
-			return Response.json({ enabled: await hasRainbowSubscription(env.DB, endpoint, user.id) });
+			return json({ enabled: await hasRainbowSubscription(env.DB, endpoint, user.id) });
 		}
 		if (form.get('operation') === 'unsubscribe') {
 			await deleteRainbowSubscription(env.DB, endpoint, user.id);
 		} else {
-			const latRaw = String(form.get('latitude') ?? '').trim();
-			const lonRaw = String(form.get('longitude') ?? '').trim();
 			const latitude = Number(latRaw);
 			const longitude = Number(lonRaw);
 			const timezone = String(form.get('timezone') ?? '').trim();
@@ -125,14 +123,19 @@ export const rainbowHandlers = {
 					timezoneValid = false;
 				}
 			}
-			const rawMaxAngle = form.get('maxAngle');
-			const maxAngleText = rawMaxAngle === null ? '' : String(rawMaxAngle).trim();
 			const maxSunAngle = maxAngleText === '' ? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG : parseMaxSunAngle(maxAngleText);
 			const p256dh = String(form.get('p256dh') ?? '');
 			const auth = String(form.get('auth') ?? '');
 			if (!latRaw || !lonRaw || !Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180 || !timezoneValid || maxSunAngle === null || !validPushKeys(p256dh, auth)) {
+				const coords = latRaw && lonRaw && Number.isFinite(latitude) && Number.isFinite(longitude) && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180
+					? { latitude, longitude }
+					: undefined;
 				return page(request, {
 					user,
+					values,
+					coords,
+					maxAngle: maxSunAngle ?? undefined,
+					vapidPublicKey,
 					error: `Valid coordinates, timezone, maximum sun angle (${RAINBOW_SUN_ALT_MIN_MAX_DEG}°–${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}°), and subscription keys are required.`,
 				}, 422);
 			}
@@ -148,6 +151,13 @@ export const rainbowHandlers = {
 				maxSunAngle,
 			});
 		}
-		return redirect(paths.rainbow);
+		const redirectParams = new URLSearchParams();
+		if (latRaw && lonRaw) {
+			redirectParams.set('lat', latRaw);
+			redirectParams.set('lon', lonRaw);
+		}
+		if (maxAngleText) { redirectParams.set('maxAngle', maxAngleText); }
+		const qs = redirectParams.toString();
+		return redirect(qs ? `${paths.rainbow}?${qs}` : paths.rainbow);
 	},
 };

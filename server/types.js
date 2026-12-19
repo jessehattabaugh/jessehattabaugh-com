@@ -14,6 +14,7 @@
  *   PREVIEW_BRANCH?: string,
  *   PREVIEW_DB_NAME?: string,
  * }} Env
+ * @typedef {{ request: Request, env: Env, ctx: ExecutionContext, url: URL }} RouteContext
  */
 
 export {};

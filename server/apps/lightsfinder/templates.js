@@ -7,7 +7,7 @@ import { signInLink } from '../../../shared/templates/account.js';
 /** @typedef {import('./types.js').LightPost} Post */
 /** @typedef {import('./types.js').ModeratedLightPost} ModeratedPost */
 /** @typedef {{holiday: string, season: number, lat: number, lon: number, radius: number, history: boolean, zoom: number, view: string, scope: 'county'|'state'|'country', region: string, countryRegion: string, stateRegion: string}} Filters */
-/** @typedef {{posts: Post[], filters: Filters, user: {id: string, display_name: string, is_owner: number} | null, today: string, account?: {display_name: string} | null, error?: string, notice?: string, values?: Record<string, string>, selected?: Post | null, queue?: ModeratedPost[], standings?: import('./types.js').AwardStandings, circuit?: {posts: Post[], distance: number, duration: number, coordinates: number[][], steps: string[], navigation: string}, routeMessage?: string, truncated?: boolean}} LightsData */
+/** @typedef {{posts: Post[], filters: Filters, user: {id: string, display_name: string, is_owner: number} | null, today: string, account?: {display_name: string, email_verified?: number} | null, error?: string, notice?: string, values?: Record<string, string>, selected?: Post | null, queue?: ModeratedPost[], standings?: import('./types.js').AwardStandings, circuit?: {posts: Post[], distance: number, duration: number, coordinates: number[][], steps: string[], navigation: string}, routeMessage?: string, truncated?: boolean}} LightsData */
 
 /** @param {Filters} f @param {Record<string, string | number>} [changes] */
 export function lightsHref(f, changes = {}) {
@@ -106,17 +106,18 @@ function renderMap(data) {
 /** @param {LightsData} data */
 function renderSearchForm(data) {
 	const f = data.filters;
+	const v = data.values ?? {};
 	return html`<form action="${paths.lightsfinder}" method="get" aria-label="Find lights" data-target="#main" data-location-form>
 		<div data-fields>
-			<label>Holiday<select name="holiday" aria-label="Holiday">${holidayOptions(f.holiday)}</select></label>
-			<label>Season<input name="season" type="number" min="2000" max="${new Date(data.today).getUTCFullYear() + 1}" value="${f.season}" required /></label>
-			<label>Within (km)<input name="radius" type="number" min="1" max="100" value="${f.radius}" required /></label>
+			<label>Holiday<select name="holiday" aria-label="Holiday">${holidayOptions(v.holiday ?? f.holiday)}</select></label>
+			<label>Season<input name="season" type="number" min="2000" max="${new Date(data.today).getUTCFullYear() + 1}" value="${v.season ?? f.season}" required /></label>
+			<label>Within (km)<input name="radius" type="number" min="1" max="100" value="${v.radius ?? f.radius}" required /></label>
 		</div>
-		<label>Other holiday name (optional)<input name="customHoliday" maxlength="100" placeholder="Use with Other holiday / festival" /></label>
-		<input type="hidden" name="lat" value="${f.lat}" />
-		<input type="hidden" name="lon" value="${f.lon}" />
-		<input type="hidden" name="zoom" value="${f.zoom}" />
-		<label data-check><input name="history" type="checkbox" value="1" ${f.history && html`checked`} /> Include likely spots from the last 3 seasons</label>
+		<label>Other holiday name (optional)<input name="customHoliday" maxlength="100" value="${v.customHoliday ?? ''}" placeholder="Use with Other holiday / festival" /></label>
+		<input type="hidden" name="lat" value="${v.lat ?? f.lat}" />
+		<input type="hidden" name="lon" value="${v.lon ?? f.lon}" />
+		<input type="hidden" name="zoom" value="${v.zoom ?? f.zoom}" />
+		<label data-check><input name="history" type="checkbox" value="1" ${(v.history !== undefined ? v.history === '1' : f.history) && html`checked`} /> Include likely spots from the last 3 seasons</label>
 		<button type="submit">Find lights ↗</button>
 	</form>`;
 }
@@ -152,11 +153,9 @@ function renderCard(p, data, detail = false) {
 						<input type="hidden" name="action" value="rate" />
 						<input type="hidden" name="id" value="${p.id}" />
 						<label>Your rating<select name="score">
-							<option value="5">5 — Spectacular</option>
-							<option value="4">4 — Lovely</option>
-							<option value="3">3 — Nice</option>
-							<option value="2">2 — A little sparkle</option>
-							<option value="1">1 — Disappointing</option>
+							${[['5', '5 — Spectacular'], ['4', '4 — Lovely'], ['3', '3 — Nice'], ['2', '2 — A little sparkle'], ['1', '1 — Disappointing']].map(([score, label]) => {
+								return html`<option value="${score}" ${(data.values?.score ?? '5') === score && html`selected`}>${label}</option>`;
+							})}
 						</select></label>
 						<button>Save rating</button>
 					</form>`}
@@ -179,11 +178,19 @@ function renderCard(p, data, detail = false) {
 function renderShareForm(data) {
 	const v = data.values ?? {};
 	const f = data.filters;
+	const unverifiedAccount = Boolean(data.account && !data.account.email_verified);
+	let shareAuth;
+	if (data.user) { shareAuth = null; }
+	else if (unverifiedAccount) {
+		shareAuth = html`<p role="status">Confirm your email address on <a href="${paths.profile}?returnTo=${encodeURIComponent(paths.lightsfinder)}">your account</a> before sharing lights.</p>`;
+	} else {
+		shareAuth = signInLink({ returnTo: paths.lightsfinder, label: 'Sign in to share lights ↗', button: true });
+	}
 	return html`<section aria-label="Share lights" data-panel>
 		<p data-eyebrow>Share a sighting</p>
 		<h2>Where did you see the lights?</h2>
 		<p>Take a picture from the street. Anyone who visits the map can see the photo, the address and the coordinates.</p>
-		${!data.user ? signInLink({ returnTo: paths.lightsfinder, label: 'Sign in to share lights ↗', button: true }) : html`
+		${shareAuth ?? html`
 			<form method="post" action="${lightsHref(f)}" enctype="multipart/form-data" aria-label="Share a sighting" data-location-form>
 				<input type="hidden" name="action" value="publish" />
 				${v.photoId && html`
@@ -236,7 +243,7 @@ function renderRouteForm(data) {
 			<input type="hidden" name="view" value="route" />
 			<input type="hidden" name="plan" value="1" />
 			<label>Holiday<select name="holiday" aria-label="Holiday">${holidayOptions(f.holiday)}</select></label>
-			<label>Other holiday name (optional)<input name="customHoliday" maxlength="100" /></label>
+			<label>Other holiday name (optional)<input name="customHoliday" maxlength="100" value="${v.customHoliday ?? ''}" /></label>
 			<input name="season" type="hidden" value="${f.season}" />
 			<input name="lat" type="hidden" value="${v.lat ?? f.lat}" />
 			<input name="lon" type="hidden" value="${v.lon ?? f.lon}" />
@@ -281,6 +288,7 @@ function renderCircuit(data) {
 /** @param {LightsData} data */
 function renderAwards(data) {
 	const f = data.filters;
+	const v = data.values ?? {};
 	const rows = data.standings ?? [];
 	const winner = rows.find((p) => { return p.votes >= 3; });
 	// Close only after the latest listed display ends; rankings remain transparent about mutable community data.
@@ -292,17 +300,17 @@ function renderAwards(data) {
 		<form action="${paths.lightsfinder}" method="get" aria-label="Award region">
 			<input type="hidden" name="view" value="awards" />
 			<div data-fields>
-				<label>Holiday<select name="holiday" aria-label="Holiday">${holidayOptions(f.holiday)}</select></label>
-				<label>Season<input name="season" type="number" min="2000" max="${new Date(data.today).getUTCFullYear() + 1}" value="${f.season}" required /></label>
+				<label>Holiday<select name="holiday" aria-label="Holiday">${holidayOptions(v.holiday ?? f.holiday)}</select></label>
+				<label>Season<input name="season" type="number" min="2000" max="${new Date(data.today).getUTCFullYear() + 1}" value="${v.season ?? f.season}" required /></label>
 				<label>Award scope<select name="scope">${['county', 'state', 'country'].map((s) => {
-					return html`<option value="${s}" ${s === f.scope && html`selected`}>${s}</option>`;
+					return html`<option value="${s}" ${s === (v.scope ?? f.scope) && html`selected`}>${s}</option>`;
 				})}</select></label>
 			</div>
-			<label>Other holiday name (optional)<input name="customHoliday" maxlength="100" /></label>
-			<label>Region name<input name="region" maxlength="100" required value="${f.region}" placeholder="e.g. King County" /></label>
+			<label>Other holiday name (optional)<input name="customHoliday" maxlength="100" value="${v.customHoliday ?? ''}" /></label>
+			<label>Region name<input name="region" maxlength="100" required value="${v.region ?? f.region}" placeholder="e.g. King County" /></label>
 			<div data-fields>
-				<label>Country of region (for county/state)<input name="countryRegion" maxlength="100" value="${f.countryRegion}" /></label>
-				<label>State of county (for county)<input name="stateRegion" maxlength="100" value="${f.stateRegion}" /></label>
+				<label>Country of region (for county/state)<input name="countryRegion" maxlength="100" value="${v.countryRegion ?? f.countryRegion}" /></label>
+				<label>State of county (for county)<input name="stateRegion" maxlength="100" value="${v.stateRegion ?? f.stateRegion}" /></label>
 			</div>
 			<button>Show standings ✦</button>
 		</form>
@@ -412,7 +420,7 @@ export function lightsfinderFragment(data) {
 				<a href="${lightsHref(f, { view: 'explore' })}" ${f.view === 'explore' && html`aria-current="page"`}>Explore</a>
 				<a href="${lightsHref(f, { view: 'route' })}" ${f.view === 'route' && html`aria-current="page"`}>Plan a drive</a>
 				<a href="${lightsHref(f, { view: 'awards' })}" ${f.view === 'awards' && html`aria-current="page"`}>Season awards</a>
-				<a href="${lightsHref(f, { view: 'share' })}" data-button>＋ Share lights</a>
+				<a href="${lightsHref(f, { view: 'share' })}" data-button ${f.view === 'share' && html`aria-current="page"`}>＋ Share lights</a>
 			</div>
 		</nav>
 		<header data-hero>
@@ -439,7 +447,7 @@ export function lightsfinderFragment(data) {
 		</header>
 		${data.error && html`<p role="alert">${data.error}</p>`}
 		${data.notice && html`<p role="status">${data.notice}</p>`}
-		${data.user && html`<p data-account>${Boolean(data.user.is_owner) && html`<a href="${lightsHref(f, { view: 'moderation' })}">Review reports</a>`}</p>`}
+		${Boolean(data.user?.is_owner) && html`<p data-account><a href="${lightsHref(f, { view: 'moderation' })}">Review reports</a></p>`}
 		${content}
 		<footer>
 			<p>Stay on public streets. A house that had lights last year might be dark this year.</p>

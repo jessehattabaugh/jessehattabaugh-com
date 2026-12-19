@@ -121,6 +121,38 @@ export function createAuthenticationOptions({ rpId }) {
 }
 
 /**
+ * Verify WebAuthn clientDataJSON (type, origin, challenge) and RP ID hash.
+ * @param {{ clientDataJSONB64: string, expectedType: string, expectedChallenge: string, expectedOrigin: string, expectedRPID: string, rpIdHash: Uint8Array }} opts
+ * @returns {Promise<Uint8Array>} Decoded clientDataJSON bytes for signature verification.
+ */
+async function verifyClientDataAndRpId({ clientDataJSONB64, expectedType, expectedChallenge, expectedOrigin, expectedRPID, rpIdHash }) {
+	const clientDataJSON = fromBase64url(clientDataJSONB64);
+	const clientData = JSON.parse(decoder.decode(clientDataJSON));
+	if (!clientData || typeof clientData !== 'object') {
+		throw new Error('Invalid clientDataJSON');
+	}
+	if (clientData.type !== expectedType) {
+		throw new Error('Invalid type');
+	}
+	if (clientData.origin !== expectedOrigin || clientData.crossOrigin === true) {
+		throw new Error('Origin mismatch');
+	}
+	if (
+		typeof clientData.challenge !== 'string' ||
+		!(await timingSafeEqualStrings(clientData.challenge, expectedChallenge))
+	) {
+		throw new Error('Challenge mismatch');
+	}
+	const expectedHash = new Uint8Array(
+		await crypto.subtle.digest('SHA-256', encoder.encode(expectedRPID)),
+	);
+	if (!timingSafeEqualBytes(expectedHash, rpIdHash)) {
+		throw new Error('RP ID hash mismatch');
+	}
+	return clientDataJSON;
+}
+
+/**
  * @param {{ credential: unknown, expectedChallenge: string, expectedOrigin: string, expectedRPID: string }} opts
  * @returns {Promise<{ credentialId: string, publicKey: string, counter: number, backedUp: boolean, transports: string[] }>}
  */
@@ -141,25 +173,6 @@ export async function verifyRegistration({
 		typeof response.attestationObject !== 'string'
 	) {
 		throw new Error('Invalid registration credential');
-	}
-
-	const clientDataJSON = fromBase64url(response.clientDataJSON);
-	const clientData = JSON.parse(decoder.decode(clientDataJSON));
-	if (!clientData || typeof clientData !== 'object') {
-		throw new Error('Invalid clientDataJSON');
-	}
-
-	if (clientData.type !== 'webauthn.create') {
-		throw new Error('Invalid type');
-	}
-	if (clientData.origin !== expectedOrigin || clientData.crossOrigin === true) {
-		throw new Error('Origin mismatch');
-	}
-	if (
-		typeof clientData.challenge !== 'string' ||
-		!(await timingSafeEqualStrings(clientData.challenge, expectedChallenge))
-	) {
-		throw new Error('Challenge mismatch');
 	}
 
 	const attestationObject = fromBase64url(response.attestationObject);
@@ -189,12 +202,14 @@ export async function verifyRegistration({
 		throw new Error('No credential data in authData');
 	}
 
-	const expectedHash = new Uint8Array(
-		await crypto.subtle.digest('SHA-256', encoder.encode(expectedRPID)),
-	);
-	if (!timingSafeEqualBytes(expectedHash, rpIdHash)) {
-		throw new Error('RP ID hash mismatch');
-	}
+	await verifyClientDataAndRpId({
+		clientDataJSONB64: response.clientDataJSON,
+		expectedType: 'webauthn.create',
+		expectedChallenge,
+		expectedOrigin,
+		expectedRPID,
+		rpIdHash,
+	});
 
 	const publicKey = coseToPublicKey(coseKey);
 	const transports = Array.isArray(response.transports)
@@ -238,25 +253,6 @@ export async function verifyAuthentication({
 		throw new Error('Invalid authentication credential');
 	}
 
-	const clientDataJSON = fromBase64url(response.clientDataJSON);
-	const clientData = JSON.parse(decoder.decode(clientDataJSON));
-	if (!clientData || typeof clientData !== 'object') {
-		throw new Error('Invalid clientDataJSON');
-	}
-
-	if (clientData.type !== 'webauthn.get') {
-		throw new Error('Invalid type');
-	}
-	if (clientData.origin !== expectedOrigin || clientData.crossOrigin === true) {
-		throw new Error('Origin mismatch');
-	}
-	if (
-		typeof clientData.challenge !== 'string' ||
-		!(await timingSafeEqualStrings(clientData.challenge, expectedChallenge))
-	) {
-		throw new Error('Challenge mismatch');
-	}
-
 	const authData = fromBase64url(response.authenticatorData);
 	const { rpIdHash, userPresent, backedUp, counter } = parseAuthData(authData);
 
@@ -264,12 +260,14 @@ export async function verifyAuthentication({
 		throw new Error('User not present');
 	}
 
-	const expectedHash = new Uint8Array(
-		await crypto.subtle.digest('SHA-256', encoder.encode(expectedRPID)),
-	);
-	if (!timingSafeEqualBytes(expectedHash, rpIdHash)) {
-		throw new Error('RP ID hash mismatch');
-	}
+	const clientDataJSON = await verifyClientDataAndRpId({
+		clientDataJSONB64: response.clientDataJSON,
+		expectedType: 'webauthn.get',
+		expectedChallenge,
+		expectedOrigin,
+		expectedRPID,
+		rpIdHash,
+	});
 
 	// Replay attack guard (counter === 0 means authenticator doesn't use counters)
 	if (storedCounter !== 0 && counter <= storedCounter) {

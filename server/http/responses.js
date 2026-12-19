@@ -15,6 +15,18 @@ export function htmlResponse(request, full, fragment, { status = 200, headers = 
 	});
 }
 
+/** Build a reusable page renderer bound to a route's full-document and fragment templates.
+ * @template T
+ * @param {(data: T) => Raw} full
+ * @param {(data: T) => Raw} fragment
+ */
+export function createPageRenderer(full, fragment) {
+	/** @param {Request} request @param {T} data @param {number} [status] @param {Record<string, string>} [headers] */
+	return (request, data, status = 200, headers = {}) => {
+		return htmlResponse(request, () => { return full(data); }, () => { return fragment(data); }, { status, headers });
+	};
+}
+
 /** @param {unknown} data @param {number} [status] @param {Record<string, string>} [headers] */
 export function json(data, status = 200, headers = {}) {
 	return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', ...headers } });

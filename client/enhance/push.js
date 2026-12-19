@@ -447,6 +447,33 @@ export class PushSubscriptionControl extends HTMLElement {
 			}
 		}
 	}
+
+	/**
+	 * Sync extra server-side fields (such as updated coordinates) for an existing active push subscription.
+	 * @param {Record<string, string>} fields
+	 * @param {AbortSignal} [signal]
+	 * @returns {Promise<boolean>}
+	 */
+	async syncFields(fields, signal) {
+		const form = this.querySelector('form[data-push]');
+		if (!(form instanceof HTMLFormElement)) { return false; }
+		const reg = await registerAppWorker();
+		const subscription = await reg?.pushManager.getSubscription();
+		if (!subscription || signal?.aborted || !this.isConnected) { return false; }
+		const body = new FormData(form);
+		body.set('endpoint', subscription.endpoint);
+		body.set('operation', 'subscribe');
+		const { keys } = subscription.toJSON();
+		body.set('p256dh', keys?.p256dh ?? '');
+		body.set('auth', keys?.auth ?? '');
+		for (const [name, val] of Object.entries(fields)) { body.set(name, val); }
+		const response = await fetch(form.getAttribute('action') ?? '', {
+			method: form.getAttribute('method') ?? 'post',
+			body,
+			signal,
+		});
+		return response.ok && response.redirected;
+	}
 }
 
 if (!customElements.get('push-subscription')) {

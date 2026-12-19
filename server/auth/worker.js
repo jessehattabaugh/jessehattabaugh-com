@@ -10,12 +10,10 @@ import { notifyNewMessage } from '../apps/messages/notifications.js';
 import { authPage, authFragment } from '../templates/auth.js';
 import { paths } from '../../shared/routes.js';
 import { readForm, readJson } from '../http/request.js';
-import { htmlResponse, json, redirect } from '../http/responses.js';
+import { createPageRenderer, json, redirect } from '../http/responses.js';
+/** @import { RouteContext } from '../types.js' */
 
-/** @param {Request} request @param {import('../templates/auth.js').AuthData} data @param {number} [status] */
-function authResponse(request, data, status = 200) {
-	return htmlResponse(request, () => { return authPage(data); }, () => { return authFragment(data); }, { status });
-}
+const authResponse = createPageRenderer(authPage, authFragment);
 
 /** @param {Request} request @param {URL} url @param {NonNullable<Awaited<ReturnType<typeof sessionUser>>>} user @param {import('../templates/auth.js').AuthData} [extra] @param {number} [status] */
 function renderAccountPage(request, url, user, extra = {}, status = 200) {
@@ -107,21 +105,19 @@ async function completePasskey(request, env, url, registration) {
 	return json({ location: returnTarget(body.returnTo) }, 200, { 'Set-Cookie': sessionCookieHeader(await createSession(env.SESSION_SECRET, authenticatedUser.id)) });
 }
 
-/** @typedef {{ request: Request, env: import('../types.js').Env, ctx: ExecutionContext, url: URL }} RouteContext */
-
 /** Per-route handlers for authentication, account settings, and WebAuthn ceremonies. */
 export const authHandlers = {
 	/** @param {RouteContext} context */
 	async login({ request, env, url }) {
 		if (request.method === 'GET') {
-			const returnTo = returnTarget(url.searchParams.get('returnTo'));
+			const [returnTo, user] = [returnTarget(url.searchParams.get('returnTo')), await sessionUser(request, env)];
 			if (url.searchParams.has('checkEmail')) {
-				return authResponse(request, { user: await sessionUser(request, env), returnTo, screen: 'login', step: 'check-email', notice: 'Check your email for a one-time code.' });
+				return authResponse(request, { user, returnTo, screen: 'login', step: 'check-email', notice: 'Check your email for a one-time code.' });
 			}
 			if (url.searchParams.get('mode') === 'passkey') {
-				return authResponse(request, { user: await sessionUser(request, env), returnTo, screen: 'login', step: 'passkey-email' });
+				return authResponse(request, { user, returnTo, screen: 'login', step: 'passkey-email' });
 			}
-			return authResponse(request, { user: await sessionUser(request, env), returnTo, screen: 'login', step: 'email' });
+			return authResponse(request, { user, returnTo, screen: 'login', step: 'email' });
 		}
 		const form = await readForm(request);
 		const returnTo = returnTarget(form.get('returnTo'));

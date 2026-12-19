@@ -1,12 +1,12 @@
 /** SSRF-safe OpenGraph metadata extraction for URLs embedded in Jessages posts. */
 import { cleanRasterImage, MAX_OG_IMAGE_BYTES } from './media.js';
+import { parseSafePublicUrl as validatePublicUrl } from '../../http/url.js';
 
 const MAX_URLS_PER_POST = 3;
 const MAX_HTML_BYTES = 65_536;
 const MAX_REDIRECTS = 3;
 const FETCH_TIMEOUT_MS = 4000;
 const IMAGE_TIMEOUT_MS = 3000;
-const BLOCKED_HOST_SUFFIXES = ['.localhost', '.local', '.internal', '.arpa', '.lan', '.example', '.invalid', '.test', '.workers.dev'];
 
 /**
  * @typedef {object} OpenGraphPreview
@@ -18,56 +18,14 @@ const BLOCKED_HOST_SUFFIXES = ['.localhost', '.local', '.internal', '.arpa', '.l
  * @property {Uint8Array | null} imageBlob
  */
 
-/** @param {string} value */
-function hasWhitespaceOrControl(value) {
-	if (/\s/.test(value)) { return true; }
-	for (let i = 0; i < value.length; i++) {
-		const code = value.charCodeAt(i);
-		if (code <= 0x20 || code === 0x7f) { return true; }
-	}
-	return false;
-}
-
 /**
  * Check whether a URL is a safe public HTTP(S) target for server-side metadata fetches.
- * Rejects IP literals, loopback/internal hostnames, credentials, non-default ports, and blocked origins.
  * @param {string} rawUrl
  * @param {Array<string | undefined>} [blockedOrigins]
  * @returns {URL | null}
  */
 export function parseSafePublicUrl(rawUrl, blockedOrigins = []) {
-	if (!rawUrl || rawUrl.length > 2048 || hasWhitespaceOrControl(rawUrl)) { return null; }
-	let url;
-	try { url = new URL(rawUrl); } catch { return null; }
-	if (url.protocol !== 'https:' && url.protocol !== 'http:') { return null; }
-	if (url.username || url.password) { return null; }
-	if (url.port && url.port !== '80' && url.port !== '443') { return null; }
-	const host = url.hostname.toLowerCase();
-	if (
-		!host ||
-		host === 'localhost' ||
-		!host.includes('.') ||
-		host.endsWith('.') ||
-		host.startsWith('[') ||
-		host.includes(':') ||
-		/^\d+(?:\.\d+)*$/.test(host) ||
-		BLOCKED_HOST_SUFFIXES.some((suffix) => { return host.endsWith(suffix); })
-	) {
-		return null;
-	}
-	for (const blocked of blockedOrigins) {
-		if (!blocked) { continue; }
-		try {
-			const blockedUrl = new URL(blocked);
-			const blockedHost = blockedUrl.hostname.toLowerCase();
-			if (url.origin === blockedUrl.origin || host === blockedHost || host.endsWith(`.${blockedHost}`)) {
-				return null;
-			}
-		} catch {
-			// Ignore malformed configured origins.
-		}
-	}
-	return url;
+	return validatePublicUrl(rawUrl, { blockedOrigins });
 }
 
 /**
