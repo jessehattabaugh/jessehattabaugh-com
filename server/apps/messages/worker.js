@@ -572,6 +572,8 @@ export const messagesHandlers = {
 			}
 			return new Response(assembled, { status: 200, headers });
 		}
-		return new Response(streamMediaRange(env.DB, meta.id, start, end), { status: range ? 206 : 200, headers });
+		// Pipe through FixedLengthStream so Workers preserves Content-Length on streamed bodies.
+		const body = streamMediaRange(env.DB, meta.id, start, end).pipeThrough(new FixedLengthStream(length));
+		return new Response(body, { status: range ? 206 : 200, headers });
 	},
 };
