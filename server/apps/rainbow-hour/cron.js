@@ -109,12 +109,13 @@ export async function rainbowWakeCron(env) {
 		const batchDelivered = await Promise.all(batch.map(async (group) => {
 			const [first] = group;
 			const { latitude, longitude } = first.sub;
+			const azimuthBucket = Math.round(first.sun.azimuthDeg / 15) * 15;
 			let weather;
 			try {
 				weather = await fetchRainbowWeather(
 					latitude,
 					longitude,
-					first.sun.azimuthDeg,
+					azimuthBucket,
 					first.sun.altitudeDeg,
 					{ rainRadiusMi: first.rainRadiusMi },
 				);

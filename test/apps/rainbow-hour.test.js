@@ -294,3 +294,18 @@ test('elevated viewpoint widens the solar window and surfaces the elevation allo
 	const elevatedDurationMs = await windowDurationMs();
 	expect(elevatedDurationMs).toBeGreaterThan(baseDurationMs);
 });
+
+test('all-day polar summer window fetches multi-bearing directional samples cleanly', async ({ page }) => {
+	const nowMs = Date.now();
+	const polarSummerLat = [80, -80].find((lat) => {
+		return daySolarSummary(nowMs, lat, 0, { maxAltitudeDeg: 42 }).isMergedAllDay;
+	});
+	test.skip(polarSummerLat === undefined, 'All-day polar summer test requires a non-equinox date.');
+
+	await page.goto(`/apps/rainbow-hour/?lat=${polarSummerLat}&lon=0&maxAngle=42`);
+	await expect(page.locator('[data-verdict]')).toBeVisible({ timeout: 20000 });
+	await expect(page.locator('[data-solar-note]')).toContainText('merge into one all-day window');
+	if ((await page.locator('[role="alert"]').count()) === 0) {
+		await expect(page.locator('[data-sky-checks]')).toBeVisible();
+	}
+});

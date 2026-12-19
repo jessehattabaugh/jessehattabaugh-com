@@ -41,6 +41,11 @@ import {
 	ALTITUDE_MAX_M,
 	ALTITUDE_DIP_THRESHOLD_M,
 	MAX_AUTO_TERRAIN_ALLOWANCE_DEG,
+	MAX_DIRECTIONAL_BEARING_DIFF_DEG,
+	angularDiffDeg,
+	computeSunCorridorDistanceKm,
+	buildSampleSlots,
+	buildWindowSamplePoints,
 	parseRainRadiusMi,
 	normalizeRainRadiusMi,
 	parseMaxSunCloudPct,
@@ -76,6 +81,8 @@ export {
 	ALTITUDE_MAX_M,
 	ALTITUDE_DIP_THRESHOLD_M,
 	MAX_AUTO_TERRAIN_ALLOWANCE_DEG,
+	angularDiffDeg,
+	buildWindowSamplePoints,
 	parseRainRadiusMi,
 	normalizeRainRadiusMi,
 	parseMaxSunCloudPct,
@@ -318,28 +325,6 @@ function findHourlyEntry(point, targetSec) {
 }
 
 /**
- * Build candidate evaluation timestamps across `[startMs, endMs]`.
- * @param {number} startMs
- * @param {number} endMs
- * @returns {number[]}
- */
-function buildSampleSlots(startMs, endMs) {
-	const FIFTEEN_MIN_MS = 15 * 60_000;
-	if (endMs <= startMs) {
-		return [startMs];
-	}
-	const slots = [startMs];
-	const firstAligned = Math.ceil((startMs + 60_000) / FIFTEEN_MIN_MS) * FIFTEEN_MIN_MS;
-	const maxSamples = 24;
-	const span = Math.max(0, endMs - startMs);
-	const step = span / FIFTEEN_MIN_MS > maxSamples ? Math.ceil(span / (maxSamples * FIFTEEN_MIN_MS)) * FIFTEEN_MIN_MS : FIFTEEN_MIN_MS;
-	for (let t = firstAligned; t < endMs; t += step) {
-		slots.push(t);
-	}
-	return slots;
-}
-
-/**
  * Read effective sun-side blocking cloud cover and direct solar radiation at a sample moment.
  * @param {import('./weather.js').PointForecast} sunPoint
  * @param {number} targetSec
@@ -576,19 +561,42 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 		};
 	}
 
-	/** @param {number} slotMs @param {boolean} isCurrentSlot */
-	const evaluateSlot = (slotMs, isCurrentSlot) => {
+	const directionalPoints = weather.points.filter((p) => { return p.distanceKm > 0; });
+
+	/** @param {number} slotMs @param {boolean} isCurrentSlot @param {boolean} [allowObserverFallback] */
+	const evaluateSlot = (slotMs, isCurrentSlot, allowObserverFallback = false) => {
 		const targetSec = Math.floor(slotMs / 1000);
 		const sun = sunPosition(slotMs, latitudeDeg, longitudeDeg);
-		const sunNear = weather.sunPoints.find((p) => { return p.role === 'sun-near'; });
-		const sunFar = weather.sunPoints.find((p) => { return p.role === 'sun-far'; });
+		const sunAz = ((sun.azimuthDeg % 360) + 360) % 360;
+		const antiAz = (sunAz + 180) % 360;
+		const targetSunKm = computeSunCorridorDistanceKm(sun.altitudeDeg);
+
 		let sunPoint = weather.observer;
-		if (sun.altitudeDeg < 12 && sunFar) {
-			sunPoint = sunFar;
-		} else if (sunNear) {
-			sunPoint = sunNear;
-		} else if (sunFar) {
-			sunPoint = sunFar;
+		let slotRainPoints = [weather.observer];
+
+		if (directionalPoints.length > 0) {
+			const sunMatches = directionalPoints.filter((p) => {
+				return angularDiffDeg(p.bearingDeg, sunAz) <= MAX_DIRECTIONAL_BEARING_DIFF_DEG;
+			});
+			const rainMatches = directionalPoints.filter((p) => {
+				return p.distanceKm <= rainRadiusKm + 1 && angularDiffDeg(p.bearingDeg, antiAz) <= MAX_DIRECTIONAL_BEARING_DIFF_DEG;
+			});
+			if (sunMatches.length === 0 || rainMatches.length === 0) {
+				if (!allowObserverFallback) {
+					return null;
+				}
+			} else {
+				[sunPoint] = sunMatches;
+				let bestScore = Math.abs(sunPoint.distanceKm - targetSunKm) + angularDiffDeg(sunPoint.bearingDeg, sunAz) * 0.25;
+				for (const candidate of sunMatches.slice(1)) {
+					const score = Math.abs(candidate.distanceKm - targetSunKm) + angularDiffDeg(candidate.bearingDeg, sunAz) * 0.25;
+					if (score < bestScore) {
+						sunPoint = candidate;
+						bestScore = score;
+					}
+				}
+				slotRainPoints = [weather.observer, ...rainMatches];
+			}
 		}
 
 		const { blockingCloudPct, directRadiationWm2 } = readSunCorridorMetrics(sunPoint, targetSec, isCurrentSlot);
@@ -606,7 +614,7 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 		let slotMaxPrecip = 0;
 		let sunInBand = false;
 
-		for (const point of rainPoints) {
+		for (const point of slotRainPoints) {
 			const minutely = findMinutelyEntry(point, targetSec);
 			const hourly = findHourlyEntry(point, targetSec);
 			const precipitationMm = Math.round(((minutely ? minutely.precipitationMm * 4 : 0) || hourly?.precipitationMm || (isCurrentSlot ? point.currentRainMm : 0)) * 10) / 10;
@@ -672,13 +680,20 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 
 	const imminentEndMs = Math.min(timing.window.endMs, nowMs + 30 * 60_000);
 	const imminentSlots = opts.imminentOnly || timing.isActive
-		? buildSampleSlots(nowMs, imminentEndMs).map((slotMs, idx) => { return evaluateSlot(slotMs, idx === 0); })
+		? buildSampleSlots(nowMs, imminentEndMs)
+			.map((slotMs, idx) => { return evaluateSlot(slotMs, idx === 0); })
+			.filter((s) => { return s !== null; })
 		: [];
-	const windowSlots = opts.imminentOnly
+	const evaluatedWindowSlots = opts.imminentOnly
 		? imminentSlots
-		: buildSampleSlots(timing.isActive ? nowMs : timing.window.startMs, timing.window.endMs).map((slotMs, idx) => {
-			return evaluateSlot(slotMs, timing.isActive && idx === 0);
-		});
+		: buildSampleSlots(timing.isActive ? nowMs : timing.window.startMs, timing.window.endMs)
+			.map((slotMs, idx) => { return evaluateSlot(slotMs, timing.isActive && idx === 0); })
+			.filter((s) => { return s !== null; });
+	const fallbackSlot = evaluateSlot(timing.isActive ? nowMs : timing.window.startMs, timing.isActive, true);
+	let windowSlots = evaluatedWindowSlots;
+	if (windowSlots.length === 0) {
+		windowSlots = fallbackSlot ? [fallbackSlot] : [];
+	}
 
 	const activeRainbowSlot = imminentSlots.find((s) => { return s.isRainbow; }) ?? null;
 	const futureRainbowSlot = windowSlots.find((s) => { return s.isRainbow; }) ?? null;
