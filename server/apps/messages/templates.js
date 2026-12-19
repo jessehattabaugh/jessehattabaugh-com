@@ -46,6 +46,7 @@ import { pushSubscription } from '../../../shared/templates/push-subscription.js
  * @property {FeedPost[]} [posts]
  * @property {FeedPost} [selectedPost]
  * @property {Array<{ id: string, display_name: string, href: string }>} [conversations]
+ * @property {{ page: number, prevHref?: string, nextHref?: string }} [conversationsPagination]
  * @property {FeedPost[]} [messages]
  * @property {string} [conversationId]
  * @property {string} [refreshHref]
@@ -251,10 +252,17 @@ export function messagesFragment(data = {}) {
 		: html`<p role="status">Add and verify an email address before sending messages.</p>
 			<p><a href="${paths.profile}?returnTo=${encodeURIComponent(paths.messages)}">Verify an email address</a></p>`;
 
+	const conversationPagination = data.conversationsPagination;
 	const conversationList = data.conversations && html`
 		<nav aria-label="Conversations"><h2>Conversations</h2><ul>
 			${data.conversations.map((conversation) => { return html`<li><a href="${conversation.href}" data-target="#main" ${conversation.id === data.conversationId && html`aria-current="page"`}>${conversation.display_name}</a></li>`; })}
-		</ul></nav>`;
+		</ul>
+		${(conversationPagination?.prevHref || conversationPagination?.nextHref) && html`
+			<div data-pagination>
+				${conversationPagination.prevHref && html`<a href="${conversationPagination.prevHref}" data-target="#main">Newer conversations</a>`}
+				${conversationPagination.nextHref && html`<a href="${conversationPagination.nextHref}" data-target="#main">Older conversations</a>`}
+			</div>`}
+		</nav>`;
 
 	function conversationPanel() {
 		return html`<section aria-label="Conversation">

@@ -583,3 +583,76 @@ test('the app follows the visitor’s light and dark color scheme preference', a
 	await expectContrastingIcon(homeIcon, 'dark');
 	await expectContrastingIcon(rssIcon, 'dark');
 });
+
+test('older conversations past the first 100 remain accessible via pagination and direct links', async ({ page, identities }) => {
+	const owner = await identities.owner();
+	const runId = randomUUID();
+	const total = 101;
+	const oldestIndex = total - 1;
+	const oldestName = `Archive Visitor ${runId}`;
+	const oldestConversationId = randomUUID();
+	const oldestMessage = `Archived note ${runId}`;
+	const emailPrefix = `e2e-inbox-${runId}-`;
+	const db = await previewDatabase();
+
+	const rows = Array.from({ length: total }, (_, index) => {
+		const isOldest = index === oldestIndex;
+		return {
+			userId: randomUUID(),
+			conversationId: isOldest ? oldestConversationId : randomUUID(),
+			messageId: randomUUID(),
+			displayName: isOldest ? oldestName : `Filler ${runId} ${index}`,
+			email: `${emailPrefix}${index}@example.invalid`,
+			content: isOldest ? oldestMessage : `Filler message ${index}`,
+			timestamp: isOldest ? '2000-01-01 00:00:01' : '2000-01-02 00:00:00',
+		};
+	});
+
+	/** @type {Array<ReturnType<typeof db.prepare>>} */
+	const statements = [];
+	const chunkSize = 15;
+	for (let offset = 0; offset < rows.length; offset += chunkSize) {
+		const chunk = rows.slice(offset, offset + chunkSize);
+		const userPlaceholders = chunk.map(() => { return '(?, ?, 0, ?, 1, ?)'; }).join(', ');
+		const convPlaceholders = chunk.map(() => { return '(?, ?, ?)'; }).join(', ');
+		const msgPlaceholders = chunk.map(() => { return '(?, ?, ?, ?, datetime(?), 0, ?)'; }).join(', ');
+		statements.push(
+			db.prepare(`INSERT INTO users (id, display_name, is_owner, email, email_verified, created_at) VALUES ${userPlaceholders}`)
+				.bind(...chunk.flatMap((row) => { return [row.userId, row.displayName, row.email, row.timestamp]; })),
+			db.prepare(`INSERT INTO conversations (id, visitor_user_id, created_at) VALUES ${convPlaceholders}`)
+				.bind(...chunk.flatMap((row) => { return [row.conversationId, row.userId, row.timestamp]; })),
+			db.prepare(`INSERT INTO messages (id, conversation_id, sender_user_id, content, verified_at, is_public, created_at) VALUES ${msgPlaceholders}`)
+				.bind(...chunk.flatMap((row) => { return [row.messageId, row.conversationId, row.userId, row.content, row.timestamp, row.timestamp]; })),
+		);
+	}
+
+	try {
+		await db.batch(statements);
+		await signIn(page, owner);
+		await page.goto('/apps/messages/?view=inbox');
+
+		const nav = page.getByRole('navigation', { name: 'Conversations', exact: true });
+		await expect(nav.getByRole('link', { name: 'Older conversations', exact: true })).toBeVisible();
+		await expect(nav.getByRole('link', { name: 'Newer conversations', exact: true })).toHaveCount(0);
+		await expect(nav.getByRole('link', { name: oldestName, exact: true })).toHaveCount(0);
+
+		await nav.getByRole('link', { name: 'Older conversations', exact: true }).click();
+		await expect(page).toHaveURL(/conversationsPage=2/);
+		await expect(nav.getByRole('link', { name: 'Newer conversations', exact: true })).toBeVisible();
+		await expect(nav.getByRole('link', { name: oldestName, exact: true })).toBeVisible();
+
+		await nav.getByRole('link', { name: 'Newer conversations', exact: true }).click();
+		await expect(page).not.toHaveURL(/conversationsPage=2/);
+
+		const directResponse = await page.goto(`/apps/messages/?conversationId=${encodeURIComponent(oldestConversationId)}`);
+		expect(directResponse?.status()).toBe(200);
+		await expect(page.getByRole('list', { name: 'Messages', exact: true }).getByText(oldestMessage, { exact: true })).toBeVisible();
+
+		const reply = `Archive reply ${runId}`;
+		await page.getByLabel('Message', { exact: true }).fill(reply);
+		await page.getByRole('button', { name: 'Send', exact: true }).click();
+		await expect(page.getByRole('list', { name: 'Messages', exact: true }).getByText(reply, { exact: true })).toBeVisible();
+	} finally {
+		await db.prepare('DELETE FROM users WHERE email LIKE ?').bind(`${emailPrefix}%`).run();
+	}
+});

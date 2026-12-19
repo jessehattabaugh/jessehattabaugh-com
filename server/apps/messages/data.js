@@ -121,9 +121,12 @@ export async function getOrCreateConversation(db, visitorUserId) {
 /**
  * @param {D1Database} db
  * @param {number} [limit]
- * @returns {Promise<Array<{ id: string, visitor_user_id: string, display_name: string, last_at: string | null }>>}
+ * @param {number} [offset]
+ * @returns {Promise<{ items: Array<{ id: string, visitor_user_id: string, display_name: string, last_at: string | null }>, hasMore: boolean }>}
  */
-export async function getAllConversations(db, limit = 100) {
+export async function getAllConversations(db, limit = 100, offset = 0) {
+	const boundedLimit = Math.max(1, Math.min(limit, 100));
+	const boundedOffset = Math.max(0, offset);
 	const { results } = await db
 		.prepare(
 			`SELECT c.id, c.visitor_user_id, u.display_name,
@@ -131,14 +134,18 @@ export async function getAllConversations(db, limit = 100) {
 			 FROM conversations c
 			 JOIN users u ON c.visitor_user_id = u.id
 			 WHERE u.is_owner = 0
-			 ORDER BY last_at DESC
-			 LIMIT ?`,
+			 ORDER BY last_at DESC, c.created_at DESC, c.id ASC
+			 LIMIT ? OFFSET ?`,
 		)
-		.bind(limit)
+		.bind(boundedLimit + 1, boundedOffset)
 		.all();
-	return /** @type {Array<{ id: string, visitor_user_id: string, display_name: string, last_at: string | null }>} */ (
+	const rows = /** @type {Array<{ id: string, visitor_user_id: string, display_name: string, last_at: string | null }>} */ (
 		results
 	);
+	return {
+		items: rows.slice(0, boundedLimit),
+		hasMore: rows.length > boundedLimit,
+	};
 }
 
 const MESSAGE_SELECT = `m.id, m.conversation_id AS conversationId, m.sender_user_id, m.content,
@@ -261,6 +268,24 @@ export async function setMessageVisibility(db, messageId, isPublic) {
 /** @param {D1Database} db @param {string} id @returns {Promise<{ id: string, visitor_user_id: string } | null>} */
 export function getConversation(db, id) {
 	return db.prepare('SELECT id, visitor_user_id FROM conversations WHERE id = ?').bind(id)
+		.first();
+}
+
+/**
+ * Look up a non-owner conversation by ID independently of the paginated inbox list.
+ * @param {D1Database} db
+ * @param {string} id
+ * @returns {Promise<{ id: string, visitor_user_id: string, display_name: string } | null>}
+ */
+export function getVisitorConversation(db, id) {
+	return db
+		.prepare(
+			`SELECT c.id, c.visitor_user_id, u.display_name
+			 FROM conversations c
+			 JOIN users u ON c.visitor_user_id = u.id
+			 WHERE c.id = ? AND u.is_owner = 0`,
+		)
+		.bind(id)
 		.first();
 }
 
