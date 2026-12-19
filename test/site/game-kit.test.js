@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
-import { createHash } from 'node:crypto';
 import { gameKitElements, gameKitReference, paths } from '../../shared/routes.js';
 import { expectHighlightedCode } from '../shared/code-highlighting.js';
+import { elementPixelHash, expectImageLoaded } from '../shared/fixtures.js';
 
 const docs = paths.gameKit;
 
@@ -107,9 +107,9 @@ test('layer modes respond to controls and keep an authored bitmap fallback', asy
 		const image = region.getByRole('img', { name: 'Violet Citadel runway texture' });
 		await expect(image).toBeVisible();
 		await expect(image).toHaveAttribute('src', /\/games\/aether-wing\/citadel-runway\.png$/);
-		await expect.poll(() => { return image.evaluate((bitmap) => { return /** @type {HTMLImageElement} */ (bitmap).naturalWidth; }); }).toBeGreaterThan(0);
+		await expectImageLoaded(image);
 		const viewport = region.locator('game-screen');
-		const pixels = async () => { return createHash('sha256').update(await viewport.screenshot()).digest('hex'); };
+		const pixels = () => { return elementPixelHash(viewport); };
 		for (const [control, value] of /** @type {Array<[string, string]>} */ (controls)) {
 			const slider = region.getByRole('slider', { name: control });
 			if (!javaScriptEnabled) {

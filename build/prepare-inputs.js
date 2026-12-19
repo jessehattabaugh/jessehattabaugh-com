@@ -2,19 +2,30 @@
  * `sharp` is a build-only devDependency used to rasterize the avatar and unauthored
  * app PNG icons without shipping an image library to the Worker or browser. */
 import { globSync, existsSync } from 'node:fs';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import sharp from 'sharp';
 import { workerVariables } from './shared/environment.js';
 import { imageVariants } from './shared/public-assets.js';
-import { avatarSource, portraitIcon, portraitPhoto } from './branding.js';
+import { readPortraitSource, avatarSource, portraitIcon, portraitPhoto } from './branding.js';
 
-/** @param {string} root */
-export async function prepareInputs(root) {
-	const out = join(root, 'dist', 'inputs');
-	await rm(out, { recursive: true, force: true });
-	await mkdir(out, { recursive: true });
+/**
+ * @param {string} root
+ * @param {string} outDir Target public directory (`dist/client`) so images are written once.
+ */
+export async function prepareInputs(root, outDir) {
 	const variables = workerVariables();
+	/** @type {Map<string, Promise<unknown>>} */
+	const dirs = new Map();
+	/** @param {string} dir */
+	function ensureDir(dir) {
+		let pending = dirs.get(dir);
+		if (!pending) {
+			pending = mkdir(dir, { recursive: true });
+			dirs.set(dir, pending);
+		}
+		return pending;
+	}
 
 	const manifests = globSync('client/apps/*/manifest.webmanifest', { cwd: root });
 	const apps = manifests.map((path) => { return basename(dirname(path)); });
@@ -29,12 +40,12 @@ export async function prepareInputs(root) {
 		if (list) { list.push({ path, size }); } else { variantsBySource.set(source, [{ path, size }]); }
 	}
 
-	/** @param {Buffer} sourceBuffer @param {Array<{ path: string, size: number }>} variants */
-	async function writeVariants(sourceBuffer, variants) {
+	/** @param {import('sharp').Sharp} pipeline @param {Array<{ path: string, size: number }>} variants */
+	async function writeVariants(pipeline, variants) {
 		await Promise.all(variants.map(async ({ path, size }) => {
-			const file = join(out, 'images', path);
-			await mkdir(dirname(file), { recursive: true });
-			await sharp(sourceBuffer).resize(size, size).png({ palette: true }).toFile(file);
+			const file = join(outDir, path);
+			await ensureDir(dirname(file));
+			await pipeline.clone().resize(size, size).png({ palette: true }).toFile(file);
 		}));
 	}
 
@@ -45,24 +56,31 @@ export async function prepareInputs(root) {
 		const folder = join(root, dirname(manifest));
 		const [svg, metadata] = await Promise.all([readFile(join(folder, 'icon.svg')), readFile(join(root, manifest), 'utf8')]);
 		const { background_color: background = '#fff' } = JSON.parse(metadata);
-		const raster = await sharp(svg).resize(512, 512).flatten({ background }).png().toBuffer();
-		await writeVariants(raster, variants);
+		const pipeline = sharp(svg).resize(512, 512).flatten({ background });
+		await Promise.all(variants.map(async ({ path, size }) => {
+			const file = join(outDir, path);
+			await ensureDir(dirname(file));
+			const resized = size === 512 ? pipeline.clone() : pipeline.clone().resize(size, size);
+			await resized.png({ palette: true }).toFile(file);
+		}));
 	}));
 
 	const brandingWork = (async () => {
-		const avatar = await avatarSource();
+		const jpeg = await readPortraitSource();
+		const portraitPath = join(outDir, 'branding', 'portrait.webp');
+		const avatarPromise = avatarSource(jpeg);
+		const photoPromise = ensureDir(dirname(portraitPath))
+			.then(() => { return portraitPhoto(jpeg); })
+			.then((buffer) => { return writeFile(portraitPath, buffer); });
+
+		const avatar = await avatarPromise;
 		const portrait = await portraitIcon(avatar);
 		const avatarVariants = variantsBySource.get('avatar') ?? [];
 		const iconVariants = variantsBySource.get('icon') ?? [];
-		const portraitPath = join(out, 'images', 'branding', 'portrait.webp');
 		await Promise.all([
-			avatarVariants.length ? writeVariants(avatar, avatarVariants) : Promise.resolve(),
-			iconVariants.length
-				? sharp(Buffer.from(portrait)).png().toBuffer().then((buffer) => { return writeVariants(buffer, iconVariants); })
-				: Promise.resolve(),
-			mkdir(dirname(portraitPath), { recursive: true })
-				.then(() => { return portraitPhoto(); })
-				.then((buffer) => { return writeFile(portraitPath, buffer); }),
+			photoPromise,
+			avatarVariants.length ? writeVariants(sharp(avatar), avatarVariants) : Promise.resolve(),
+			iconVariants.length ? writeVariants(sharp(Buffer.from(portrait)), iconVariants) : Promise.resolve(),
 		]);
 		return portrait;
 	})();

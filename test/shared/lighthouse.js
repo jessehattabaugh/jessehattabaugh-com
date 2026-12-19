@@ -1,5 +1,5 @@
 import { chromium, expect } from '@playwright/test';
-import net from 'net';
+import net from 'node:net';
 
 const CATEGORIES = ['performance', 'accessibility', 'best-practices', 'seo'];
 
@@ -9,7 +9,7 @@ let sharedBrowser = null;
 let lighthouseModule = null;
 
 /** @returns {Promise<number>} */
-export function freePort() {
+function freePort() {
 	return new Promise((resolve) => {
 		const server = net.createServer();
 		server.listen(0, () => {

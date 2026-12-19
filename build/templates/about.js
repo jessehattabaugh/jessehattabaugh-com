@@ -3,7 +3,7 @@ import { paths } from '../../shared/routes.js';
 import { layout } from '../../shared/templates/layout.js';
 import { PORTRAIT_DIMENSIONS } from '../branding.js';
 
-export function aboutFragment() {
+function aboutFragment() {
 	return html`
 		<article data-about>
 			<div>

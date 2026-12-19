@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test as base, expect, signIn } from '../shared/messages.js';
+import { test as base, expect, signIn } from '../shared/auth.js';
 import { previewDatabase } from '../shared/database.js';
 import { deleteRainbowSubscription } from '../../server/apps/rainbow-hour/data.js';
 import { deleteFeedPushSubscription } from '../../server/apps/messages/data.js';

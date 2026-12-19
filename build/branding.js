@@ -6,14 +6,20 @@ import sharp from 'sharp';
 const PORTRAIT_CROP = { left: 140, top: 260, width: 1520, height: 1520 };
 export const PORTRAIT_DIMENSIONS = { width: 640, height: 805 };
 
-export async function avatarSource() {
-	const source = await readFile(new URL('./artwork/portrait.jpeg', import.meta.url));
-	return sharp(source).extract(PORTRAIT_CROP).png().toBuffer();
+export function readPortraitSource() {
+	return readFile(new URL('./artwork/portrait.jpeg', import.meta.url));
 }
 
-export async function portraitPhoto() {
-	const source = await readFile(new URL('./artwork/portrait.jpeg', import.meta.url));
-	return sharp(source)
+/** @param {Buffer} [source] */
+export async function avatarSource(source) {
+	const jpeg = source ?? await readPortraitSource();
+	return sharp(jpeg).extract(PORTRAIT_CROP).png().toBuffer();
+}
+
+/** @param {Buffer} [source] */
+export async function portraitPhoto(source) {
+	const jpeg = source ?? await readPortraitSource();
+	return sharp(jpeg)
 		.resize(PORTRAIT_DIMENSIONS.width, PORTRAIT_DIMENSIONS.height)
 		.webp({ quality: 82 })
 		.toBuffer();

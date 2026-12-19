@@ -6,8 +6,8 @@ export const aetherWingArt = paths.aetherWing.slice(0, -1);
 const assets = aetherWingArt;
 export const runway = { src: `${assets}/citadel-runway.png`, width: 64, height: 24 };
 export const reachSceneryExcerpt = { x: 5, y: 2, columns: 12, rows: 5 };
-const head = html`<link rel="stylesheet" href="/components/game-kit/styles.css">
-	<link rel="stylesheet" href="/games/aether-wing/styles.css">`;
+const head = html`<link rel="stylesheet" href="${paths.gameKit}styles.css">
+	<link rel="stylesheet" href="${paths.aetherWing}styles.css">`;
 
 /** @param {string} prefix @param {string} name @param {number} factor @param {number} [drift]
  * @param {{label?: string, overscan?: boolean, excerpt?: typeof reachSceneryExcerpt}} [preview] */
@@ -212,7 +212,7 @@ export function games() {
 export function aetherWing() {
 	return layout({ head, path: paths.aetherWing, title: 'Aether Wing',
 		description: 'An original faux 3D arcade shooter with palette-cycled ground, rotating sprites, and three HTML-authored stages.',
-		scripts: html`<script type="module" src="/components/game-kit/index.js"></script>`,
+		scripts: html`<script type="module" src="${paths.gameKit}index.js"></script>`,
 		body: html`<article data-aether-wing>
 			<nav data-breadcrumb aria-label="Breadcrumb"><a href="${paths.games}">Games</a> / Aether Wing</nav>
 			<h1>Aether Wing</h1>

@@ -1,4 +1,5 @@
 import { html } from '../html.js';
+import { paths } from '../routes.js';
 
 /** @param {number} [views] @param {string | null} [leadingZeros] */
 function counterFace(views, leadingZeros) {
@@ -17,7 +18,7 @@ function counterFace(views, leadingZeros) {
 export function webCounter(views, leadingZeros) {
 	return html`<web-counter${views === undefined ? html`` : html` value="${views}"`}${leadingZeros == null ? html`` : html` leading-zeros="${leadingZeros}"`}>
 		<template shadowrootmode="open">
-			<link rel="stylesheet" href="/components/web-counter/styles.css">
+			<link rel="stylesheet" href="${paths.webCounter}styles.css">
 			<output aria-label="Page views">${counterFace(views, leadingZeros)}</output>
 			<slot name="label">Page views</slot>
 		</template>

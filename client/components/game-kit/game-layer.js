@@ -261,7 +261,7 @@ export class GameLayer extends HTMLElement {
  * @attr {number} frame - Reflected selected frame for a player sprite.
  * @attr {number} position-x - Reflected player center coordinate, separate from the image base x/y.
  * @attr {number} position-y - Reflected player center altitude.
- * @attr {integer} [priority=0] - Stacking order in a flat screen. Higher values paint above lower values. Equal values paint in document order. Perspective worlds order sprites by depth.
+ * @attr {number} [priority=0] - Stacking order in a flat screen. Higher values paint above lower values. Equal values paint in document order. Perspective worlds order sprites by depth.
  * @attr {boolean} invulnerable - Reflected during player recovery after a hit. The world stylesheet flashes the pilot sheet while this attribute is present.
  * @fires {CustomEvent<{ x: number, y: number }>} game-shot - Bubbles and is composed. Emitted on each accepted shot.
  * @fires {CustomEvent<{ health: number, source: "enemy" | "projectile" }>} game-player-hit - Bubbles and is composed. Emitted on an accepted hit, after applying one point of damage and the recovery interval.

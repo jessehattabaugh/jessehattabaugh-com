@@ -1,5 +1,7 @@
-/** Real preview-database fixture maintenance, imported only by E2E tests. */
+/** Real preview-database fixture maintenance and shared UI assertions, imported only by E2E tests. */
 /** @import { D1Database } from '@cloudflare/workers-types' */
+import { createHash } from 'node:crypto';
+import { expect } from '@playwright/test';
 
 /** @param {D1Database} db @param {string} email @returns {Promise<{ id: string } | null>} */
 export function pendingVerification(db, email) {
@@ -16,4 +18,18 @@ export function expireVerification(db, token) {
 /** @param {D1Database} db @param {string} email */
 export async function deleteFixtureUser(db, email) {
 	await db.prepare('DELETE FROM users WHERE email = ?').bind(email).run();
+}
+
+/** @param {import('@playwright/test').Locator} image */
+export function expectImageLoaded(image) {
+	return expect.poll(() => {
+		return image.evaluate((element) => {
+			return element instanceof HTMLImageElement && element.complete && element.naturalWidth > 0;
+		});
+	}).toBe(true);
+}
+
+/** @param {import('@playwright/test').Locator} locator @param {Parameters<import('@playwright/test').Locator['screenshot']>[0]} [options] */
+export async function elementPixelHash(locator, options) {
+	return createHash('sha256').update(await locator.screenshot(options)).digest('hex');
 }

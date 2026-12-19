@@ -2,20 +2,9 @@ import codeBlockManifest from '../client/components/code-block/custom-elements.j
 import gameKitPackage from '../client/components/game-kit/package.json' with { type: 'json' };
 import webCounterManifest from '../client/components/web-counter/custom-elements.json' with { type: 'json' };
 import { paths } from '../shared/routes.js';
+import { declarationFor } from './shared/cem-docs.js';
 
-/** @typedef {{ name: string, description?: string, type?: { text: string } | string, default?: string }} ApiEntry */
-/** @typedef {{ tagName?: string, description?: string, attributes?: ApiEntry[], events?: ApiEntry[], slots?: ApiEntry[], cssProperties?: ApiEntry[], cssParts?: ApiEntry[], 'x-listens'?: ApiEntry[], 'x-markup'?: ApiEntry[] }} ManifestDeclaration */
-
-/** @param {{ modules: Array<{ declarations?: ManifestDeclaration[] }> }} manifest @param {string} tag */
-function declarationFor(manifest, tag) {
-	const entry = manifest.modules
-		.flatMap(({ declarations = [] }) => { return declarations; })
-		.find(({ tagName }) => { return tagName === tag; });
-	if (!entry) { throw new Error(`Missing CEM declaration for ${tag}`); }
-	return entry;
-}
-
-/** @type {Map<string, ManifestDeclaration>} */
+/** @type {Map<string, import('./shared/cem-docs.js').ManifestDeclaration>} */
 export const componentDeclarations = new Map([
 	['code-block', declarationFor(codeBlockManifest, 'code-block')],
 	['web-counter', declarationFor(webCounterManifest, 'web-counter')],
@@ -56,4 +45,3 @@ export const gameKitCatalog = {
 };
 
 export const kitCatalog = [gameKitCatalog];
-export const componentEntries = [...componentCatalog, ...kitCatalog];

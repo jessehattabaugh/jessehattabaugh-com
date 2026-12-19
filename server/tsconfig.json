@@ -2,7 +2,6 @@
 	"extends": "../tsconfig.base.json",
 	"compilerOptions": {
 		"outDir": "../dist/types/server",
-		"tsBuildInfoFile": "../dist/types/server/tsconfig.tsbuildinfo",
 		"lib": [
 			"ES2024"
 		],

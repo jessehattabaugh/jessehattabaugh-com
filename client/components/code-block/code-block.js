@@ -4,8 +4,8 @@ import { highlightCodeAsync } from '../../../shared/code-highlight.js';
  * Highlights the source text in a native pre and code pair. Place source in a direct pre containing a code element before connection. Changing language recolors the current source.
  * @attr {string} [language=html] - Highlight.js grammar. Supports HTML, CSS, JavaScript and Bash. Unknown languages display as plain text.
  * @cssprop [--space-md=1rem] - Padding around the source.
- * @cssprop [--color-border=#526079] - Border color of the source panel.
- * @cssprop [--radius=.5rem] - Corner radius of the source panel.
+ * @cssprop [--color-border-strong=#3f3758] - Border color of the source panel.
+ * @cssprop [--radius=.625rem] - Corner radius of the source panel.
  */
 export class CodeBlock extends HTMLElement {
 	/** @internal */

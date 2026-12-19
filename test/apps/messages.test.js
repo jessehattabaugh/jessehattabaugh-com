@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
-import { test, expect, signIn } from '../shared/messages.js';
+import { test, expect, signIn } from '../shared/auth.js';
 import { previewDatabase } from '../shared/database.js';
 import { createUser, getUserByEmailAny } from '../../server/data/accounts.js';
 import { createEmailVerification } from '../../server/data/email-verification.js';

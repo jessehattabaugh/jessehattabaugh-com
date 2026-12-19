@@ -52,19 +52,19 @@ export class GameTile extends HTMLElement {}
  * @markup data-world-controls - Wrap launch, pause, and movement buttons in this container. The stylesheet shows it after the world is ready.
  * @markup data-world-status - Text updated for loading failure, stage changes, pause, victory, and defeat. Use role="status" to announce changes.
  * @markup data-world-hud - Contains the instrument outputs. The native stylesheet displays only score before upgrade.
- * @markup data-world-shield - Optional output hooks for health, points, stage name, and percent of the current stage completed.
- * @markup data-world-score - Optional output hooks for health, points, stage name, and percent of the current stage completed.
- * @markup data-world-sector - Optional output hooks for health, points, stage name, and percent of the current stage completed.
- * @markup data-world-progress - Optional output hooks for health, points, stage name, and percent of the current stage completed.
+ * @markup data-world-shield - Optional output hook showing the player's current health.
+ * @markup data-world-score - Optional output hook showing the player's current points.
+ * @markup data-world-sector - Optional output hook showing the active stage name.
+ * @markup data-world-progress - Optional output hook showing percent of the current stage completed.
  * @markup data-world-controller - Optional text hook for the active controller or keyboard/touch.
  * @markup data-world-poster - Marks an image the world can skip while decoding gameplay artwork.
  * @markup data-native-controls - Marks the native controls and instructions that remain visible until full controls are ready.
- * @markup data-native-run - Mark checkboxes for running the course and pausing its CSS animations.
- * @markup data-native-pause - Mark checkboxes for running the course and pausing its CSS animations.
+ * @markup data-native-run - Checkbox that starts the native CSS-driven course when checked.
+ * @markup data-native-pause - Checkbox that pauses the native CSS course animations when checked.
  * @markup data-axis - Use x or y on a radio input with value -1, 0, or 1 to move the native player in that direction.
  * @markup data-stage-choice - On a radio input, selects the stage with the same data-stage-index while native controls are active.
- * @markup data-native-cleared - Mark text shown when all targets are cleared in the stage or course, respectively.
- * @markup data-native-victory - Mark text shown when all targets are cleared in the stage or course, respectively.
+ * @markup data-native-cleared - Text shown when all targets in the current stage are cleared in native mode.
+ * @markup data-native-victory - Text shown when all targets across the entire course are cleared in native mode.
  * @listens {CustomEvent<{ x: number, y: number, fire: boolean, source: string, command?: string }>} game-input - Listens to descendant input. Valid finite axes and a boolean fire are required. Controls in nested worlds retain ownership.
  */
 export class GameWorld extends HTMLElement {
