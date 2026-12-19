@@ -51,6 +51,7 @@ const test = /** @type {typeof base} */ (/** @type {any} */ (base).extend({
 }));
 
 test.skip(({ javaScriptEnabled }) => { return !javaScriptEnabled; }, 'Web Push is a browser JavaScript API.');
+test.skip(process.env.E2E_PUSH_FLOW !== '1', 'Opt in with E2E_PUSH_FLOW=1; this suite exercises persistent Chromium profiles and live push-service delivery.');
 
 test('sending a verified message notifies the admin once', async ({ page, context, browser, identities }, testInfo) => {
 	test.setTimeout(120000);

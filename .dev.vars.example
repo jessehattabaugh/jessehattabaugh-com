@@ -15,6 +15,8 @@ E2E_CLOUDFLARE_API_TOKEN=
 # Verification emails are sent only when this flag is 1, preserving the daily allowance.
 E2E_EMAIL_FLOW=0
 E2E_EMAIL_DOMAIN=
+# Optional real Web Push suite (uses persistent Chromium profiles and live push delivery).
+E2E_PUSH_FLOW=0
 
 # Public Worker settings. Deployment copies only these allow-listed settings.
 # Cloudflare Email Sending uses notify.jessehattabaugh.com; root-domain incoming mail stays with Proton.

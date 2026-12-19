@@ -113,6 +113,15 @@ async function connect() {
 				},
 			};
 		},
+		async batch(/** @type {Array<{ all: () => Promise<any> }>} */ statements) {
+			/** @type {any[]} */
+			const results = [];
+			await statements.reduce(async (previous, statement) => {
+				await previous;
+				results.push(await statement.all());
+			}, Promise.resolve());
+			return results;
+		},
 	};
 	return /** @type {import('@cloudflare/workers-types').D1Database} */ (/** @type {unknown} */ (driver));
 }
