@@ -155,13 +155,80 @@ const MESSAGE_SELECT = `m.id, m.conversation_id AS conversationId, m.sender_user
 			   CASE WHEN m.published_at IS NOT NULL THEN strftime('%Y-%m-%dT%H:%M:%fZ', m.published_at) ELSE NULL END AS publishedAt`;
 
 /**
+ * Fetch one chronological page of messages in a conversation using optional cursor IDs.
  * @param {D1Database} db
  * @param {string} conversationId
- * @param {number} [limit]
- * @returns {Promise<HydratedMessage[]>}
+ * @param {{ limit?: number, before?: string, after?: string }} [options]
+ * @returns {Promise<{ items: HydratedMessage[], hasOlder: boolean, hasNewer: boolean, olderCursor: string | null, newerCursor: string | null }>}
  */
-export async function getMessages(db, conversationId, limit = 100) {
+export async function getMessages(db, conversationId, { limit = 100, before, after } = {}) {
 	const bounded = Math.max(1, Math.min(limit, 500));
+	const cursorId = before ?? after;
+	/** @type {{ created_at: string, rid: number } | null} */
+	let cursor = null;
+	if (cursorId) {
+		cursor = await db
+			.prepare('SELECT created_at, rowid AS rid FROM messages WHERE id = ? AND conversation_id = ?')
+			.bind(cursorId, conversationId)
+			.first();
+	}
+
+	if (before && cursor) {
+		const { results } = await db
+			.prepare(
+				`SELECT ${MESSAGE_SELECT}
+				 FROM (
+				   SELECT *, rowid AS rid FROM messages
+				   WHERE conversation_id = ?
+				     AND (created_at < ? OR (created_at = ? AND rowid < ?))
+				   ORDER BY created_at DESC, rowid DESC
+				   LIMIT ?
+				 ) m
+				 JOIN users u ON u.id = m.sender_user_id
+				 ORDER BY m.created_at ASC, m.rid ASC`,
+			)
+			.bind(conversationId, cursor.created_at, cursor.created_at, cursor.rid, bounded + 1)
+			.all();
+		const hasOlder = results.length > bounded;
+		const pageRows = hasOlder ? results.slice(1) : results;
+		const items = await hydrateMessages(db, /** @type {Array<Omit<HydratedMessage, 'media' | 'previews'>>} */ (pageRows));
+		return {
+			items,
+			hasOlder,
+			hasNewer: true,
+			olderCursor: hasOlder && items.length ? items[0].id : null,
+			newerCursor: items.length ? items[items.length - 1].id : null,
+		};
+	}
+
+	if (after && cursor) {
+		const { results } = await db
+			.prepare(
+				`SELECT ${MESSAGE_SELECT}
+				 FROM (
+				   SELECT *, rowid AS rid FROM messages
+				   WHERE conversation_id = ?
+				     AND (created_at > ? OR (created_at = ? AND rowid > ?))
+				   ORDER BY created_at ASC, rowid ASC
+				   LIMIT ?
+				 ) m
+				 JOIN users u ON u.id = m.sender_user_id
+				 ORDER BY m.created_at ASC, m.rid ASC`,
+			)
+			.bind(conversationId, cursor.created_at, cursor.created_at, cursor.rid, bounded + 1)
+			.all();
+		const hasNewer = results.length > bounded;
+		const pageRows = hasNewer ? results.slice(0, bounded) : results;
+		const items = await hydrateMessages(db, /** @type {Array<Omit<HydratedMessage, 'media' | 'previews'>>} */ (pageRows));
+		return {
+			items,
+			hasOlder: true,
+			hasNewer,
+			olderCursor: items.length ? items[0].id : null,
+			newerCursor: hasNewer && items.length ? items[items.length - 1].id : null,
+		};
+	}
+
 	const { results } = await db
 		.prepare(
 			`SELECT ${MESSAGE_SELECT}
@@ -174,9 +241,18 @@ export async function getMessages(db, conversationId, limit = 100) {
 			 JOIN users u ON u.id = m.sender_user_id
 			 ORDER BY m.created_at ASC, m.rid ASC`,
 		)
-		.bind(conversationId, bounded)
+		.bind(conversationId, bounded + 1)
 		.all();
-	return hydrateMessages(db, /** @type {Array<Omit<HydratedMessage, 'media' | 'previews'>>} */ (results));
+	const hasOlder = results.length > bounded;
+	const pageRows = hasOlder ? results.slice(1) : results;
+	const items = await hydrateMessages(db, /** @type {Array<Omit<HydratedMessage, 'media' | 'previews'>>} */ (pageRows));
+	return {
+		items,
+		hasOlder,
+		hasNewer: false,
+		olderCursor: hasOlder && items.length ? items[0].id : null,
+		newerCursor: null,
+	};
 }
 
 /**

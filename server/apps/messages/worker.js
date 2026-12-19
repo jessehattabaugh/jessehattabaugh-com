@@ -209,9 +209,31 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 			data.conversationId = conversationId;
 			data.refreshHref = `${paths.messages}?conversationId=${encodeURIComponent(conversationId)}`;
 			if (view === 'inbox') {
-				data.messages = (await getMessages(env.DB, conversationId)).map((message) => {
+				const before = url.searchParams.get('before') || undefined;
+				const after = !before ? (url.searchParams.get('after') || undefined) : undefined;
+				const thread = await getMessages(env.DB, conversationId, { limit: 100, before, after });
+				data.messages = thread.items.map((message) => {
 					return { ...message, sent: message.sender_user_id === user.id };
 				});
+				const threadHref = (/** @type {{ before?: string, after?: string }} */ cursor = {}) => {
+					const params = new URLSearchParams({ conversationId });
+					if (user.is_owner && conversationsPage > 1) { params.set('conversationsPage', String(conversationsPage)); }
+					if (cursor.before) { params.set('before', cursor.before); }
+					if (cursor.after) { params.set('after', cursor.after); }
+					return `${paths.messages}?${params}`;
+				};
+				if (before) {
+					data.refreshHref = threadHref({ before });
+				} else if (after) {
+					data.refreshHref = threadHref({ after });
+				} else {
+					data.refreshHref = threadHref();
+				}
+				data.messagesPagination = {
+					olderHref: thread.hasOlder && thread.olderCursor ? threadHref({ before: thread.olderCursor }) : undefined,
+					newerHref: thread.hasNewer && thread.newerCursor ? threadHref({ after: thread.newerCursor }) : undefined,
+					latestHref: thread.hasNewer ? threadHref() : undefined,
+				};
 			}
 		}
 	}
