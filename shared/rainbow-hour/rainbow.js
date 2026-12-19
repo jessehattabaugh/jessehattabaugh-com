@@ -39,6 +39,8 @@ import {
 	MIN_RAIN_PROB_MAX_PCT,
 	ALTITUDE_MIN_M,
 	ALTITUDE_MAX_M,
+	ALTITUDE_DIP_THRESHOLD_M,
+	MAX_AUTO_TERRAIN_ALLOWANCE_DEG,
 	parseRainRadiusMi,
 	normalizeRainRadiusMi,
 	parseMaxSunCloudPct,
@@ -49,6 +51,8 @@ import {
 	normalizeAltitudeM,
 	compassOctant,
 	estimateCloudBaseMeters,
+	horizonDipAngleDeg,
+	altitudeSunAllowanceDeg,
 	evaluateRainShaftGeometry,
 } from './geometry.js';
 
@@ -70,6 +74,8 @@ export {
 	MIN_RAIN_PROB_MAX_PCT,
 	ALTITUDE_MIN_M,
 	ALTITUDE_MAX_M,
+	ALTITUDE_DIP_THRESHOLD_M,
+	MAX_AUTO_TERRAIN_ALLOWANCE_DEG,
 	parseRainRadiusMi,
 	normalizeRainRadiusMi,
 	parseMaxSunCloudPct,
@@ -79,6 +85,8 @@ export {
 	parseOptionalAltitudeM,
 	normalizeAltitudeM,
 	compassOctant,
+	horizonDipAngleDeg,
+	altitudeSunAllowanceDeg,
 };
 
 /** Default sun altitude ceiling shared by client checks and the wake cron. */
@@ -444,6 +452,8 @@ function isBetterRainCandidate(current, candidate) {
  * @property {number} totalPrecipitationMm
  * @property {number} calculatedAtMs
  * @property {number} maxAltitudeDeg
+ * @property {number} effectiveMaxAltitudeDeg
+ * @property {number} altitudeAllowanceDeg
  * @property {number} minArcHeightDeg
  * @property {number} peakAltitudeDeg
  * @property {number} troughAltitudeDeg
@@ -482,7 +492,25 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 		minRainProbPct,
 	};
 
-	const timing = findCurrentOrNextRainbowHour(nowMs, latitudeDeg, longitudeDeg, { maxAltitudeDeg });
+	const rainRadiusKm = rainRadiusMi * MILES_TO_KM;
+	const autoElevationM = weather ? weather.observer.elevationM : null;
+	const observerElevationM = weather ? (altitudeM ?? weather.observer.elevationM) : altitudeM;
+	const rainPoints = weather
+		? weather.rainPoints.filter((p) => { return p.distanceKm <= rainRadiusKm + 1; })
+		: [];
+
+	let rawAllowanceDeg = 0;
+	if (weather && observerElevationM !== null && autoElevationM !== null) {
+		const lowestRainGroundM = rainPoints.reduce((lowest, p) => { return Math.min(lowest, p.elevationM); }, autoElevationM);
+		rawAllowanceDeg = altitudeSunAllowanceDeg(observerElevationM, lowestRainGroundM);
+	} else if (altitudeM !== null) {
+		rawAllowanceDeg = altitudeSunAllowanceDeg(altitudeM, 0);
+	}
+	const effectiveMaxAltitudeDeg = maxAltitudeDeg + rawAllowanceDeg;
+	const altitudeAllowanceDeg = Math.round(rawAllowanceDeg * 100) / 100;
+	const roundedEffectiveMaxAlt = Math.round(effectiveMaxAltitudeDeg * 100) / 100;
+
+	const timing = findCurrentOrNextRainbowHour(nowMs, latitudeDeg, longitudeDeg, { maxAltitudeDeg: effectiveMaxAltitudeDeg });
 	const direction = antiSolarDirection(timing.sun.azimuthDeg);
 	const sunDirection = compassOctant(timing.sun.azimuthDeg);
 
@@ -500,6 +528,8 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 			totalPrecipitationMm: 0,
 			calculatedAtMs: nowMs,
 			maxAltitudeDeg,
+			effectiveMaxAltitudeDeg: roundedEffectiveMaxAlt,
+			altitudeAllowanceDeg,
 			minArcHeightDeg,
 			peakAltitudeDeg: timing.peakAltitudeDeg,
 			troughAltitudeDeg: timing.troughAltitudeDeg,
@@ -515,7 +545,7 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 
 	const durationText = formatDuration(timing.durationMs);
 
-	if (!weather) {
+	if (!weather || observerElevationM === null || autoElevationM === null) {
 		return {
 			state: 'unavailable',
 			isActive: timing.isActive,
@@ -531,6 +561,8 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 			totalPrecipitationMm: 0,
 			calculatedAtMs: nowMs,
 			maxAltitudeDeg,
+			effectiveMaxAltitudeDeg: roundedEffectiveMaxAlt,
+			altitudeAllowanceDeg,
 			minArcHeightDeg,
 			peakAltitudeDeg: timing.peakAltitudeDeg,
 			troughAltitudeDeg: timing.troughAltitudeDeg,
@@ -543,11 +575,6 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 			preferences,
 		};
 	}
-
-	const autoElevationM = weather.observer.elevationM;
-	const observerElevationM = altitudeM ?? autoElevationM;
-	const rainRadiusKm = rainRadiusMi * MILES_TO_KM;
-	const rainPoints = weather.rainPoints.filter((p) => { return p.distanceKm <= rainRadiusKm + 1; });
 
 	/** @param {number} slotMs @param {boolean} isCurrentSlot */
 	const evaluateSlot = (slotMs, isCurrentSlot) => {
@@ -596,8 +623,9 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 				sunAltitudeDeg: sun.altitudeDeg,
 			});
 
-			const effectiveMaxAlt = maxAltitudeDeg + (observerElevationM > point.elevationM + 30 ? geom.horizonDipDeg : 0);
-			if (sun.altitudeDeg >= RAINBOW_SUN_ALT_MIN_DEG && sun.altitudeDeg <= effectiveMaxAlt) {
+			const pointMaxAlt = maxAltitudeDeg + altitudeSunAllowanceDeg(observerElevationM, point.elevationM);
+			const pointSunInBand = sun.altitudeDeg >= RAINBOW_SUN_ALT_MIN_DEG && sun.altitudeDeg <= pointMaxAlt;
+			if (pointSunInBand) {
 				sunInBand = true;
 			}
 
@@ -616,7 +644,7 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 
 			if (hasPointRain) {
 				const candidate = { point, geom, cloudBaseM, probability, precipitationMm };
-				if (geom.rainbowPossible) {
+				if (pointSunInBand && geom.rainbowPossible) {
 					if (isBetterRainCandidate(bestVisibleRain, candidate)) {
 						bestVisibleRain = candidate;
 					}
@@ -638,7 +666,7 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 			bestHiddenRain,
 			slotMaxProb,
 			slotMaxPrecip,
-			isRainbow: sunInBand && sunClear && bestVisibleRain !== null,
+			isRainbow: sunClear && bestVisibleRain !== null,
 		};
 	};
 
@@ -746,6 +774,8 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 		totalPrecipitationMm: Math.round(totalPrecipitationMm * 10) / 10,
 		calculatedAtMs: nowMs,
 		maxAltitudeDeg,
+		effectiveMaxAltitudeDeg: roundedEffectiveMaxAlt,
+		altitudeAllowanceDeg,
 		minArcHeightDeg,
 		peakAltitudeDeg: timing.peakAltitudeDeg,
 		troughAltitudeDeg: timing.troughAltitudeDeg,

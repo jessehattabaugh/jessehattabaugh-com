@@ -58,6 +58,11 @@ export const ALTITUDE_MIN_M = -500;
 /** Highest accepted observer elevation override (m). */
 export const ALTITUDE_MAX_M = 9000;
 
+/** Minimum height (m) above rain ground before applying a horizon-dip sun-angle allowance. */
+export const ALTITUDE_DIP_THRESHOLD_M = 30;
+/** Conservative pre-filter allowance (degrees) when terrain elevation is auto-detected before DEM load. */
+export const MAX_AUTO_TERRAIN_ALLOWANCE_DEG = 2;
+
 const OCTANTS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 
 /**
@@ -348,6 +353,31 @@ export function buildDirectionalSamplePoints(latitudeDeg, longitudeDeg, sunAzimu
  */
 
 /**
+ * Refracted optical horizon-dip angle (degrees) for an observer standing `relativeHeightM`
+ * above the rain ground surface (accounting for 2 m eye height).
+ * @param {number} relativeHeightM
+ * @returns {number}
+ */
+export function horizonDipAngleDeg(relativeHeightM) {
+	const eyeHeightM = Math.max(2, relativeHeightM + 2);
+	const rEffM = EFFECTIVE_EARTH_RADIUS_KM * 1000;
+	return Math.atan(Math.sqrt((2 * eyeHeightM) / rEffM)) * DEG;
+}
+
+/**
+ * Extra sun-altitude allowance (degrees) gained when an observer sits meaningfully higher
+ * than the rain ground beneath them and can see the rainbow arc dip below the geometric horizon.
+ * @param {number} observerElevationM
+ * @param {number} [referenceElevationM]
+ * @returns {number}
+ */
+export function altitudeSunAllowanceDeg(observerElevationM, referenceElevationM = 0) {
+	return observerElevationM > referenceElevationM + ALTITUDE_DIP_THRESHOLD_M
+		? horizonDipAngleDeg(observerElevationM - referenceElevationM)
+		: 0;
+}
+
+/**
  * Compute whether a rain curtain at a given distance, ground elevation, and cloud-base height
  * is visible above Earth's curved horizon and whether the 42° rainbow cone intersects that rain.
  * @param {{ distanceKm: number, observerElevationM: number, rainGroundElevationM: number, cloudBaseM: number, sunAltitudeDeg: number }} params
@@ -357,7 +387,7 @@ export function evaluateRainShaftGeometry({ distanceKm, observerElevationM, rain
 	const relativeObsHeightM = observerElevationM - rainGroundElevationM;
 	const eyeHeightAboveRainGroundM = Math.max(2, relativeObsHeightM + 2);
 	const rEffM = EFFECTIVE_EARTH_RADIUS_KM * 1000;
-	const horizonDipDeg = Math.atan(Math.sqrt((2 * eyeHeightAboveRainGroundM) / rEffM)) * DEG;
+	const horizonDipDeg = horizonDipAngleDeg(relativeObsHeightM);
 	const maxLineOfSightKm = horizonDistanceKm(eyeHeightAboveRainGroundM, cloudBaseM);
 
 	if (distanceKm <= 0) {

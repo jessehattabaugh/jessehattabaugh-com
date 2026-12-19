@@ -5,6 +5,8 @@ import {
 	RAIN_RADIUS_DEFAULT_MI,
 	MAX_SUN_CLOUD_DEFAULT_PCT,
 	MIN_RAIN_PROB_DEFAULT_PCT,
+	MAX_AUTO_TERRAIN_ALLOWANCE_DEG,
+	altitudeSunAllowanceDeg,
 	normalizeMaxSunAngle,
 	normalizeAltitudeM,
 	normalizeRainRadiusMi,
@@ -26,9 +28,6 @@ const WAKE_MIN_INTERVAL_MS = 3 * 60 * 60 * 1000;
 
 /** Look ahead 15 minutes so alerts can catch the opening edge of a rainbow window. */
 const ENTERING_LOOKAHEAD_MS = 15 * 60 * 1000;
-
-/** Extra upper allowance when an explicit altitude override may grant horizon dip. */
-const ALTITUDE_ALLOWANCE_DEG = 2;
 
 /**
  * Rainbow Hour notification cron.
@@ -56,7 +55,10 @@ export async function rainbowWakeCron(env) {
 	for (const sub of subs) {
 		const maxAlt = normalizeMaxSunAngle(sub.max_sun_angle);
 		const altitudeM = normalizeAltitudeM(sub.altitude_m);
-		const upperLimit = maxAlt + (altitudeM !== null ? ALTITUDE_ALLOWANCE_DEG : 0);
+		const upperAllowance = altitudeM !== null
+			? altitudeSunAllowanceDeg(altitudeM, 0)
+			: MAX_AUTO_TERRAIN_ALLOWANCE_DEG;
+		const upperLimit = maxAlt + upperAllowance;
 		const sunNow = sunPosition(now, sub.latitude, sub.longitude);
 		const sunSoon = sunPosition(soon, sub.latitude, sub.longitude);
 		const inNow = sunNow.altitudeDeg >= RAINBOW_SUN_ALT_MIN_DEG && sunNow.altitudeDeg <= upperLimit;

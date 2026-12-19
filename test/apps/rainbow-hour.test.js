@@ -270,3 +270,27 @@ test('polar summer above-ceiling days are distinguished from below-horizon days'
 		await expect(page.locator('[data-solar-note]')).toContainText('stays below the 2° horizon threshold', { timeout: 20000 });
 	}
 });
+
+test('elevated viewpoint widens the solar window and surfaces the elevation allowance', async ({ page }) => {
+	/** @returns {Promise<number>} */
+	async function windowDurationMs() {
+		const times = page.locator('[data-window] time');
+		await expect(times).toHaveCount(2, { timeout: 20000 });
+		const startIso = await times.nth(0).getAttribute('datetime');
+		const endIso = await times.nth(1).getAttribute('datetime');
+		return Date.parse(endIso ?? '') - Date.parse(startIso ?? '');
+	}
+
+	await page.goto('/apps/rainbow-hour/?lat=40.7128&lon=-74.006&maxAngle=20&alt=0');
+	const baseNote = page.locator('[data-solar-note]');
+	await expect(baseNote).toBeVisible({ timeout: 20000 });
+	await expect(baseNote).not.toContainText('from your elevation');
+	const baseDurationMs = await windowDurationMs();
+
+	await page.goto('/apps/rainbow-hour/?lat=40.7128&lon=-74.006&maxAngle=20&alt=1000');
+	const elevatedNote = page.locator('[data-solar-note]');
+	await expect(elevatedNote).toBeVisible({ timeout: 20000 });
+	await expect(elevatedNote).toContainText(/plus ~(0\.9|1\.0)° from your elevation/);
+	const elevatedDurationMs = await windowDurationMs();
+	expect(elevatedDurationMs).toBeGreaterThan(baseDurationMs);
+});

@@ -14,6 +14,8 @@ import {
 	MIN_RAIN_PROB_MAX_PCT,
 	ALTITUDE_MIN_M,
 	ALTITUDE_MAX_M,
+	MAX_AUTO_TERRAIN_ALLOWANCE_DEG,
+	altitudeSunAllowanceDeg,
 	assessRainbowHour,
 	parseMaxSunAngle,
 	parseOptionalAltitudeM,
@@ -155,10 +157,24 @@ export const rainbowHandlers = {
 			maxSunCloudPct: tuning.maxSunCloudPct,
 			minRainProbPct: tuning.minRainProbPct,
 		};
-		const timing = findCurrentOrNextRainbowHour(nowMs, latitude, longitude, { maxAltitudeDeg: tuning.maxAngle });
-		if (!timing.window) {
-			const assessment = assessRainbowHour(nowMs, latitude, longitude, null, assessmentOpts);
-			return page(request, { user, values, coords, assessment, ...tuningProps, vapidPublicKey });
+		let timing;
+		if (tuning.altitudeM !== null) {
+			const preliminaryMaxAlt = tuning.maxAngle + altitudeSunAllowanceDeg(tuning.altitudeM, 0);
+			timing = findCurrentOrNextRainbowHour(nowMs, latitude, longitude, { maxAltitudeDeg: preliminaryMaxAlt });
+			if (!timing.window) {
+				const assessment = assessRainbowHour(nowMs, latitude, longitude, null, assessmentOpts);
+				return page(request, { user, values, coords, assessment, ...tuningProps, vapidPublicKey });
+			}
+		} else {
+			const baseTiming = findCurrentOrNextRainbowHour(nowMs, latitude, longitude, { maxAltitudeDeg: tuning.maxAngle });
+			const elevatedTiming = findCurrentOrNextRainbowHour(nowMs, latitude, longitude, {
+				maxAltitudeDeg: tuning.maxAngle + MAX_AUTO_TERRAIN_ALLOWANCE_DEG,
+			});
+			if (!baseTiming.window && !elevatedTiming.window) {
+				const assessment = assessRainbowHour(nowMs, latitude, longitude, null, assessmentOpts);
+				return page(request, { user, values, coords, assessment, ...tuningProps, vapidPublicKey });
+			}
+			timing = !baseTiming.window || elevatedTiming.isActive ? elevatedTiming : baseTiming;
 		}
 
 		try {
