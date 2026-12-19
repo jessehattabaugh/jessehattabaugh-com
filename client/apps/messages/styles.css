@@ -393,6 +393,19 @@
 		}
 
 		/* ── Conversation view ── */
+		[data-pagination] {
+			display: flex;
+			flex-wrap: wrap;
+			gap: var(--space-sm);
+			margin-block-start: var(--space-sm);
+
+			a {
+				display: inline-flex;
+				align-items: center;
+				min-block-size: 44px;
+			}
+		}
+
 		ol[aria-label='Messages'] {
 			list-style: none;
 			padding: 0;

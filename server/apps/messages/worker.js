@@ -1,7 +1,7 @@
 import { getOwner, claimOwner } from '../../data/accounts.js';
 import {
 	getOrCreateConversation,
-	getConversation,
+	getVisitorConversation,
 	getUserConversation,
 	getAllConversations,
 	getMessages,
@@ -37,6 +37,7 @@ import { validPushEndpoint, validPushKeys, vapidConfig } from '../../push/vapid.
 const MAX_MULTIPART_BYTES = 11 * 1024 * 1024; // 10 MiB video + multipart overhead
 const MAX_URLENCODED_BYTES = 131_072; // 128 KiB for plain text forms
 const MAX_STREAM_RANGE_BYTES = 2 * 1024 * 1024; // Cap single-response video slices to keep Worker RAM bounded
+const CONVERSATIONS_PAGE_SIZE = 100;
 
 /** @param {string} origin @param {'id' | 'preview'} kind @param {string} assetId */
 function mediaCacheKey(origin, kind, assetId) {
@@ -91,9 +92,17 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 		view = 'public';
 	}
 
+	const rawConversationsPage = Number.parseInt(url.searchParams.get('conversationsPage') ?? '1', 10);
+	const conversationsPage = Number.isInteger(rawConversationsPage) && rawConversationsPage > 1 ? rawConversationsPage : 1;
+	const requestedConversationId = extra.conversationId ?? url.searchParams.get('conversationId') ?? undefined;
 	const shouldLoadPosts = view !== 'inbox';
 	const userConversationPromise = user && !user.is_owner ? getUserConversation(env.DB, user.id) : Promise.resolve(null);
-	const allConversationsPromise = user?.is_owner ? getAllConversations(env.DB) : Promise.resolve(null);
+	const allConversationsPromise = user?.is_owner
+		? getAllConversations(env.DB, CONVERSATIONS_PAGE_SIZE, (conversationsPage - 1) * CONVERSATIONS_PAGE_SIZE)
+		: Promise.resolve(null);
+	const selectedConversationPromise = user?.is_owner && requestedConversationId
+		? getVisitorConversation(env.DB, requestedConversationId)
+		: Promise.resolve(null);
 	const ownerPromise = user && env.OWNER_SETUP_TOKEN && user.email_verified === 1 && !user.is_owner
 		? getOwner(env.DB)
 		: Promise.resolve({ id: 'skip', 'display_name': '' });
@@ -102,10 +111,11 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 		postsPromise = view === 'feed' && user?.is_owner ? getAllMessagesFeed(env.DB, 50) : getPublicPosts(env.DB, 50);
 	}
 
-	const [posts, existingOwner, allConversations, ownConversation] = await Promise.all([
+	const [posts, existingOwner, allConversations, selectedConversation, ownConversation] = await Promise.all([
 		postsPromise,
 		ownerPromise,
 		allConversationsPromise,
+		selectedConversationPromise,
 		userConversationPromise,
 	]);
 
@@ -125,18 +135,32 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 		data.canRegister = true;
 		data.canUpdateEmail = true;
 		data.canSetup = !!env.OWNER_SETUP_TOKEN && user.email_verified === 1 && !user.is_owner && !existingOwner;
-		let conversationId = extra.conversationId ?? url.searchParams.get('conversationId') ?? undefined;
+		let conversationId = requestedConversationId;
 		if (user.is_owner && allConversations) {
-			data.conversations = allConversations.map((conversation) => {
+			if (conversationId && !selectedConversation) {
+				return page(request, { user, origin, error: 'Conversation not found.' }, 404);
+			}
+			const conversationsPageHref = (/** @type {number} */ targetPage) => {
+				const params = new URLSearchParams();
+				if (conversationId) { params.set('conversationId', conversationId); }
+				else if (view !== 'feed') { params.set('view', view); }
+				if (targetPage > 1) { params.set('conversationsPage', String(targetPage)); }
+				return params.size ? `${paths.messages}?${params}` : paths.messages;
+			};
+			data.conversations = allConversations.items.map((conversation) => {
+				const params = new URLSearchParams({ conversationId: conversation.id });
+				if (conversationsPage > 1) { params.set('conversationsPage', String(conversationsPage)); }
 				return {
 					id: conversation.id,
 					'display_name': conversation.display_name,
-					href: `${paths.messages}?conversationId=${encodeURIComponent(conversation.id)}`,
+					href: `${paths.messages}?${params}`,
 				};
 			});
-			if (conversationId && !allConversations.some((conversation) => { return conversation.id === conversationId; })) {
-				return page(request, { user, origin, error: 'Conversation not found.' }, 404);
-			}
+			data.conversationsPagination = {
+				page: conversationsPage,
+				prevHref: conversationsPage > 1 ? conversationsPageHref(conversationsPage - 1) : undefined,
+				nextHref: allConversations.hasMore ? conversationsPageHref(conversationsPage + 1) : undefined,
+			};
 		} else {
 			if (conversationId && conversationId !== ownConversation?.id) {
 				return page(request, { user, origin, error: 'Conversation not found.' }, 404);
@@ -285,7 +309,7 @@ async function submitMessage(request, env, ctx, url) {
 			return page(request, { user, origin: env.SITE_ORIGIN || url.origin, error: 'Conversation not found.' }, 404);
 		}
 		conversationId = own.id;
-	} else if (!conversationId || !(await getConversation(env.DB, conversationId))) {
+	} else if (!conversationId || !(await getVisitorConversation(env.DB, conversationId))) {
 		return renderMessagesPage(request, env, url, { view: 'inbox', error: 'Select a conversation before sending a reply.', values }, 422, user);
 	}
 	const messageId = crypto.randomUUID();
