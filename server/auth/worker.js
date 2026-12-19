@@ -267,10 +267,11 @@ export const authHandlers = {
 	},
 	/** @param {RouteContext} context */
 	async loginBegin({ request, env, url }) {
+		const returnTo = returnTarget((await readForm(request)).get('returnTo'));
 		const { challenge, options } = createAuthenticationOptions({ rpId: url.hostname });
 		const challengeId = crypto.randomUUID();
 		await createChallenge(env.DB, { id: challengeId, challenge, type: 'login' });
-		return json({ challengeId, options, returnTo: returnTarget((await readForm(request)).get('returnTo')) });
+		return json({ challengeId, options, returnTo });
 	},
 	/** @param {RouteContext} context */
 	registerComplete({ request, env, url }) {

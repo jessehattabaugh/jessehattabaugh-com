@@ -130,6 +130,8 @@ CREATE INDEX IF NOT EXISTS idx_messages_conversation
 CREATE INDEX IF NOT EXISTS idx_messages_verification ON messages(verification_id);
 CREATE INDEX IF NOT EXISTS idx_messages_public
   ON messages(is_public, published_at DESC, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_messages_created
+  ON messages(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_message_media_message
   ON message_media(message_id);
 CREATE INDEX IF NOT EXISTS idx_message_link_previews_message
@@ -193,6 +195,7 @@ CREATE TABLE IF NOT EXISTS light_posts (
 );
 CREATE INDEX IF NOT EXISTS idx_light_season ON light_posts(holiday, season, status, lat, lon);
 CREATE INDEX IF NOT EXISTS idx_light_author ON light_posts(user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_light_posts_status_created ON light_posts(status, created_at DESC);
 CREATE TABLE IF NOT EXISTS light_ratings (
 	post_id TEXT NOT NULL REFERENCES light_posts(id) ON DELETE CASCADE,
 	user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -215,9 +218,11 @@ CREATE TABLE IF NOT EXISTS crunch_workouts (
 	created_at TEXT NOT NULL DEFAULT (datetime('now')),
 	PRIMARY KEY(owner, id)
 );
+CREATE INDEX IF NOT EXISTS idx_crunch_workouts_owner_created ON crunch_workouts(owner, created_at DESC);
 CREATE TABLE IF NOT EXISTS crunch_meals (
 	owner TEXT NOT NULL,
 	id TEXT NOT NULL,
 	created_at TEXT NOT NULL DEFAULT (datetime('now')),
 	PRIMARY KEY(owner, id)
 );
+CREATE INDEX IF NOT EXISTS idx_crunch_meals_owner_created ON crunch_meals(owner, created_at DESC);

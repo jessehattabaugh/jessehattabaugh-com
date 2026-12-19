@@ -22,11 +22,12 @@ export async function createEmailVerification(
 ) {
 	// Opportunistic maintenance runs on every email request, including previews
 	// without scheduled triggers. Valid and retryable proofs remain untouched.
-	await cleanExpiredEmailVerifications(db);
-	const expiresAt = Date.now() + ttlMs;
-	await db.prepare('INSERT INTO email_verifications (id, user_id, email, purpose, payload, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
-		.bind(id, userId, normalizeEmail(email), purpose, payload, expiresAt)
-		.run();
+	const now = Date.now();
+	await db.batch([
+		db.prepare('DELETE FROM email_verifications WHERE expires_at < ?').bind(now),
+		db.prepare('INSERT INTO email_verifications (id, user_id, email, purpose, payload, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
+			.bind(id, userId, normalizeEmail(email), purpose, payload, now + ttlMs),
+	]);
 }
 
 /**

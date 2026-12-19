@@ -8,15 +8,23 @@ const SESSION_COOKIE_RE = new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([^;]+)`);
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
+/** @type {Map<string, CryptoKey>} */
+const cachedKeys = new Map();
+
 /** @param {string} secretB64 */
 async function importKey(secretB64) {
-	return crypto.subtle.importKey(
+	const cached = cachedKeys.get(secretB64);
+	if (cached) { return cached; }
+	const key = await crypto.subtle.importKey(
 		'raw',
 		fromBase64url(secretB64),
 		{ name: 'HMAC', hash: 'SHA-256' },
 		false,
 		['sign', 'verify'],
 	);
+	if (cachedKeys.size >= 4) { cachedKeys.clear(); }
+	cachedKeys.set(secretB64, key);
+	return key;
 }
 
 /**

@@ -24,7 +24,7 @@ function page(request, data, status = 200) {
 /** Per-route handlers for Rainbow Hour. */
 export const rainbowHandlers = {
 	/** @param {RouteContext} context */
-	async rainbow({ request, env, url }) {
+	async rainbow({ request, env, ctx, url }) {
 		const user = await sessionUser(request, env);
 		const vapidPublicKey = env.VAPID_PRIVATE_KEY ? env.VAPID_PUBLIC_KEY : undefined;
 		const nowMs = Date.now();
@@ -62,7 +62,22 @@ export const rainbowHandlers = {
 			return page(request, { user, values, coords, vapidPublicKey, nowMs, error: angleError }, 422);
 		}
 		try {
-			const weather = await fetchRainbowWeather(latitude, longitude);
+			const roundedLat = Math.round(latitude * 100) / 100;
+			const roundedLon = Math.round(longitude * 100) / 100;
+			const cacheKey = new Request(new URL(`/_cache/rainbow-weather/${roundedLat}/${roundedLon}`, url.origin));
+			let weather = null;
+			try {
+				const cached = await caches.default.match(cacheKey);
+				if (cached) { weather = /** @type {import('../../../shared/rainbow-hour/weather.js').RainbowForecast} */ (await cached.json()); }
+			} catch (cacheError) {
+				console.error('Rainbow weather cache read failed', cacheError);
+			}
+			if (!weather) {
+				weather = await fetchRainbowWeather(latitude, longitude);
+				ctx.waitUntil(caches.default.put(cacheKey, Response.json(weather, {
+					headers: { 'Cache-Control': 'public, max-age=300' },
+				})).catch((cacheError) => { console.error('Rainbow weather cache write failed', cacheError); }));
+			}
 			const assessment = assessRainbowHour(nowMs, latitude, longitude, weather, { maxAltitudeDeg: maxAngle });
 			return page(request, { user, values, coords, assessment, maxAngle, vapidPublicKey, nowMs });
 		} catch (error) {

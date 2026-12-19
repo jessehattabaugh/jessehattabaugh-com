@@ -13,6 +13,7 @@ import {
 	getMediaMetadata,
 	getMediaChunks,
 	getPreviewImage,
+	getMessageAssetIds,
 	savePushSubscription,
 	deleteUserPushSubscription,
 	hasUserPushSubscription,
@@ -34,6 +35,12 @@ import { validPushEndpoint, validPushKeys } from '../../push/vapid.js';
 
 const MAX_MULTIPART_BYTES = 11 * 1024 * 1024; // 10 MiB video + multipart overhead
 const MAX_URLENCODED_BYTES = 131_072; // 128 KiB for plain text forms
+const MAX_STREAM_RANGE_BYTES = 2 * 1024 * 1024; // Cap single-response video slices to keep Worker RAM bounded
+
+/** @param {string} origin @param {'id' | 'preview'} kind @param {string} assetId */
+function mediaCacheKey(origin, kind, assetId) {
+	return new Request(new URL(`/_cache/messages-media/${kind}/${encodeURIComponent(assetId)}`, origin));
+}
 
 /** @param {Request} request @param {import('./templates.js').MessagesData} data @param {number} [status] */
 function page(request, data, status = 200) {
@@ -86,6 +93,24 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 		view = 'public';
 	}
 
+	const shouldLoadPosts = view !== 'inbox';
+	const userConversationPromise = user && !user.is_owner ? getUserConversation(env.DB, user.id) : Promise.resolve(null);
+	const allConversationsPromise = user?.is_owner ? getAllConversations(env.DB) : Promise.resolve(null);
+	const ownerPromise = user && env.OWNER_SETUP_TOKEN && user.email_verified === 1 && !user.is_owner
+		? getOwner(env.DB)
+		: Promise.resolve({ id: 'skip', 'display_name': '' });
+	let postsPromise = Promise.resolve(/** @type {import('./data.js').HydratedMessage[] | undefined} */ (undefined));
+	if (shouldLoadPosts) {
+		postsPromise = view === 'feed' && user?.is_owner ? getAllMessagesFeed(env.DB, 50) : getPublicPosts(env.DB, 50);
+	}
+
+	const [posts, existingOwner, allConversations, ownConversation] = await Promise.all([
+		postsPromise,
+		ownerPromise,
+		allConversationsPromise,
+		userConversationPromise,
+	]);
+
 	/** @type {import('./templates.js').MessagesData} */
 	const data = {
 		user,
@@ -94,40 +119,40 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 		view,
 		openCompose: extra.openCompose ?? url.searchParams.get('compose') === '1',
 		vapidPublicKey: env.VAPID_PRIVATE_KEY ? env.VAPID_PUBLIC_KEY : undefined,
-		posts: view === 'feed' && user?.is_owner ? await getAllMessagesFeed(env.DB, 50) : await getPublicPosts(env.DB, 50),
+		posts,
 	};
 
 	if (user) {
 		data.values = { name: user.display_name, email: user.email ?? '' };
 		data.canRegister = true;
 		data.canUpdateEmail = true;
-		data.canSetup = !!env.OWNER_SETUP_TOKEN && user.email_verified === 1 && !user.is_owner && !(await getOwner(env.DB));
+		data.canSetup = !!env.OWNER_SETUP_TOKEN && user.email_verified === 1 && !user.is_owner && !existingOwner;
 		let conversationId = extra.conversationId ?? url.searchParams.get('conversationId') ?? undefined;
-		if (user.is_owner) {
-			const all = await getAllConversations(env.DB);
-			data.conversations = all.map((conversation) => {
+		if (user.is_owner && allConversations) {
+			data.conversations = allConversations.map((conversation) => {
 				return {
 					id: conversation.id,
 					'display_name': conversation.display_name,
 					href: `${paths.messages}?conversationId=${encodeURIComponent(conversation.id)}`,
 				};
 			});
-			if (conversationId && !all.some((conversation) => { return conversation.id === conversationId; })) {
+			if (conversationId && !allConversations.some((conversation) => { return conversation.id === conversationId; })) {
 				return page(request, { user, origin, error: 'Conversation not found.' }, 404);
 			}
 		} else {
-			const own = await getUserConversation(env.DB, user.id);
-			if (conversationId && conversationId !== own?.id) {
+			if (conversationId && conversationId !== ownConversation?.id) {
 				return page(request, { user, origin, error: 'Conversation not found.' }, 404);
 			}
-			conversationId = own?.id;
+			conversationId = ownConversation?.id;
 		}
 		if (conversationId) {
 			data.conversationId = conversationId;
 			data.refreshHref = `${paths.messages}?conversationId=${encodeURIComponent(conversationId)}`;
-			data.messages = (await getMessages(env.DB, conversationId)).map((message) => {
-				return { ...message, sent: message.sender_user_id === user.id };
-			});
+			if (view === 'inbox') {
+				data.messages = (await getMessages(env.DB, conversationId)).map((message) => {
+					return { ...message, sent: message.sender_user_id === user.id };
+				});
+			}
 		}
 	}
 	return page(request, {
@@ -345,7 +370,7 @@ export const messagesHandlers = {
 		return redirect(paths.messages);
 	},
 	/** @param {RouteContext} context */
-	async messagesVisibility({ request, env, url }) {
+	async messagesVisibility({ request, env, ctx, url }) {
 		const user = await sessionUser(request, env);
 		if (!user) { return redirect(paths.login, {}, 302); }
 		if (!user.is_owner) {
@@ -357,6 +382,14 @@ export const messagesHandlers = {
 		const updated = messageId ? await setMessageVisibility(env.DB, messageId, makePublic) : null;
 		if (!updated) {
 			return renderMessagesPage(request, env, url, { error: 'Message not found.' }, 404, user);
+		}
+		if (!makePublic) {
+			ctx.waitUntil(getMessageAssetIds(env.DB, messageId).then(({ mediaIds, previewIds }) => {
+				return Promise.all([
+					...mediaIds.map((id) => { return caches.default.delete(mediaCacheKey(url.origin, 'id', id)); }),
+					...previewIds.map((id) => { return caches.default.delete(mediaCacheKey(url.origin, 'preview', id)); }),
+				]);
+			}).catch((error) => { console.error('Messages media cache purge failed', error); }));
 		}
 		const returnTo = String(form.get('returnTo') ?? '');
 		const flag = makePublic ? 'public' : 'private';
@@ -381,39 +414,55 @@ export const messagesHandlers = {
 		});
 	},
 	/** @param {RouteContext} context */
-	async messagesMedia({ request, env, url }) {
-		const user = await sessionUser(request, env);
-		const viewerId = user?.id ?? null;
-		const viewerIsOwner = Boolean(user?.is_owner);
-
+	async messagesMedia({ request, env, ctx, url }) {
+		const rangeHeader = request.headers.get('Range');
 		const previewId = url.searchParams.get('preview');
 		if (previewId) {
-			const preview = await getPreviewImage(env.DB, previewId, viewerId, viewerIsOwner);
+			const cacheKey = mediaCacheKey(url.origin, 'preview', previewId);
+			const cached = await caches.default.match(cacheKey);
+			if (cached) { return cached; }
+			const user = await sessionUser(request, env);
+			const preview = await getPreviewImage(env.DB, previewId, user?.id ?? null, Boolean(user?.is_owner));
 			if (!preview) { return new Response('Not found', { status: 404 }); }
-			return new Response(toUint8Array(preview.image), {
-				status: 200,
-				headers: {
-					'Content-Type': preview.mime,
-					'Content-Disposition': 'inline',
-					'Cache-Control': preview.isPublic ? 'public, max-age=3600' : 'private, no-store',
-				},
-			});
+			const bytes = toUint8Array(preview.image);
+			const headers = {
+				'Content-Type': preview.mime,
+				'Content-Disposition': 'inline',
+				'Cache-Control': preview.isPublic ? 'public, max-age=3600' : 'private, no-store',
+			};
+			if (preview.isPublic) {
+				ctx.waitUntil(caches.default.put(cacheKey, new Response(bytes, { headers })).catch((error) => {
+					console.error('Messages preview cache write failed', error);
+				}));
+			}
+			return new Response(bytes, { status: 200, headers });
 		}
 
 		const mediaId = url.searchParams.get('id') ?? '';
-		const meta = mediaId ? await getMediaMetadata(env.DB, mediaId, viewerId, viewerIsOwner) : null;
+		if (!rangeHeader && mediaId) {
+			const cached = await caches.default.match(mediaCacheKey(url.origin, 'id', mediaId));
+			if (cached) { return cached; }
+		}
+		const user = await sessionUser(request, env);
+		const meta = mediaId ? await getMediaMetadata(env.DB, mediaId, user?.id ?? null, Boolean(user?.is_owner)) : null;
 		if (!meta) { return new Response('Not found', { status: 404 }); }
 
 		const cacheControl = meta.isPublic ? 'public, max-age=3600' : 'private, no-store';
-		const rangeHeader = request.headers.get('Range');
-		const range = parseByteRange(rangeHeader, meta.byteSize);
-		if (range === 'unsatisfiable') {
+		const parsedRange = parseByteRange(rangeHeader, meta.byteSize);
+		if (parsedRange === 'unsatisfiable') {
 			return new Response(null, {
 				status: 416,
 				headers: { 'Content-Range': `bytes */${meta.byteSize}` },
 			});
 		}
 
+		// Bound single-request video slices so open-ended requests never buffer 10 MiB in isolate RAM.
+		let range = null;
+		if (parsedRange) {
+			range = { start: parsedRange.start, end: Math.min(parsedRange.end, parsedRange.start + MAX_STREAM_RANGE_BYTES - 1) };
+		} else if (meta.kind === 'video' && meta.byteSize > MAX_STREAM_RANGE_BYTES) {
+			range = { start: 0, end: MAX_STREAM_RANGE_BYTES - 1 };
+		}
 		const start = range ? range.start : 0;
 		const end = range ? range.end : meta.byteSize - 1;
 		const startChunk = Math.floor(start / MEDIA_CHUNK_BYTES);
@@ -442,6 +491,10 @@ export const messagesHandlers = {
 		};
 		if (range) {
 			headers['Content-Range'] = `bytes ${start}-${end}/${meta.byteSize}`;
+		} else if (meta.isPublic && meta.kind === 'image') {
+			ctx.waitUntil(caches.default.put(mediaCacheKey(url.origin, 'id', meta.id), new Response(assembled, { status: 200, headers })).catch((error) => {
+				console.error('Messages media cache write failed', error);
+			}));
 		}
 		return new Response(assembled, { status: range ? 206 : 200, headers });
 	},
