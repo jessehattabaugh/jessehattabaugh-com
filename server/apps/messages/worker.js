@@ -12,8 +12,8 @@ import {
 	createMessage,
 	getMediaMetadata,
 	getMediaChunks,
+	getPreviewMetadata,
 	getPreviewImage,
-	getMessageAssetIds,
 	savePushSubscription,
 	deleteUserPushSubscription,
 	hasUserPushSubscription,
@@ -377,7 +377,7 @@ export const messagesHandlers = {
 		return redirect(paths.messages);
 	},
 	/** @param {RouteContext} context */
-	async messagesVisibility({ request, env, ctx, url }) {
+	async messagesVisibility({ request, env, url }) {
 		const user = await sessionUser(request, env);
 		if (!user) { return redirect(paths.login, {}, 302); }
 		if (!user.is_owner) {
@@ -389,14 +389,6 @@ export const messagesHandlers = {
 		const updated = messageId ? await setMessageVisibility(env.DB, messageId, makePublic) : null;
 		if (!updated) {
 			return renderMessagesPage(request, env, url, { error: 'Message not found.' }, 404, user);
-		}
-		if (!makePublic) {
-			ctx.waitUntil(getMessageAssetIds(env.DB, messageId).then(({ mediaIds, previewIds }) => {
-				return Promise.all([
-					...mediaIds.map((id) => { return caches.default.delete(mediaCacheKey(url.origin, 'id', id)); }),
-					...previewIds.map((id) => { return caches.default.delete(mediaCacheKey(url.origin, 'preview', id)); }),
-				]);
-			}).catch((error) => { console.error('Messages media cache purge failed', error); }));
 		}
 		const returnTo = String(form.get('returnTo') ?? '');
 		const flag = makePublic ? 'public' : 'private';
@@ -422,14 +414,24 @@ export const messagesHandlers = {
 	},
 	/** @param {RouteContext} context */
 	async messagesMedia({ request, env, ctx, url }) {
+		const user = await sessionUser(request, env);
+		const viewerId = user?.id ?? null;
+		const viewerIsOwner = Boolean(user?.is_owner);
 		const rangeHeader = request.headers.get('Range');
 		const previewId = url.searchParams.get('preview');
 		if (previewId) {
 			const cacheKey = mediaCacheKey(url.origin, 'preview', previewId);
-			const cached = await caches.default.match(cacheKey);
-			if (cached) { return cached; }
-			const user = await sessionUser(request, env);
-			const preview = await getPreviewImage(env.DB, previewId, user?.id ?? null, Boolean(user?.is_owner));
+			const [meta, cached] = await Promise.all([
+				getPreviewMetadata(env.DB, previewId, viewerId, viewerIsOwner),
+				caches.default.match(cacheKey),
+			]);
+			if (!meta) {
+				await cached?.body?.cancel();
+				return new Response('Not found', { status: 404 });
+			}
+			if (meta.isPublic && cached) { return cached; }
+			await cached?.body?.cancel();
+			const preview = await getPreviewImage(env.DB, previewId, viewerId, viewerIsOwner);
 			if (!preview) { return new Response('Not found', { status: 404 }); }
 			const bytes = toUint8Array(preview.image);
 			const headers = {
@@ -446,13 +448,18 @@ export const messagesHandlers = {
 		}
 
 		const mediaId = url.searchParams.get('id') ?? '';
-		if (!rangeHeader && mediaId) {
-			const cached = await caches.default.match(mediaCacheKey(url.origin, 'id', mediaId));
-			if (cached) { return cached; }
+		if (!mediaId) { return new Response('Not found', { status: 404 }); }
+		const cacheKey = mediaCacheKey(url.origin, 'id', mediaId);
+		const [meta, cached] = await Promise.all([
+			getMediaMetadata(env.DB, mediaId, viewerId, viewerIsOwner),
+			!rangeHeader ? caches.default.match(cacheKey) : Promise.resolve(undefined),
+		]);
+		if (!meta) {
+			await cached?.body?.cancel();
+			return new Response('Not found', { status: 404 });
 		}
-		const user = await sessionUser(request, env);
-		const meta = mediaId ? await getMediaMetadata(env.DB, mediaId, user?.id ?? null, Boolean(user?.is_owner)) : null;
-		if (!meta) { return new Response('Not found', { status: 404 }); }
+		if (meta.isPublic && meta.kind === 'image' && !rangeHeader && cached) { return cached; }
+		await cached?.body?.cancel();
 
 		const cacheControl = meta.isPublic ? 'public, max-age=3600' : 'private, no-store';
 		const parsedRange = parseByteRange(rangeHeader, meta.byteSize);
