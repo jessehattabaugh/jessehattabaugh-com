@@ -1,8 +1,16 @@
 /** Browser capabilities enhance the existing manual forms, never replace them. */
-import './map.js';
 import { registerAppWorker } from '../../enhance/worker.js';
 
 void registerAppWorker();
+
+/** Lazy-load the slippy map only on views that actually render `<lightsfinder-map>`. */
+function upgradeMap() {
+	if (!customElements.get('lightsfinder-map') && document.querySelector('lightsfinder-map')) {
+		import('./map.js').catch((error) => { console.error('Lightsfinder map unavailable', error); });
+	}
+}
+upgradeMap();
+document.addEventListener('fragment-loaded', upgradeMap);
 
 /**
  * Reveals a geolocation button inside a form and populates its `lat`/`lon` inputs from the browser.
@@ -129,13 +137,13 @@ export class LightsfinderPhotoInput extends HTMLElement {
 				if (token !== this.#resizeToken || signal.aborted || !this.isConnected) { return; }
 				let edge = 1400;
 				let blob;
+				const canvas = document.createElement('canvas');
+				const context = canvas.getContext('2d');
+				if (!context) { throw new Error('Canvas unavailable'); }
 				for (let attempt = 0; attempt < 4; attempt++) {
-					const canvas = document.createElement('canvas');
 					const scale = Math.min(1, edge / Math.max(image.width, image.height));
 					canvas.width = Math.max(1, Math.round(image.width * scale));
 					canvas.height = Math.max(1, Math.round(image.height * scale));
-					const context = canvas.getContext('2d');
-					if (!context) { throw new Error('Canvas unavailable'); }
 					context.fillStyle = '#fff';
 					context.fillRect(0, 0, canvas.width, canvas.height);
 					context.drawImage(image, 0, 0, canvas.width, canvas.height);

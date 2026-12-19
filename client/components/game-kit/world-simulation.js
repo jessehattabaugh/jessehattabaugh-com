@@ -71,9 +71,31 @@ export function movePlayer(world, playerConfig, x, y) {
 	world.player.y = clamp(y, playerConfig.minY, playerConfig.maxY);
 }
 
+/**
+ * Remove items failing predicate in place so fixed ticks avoid per-frame array allocations.
+ * @template T
+ * @param {T[]} list
+ * @param {(item: T) => boolean} keep
+ */
+function compact(list, keep) {
+	let write = 0;
+	for (let read = 0; read < list.length; read++) {
+		const item = list[read];
+		if (keep(item)) {
+			if (write !== read) { list[write] = item; }
+			write++;
+		}
+	}
+	list.length = write;
+}
+
+let cachedDecayDt = -1;
+let cachedCameraDecay = 0;
+let cachedBankDecay = 0;
+
 /** Spawn scheduled enemy instances whose distance threshold has been reached.
  * @param {World} world @param {StageConfig} stageConfig */
-export function spawnEnemies(world, stageConfig) {
+function spawnEnemies(world, stageConfig) {
 	for (const wave of stageConfig.waves) {
 		while (wave.spawned < wave.total && world.distance >= wave.at + wave.spawned * wave.interval) {
 			const x = wave.x + ((wave.spawned % 2) * 2 - 1) * wave.spread;
@@ -96,7 +118,7 @@ export function spawnEnemies(world, stageConfig) {
 /** Advance enemies, fire enemy projectiles, and report direct collisions.
  * @param {World} world @param {number} dt @param {number} speed @param {PlayerConfig} playerConfig
  * @param {(source: string) => void} onHurt */
-export function stepEnemies(world, dt, speed, playerConfig, onHurt) {
+function stepEnemies(world, dt, speed, playerConfig, onHurt) {
 	const playerRadius = playerConfig.radius;
 	for (const enemy of world.enemies) {
 		enemy.age += dt;
@@ -126,13 +148,13 @@ export function stepEnemies(world, dt, speed, playerConfig, onHurt) {
 			enemy.z = -1;
 		}
 	}
-	world.enemies = world.enemies.filter((enemy) => { return enemy.z > 0.5 && enemy.health > 0; });
+	compact(world.enemies, (enemy) => { return enemy.z > 0.5 && enemy.health > 0; });
 }
 
 /** Advance player shots and enemy bullets, resolving hits and explosions.
  * @param {World} world @param {number} dt @param {number} speed @param {PlayerConfig} playerConfig
  * @param {{ onEnemyHit: (element: HTMLElement, remaining: number, destroyed: boolean, score: number) => void, onHurt: (source: string) => void }} callbacks */
-export function stepProjectiles(world, dt, speed, playerConfig, { onEnemyHit, onHurt }) {
+function stepProjectiles(world, dt, speed, playerConfig, { onEnemyHit, onHurt }) {
 	const playerHitRadius = playerConfig.radius + 0.16;
 	for (const shot of world.shots) {
 		const previousZ = shot.z;
@@ -151,7 +173,7 @@ export function stepProjectiles(world, dt, speed, playerConfig, { onEnemyHit, on
 		}
 		onEnemyHit(enemy.element, enemy.health, destroyed, world.score);
 	}
-	world.shots = world.shots.filter((shot) => { return shot.z < 160; });
+	compact(world.shots, (shot) => { return shot.z < 160; });
 	for (const bullet of world.bullets) {
 		const previousZ = bullet.z;
 		bullet.z -= (bullet.speed + speed) * dt;
@@ -162,7 +184,7 @@ export function stepProjectiles(world, dt, speed, playerConfig, { onEnemyHit, on
 			bullet.z = -1;
 		}
 	}
-	world.bullets = world.bullets.filter((bullet) => { return bullet.z > 0.5; });
+	compact(world.bullets, (bullet) => { return bullet.z > 0.5; });
 }
 
 /** Advance one fixed simulation step for movement, camera smoothing, spawning, and collisions.
@@ -177,12 +199,17 @@ export function stepSimulation(world, dt, input, stageConfig, playerConfig, call
 	const movement = playerConfig.speed * dt;
 	movePlayer(world, playerConfig, world.player.x + input.x / diagonal * movement, world.player.y + input.y / diagonal * movement);
 	world.player.immune = Math.max(0, world.player.immune - dt);
-	world.camera.x += (world.player.x * 0.32 - world.camera.x) * (1 - Math.exp(-dt * 5));
-	world.camera.y += (2.4 + world.player.y * 0.15 - world.camera.y) * (1 - Math.exp(-dt * 5));
-	world.bank += (input.x - world.bank) * (1 - Math.exp(-dt * 10));
+	if (dt !== cachedDecayDt) {
+		cachedDecayDt = dt;
+		cachedCameraDecay = 1 - Math.exp(-dt * 5);
+		cachedBankDecay = 1 - Math.exp(-dt * 10);
+	}
+	world.camera.x += (world.player.x * 0.32 - world.camera.x) * cachedCameraDecay;
+	world.camera.y += (2.4 + world.player.y * 0.15 - world.camera.y) * cachedCameraDecay;
+	world.bank += (input.x - world.bank) * cachedBankDecay;
 	if (input.fire) { callbacks.onShoot(); }
 	spawnEnemies(world, stageConfig);
 	stepEnemies(world, dt, speed, playerConfig, callbacks.onHurt);
 	stepProjectiles(world, dt, speed, playerConfig, callbacks);
-	world.explosions = world.explosions.filter((burst) => { burst.age += dt; return burst.age < 0.4; });
+	compact(world.explosions, (burst) => { burst.age += dt; return burst.age < 0.4; });
 }

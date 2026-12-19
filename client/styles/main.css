@@ -1,5 +1,5 @@
 /* Site stylesheet: adds site-specific layout and component layers after base.css. */
-@layer reset, web-counter, base, layout, code-block, components;
+@layer reset, web-counter, base, layout, code-block, game-kit, components;
 
 @layer layout {
 	@media (min-width: 48rem) {
@@ -122,11 +122,8 @@
 	}
 
 	main {
-		flex: 1;
 		padding: clamp(2rem, 5vw, 3.75rem) clamp(1rem, 4vw, 2rem) clamp(3.5rem, 8vw, 5.5rem);
 		max-inline-size: var(--site-width);
-		margin-inline: auto;
-		inline-size: 100%;
 
 		h1, h2 {
 			font-family: var(--font-display);
@@ -482,19 +479,6 @@
 		align-items: center;
 	}
 
-	article {
-		h1 {
-			margin-block-end: var(--space-md);
-		}
-		h2 {
-			margin-block-end: var(--space-sm);
-		}
-		ul,
-		ol {
-			margin-block-start: var(--space-sm);
-		}
-	}
-
 	[data-prose] {
 		max-inline-size: 72ch;
 
@@ -826,7 +810,7 @@
 		table { inline-size: 100%; border-collapse: collapse; }
 		caption { text-align: start; font-weight: 700; }
 		th, td { padding: 0.65rem 0.5rem; text-align: start; border-block-end: 1px solid var(--color-border); overflow-wrap: anywhere; }
-		th:last-child, td:last-child { text-align: end; }
+		th:last-child, td:last-child { text-align: end; font-variant-numeric: tabular-nums; }
 		th[scope='row'] { font-weight: normal; }
 		select, button { min-block-size: 44px; }
 	}
@@ -928,11 +912,14 @@
 	@media (prefers-reduced-motion: reduce) {
 		[data-bento] [data-card],
 		[data-apps] > ul > li,
-		nav[aria-label='Main navigation'] a {
+		[data-apps] [data-app-actions] > a,
+		[data-apps] install,
+		[data-about] [data-link-list] a,
+		nav[aria-label='Main navigation'] a,
+		nav[aria-label='Main navigation'] > a:first-child img {
 			transition: none;
 		}
-		[data-bento] [data-card]:is(:hover, :focus-within),
-		[data-apps] > ul > li:is(:hover, :focus-within) {
+		[data-bento] [data-card]:is(:hover, :focus-within) {
 			transform: none;
 		}
 	}

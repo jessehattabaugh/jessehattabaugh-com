@@ -420,6 +420,6 @@ export function messagesPage(data = {}) {
 			${origin && html`<meta property="og:url" content="${canonicalUrl}" />`}
 			${origin && html`<meta property="og:image" content="${ogImage}" />`}
 			<meta name="twitter:card" content="${postImage ? 'summary_large_image' : 'summary'}" />`,
-		scripts: html`<script type="module" src="./app.js" data-service-worker="./sw.js" data-scope="./"></script>`,
+		scripts: html`<script type="module" src="./app.js" data-service-worker="./sw.js"></script>`,
 	});
 }

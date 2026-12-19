@@ -1,6 +1,7 @@
 /* The same responsive document is used with and without JavaScript. */
-@layer app {
-	:root {
+@layer theme {
+	body[data-app='messages'],
+	:root:has([data-messages]) {
 		color-scheme: light dark;
 		--color-bg: light-dark(#fff, #000);
 		--color-surface: light-dark(#fff, #000);
@@ -28,6 +29,9 @@
 		--radius: .75rem;
 		--radius-pill: 9999px;
 	}
+}
+
+@layer app {
 
 	body[data-app='messages'] {
 		> header {
@@ -281,7 +285,7 @@
 					display: inline-flex;
 					align-items: center;
 					gap: var(--space-xs);
-					min-block-size: 2.25rem;
+					min-block-size: 44px;
 					padding-inline: .75rem;
 					border: 1px solid var(--color-border-strong);
 					border-radius: var(--radius-pill);
@@ -349,7 +353,7 @@
 				list-style: none;
 				display: inline-flex;
 				align-items: center;
-				min-block-size: 2.25rem;
+				min-block-size: 44px;
 				padding-inline: .75rem;
 				border: 1px solid var(--color-border-strong);
 				border-radius: var(--radius-pill);
@@ -373,8 +377,10 @@
 				background: var(--color-surface-elevated);
 
 				a, button {
-					display: inline-block;
-					padding: .25rem .55rem;
+					display: inline-flex;
+					align-items: center;
+					min-block-size: 44px;
+					padding: .25rem .75rem;
 					border-radius: .35rem;
 					font-size: .85rem;
 					text-decoration: none;
@@ -593,6 +599,9 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		* { transition: none !important; animation: none !important; }
+		[data-messages] :is(a, button, summary, input, textarea) {
+			transition: none;
+			animation: none;
+		}
 	}
 }

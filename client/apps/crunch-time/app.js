@@ -340,8 +340,9 @@ export class CrunchTime extends HTMLElement {
 
 	/** @param {DeviceMotionEvent} event */
 	#sample = (event) => {
-		const acceleration = event.accelerationIncludingGravity;
-		if (!acceleration || ![acceleration.x, acceleration.y, acceleration.z].every((n) => { return typeof n === 'number' && Number.isFinite(n); })) { return; }
+		const raw = event.accelerationIncludingGravity;
+		if (!raw || typeof raw.x !== 'number' || typeof raw.y !== 'number' || typeof raw.z !== 'number'
+			|| !Number.isFinite(raw.x) || !Number.isFinite(raw.y) || !Number.isFinite(raw.z)) { return; }
 		this.#lastSample = performance.now();
 		if (this.#state === 'working' || this.#state === 'calibrating') { this.#detector?.sample(event); }
 	};

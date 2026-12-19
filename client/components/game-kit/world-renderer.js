@@ -27,6 +27,7 @@ export class WorldRenderer {
 	#lastCameraX = '';
 	#lastCameraY = '';
 	#lastPlayerFrame = '';
+	#lastInvulnerable = false;
 
 	/** @param {HTMLElement} screen */
 	constructor(screen) { this.#screen = screen; }
@@ -72,13 +73,18 @@ export class WorldRenderer {
 			const bank = this.assets.get(player.getAttribute('tileset') ?? '');
 			this.#playerFrames = Math.floor(value(player, 'frames', bank?.frames ?? 1, 1, 32));
 			this.#lastPlayerFrame = player.getAttribute('frame') ?? '';
+			this.#lastInvulnerable = player.hasAttribute('invulnerable');
 		}
 		const frame = String(clamp(Math.round((world.bank + 1) * (this.#playerFrames - 1) / 2), 0, this.#playerFrames - 1));
 		if (this.#lastPlayerFrame !== frame) {
 			player.setAttribute('frame', frame);
 			this.#lastPlayerFrame = frame;
 		}
-		player.toggleAttribute('invulnerable', world.player.immune > 0);
+		const invulnerable = world.player.immune > 0;
+		if (this.#lastInvulnerable !== invulnerable) {
+			this.#lastInvulnerable = invulnerable;
+			player.toggleAttribute('invulnerable', invulnerable);
+		}
 		if (!renderActors) { return; }
 
 		this.#live.clear();

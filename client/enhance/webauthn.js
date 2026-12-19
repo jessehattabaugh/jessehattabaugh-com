@@ -1,8 +1,6 @@
 /** Client-side WebAuthn helpers: encoding, option preparation, response serialization. */
 import { base64urlToBuf, bufToBase64url } from './base64url.js';
 
-export { base64urlToBuf, bufToBase64url };
-
 /** @param {unknown} value @returns {BufferSource} */
 function toUserIdBuffer(value) {
 	if (typeof value === 'string') {

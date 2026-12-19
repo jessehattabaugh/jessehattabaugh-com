@@ -13,7 +13,7 @@
 	}
 	img,
 	video {
-		max-width: 100%;
+		max-inline-size: 100%;
 		display: block;
 	}
 	input,
@@ -35,14 +35,27 @@
 		justify-content: flex-end;
 		gap: .5rem 1rem;
 
-		> p {
-			flex: 1 0 auto;
-			max-inline-size: 100%;
-			text-align: start;
-		}
-
 		> web-counter {
 			justify-content: flex-end;
+		}
+	}
+
+	body > main {
+		flex: 1;
+		inline-size: 100%;
+		margin-inline: auto;
+	}
+
+	article {
+		h1 {
+			margin-block-end: var(--space-md);
+		}
+		h2 {
+			margin-block-end: var(--space-sm);
+		}
+		ul,
+		ol {
+			margin-block-start: var(--space-sm);
 		}
 	}
 
