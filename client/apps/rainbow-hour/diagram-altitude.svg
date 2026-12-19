@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 260" width="480" height="260" role="img" aria-label="Diagram comparing sea level and a hilltop lookout showing how higher altitude pushes back the horizon and reveals rainbows over distant rain showers">
+  <defs>
+    <linearGradient id="da-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="65%" stop-color="#bae6fd"/>
+      <stop offset="100%" stop-color="#fef08a"/>
+    </linearGradient>
+    <linearGradient id="da-hill" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0%" stop-color="#a855f7"/>
+      <stop offset="100%" stop-color="#4c1d95"/>
+    </linearGradient>
+  </defs>
+  <rect width="480" height="260" rx="20" fill="url(#da-sky)"/>
+
+  <!-- Curved Earth horizon -->
+  <path d="M0,214 Q210,174 480,236 L480,260 L0,260 Z" fill="#86efac"/>
+  <path d="M0,214 Q210,174 480,236" fill="none" stroke="#16a34a" stroke-width="3"/>
+
+  <!-- Playful purple hilltop lookout on left -->
+  <path d="M0,214 L38,118 Q62,88 92,102 L152,196 Z" fill="url(#da-hill)"/>
+  <path d="M40,120 Q62,92 88,104 L76,120 L62,114 Z" fill="#f5f3ff" opacity="0.5"/>
+
+  <!-- Hilltop observer -->
+  <g transform="translate(68,68)">
+    <line x1="0" y1="18" x2="-5" y2="31" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+    <line x1="0" y1="18" x2="5" y2="31" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+    <rect x="-6" y="4" width="12" height="16" rx="5" fill="#f97316"/>
+    <circle cx="0" cy="-3" r="7" fill="#fde68a" stroke="#0f172a" stroke-width="2"/>
+  </g>
+
+  <!-- Valley / sea-level observer -->
+  <g transform="translate(178,162)">
+    <line x1="0" y1="17" x2="-4" y2="29" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+    <line x1="0" y1="17" x2="4" y2="29" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+    <rect x="-6" y="4" width="12" height="15" rx="5" fill="#0284c7"/>
+    <circle cx="0" cy="-3" r="7" fill="#fde68a" stroke="#0f172a" stroke-width="2"/>
+  </g>
+
+  <!-- Far sightline from hilltop clearing curve to distant rainbow -->
+  <line x1="76" y1="68" x2="424" y2="196" stroke="#f97316" stroke-width="3" stroke-dasharray="8 6"/>
+  <!-- Shorter sightline from valley hitting curve -->
+  <line x1="184" y1="162" x2="318" y2="202" stroke="#0369a1" stroke-width="2.5" stroke-dasharray="4 5"/>
+  <circle cx="318" cy="202" r="4" fill="#0369a1"/>
+
+  <!-- Distant rain cloud and rainbow -->
+  <g fill="#64748b">
+    <ellipse cx="404" cy="126" rx="46" ry="18"/>
+    <circle cx="382" cy="116" r="16"/>
+    <circle cx="406" cy="110" r="20"/>
+    <circle cx="430" cy="120" r="15"/>
+  </g>
+  <g fill="none" stroke-linecap="round">
+    <path d="M352,212 A54,54 0 0 1 452,212" stroke="#ef4444" stroke-width="5"/>
+    <path d="M358,212 A48,48 0 0 1 446,212" stroke="#f97316" stroke-width="5"/>
+    <path d="M364,212 A42,42 0 0 1 440,212" stroke="#facc15" stroke-width="5"/>
+    <path d="M370,212 A36,36 0 0 1 434,212" stroke="#22c55e" stroke-width="5"/>
+    <path d="M376,212 A30,30 0 0 1 428,212" stroke="#3b82f6" stroke-width="5"/>
+    <path d="M382,212 A24,24 0 0 1 422,212" stroke="#8b5cf6" stroke-width="5"/>
+  </g>
+
+  <!-- Callout pills -->
+  <rect x="16" y="14" width="174" height="32" rx="16" fill="#fff7ed" stroke="#f97316" stroke-width="2"/>
+  <text x="103" y="34" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#9a3412">Hilltop = farther view!</text>
+
+  <rect x="206" y="14" width="170" height="32" rx="16" fill="#f0f9ff" stroke="#0284c7" stroke-width="2"/>
+  <text x="291" y="34" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#075985">Valley = shorter view</text>
+
+  <rect x="296" y="222" width="166" height="26" rx="13" fill="#ffffff" stroke="#6d28d9" stroke-width="1.5"/>
+  <text x="379" y="239" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#4c1d95">Bonus dip into valleys!</text>
+</svg>

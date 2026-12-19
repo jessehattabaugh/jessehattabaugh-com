@@ -22,6 +22,16 @@
 		--color-border: #c4b5fd;
 		background: linear-gradient(160deg, #fef08a 0%, #fbcfe8 32%, #ddd6fe 60%, #bae6fd 84%, #bbf7d0 100%);
 	}
+	:root:has([data-sky='too-cloudy']) {
+		--color-bg: #e2e8f0;
+		--color-surface: #ffffff;
+		--color-text: #1e293b;
+		--color-text-muted: #334155;
+		--color-accent: #92400e;
+		--color-accent-hover: #78350f;
+		--color-border: #cbd5e1;
+		background: linear-gradient(160deg, #cbd5e1 0%, #e2e8f0 48%, #fef3c7 100%);
+	}
 	:root:has([data-sky='rain-soon']) {
 		--color-bg: #cbd5e1;
 		--color-surface: #f8fafc;
@@ -60,11 +70,10 @@
 
 	[data-rainbow] {
 		display: grid;
-		grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+		grid-template-columns: minmax(0, 1fr);
 		gap: 1.5rem;
 		align-items: start;
 		> header {
-			grid-column: 1 / -1;
 			display: flex;
 			align-items: center;
 			gap: 1.5rem;
@@ -83,7 +92,6 @@
 			h2:first-child { margin-block-start: 0; }
 		}
 		[data-forecast] {
-			grid-column: 1;
 			display: grid;
 			gap: 1rem;
 			&::before {
@@ -102,6 +110,7 @@
 		[data-sun] { font-variant-numeric: tabular-nums; }
 		[data-sky-art] {
 			inline-size: 100%;
+			max-inline-size: 36rem;
 			block-size: auto;
 			aspect-ratio: 12 / 7;
 			border-radius: 1rem;
@@ -121,6 +130,11 @@
 			color: #3b0764;
 			border-color: #a855f7;
 		}
+		&[data-sky='too-cloudy'] [data-verdict] {
+			background: #fef3c7;
+			color: #78350f;
+			border-color: #f59e0b;
+		}
 		&[data-sky='rain-soon'] [data-verdict] {
 			background: #e2e8f0;
 			color: #0f172a;
@@ -131,29 +145,92 @@
 			color: #0c4a6e;
 			border-color: #38bdf8;
 		}
+		[data-sky-checks] {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+			gap: .875rem;
+			margin: 0;
+			> div {
+				padding: .875rem 1rem;
+				border-radius: 1rem;
+				border: 2px solid #e2e8f0;
+				background: #f8fafc;
+				&[data-pass='true'] {
+					border-color: #86efac;
+					background: #f0fdf4;
+				}
+				&[data-pass='false'] {
+					border-color: #fcd34d;
+					background: #fffbeb;
+				}
+			}
+			dt {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				justify-content: space-between;
+				gap: .375rem;
+				font-weight: 700;
+				margin-block-end: .375rem;
+			}
+			dd {
+				margin: 0;
+				font-size: .9375rem;
+				color: var(--color-text-muted);
+				font-variant-numeric: tabular-nums;
+			}
+			[data-pill] {
+				font-size: .75rem;
+				font-weight: 700;
+				padding: .15rem .55rem;
+				border-radius: 999px;
+				background: #ffffff;
+				color: #0f172a;
+				border: 1px solid #cbd5e1;
+			}
+			> div[data-pass='true'] [data-pill] {
+				background: #166534;
+				color: #ffffff;
+				border-color: #166534;
+			}
+			> div[data-pass='false'] [data-pill] {
+				background: #92400e;
+				color: #ffffff;
+				border-color: #92400e;
+			}
+		}
 		[data-calculated-at],
-		[data-angle-hint] {
-			font-size: .9375rem;
+		[data-tuning-field] > p {
+			font-size: .875rem;
 			color: var(--color-text-muted);
 			margin: 0;
 		}
-		[data-angle-form] {
+		[data-tuning-form] {
 			border-block-start: 1px solid var(--color-border);
 			padding-block-start: 1rem;
 			display: grid;
-			gap: .5rem;
-			label { font-weight: 600; }
-		}
-		[data-angle-inputs] {
-			display: flex;
-			flex-wrap: wrap;
-			align-items: center;
-			gap: .5rem .75rem;
-			input {
-				inline-size: 6rem;
-				min-block-size: 44px;
+			gap: .875rem;
+			h3 {
+				margin: 0;
+				font-size: 1.125rem;
 			}
 			button {
+				justify-self: start;
+				min-block-size: 44px;
+			}
+		}
+		[data-tuning-grid] {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+			gap: 1rem;
+		}
+		[data-tuning-field] {
+			display: grid;
+			gap: .375rem;
+			align-content: start;
+			label { font-weight: 600; }
+			input {
+				inline-size: 7.5rem;
 				min-block-size: 44px;
 			}
 		}
@@ -177,24 +254,47 @@
 			font-weight: 600;
 		}
 		[data-notifications] {
-			grid-column: 1 / -1;
 			border-block-start-color: #0ea5e9;
 			push-subscription { margin-block-start: 1rem; }
 		}
-		> section[aria-label='What makes a rainbow'] {
-			background: #fef9c3;
+		[data-rainbow-guide] {
+			background: linear-gradient(135deg, #fef9c3 0%, #fff7ed 50%, #f5f3ff 100%);
 			border-color: #facc15;
 			border-block-start-color: #f97316;
-			ul { padding-inline-start: 1.25rem; }
-			li + li { margin-block-start: 1rem; }
+			> p { margin-block-start: 0; }
 		}
-		> p { grid-column: 1 / -1; margin: 0; }
+		[data-guide-grid] {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+			gap: 1.25rem;
+			figure {
+				margin: 0;
+				padding: .875rem;
+				border-radius: 1rem;
+				background: #ffffff;
+				border: 1px solid #e2e8f0;
+				display: grid;
+				gap: .75rem;
+				align-content: start;
+			}
+			img {
+				inline-size: 100%;
+				block-size: auto;
+				aspect-ratio: 24 / 13;
+				border-radius: .75rem;
+			}
+			figcaption {
+				font-size: .9375rem;
+				line-height: 1.45;
+				color: var(--color-text);
+			}
+		}
+		> p { margin: 0; }
 		> p:last-child { font-size: .875rem; color: var(--color-text-muted); }
 		[role='status']:empty { display: none; }
 	}
 	@media (width <= 52rem) {
 		[data-rainbow] {
-			grid-template-columns: minmax(0, 1fr);
 			> header { align-items: flex-start; gap: 1rem; img { inline-size: 72px; block-size: 72px; } }
 		}
 	}

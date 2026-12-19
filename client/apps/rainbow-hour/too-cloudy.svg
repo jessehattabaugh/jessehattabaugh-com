@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 280" width="480" height="280" role="img" aria-label="Sun shyly blocked by thick clouds preventing its beams from reaching nearby rain and leaving only a faint dashed rainbow outline">
+  <defs>
+    <linearGradient id="tc-sky" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0%" stop-color="#64748b"/>
+      <stop offset="52%" stop-color="#94a3b8"/>
+      <stop offset="100%" stop-color="#e2e8f0"/>
+    </linearGradient>
+    <radialGradient id="tc-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fde68a" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#fde68a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="480" height="280" rx="24" fill="url(#tc-sky)"/>
+
+  <!-- Shy blocked sun -->
+  <circle cx="110" cy="88" r="56" fill="url(#tc-glow)"/>
+  <circle cx="110" cy="88" r="28" fill="#fcd34d" opacity="0.9"/>
+  <circle cx="110" cy="88" r="21" fill="#fbbf24"/>
+
+  <!-- Blocked beam hints -->
+  <g stroke="#fef08a" stroke-width="4" stroke-linecap="round" stroke-dasharray="6 8" opacity="0.65">
+    <path d="M138,104 L182,120"/>
+    <path d="M132,118 L164,142"/>
+  </g>
+
+  <!-- Thick sun-blocking cloud bank -->
+  <g fill="#475569">
+    <ellipse cx="166" cy="126" rx="70" ry="30"/>
+    <circle cx="122" cy="112" r="26"/>
+    <circle cx="162" cy="94" r="34"/>
+    <circle cx="204" cy="108" r="28"/>
+  </g>
+  <g fill="#cbd5e1">
+    <ellipse cx="162" cy="118" rx="60" ry="22"/>
+    <circle cx="124" cy="108" r="20"/>
+    <circle cx="160" cy="92" r="26"/>
+    <circle cx="196" cy="106" r="21"/>
+  </g>
+
+  <!-- Faint dashed rainbow outline (almost!) -->
+  <g fill="none" stroke-linecap="round" stroke-dasharray="10 10" opacity="0.55">
+    <path d="M168,236 A126,126 0 0 1 420,236" stroke="#f87171" stroke-width="7"/>
+    <path d="M182,236 A112,112 0 0 1 406,236" stroke="#facc15" stroke-width="7"/>
+    <path d="M196,236 A98,98 0 0 1 392,236" stroke="#60a5fa" stroke-width="7"/>
+  </g>
+
+  <!-- Distant rain cloud and drops -->
+  <g fill="#64748b">
+    <ellipse cx="386" cy="148" rx="58" ry="24"/>
+    <circle cx="356" cy="134" r="22"/>
+    <circle cx="388" cy="126" r="27"/>
+    <circle cx="418" cy="140" r="20"/>
+  </g>
+  <g fill="#38bdf8">
+    <path d="M358,180 c3,6 6,10 6,13 a6,6 0 0 1 -12,0 c0,-3 3,-7 6,-13"/>
+    <path d="M386,188 c3,6 6,10 6,13 a6,6 0 0 1 -12,0 c0,-3 3,-7 6,-13"/>
+    <path d="M412,178 c3,6 6,10 6,13 a6,6 0 0 1 -12,0 c0,-3 3,-7 6,-13"/>
+    <path d="M372,216 c3,6 6,10 6,13 a6,6 0 0 1 -12,0 c0,-3 3,-7 6,-13"/>
+    <path d="M400,218 c3,6 6,10 6,13 a6,6 0 0 1 -12,0 c0,-3 3,-7 6,-13"/>
+  </g>
+
+  <!-- Soft rolling ground -->
+  <path d="M0,248 Q160,234 320,246 T480,244 L480,280 L0,280 Z" fill="#475569" opacity="0.28"/>
+
+  <!-- Playful status badge -->
+  <rect x="116" y="230" width="248" height="32" rx="16" fill="#fef3c7" stroke="#f59e0b" stroke-width="2"/>
+  <text x="240" y="251" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#78350f">Rain is ready — waiting on sunbreaks!</text>
+</svg>

@@ -149,21 +149,22 @@ export function rainbowHourDocs() {
 		path: paths.rainbowDocs,
 		appPath: paths.rainbow,
 		tagline: 'It’s raining and the sun’s out. Which way do you look?',
-		description: 'How Rainbow Hour pairs seasonal sun-angle math with the 48-hour precipitation forecast to tell you when to look for a rainbow.',
+		description: 'How Rainbow Hour combines seasonal sun-angle math, directional rain & sun-side cloud forecasts, cloud height, altitude, and Earth’s curve to spot rainbows.',
 		overview: html`
-			<p>Put the sun at your back. Physically, a primary rainbow clears the horizon whenever rain meets sunlight below 42° above the horizon, peaking higher as the sun sits lower. By default, Rainbow Hour uses a 2°–20° sun-altitude band for taller arcs and fewer midday alerts, and lets you customize the maximum angle anywhere from 10° to 42°.</p>
-			<p>Because the sun’s daily arc shifts with the date and your latitude, Rainbow Hour computes today’s peak sun height to find whether midday is excluded (splitting into morning and evening windows) or whether low winter sun stays under your ceiling all day, then checks Open-Meteo for precipitation in the active or next window within the next 48 hours.</p>
+			<p>Put the sun at your back! Physically, a primary rainbow clears the horizon whenever rain meets sunlight below 42° above the horizon, peaking higher as the sun sits lower. By default, Rainbow Hour uses a 2°–20° sun-altitude band for taller arcs and fewer midday alerts, and lets you tune the maximum angle from 10° to 42°.</p>
+			<p>Instead of only checking whether it is raining right on your head, Rainbow Hour sends one batched Open-Meteo request covering 5 directional points: your spot, two rain points opposite the sun (out to your chosen 5–25 mi scan radius, defaulting to 15 mi), and two cloud-cover points toward the sun (~4–20 mi depending on sun angle).</p>
+			<p>It combines 15-minute and hourly forecasts with an estimated cloud-base height (<code>125 × (T − Td)</code>), your elevation (auto-detected or manually entered), and refracted Earth-curvature geometry to check whether distant rain is actually visible above the horizon and whether sunlight can sneak through clouds on the sun side.</p>
 		`,
 		baseline: html`
-			<p>Even with JavaScript off you can click “Manually input latitude/longitude”, enter your coordinates, adjust the maximum sun angle (10°–42°), see the current or upcoming Rainbow Hour forecast with matching sky artwork, and sign in to manage notifications.</p>
+			<p>Even with JavaScript off you can click “Manually input latitude/longitude”, enter your coordinates, tune all five radar settings (maximum sun angle, rain search radius, max sun-side clouds, minimum rain chance, and optional altitude), read the sky-check breakdown and illustrated guide, and sign in to manage notifications.</p>
 		`,
 		enhancements: html`
-			<p>With JavaScript on, click “Is it Rainbow Hour?” to use browser geolocation and load the forecast seamlessly, remember your location and maximum sun angle in <code>localStorage</code> across visits, format window times in your local timezone, and subscribe to Web Push alerts once signed in.</p>
-			<p>Browsers cannot reliably schedule timed future background notifications inside a service worker, so my server runs a 15-minute schedule and sends you a Web Push notification when your Rainbow Hour arrives with rain in the forecast.</p>
+			<p>With JavaScript on, click “Is it Rainbow Hour?” to use browser geolocation (capturing optional GPS altitude when available), remember your location and tuning settings in <code>localStorage</code> across visits, format window times in your local timezone, update tuning hints live, and subscribe to Web Push alerts once signed in.</p>
+			<p>Browsers cannot reliably schedule timed future background notifications inside a service worker, so my server runs a <strong>5-minute</strong> cron schedule and sends a Web Push alert only when visible rain opposite the sun AND clear-enough skies toward the sun line up right now (at most once per 3-hour window).</p>
 		`,
 		privacyAndLimits: html`
-			<p>Your chosen location and maximum sun angle stay in your browser’s <code>localStorage</code> so the app remembers your preferences without an account. Forecast checks send your coordinates to Open-Meteo from the server.</p>
-			<p>If you sign in and enable notifications, your coordinates are rounded to 2 decimal places (roughly 1 km) and saved alongside your chosen maximum sun angle in D1 until you turn notifications off.</p>
+			<p>Your chosen location and tuning settings stay in your browser’s <code>localStorage</code> so the app remembers your preferences without an account. Forecast checks send your coordinates and directional sample points to Open-Meteo from the server (cached for 5 minutes per rounded location, sun-angle bucket, and scan radius).</p>
+			<p>If you sign in and enable notifications, your coordinates are rounded to 2 decimal places (roughly 1 km) and saved alongside your tuning preferences (maximum sun angle, optional altitude, rain radius, max sun-side clouds, and minimum rain chance) in D1 until you turn notifications off.</p>
 		`,
 	});
 }

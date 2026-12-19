@@ -58,10 +58,11 @@
 		{ "custom_domain": true, "pattern": "jessehattabaugh.com" },
 		{ "custom_domain": true, "pattern": "www.jessehattabaugh.com" }
 	],
-	// Rainbow Hour wake cron: push a "check the sky" wake-up to devices whose
-	// sun is inside the rainbow band. Crons only fire on the active (production)
-	// deployment — preview versions uploaded for branches never run this.
+	// Rainbow Hour wake cron: push a "look for a rainbow" alert every 5 minutes
+	// when directional rain and sun-side sky breaks line up inside a subscriber's
+	// sun-angle band. Crons only fire on the active (production) deployment —
+	// preview versions uploaded for branches never run this.
 	"triggers": {
-		"crons": ["*/15 * * * *"]
+		"crons": ["*/5 * * * *"]
 	}
 }

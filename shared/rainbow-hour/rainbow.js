@@ -1,16 +1,18 @@
 /**
- * Rainbow formation and forecast assessment logic.
+ * Rainbow formation and directional forecast assessment logic.
  *
- * A rainbow needs three things at once:
- *   1. Airborne water drops — rain falling now or very recently, opposite the sun.
- *   2. Sunlight reaching those drops — broken clouds / clearing skies, not heavy
- *      gray overcast and not deep night.
- *   3. A low sun — the rainbow circle is centered on the anti-solar point at
- *      42° from the sun; the sun must be above the horizon but below ~42° for
- *      the arc to clear the ground.
+ * A rainbow needs four things at once:
+ *   1. Airborne water drops opposite the sun — anywhere from overhead out to ~25 mi.
+ *   2. Sunlight sneaking past clouds on the sun side — clear or partly cloudy skies
+ *      toward the sun, not a solid low overcast deck blocking the beams.
+ *   3. Line of sight over Earth's curve — distant rain beneath low clouds can dip
+ *      behind the horizon or need a higher sun angle to fit the 42° arc underneath.
+ *   4. A low sun — the rainbow circle is centered on the anti-solar point at 42°
+ *      from the sun; the sun must be above the horizon and below ~42° (plus any
+ *      extra horizon dip gained from a high viewpoint).
  *
  * Pure functions over inputs the caller supplies so the same decision runs
- * on the server, in the page, and in the service worker.
+ * on the server, in the page, and in tests.
  */
 
 import {
@@ -18,14 +20,66 @@ import {
 	RAINBOW_SUN_ALT_DEFAULT_MAX_DEG,
 	RAINBOW_SUN_ALT_MIN_MAX_DEG,
 	RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG,
+	sunPosition,
 	findCurrentOrNextRainbowHour,
 } from './solar.js';
+
+import {
+	MILES_TO_KM,
+	METERS_TO_FEET,
+	DEFAULT_CLOUD_BASE_M,
+	RAIN_RADIUS_DEFAULT_MI,
+	RAIN_RADIUS_MIN_MI,
+	RAIN_RADIUS_MAX_MI,
+	MAX_SUN_CLOUD_DEFAULT_PCT,
+	MAX_SUN_CLOUD_MIN_PCT,
+	MAX_SUN_CLOUD_MAX_PCT,
+	MIN_RAIN_PROB_DEFAULT_PCT,
+	MIN_RAIN_PROB_MIN_PCT,
+	MIN_RAIN_PROB_MAX_PCT,
+	ALTITUDE_MIN_M,
+	ALTITUDE_MAX_M,
+	parseRainRadiusMi,
+	normalizeRainRadiusMi,
+	parseMaxSunCloudPct,
+	normalizeMaxSunCloudPct,
+	parseMinRainProbPct,
+	normalizeMinRainProbPct,
+	parseOptionalAltitudeM,
+	normalizeAltitudeM,
+	compassOctant,
+	estimateCloudBaseMeters,
+	horizonDistanceKm,
+	evaluateRainShaftGeometry,
+} from './geometry.js';
 
 export {
 	RAINBOW_SUN_ALT_MIN_DEG,
 	RAINBOW_SUN_ALT_DEFAULT_MAX_DEG,
 	RAINBOW_SUN_ALT_MIN_MAX_DEG,
 	RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG,
+	MILES_TO_KM,
+	METERS_TO_FEET,
+	RAIN_RADIUS_DEFAULT_MI,
+	RAIN_RADIUS_MIN_MI,
+	RAIN_RADIUS_MAX_MI,
+	MAX_SUN_CLOUD_DEFAULT_PCT,
+	MAX_SUN_CLOUD_MIN_PCT,
+	MAX_SUN_CLOUD_MAX_PCT,
+	MIN_RAIN_PROB_DEFAULT_PCT,
+	MIN_RAIN_PROB_MIN_PCT,
+	MIN_RAIN_PROB_MAX_PCT,
+	ALTITUDE_MIN_M,
+	ALTITUDE_MAX_M,
+	parseRainRadiusMi,
+	normalizeRainRadiusMi,
+	parseMaxSunCloudPct,
+	normalizeMaxSunCloudPct,
+	parseMinRainProbPct,
+	normalizeMinRainProbPct,
+	parseOptionalAltitudeM,
+	normalizeAltitudeM,
+	compassOctant,
 };
 
 /** Default sun altitude ceiling shared by client checks and the wake cron. */
@@ -76,6 +130,54 @@ export function formatMaxAngleHint(angleDeg) {
 		: base;
 }
 
+/**
+ * Hint copy for the antisolar rain scan radius control.
+ * @param {number | null} [radiusMi]
+ * @returns {string}
+ */
+export function formatRainRadiusHint(radiusMi) {
+	const radius = typeof radiusMi === 'number' ? radiusMi : RAIN_RADIUS_DEFAULT_MI;
+	return `Scans opposite the sun out to ~${radius} mi (${Math.round(radius * MILES_TO_KM)} km) — rainbows glow in faraway showers, not just rain on your head!`;
+}
+
+/**
+ * Hint copy for the max sun-side cloud cover control.
+ * @param {number | null} [maxCloudPct]
+ * @returns {string}
+ */
+export function formatMaxSunCloudHint(maxCloudPct) {
+	const pct = typeof maxCloudPct === 'number' ? maxCloudPct : MAX_SUN_CLOUD_DEFAULT_PCT;
+	return `Lower values mean pickier, sunnier alerts (≤${pct}% blocking clouds toward the sun).`;
+}
+
+/**
+ * Hint copy for the minimum rain chance control.
+ * @param {number | null} [minProbPct]
+ * @returns {string}
+ */
+export function formatMinRainProbHint(minProbPct) {
+	const pct = typeof minProbPct === 'number' ? minProbPct : MIN_RAIN_PROB_DEFAULT_PCT;
+	return `Alert when rain chance opposite the sun hits at least ${pct}% (or measurable rain is forecast).`;
+}
+
+/**
+ * Hint copy for the optional observer altitude control.
+ * @param {number | null} [altitudeM]
+ * @param {number | null} [autoElevationM]
+ * @returns {string}
+ */
+export function formatAltitudeHint(altitudeM, autoElevationM = null) {
+	if (typeof altitudeM === 'number' && Number.isFinite(altitudeM)) {
+		const feet = Math.round(altitudeM * METERS_TO_FEET);
+		return `Using your manual elevation: ${altitudeM} m (${feet.toLocaleString('en-US')} ft). Higher spots see farther over Earth’s curve!`;
+	}
+	if (typeof autoElevationM === 'number' && Number.isFinite(autoElevationM)) {
+		const feet = Math.round(autoElevationM * METERS_TO_FEET);
+		return `Blank = auto-detect terrain elevation (currently ~${autoElevationM} m / ${feet.toLocaleString('en-US')} ft).`;
+	}
+	return 'Leave blank to auto-detect ground elevation from Open-Meteo, or enter your lookout height in meters.';
+}
+
 /** Rain (mm) within the last 3 hours that counts as "drops in the air". */
 export const RECENT_RAIN_MM = 0.2;
 
@@ -86,12 +188,10 @@ export const MAX_CURRENT_RAIN_MM = 0.5;
 export const MAX_CLOUD_COVER_PCT = 75;
 
 /** Precipitation probability (%) threshold indicating rain potential in a forecast window. */
-export const PRECIP_PROBABILITY_THRESHOLD = 30;
+export const PRECIP_PROBABILITY_THRESHOLD = MIN_RAIN_PROB_DEFAULT_PCT;
 
 /** WMO weather codes that imply intermittent sun (rain showers). @type {Set<number>} */
 const SHOWER_CODES = new Set([80, 81, 82]);
-
-const OCTANTS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 
 /**
  * Compass direction to look for a rainbow: opposite the sun. Morning rainbows
@@ -100,9 +200,7 @@ const OCTANTS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-we
  * @returns {string}  octant name, e.g. "west"
  */
 export function antiSolarDirection(sunAzimuthDeg) {
-	const antiSolar = (((sunAzimuthDeg + 180) % 360) + 360) % 360;
-	const index = Math.round(antiSolar / 45) % 8;
-	return OCTANTS[index] ?? 'up';
+	return compassOctant(sunAzimuthDeg + 180);
 }
 
 /** @typedef {{ recentRainMm: number, currentRainMm: number, cloudCoverPct: number, weatherCode: number }} RainbowWeather */
@@ -110,7 +208,7 @@ export function antiSolarDirection(sunAzimuthDeg) {
 /** @typedef {{ label: string, pass: boolean }} Factor */
 
 /**
- * Evaluate whether conditions favor a rainbow right now.
+ * Evaluate whether local conditions favor a rainbow right now.
  * @param {{ sunAltitudeDeg: number, sunAzimuthDeg: number }} sun
  * @param {RainbowWeather} weather
  * @param {{ maxAltitudeDeg?: number }} [opts]
@@ -169,65 +267,168 @@ export function formatDuration(ms) {
 }
 
 /**
- * Determine whether precipitation is present or forecast during a Rainbow Hour window.
- * @param {{ startMs: number, endMs: number }} window
- * @param {boolean} isActive
- * @param {import('./weather.js').RainbowForecast} weather
- * @param {number} nowMs
- * @returns {{ hasRain: boolean, maxProbability: number, totalPrecipitationMm: number }}
+ * Find the closest 15-minute entry within 15 minutes of `targetSec`.
+ * @param {import('./weather.js').PointForecast} point
+ * @param {number} targetSec
+ * @returns {import('./weather.js').Minutely15Entry | null}
  */
-export function hasPrecipitationPotential(window, isActive, weather, nowMs) {
-	const startSec = Math.floor((isActive ? nowMs : window.startMs) / 1000);
-	const endSec = Math.ceil(window.endMs / 1000);
-	let entries = weather.hourly.filter((entry) => {
-		return entry.timeSec + 3600 > startSec && entry.timeSec <= endSec;
-	});
-	if (entries.length === 0 && weather.hourly.length > 0) {
-		let [closest] = weather.hourly;
-		let bestDist = Math.abs(closest.timeSec - startSec);
-		for (const entry of weather.hourly) {
-			const dist = Math.abs(entry.timeSec - startSec);
-			if (dist < bestDist) {
-				closest = entry;
-				bestDist = dist;
-			}
-		}
-		if (bestDist <= 3600) {
-			entries = [closest];
+function findMinutelyEntry(point, targetSec) {
+	let best = null;
+	let bestDist = Infinity;
+	for (const entry of point.minutely15) {
+		const dist = Math.abs(entry.timeSec - targetSec);
+		if (dist < bestDist) {
+			best = entry;
+			bestDist = dist;
 		}
 	}
-
-	let maxProbability = 0;
-	let sumMm = 0;
-	let anyRainCode = false;
-	for (const entry of entries) {
-		if (entry.precipitationProbability !== null && entry.precipitationProbability > maxProbability) {
-			maxProbability = entry.precipitationProbability;
-		}
-		sumMm += entry.precipitationMm;
-		if (isRainWeatherCode(entry.weatherCode)) {
-			anyRainCode = true;
-		}
-	}
-	const totalPrecipitationMm = Math.round(sumMm * 10) / 10;
-	const forecastRain =
-		totalPrecipitationMm > 0 ||
-		maxProbability >= PRECIP_PROBABILITY_THRESHOLD ||
-		anyRainCode;
-	const hasRain = isActive
-		? (
-			weather.currentRainMm > 0 ||
-			weather.recentRainMm >= 0.1 ||
-			isRainWeatherCode(weather.weatherCode) ||
-			forecastRain
-		)
-		: forecastRain;
-
-	return { hasRain, maxProbability, totalPrecipitationMm };
+	return bestDist <= 900 ? best : null;
 }
 
 /**
- * @typedef {'rainbow' | 'rain-soon' | 'clear-sky' | 'no-window' | 'unavailable'} RainbowAssessmentState
+ * Find the enclosing (or nearest within 1 hour) hourly forecast entry for `targetSec`.
+ * @param {import('./weather.js').PointForecast} point
+ * @param {number} targetSec
+ * @returns {import('./weather.js').HourlyForecastEntry | null}
+ */
+function findHourlyEntry(point, targetSec) {
+	const containing = point.hourly.find((entry) => {
+		return targetSec >= entry.timeSec && targetSec < entry.timeSec + 3600;
+	});
+	if (containing) {
+		return containing;
+	}
+	let best = null;
+	let bestDist = Infinity;
+	for (const entry of point.hourly) {
+		const dist = Math.abs(entry.timeSec - targetSec);
+		if (dist < bestDist) {
+			best = entry;
+			bestDist = dist;
+		}
+	}
+	return bestDist <= 3600 ? best : null;
+}
+
+/**
+ * Build candidate evaluation timestamps across `[startMs, endMs]`.
+ * @param {number} startMs
+ * @param {number} endMs
+ * @returns {number[]}
+ */
+function buildSampleSlots(startMs, endMs) {
+	const FIFTEEN_MIN_MS = 15 * 60_000;
+	if (endMs <= startMs) {
+		return [startMs];
+	}
+	const slots = [startMs];
+	const firstAligned = Math.ceil((startMs + 60_000) / FIFTEEN_MIN_MS) * FIFTEEN_MIN_MS;
+	const maxSamples = 24;
+	const span = Math.max(0, endMs - startMs);
+	const step = span / FIFTEEN_MIN_MS > maxSamples ? Math.ceil(span / (maxSamples * FIFTEEN_MIN_MS)) * FIFTEEN_MIN_MS : FIFTEEN_MIN_MS;
+	for (let t = firstAligned; t < endMs; t += step) {
+		slots.push(t);
+	}
+	return slots;
+}
+
+/**
+ * Read effective sun-side blocking cloud cover and direct solar radiation at a sample moment.
+ * @param {import('./weather.js').PointForecast} sunPoint
+ * @param {number} targetSec
+ * @param {boolean} isCurrentSlot
+ * @returns {{ blockingCloudPct: number, directRadiationWm2: number | null }}
+ */
+function readSunCorridorMetrics(sunPoint, targetSec, isCurrentSlot) {
+	const minutely = findMinutelyEntry(sunPoint, targetSec);
+	const hourly = findHourlyEntry(sunPoint, targetSec);
+	const { cloudCoverPct: totalCloudPct } = minutely ?? hourly ?? sunPoint;
+	const lowCloudPct = hourly?.cloudCoverLowPct ?? null;
+	const midCloudPct = hourly?.cloudCoverMidPct ?? null;
+	let directRadiationWm2 = null;
+	if (isCurrentSlot && sunPoint.directRadiationWm2 !== null) {
+		({ directRadiationWm2 } = sunPoint);
+	} else if (minutely?.directRadiationWm2 !== null && minutely?.directRadiationWm2 !== undefined) {
+		({ directRadiationWm2 } = minutely);
+	} else if (hourly?.directRadiationWm2 !== null && hourly?.directRadiationWm2 !== undefined) {
+		({ directRadiationWm2 } = hourly);
+	}
+
+	let blockingCloudPct = Math.round(totalCloudPct);
+	if (lowCloudPct !== null && midCloudPct !== null) {
+		blockingCloudPct = Math.round(Math.min(100, Math.max(lowCloudPct, midCloudPct * 0.85, totalCloudPct * 0.75)));
+	} else if (lowCloudPct !== null) {
+		blockingCloudPct = Math.round(Math.min(100, Math.max(lowCloudPct, totalCloudPct * 0.75)));
+	}
+	return { blockingCloudPct, directRadiationWm2 };
+}
+
+/**
+ * Pick the stronger rain candidate so the UI surfaces the clearest visible rainbow geometry.
+ * @param {{ geom: import('./geometry.js').RainShaftGeometry, probability: number, precipitationMm: number } | null} current
+ * @param {{ geom: import('./geometry.js').RainShaftGeometry, probability: number, precipitationMm: number }} candidate
+ * @returns {boolean}
+ */
+function isBetterRainCandidate(current, candidate) {
+	if (!current) {
+		return true;
+	}
+	if (candidate.geom.fullArcFits !== current.geom.fullArcFits) {
+		return candidate.geom.fullArcFits;
+	}
+	if (Math.abs(candidate.geom.visibleArcHeightDeg - current.geom.visibleArcHeightDeg) > 1.5) {
+		return candidate.geom.visibleArcHeightDeg > current.geom.visibleArcHeightDeg;
+	}
+	if (candidate.probability !== current.probability) {
+		return candidate.probability > current.probability;
+	}
+	return candidate.precipitationMm > current.precipitationMm;
+}
+
+/**
+ * @typedef {'rainbow' | 'too-cloudy' | 'rain-soon' | 'clear-sky' | 'no-window' | 'unavailable'} RainbowAssessmentState
+ */
+
+/**
+ * @typedef {object} RainbowPreferences
+ * @property {number} maxAltitudeDeg
+ * @property {number | null} altitudeM
+ * @property {number} rainRadiusMi
+ * @property {number} maxSunCloudPct
+ * @property {number} minRainProbPct
+ */
+
+/**
+ * @typedef {object} SunCorridorSummary
+ * @property {number} distanceMi
+ * @property {number} blockingCloudPct
+ * @property {number | null} directRadiationWm2
+ * @property {number} maxSunCloudPct
+ * @property {boolean} isClear
+ */
+
+/**
+ * @typedef {object} RainCurtainSummary
+ * @property {number} distanceMi
+ * @property {import('./geometry.js').SamplePointRole | null} sourceRole
+ * @property {number} cloudBaseM
+ * @property {number} maxProbability
+ * @property {number} precipitationMm
+ * @property {number} visibleArcHeightDeg
+ * @property {boolean} fullArcFits
+ * @property {number} minSunForFullArchDeg
+ * @property {boolean} hasVisibleRain
+ * @property {boolean} hiddenByCurvature
+ */
+
+/**
+ * @typedef {object} ViewpointSummary
+ * @property {number} observerElevationM
+ * @property {number | null} autoElevationM
+ * @property {boolean} isManualAltitude
+ * @property {number} horizonKm
+ * @property {number} horizonMi
+ * @property {number} horizonDipDeg
  */
 
 /**
@@ -238,6 +439,7 @@ export function hasPrecipitationPotential(window, isActive, weather, nowMs) {
  * @property {string} durationText
  * @property {string} message
  * @property {string} direction
+ * @property {string} sunDirection
  * @property {{ startMs: number, endMs: number } | null} window
  * @property {number} maxProbability
  * @property {number} totalPrecipitationMm
@@ -248,23 +450,42 @@ export function hasPrecipitationPotential(window, isActive, weather, nowMs) {
  * @property {number} troughAltitudeDeg
  * @property {boolean} isMergedAllDay
  * @property {Array<{ startMs: number, endMs: number }>} dayWindows
+ * @property {SunCorridorSummary | null} sunCorridor
+ * @property {RainCurtainSummary | null} rainCurtain
+ * @property {ViewpointSummary | null} viewpoint
+ * @property {number | null} bestMomentMs
+ * @property {RainbowPreferences} preferences
  */
 
 /**
- * Assess the current or upcoming Rainbow Hour and whether precipitation is forecast.
+ * Assess whether directional rain, sun-corridor cloud breaks, and Earth-curvature
+ * geometry line up for a visible rainbow in the current or next Rainbow Hour.
  * Pass `null` for `weather` when the forecast service is unreachable so solar timing still renders.
  * @param {number} nowMs
  * @param {number} latitudeDeg
  * @param {number} longitudeDeg
- * @param {import('./weather.js').RainbowForecast | null} weather
- * @param {{ maxAltitudeDeg?: number }} [opts]
+ * @param {import('./weather.js').DirectionalRainbowForecast | null} weather
+ * @param {{ maxAltitudeDeg?: number, altitudeM?: number | null, rainRadiusMi?: number, maxSunCloudPct?: number, minRainProbPct?: number, imminentOnly?: boolean }} [opts]
  * @returns {RainbowAssessment}
  */
 export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opts = {}) {
 	const maxAltitudeDeg = normalizeMaxSunAngle(opts.maxAltitudeDeg);
+	const altitudeM = normalizeAltitudeM(opts.altitudeM);
+	const rainRadiusMi = normalizeRainRadiusMi(opts.rainRadiusMi);
+	const maxSunCloudPct = normalizeMaxSunCloudPct(opts.maxSunCloudPct);
+	const minRainProbPct = normalizeMinRainProbPct(opts.minRainProbPct);
 	const minArcHeightDeg = RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG - maxAltitudeDeg;
+	const preferences = {
+		maxAltitudeDeg,
+		altitudeM,
+		rainRadiusMi,
+		maxSunCloudPct,
+		minRainProbPct,
+	};
+
 	const timing = findCurrentOrNextRainbowHour(nowMs, latitudeDeg, longitudeDeg, { maxAltitudeDeg });
 	const direction = antiSolarDirection(timing.sun.azimuthDeg);
+	const sunDirection = compassOctant(timing.sun.azimuthDeg);
 
 	if (!timing.window) {
 		return {
@@ -274,6 +495,7 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 			durationText: '',
 			message: 'There is no Rainbow Hour in the next 48 hours at this location.',
 			direction,
+			sunDirection,
 			window: null,
 			maxProbability: 0,
 			totalPrecipitationMm: 0,
@@ -284,6 +506,11 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 			troughAltitudeDeg: timing.troughAltitudeDeg,
 			isMergedAllDay: timing.isMergedAllDay,
 			dayWindows: timing.dayWindows,
+			sunCorridor: null,
+			rainCurtain: null,
+			viewpoint: null,
+			bestMomentMs: null,
+			preferences,
 		};
 	}
 
@@ -299,6 +526,7 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 				? `It’s Rainbow Hour for the next ${durationText}, but the weather forecast is currently unavailable.`
 				: `Rainbow Hour is in ${durationText}, but the weather forecast is currently unavailable.`,
 			direction,
+			sunDirection,
 			window: timing.window,
 			maxProbability: 0,
 			totalPrecipitationMm: 0,
@@ -309,38 +537,215 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 			troughAltitudeDeg: timing.troughAltitudeDeg,
 			isMergedAllDay: timing.isMergedAllDay,
 			dayWindows: timing.dayWindows,
+			sunCorridor: null,
+			rainCurtain: null,
+			viewpoint: null,
+			bestMomentMs: null,
+			preferences,
 		};
 	}
 
-	const precip = hasPrecipitationPotential(timing.window, timing.isActive, weather, nowMs);
+	const autoElevationM = weather.observer.elevationM;
+	const observerElevationM = altitudeM ?? autoElevationM;
+	const eyeHeightM = Math.max(2, observerElevationM + 2);
+	const rainRadiusKm = rainRadiusMi * MILES_TO_KM;
+	const rainPoints = weather.rainPoints.filter((p) => { return p.distanceKm <= rainRadiusKm + 1; });
+
+	/** @param {number} slotMs @param {boolean} isCurrentSlot */
+	const evaluateSlot = (slotMs, isCurrentSlot) => {
+		const targetSec = Math.floor(slotMs / 1000);
+		const sun = sunPosition(slotMs, latitudeDeg, longitudeDeg);
+		const sunNear = weather.sunPoints.find((p) => { return p.role === 'sun-near'; });
+		const sunFar = weather.sunPoints.find((p) => { return p.role === 'sun-far'; });
+		let sunPoint = weather.observer;
+		if (sun.altitudeDeg < 12 && sunFar) {
+			sunPoint = sunFar;
+		} else if (sunNear) {
+			sunPoint = sunNear;
+		} else if (sunFar) {
+			sunPoint = sunFar;
+		}
+
+		const { blockingCloudPct, directRadiationWm2 } = readSunCorridorMetrics(sunPoint, targetSec, isCurrentSlot);
+		const sunClear = blockingCloudPct <= maxSunCloudPct || (
+			directRadiationWm2 !== null &&
+			directRadiationWm2 >= 180 &&
+			blockingCloudPct <= Math.min(95, maxSunCloudPct + 10)
+		);
+
+		/** @type {{ point: import('./weather.js').PointForecast, geom: import('./geometry.js').RainShaftGeometry, cloudBaseM: number, probability: number, precipitationMm: number } | null} */
+		let bestVisibleRain = null;
+		/** @type {{ point: import('./weather.js').PointForecast, geom: import('./geometry.js').RainShaftGeometry, cloudBaseM: number, probability: number, precipitationMm: number } | null} */
+		let bestHiddenRain = null;
+		let slotMaxProb = 0;
+		let slotMaxPrecip = 0;
+		let sunInBand = false;
+
+		for (const point of rainPoints) {
+			const minutely = findMinutelyEntry(point, targetSec);
+			const hourly = findHourlyEntry(point, targetSec);
+			const precipitationMm = Math.round(((minutely ? minutely.precipitationMm * 4 : 0) || hourly?.precipitationMm || (isCurrentSlot ? point.currentRainMm : 0)) * 10) / 10;
+			const probability = Math.round(hourly?.precipitationProbability ?? 0);
+			const weatherCode = minutely?.weatherCode ?? hourly?.weatherCode ?? point.weatherCode;
+			const tempC = hourly?.temperatureC ?? point.temperatureC;
+			const dewPointC = hourly?.dewPointC ?? point.dewPointC;
+			const cloudBaseM = estimateCloudBaseMeters(tempC, dewPointC);
+			const geom = evaluateRainShaftGeometry({
+				distanceKm: point.distanceKm,
+				observerElevationM,
+				rainGroundElevationM: point.elevationM,
+				cloudBaseM,
+				sunAltitudeDeg: sun.altitudeDeg,
+			});
+
+			const effectiveMaxAlt = maxAltitudeDeg + (observerElevationM > point.elevationM + 30 ? geom.horizonDipDeg : 0);
+			if (sun.altitudeDeg >= RAINBOW_SUN_ALT_MIN_DEG && sun.altitudeDeg <= effectiveMaxAlt) {
+				sunInBand = true;
+			}
+
+			if (probability > slotMaxProb) {
+				slotMaxProb = probability;
+			}
+			if (precipitationMm > slotMaxPrecip) {
+				slotMaxPrecip = precipitationMm;
+			}
+
+			const hasPointRain =
+				precipitationMm > 0 ||
+				(hourly?.precipitationProbability !== null && hourly?.precipitationProbability !== undefined && hourly.precipitationProbability >= minRainProbPct) ||
+				isRainWeatherCode(weatherCode) ||
+				(isCurrentSlot && (point.currentRainMm > 0 || point.recentRainMm >= 0.1));
+
+			if (hasPointRain) {
+				const candidate = { point, geom, cloudBaseM, probability, precipitationMm };
+				if (geom.rainbowPossible) {
+					if (isBetterRainCandidate(bestVisibleRain, candidate)) {
+						bestVisibleRain = candidate;
+					}
+				} else if (isBetterRainCandidate(bestHiddenRain, candidate)) {
+					bestHiddenRain = candidate;
+				}
+			}
+		}
+
+		return {
+			slotMs,
+			sun,
+			sunPoint,
+			blockingCloudPct,
+			directRadiationWm2,
+			sunClear,
+			sunInBand,
+			bestVisibleRain,
+			bestHiddenRain,
+			slotMaxProb,
+			slotMaxPrecip,
+			isRainbow: sunInBand && sunClear && bestVisibleRain !== null,
+		};
+	};
+
+	const imminentEndMs = Math.min(timing.window.endMs, nowMs + 30 * 60_000);
+	const imminentSlots = opts.imminentOnly || timing.isActive
+		? buildSampleSlots(nowMs, imminentEndMs).map((slotMs, idx) => { return evaluateSlot(slotMs, idx === 0); })
+		: [];
+	const windowSlots = opts.imminentOnly
+		? imminentSlots
+		: buildSampleSlots(timing.isActive ? nowMs : timing.window.startMs, timing.window.endMs).map((slotMs, idx) => {
+			return evaluateSlot(slotMs, timing.isActive && idx === 0);
+		});
+
+	const activeRainbowSlot = imminentSlots.find((s) => { return s.isRainbow; }) ?? null;
+	const futureRainbowSlot = windowSlots.find((s) => { return s.isRainbow; }) ?? null;
+	const cloudyRainSlot = windowSlots.find((s) => { return s.bestVisibleRain !== null && !s.sunClear; }) ?? null;
+	const hiddenRainSlot = windowSlots.find((s) => { return s.bestVisibleRain === null && s.bestHiddenRain !== null; }) ?? null;
+
 	/** @type {RainbowAssessmentState} */
 	let state;
 	let message;
+	/** @type {number | null} */
+	let bestMomentMs = null;
+	let [spotlight] = windowSlots;
 
-	if (timing.isActive && precip.hasRain) {
-		state = 'rainbow';
-		message = `It’s Rainbow Hour for the next ${durationText} and it’s going to be rainy!`;
-	} else if (!timing.isActive && precip.hasRain) {
+	if (timing.isActive) {
+		if (activeRainbowSlot) {
+			state = 'rainbow';
+			message = `It’s Rainbow Hour for the next ${durationText} — rain and sunbeams are lining up!`;
+			spotlight = activeRainbowSlot;
+		} else if (!opts.imminentOnly && futureRainbowSlot) {
+			state = 'rain-soon';
+			message = `It’s Rainbow Hour for the next ${durationText}, and rain with sunbreaks lines up later in this window!`;
+			spotlight = futureRainbowSlot;
+			bestMomentMs = futureRainbowSlot.slotMs;
+		} else if (cloudyRainSlot) {
+			state = 'too-cloudy';
+			message = `It’s Rainbow Hour for the next ${durationText}, and rain is nearby — but it looks too cloudy toward the sun for a rainbow.`;
+			spotlight = cloudyRainSlot;
+		} else {
+			state = 'clear-sky';
+			message = hiddenRainSlot
+				? `It is Rainbow Hour for the next ${durationText}, but distant rain sits too low behind Earth’s curve to show an arc.`
+				: `It is Rainbow Hour for the next ${durationText}, but there is no visible rain in the forecast opposite the sun.`;
+			if (hiddenRainSlot) {
+				spotlight = hiddenRainSlot;
+			}
+		}
+	} else if (futureRainbowSlot) {
 		state = 'rain-soon';
-		message = `Rainbow Hour is in ${durationText} and it will be rainy.`;
-	} else if (timing.isActive) {
-		state = 'clear-sky';
-		message = `It is Rainbow Hour for the next ${durationText}, but there is no rain in the forecast.`;
+		message = `Rainbow Hour is in ${durationText}, with rain opposite the sun and sunbreaks lining up!`;
+		spotlight = futureRainbowSlot;
+		bestMomentMs = futureRainbowSlot.slotMs;
+	} else if (cloudyRainSlot) {
+		state = 'too-cloudy';
+		message = `Rainbow Hour is in ${durationText} with rain in the forecast, but clouds toward the sun look too thick for a rainbow.`;
+		spotlight = cloudyRainSlot;
 	} else {
 		state = 'clear-sky';
-		message = `It will be Rainbow Hour in ${durationText}, but there is no rain in the forecast.`;
+		message = hiddenRainSlot
+			? `It will be Rainbow Hour in ${durationText}, but distant rain sits too low behind Earth’s curve to show an arc.`
+			: `It will be Rainbow Hour in ${durationText}, with no visible rain forecast opposite the sun.`;
+		if (hiddenRainSlot) {
+			spotlight = hiddenRainSlot;
+		}
 	}
+
+	let maxProbability = 0;
+	let totalPrecipitationMm = 0;
+	for (const slot of windowSlots) {
+		if (slot.slotMaxProb > maxProbability) {
+			maxProbability = slot.slotMaxProb;
+		}
+		if (slot.slotMaxPrecip > totalPrecipitationMm) {
+			totalPrecipitationMm = slot.slotMaxPrecip;
+		}
+	}
+
+	const selectedRain = spotlight.bestVisibleRain ?? spotlight.bestHiddenRain;
+	const fallbackCloudBase = estimateCloudBaseMeters(weather.observer.temperatureC, weather.observer.dewPointC);
+	const displayCloudBase = selectedRain?.cloudBaseM ?? fallbackCloudBase;
+	const horizonKm = Math.round(horizonDistanceKm(eyeHeightM, displayCloudBase) * 10) / 10;
+	const baseGeom = selectedRain?.geom ?? evaluateRainShaftGeometry({
+		distanceKm: 0,
+		observerElevationM,
+		rainGroundElevationM: autoElevationM,
+		cloudBaseM: fallbackCloudBase,
+		sunAltitudeDeg: spotlight.sun.altitudeDeg,
+	});
+
+	const hasRain = Boolean(activeRainbowSlot || futureRainbowSlot || cloudyRainSlot);
+	const spotlightDirection = antiSolarDirection(spotlight.sun.azimuthDeg);
+	const spotlightSunDirection = compassOctant(spotlight.sun.azimuthDeg);
 
 	return {
 		state,
 		isActive: timing.isActive,
-		hasRain: precip.hasRain,
+		hasRain,
 		durationText,
 		message,
-		direction,
+		direction: spotlightDirection,
+		sunDirection: spotlightSunDirection,
 		window: timing.window,
-		maxProbability: precip.maxProbability,
-		totalPrecipitationMm: precip.totalPrecipitationMm,
+		maxProbability: Math.round(maxProbability),
+		totalPrecipitationMm: Math.round(totalPrecipitationMm * 10) / 10,
 		calculatedAtMs: nowMs,
 		maxAltitudeDeg,
 		minArcHeightDeg,
@@ -348,5 +753,34 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 		troughAltitudeDeg: timing.troughAltitudeDeg,
 		isMergedAllDay: timing.isMergedAllDay,
 		dayWindows: timing.dayWindows,
+		sunCorridor: {
+			distanceMi: spotlight.sunPoint.distanceMi,
+			blockingCloudPct: spotlight.blockingCloudPct,
+			directRadiationWm2: spotlight.directRadiationWm2 === null ? null : Math.round(spotlight.directRadiationWm2),
+			maxSunCloudPct,
+			isClear: spotlight.sunClear,
+		},
+		rainCurtain: {
+			distanceMi: selectedRain ? selectedRain.point.distanceMi : rainRadiusMi,
+			sourceRole: selectedRain ? selectedRain.point.role : null,
+			cloudBaseM: displayCloudBase || DEFAULT_CLOUD_BASE_M,
+			maxProbability: selectedRain ? selectedRain.probability : Math.round(maxProbability),
+			precipitationMm: selectedRain ? selectedRain.precipitationMm : Math.round(totalPrecipitationMm * 10) / 10,
+			visibleArcHeightDeg: Math.round(baseGeom.visibleArcHeightDeg * 10) / 10,
+			fullArcFits: Boolean(spotlight.bestVisibleRain?.geom.fullArcFits),
+			minSunForFullArchDeg: baseGeom.minSunForFullArchDeg,
+			hasVisibleRain: Boolean(spotlight.bestVisibleRain),
+			hiddenByCurvature: Boolean(!spotlight.bestVisibleRain && spotlight.bestHiddenRain),
+		},
+		viewpoint: {
+			observerElevationM,
+			autoElevationM,
+			isManualAltitude: altitudeM !== null,
+			horizonKm,
+			horizonMi: Math.round((horizonKm / MILES_TO_KM) * 10) / 10,
+			horizonDipDeg: Math.round(baseGeom.horizonDipDeg * 10) / 10,
+		},
+		bestMomentMs,
+		preferences,
 	};
 }

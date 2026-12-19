@@ -153,6 +153,10 @@ CREATE TABLE IF NOT EXISTS rainbow_subscriptions (
   longitude        REAL    NOT NULL,
   timezone         TEXT    NOT NULL,
   max_sun_angle    INTEGER,
+  altitude_m       INTEGER,
+  rain_radius_mi   INTEGER,
+  max_sun_cloud_pct INTEGER,
+  min_rain_prob_pct INTEGER,
   last_notified_at INTEGER,
   created_at       TEXT    NOT NULL DEFAULT (datetime('now'))
 );
