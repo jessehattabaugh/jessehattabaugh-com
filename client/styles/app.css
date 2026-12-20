@@ -105,6 +105,43 @@
 	}
 	article h1 { margin-block-start: .5rem; }
 
+	body:has([data-app-doc]) {
+		background-color: var(--color-bg);
+		color: var(--color-text);
+		font-family: var(--font-sans);
+	}
+	[data-app-doc] {
+		max-inline-size: 72ch;
+		margin-inline: auto;
+		padding: var(--space-lg) var(--space-md);
+		overflow-wrap: anywhere;
+
+		[data-app-doc-hero] {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 1.25rem;
+			margin-block-end: var(--space-md);
+
+			img {
+				border-radius: 22%;
+				box-shadow: 0 6px 16px rgb(0 0 0 / 0.14);
+			}
+			div { flex: 1 1 16rem; }
+			h1 { margin: 0 0 0.25rem; }
+			p { margin: 0; font-size: 1.125rem; color: var(--color-text-muted); }
+		}
+		> section, > p {
+			margin-block-start: var(--space-lg);
+			border-block-start: 1px solid var(--color-border);
+		}
+		> p a {
+			display: inline-flex;
+			align-items: center;
+			min-block-size: 44px;
+		}
+	}
+
 	@media (prefers-reduced-motion: reduce) {
 		body > header app-install > install {
 			transition: none;

@@ -472,8 +472,7 @@ export function lightsfinder(data) {
 		app: 'lightsfinder',
 		user: data.account,
 		description: 'Find houses with holiday lights, add one to the map or plan a drive past your favorites.',
-		// The shared layout owns favicon and touch-icon controls for every app.
-		head: html`<link rel="manifest" href="./manifest.webmanifest" /><meta name="theme-color" content="#17121e" /><link rel="stylesheet" href="./styles.css" />`,
+		head: html`<meta name="theme-color" content="#17121e" />`,
 		body: lightsfinderFragment(data),
 		scripts: html`<script type="module" src="./app.js" data-service-worker="./sw.js"></script>`,
 	});

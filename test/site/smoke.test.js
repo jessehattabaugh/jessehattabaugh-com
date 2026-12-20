@@ -17,12 +17,19 @@ for (const { path, heading, handler } of pages) {
 		const portrait = page.getByRole('navigation', { name: /Main|Site account/ }).locator('a img').first();
 		await expect(portrait).toBeVisible();
 		await expectImageLoaded(portrait);
-		if (handler && path.startsWith('/apps/')) {
+		if (path.startsWith(paths.apps) && (handler || path.endsWith('/about/'))) {
 			const account = page.getByRole('navigation', { name: 'Site account', exact: true });
 			await expect(account.getByRole('link', { name: 'Jesse Hattabaugh home', exact: true })).toBeVisible();
+			await expect(page.getByRole('navigation', { name: 'Main', exact: true })).toHaveCount(0);
+			if (!handler) {
+				const root = new URL('../', page.url());
+				await expect(page.getByRole('link', { name: /^Open / })).toHaveAttribute('href', root.pathname);
+				await account.getByRole('link', { name: 'Your account' }).click();
+				await expect(page).toHaveURL(new URL(`${paths.login}?returnTo=${encodeURIComponent(root.pathname)}`, root).href);
+				return;
+			}
 			await expect(account.getByText('Signed out', { exact: true })).toBeVisible();
 			await expect(account.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
-			await expect(page.getByRole('navigation', { name: 'Main', exact: true })).toHaveCount(0);
 			await account.getByRole('link', { name: 'Jesse Hattabaugh home', exact: true }).click();
 			await expect(page.getByRole('heading', { level: 1, name: routes.home.heading, exact: true })).toBeVisible();
 			return;

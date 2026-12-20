@@ -383,7 +383,7 @@ export function rainbowHourPage(data = {}) {
 		user: data.user,
 		description: 'Spot real rainbow chances using directional rain forecasts, sun-side cloud breaks, cloud height, altitude, and Earth’s curve.',
 		body: rainbowHourFragment(data),
-		head: html`<meta name="theme-color" content="#38bdf8" /><link rel="manifest" href="./manifest.webmanifest" /><link rel="stylesheet" href="./styles.css" />`,
+		head: html`<meta name="theme-color" content="#38bdf8" />`,
 		scripts: html`<script type="module" src="./app.js" data-service-worker="./sw.js"></script>`,
 	});
 }
