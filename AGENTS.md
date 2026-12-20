@@ -17,11 +17,12 @@ Guidelines for coding agents working in this repository. Keep code minimal, stan
 
 ## Version control & branching
 
-- **Single main branch:** Must be deployable at all times. Keep history linear with `git rebase` and `git push --force-with-lease`.
+- **Linear history:** Use `git rebase` to keep a linear history; avoid merge commits.
+- **Single main branch:** Must be deployable at all times. Never commit directly to `main`; always create a feature branch for changes.
 - **Feature Branches** Group related changes together and rebase `main` only when complete and passing all tests. Never merge `main` into a feature branch; rebase instead.
-- **Atomic Commits:** Make small, focused commits that represent a single logical change.
+- **Atomic Commits:** Make small, focused commits that represent a single logical change, and push them to the feature branch as you go without waiting for review of individual commits.
 - **Descriptive Commit Messages:** Describe what and why, not how.
-- **Pull Requests:** Use PRs for code review and discussion before merging into `main`. Include a clear description of the changes and any relevant context.
+- **Pull Requests:** When the work is ready for review, open a PR against `main` with a clear description of the changes and any relevant context.
 
 ## Modern web standards & CSS
 
