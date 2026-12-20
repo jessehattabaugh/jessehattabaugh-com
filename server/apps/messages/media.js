@@ -1,8 +1,11 @@
-/** Validate and sanitize uploaded photos and videos by magic bytes, and chunk for D1 storage. */
+/** Validate and sanitize uploaded photos and videos by magic bytes, transcode large videos, and chunk for legacy D1 storage. */
 import { cleanRasterImage as sanitizeRasterImage } from '../../media/image.js';
+import { readBoundedStream } from '../../media/r2.js';
+import { logError } from '../../log.js';
 
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MiB
 export const MAX_VIDEO_BYTES = 10 * 1024 * 1024; // 10 MiB
+export const MAX_RAW_VIDEO_BYTES = 90 * 1024 * 1024; // 90 MiB (under Cloudflare Free zone 100 MB request body limit)
 export const MAX_OG_IMAGE_BYTES = 500 * 1024; // 500 KiB
 export const MEDIA_CHUNK_BYTES = 512 * 1024; // 512 KiB per D1 row
 
@@ -16,7 +19,7 @@ const decoder = new TextDecoder();
  * @param {number} [depth]
  * @returns {{ width: number | null, height: number | null }}
  */
-function parseIsoBmffDimensions(bytes, start = 0, end = bytes.length, depth = 0) {
+export function parseIsoBmffDimensions(bytes, start = 0, end = bytes.length, depth = 0) {
 	if (depth > 3) { return { width: null, height: null }; }
 	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 	let offset = start;
@@ -87,6 +90,125 @@ export function validateVideo(buffer) {
 		return { kind: 'video', mime: 'video/webm', bytes, width: null, height: null };
 	}
 	return null;
+}
+
+/**
+ * Sniff whether an uploaded stream starts with supported image or video magic bytes.
+ * @param {Uint8Array} bytes
+ * @returns {{ kind: 'image' } | { kind: 'video', mime: 'video/mp4' | 'video/quicktime' | 'video/webm' } | null}
+ */
+export function sniffMediaKind(bytes) {
+	if (bytes.byteLength < 12) { return null; }
+	// GIF87a / GIF89a
+	const gifHeader = decoder.decode(bytes.subarray(0, 6));
+	if (gifHeader === 'GIF87a' || gifHeader === 'GIF89a') { return { kind: 'image' }; }
+	// JPEG
+	if (bytes[0] === 0xff && bytes[1] === 0xd8) { return { kind: 'image' }; }
+	// PNG
+	if (
+		bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71
+		&& bytes[4] === 13 && bytes[5] === 10 && bytes[6] === 26 && bytes[7] === 10
+	) {
+		return { kind: 'image' };
+	}
+	// WebP
+	if (decoder.decode(bytes.subarray(0, 4)) === 'RIFF' && decoder.decode(bytes.subarray(8, 12)) === 'WEBP') {
+		return { kind: 'image' };
+	}
+	// ISO Base Media File Format (MP4 / QuickTime MOV)
+	if (decoder.decode(bytes.subarray(4, 8)) === 'ftyp') {
+		const brand = decoder.decode(bytes.subarray(8, 12));
+		return { kind: 'video', mime: brand === 'qt  ' ? 'video/quicktime' : 'video/mp4' };
+	}
+	// WebM / Matroska EBML header
+	if (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) {
+		return { kind: 'video', mime: 'video/webm' };
+	}
+	return null;
+}
+
+/**
+ * Attempt to transcode a large video (> 10 MiB) stored temporarily in R2 into a compact
+ * H.264/AAC MP4 under 10 MiB using Cloudflare Media Transformations (`env.MEDIA`).
+ * @param {import('../../types.js').Env} env
+ * @param {string} tmpKey
+ * @returns {Promise<{ ok: true, mime: 'video/mp4', bytes: Uint8Array, width: number | null, height: number | null } | { ok: false, reason: 'too-large' | 'unsupported' }>}
+ */
+export async function transcodeLargeVideo(env, tmpKey) {
+	if (!env.MEDIA || !env.MEDIA_BUCKET) {
+		return { ok: false, reason: 'unsupported' };
+	}
+	const profiles = [
+		{ width: 1280, height: 720, fit: /** @type {const} */ ('scale-down') },
+		{ width: 854, height: 480, fit: /** @type {const} */ ('scale-down') },
+	];
+	let exceededLimit = false;
+	for (const profile of profiles) {
+		/* eslint-disable no-await-in-loop */
+		const source = await env.MEDIA_BUCKET.get(tmpKey);
+		if (!source) { return { ok: false, reason: 'unsupported' }; }
+		try {
+			/** @type {import('@cloudflare/workers-types').MediaTransformationOutputOptions} */
+			const outputOpts = { mode: 'video', audio: true };
+			let response;
+			try {
+				response = await env.MEDIA.input(source.body)
+					.transform(profile)
+					.output(outputOpts)
+					.response();
+			} catch (err) {
+				const code = err && typeof err === 'object' && 'code' in err ? Number(err.code) : 0;
+				const msg = err instanceof Error ? err.message : String(err);
+				if (code === 9401 && /duration/i.test(msg)) {
+					const retrySource = await env.MEDIA_BUCKET.get(tmpKey);
+					if (!retrySource) { return { ok: false, reason: 'unsupported' }; }
+					response = await env.MEDIA.input(retrySource.body)
+						.transform(profile)
+						.output({ mode: 'video', audio: true, duration: '60s' })
+						.response();
+				} else {
+					throw err;
+				}
+			}
+			if (!response.ok || !response.body) {
+				await response.body?.cancel();
+				logError(new Error(`Media transformation HTTP ${response.status}`), {
+					app: 'messages',
+					operation: 'transcodeLargeVideo',
+					status: response.status,
+					profile,
+				});
+				return { ok: false, reason: 'unsupported' };
+			}
+			const bytes = await readBoundedStream(response.body, MAX_VIDEO_BYTES);
+			if (!bytes) {
+				exceededLimit = true;
+				continue;
+			}
+			const validated = validateVideo(/** @type {ArrayBuffer} */ (bytes.buffer));
+			if (!validated) {
+				return { ok: false, reason: 'unsupported' };
+			}
+			return {
+				ok: true,
+				mime: 'video/mp4',
+				bytes: validated.bytes,
+				width: validated.width,
+				height: validated.height,
+			};
+		} catch (error) {
+			const code = error && typeof error === 'object' && 'code' in error ? Number(error.code) : undefined;
+			logError(error, {
+				app: 'messages',
+				operation: 'transcodeLargeVideo',
+				code,
+				profile,
+			});
+			return { ok: false, reason: 'unsupported' };
+		}
+		/* eslint-enable no-await-in-loop */
+	}
+	return { ok: false, reason: exceededLimit ? 'too-large' : 'unsupported' };
 }
 
 /**

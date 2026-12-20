@@ -462,7 +462,80 @@
 					border-radius: 1rem;
 				}
 			}
+
+			[data-upload-progress] {
+				display: grid;
+				gap: var(--space-xs);
+
+				label {
+					font-size: .9rem;
+				}
+			}
+
+			[data-upload-status] {
+				margin: 0;
+				font-size: .85rem;
+				color: var(--color-text-muted);
+				font-variant-numeric: tabular-nums;
+			}
+
+			[data-client-error] {
+				margin: 0;
+				font-size: .9rem;
+			}
+
+			progress {
+				appearance: none;
+				border: 0 solid;
+				overflow: clip;
+				inline-size: 100%;
+				block-size: .5rem;
+				border-radius: var(--radius-pill);
+				background: var(--color-border);
+				box-shadow: inset 0 1px 2px rgb(0 0 0 / .1);
+				container-type: inline-size;
+				--progress-bar-indeterminate-size: 30%;
+				--progress-bar-indeterminate-animation-duration: 1.5s;
+
+				&:dir(rtl) {
+					--progress-bar-indeterminate-animation: progress-bar-indeterminate var(--progress-bar-indeterminate-animation-duration) infinite linear reverse;
+				}
+
+				&:indeterminate {
+					--progress-bar-animation: var(
+						--progress-bar-indeterminate-animation,
+						progress-bar-indeterminate var(--progress-bar-indeterminate-animation-duration) infinite linear
+					);
+				}
+
+				&::-webkit-progress-bar {
+					background: transparent;
+				}
+
+				&::-webkit-progress-value {
+					background: var(--color-accent);
+					border-radius: var(--radius-pill);
+					transition: inline-size .2s;
+					animation: var(--progress-bar-animation, revert-rule);
+				}
+
+				&::-moz-progress-bar {
+					background: var(--color-accent);
+					border-radius: var(--radius-pill);
+					transition: inline-size .2s;
+					animation: var(--progress-bar-animation, revert-rule);
+				}
+			}
 		}
+	}
+
+	@keyframes progress-bar-indeterminate {
+		from, to {
+			inline-size: var(--progress-bar-indeterminate-size);
+			margin-right: auto;
+		}
+		from { translate: -100%; }
+		to { translate: 100cqi; }
 	}
 
 	/* ── Compose modal ── */
@@ -638,12 +711,18 @@
 		dialog[data-compose-dialog] > header a[data-dialog-close] {
 			border: 1px solid ButtonText;
 		}
+		form[data-composer] progress {
+			border: 1px solid CanvasText;
+		}
 	}
 
 	@media (prefers-reduced-motion: reduce) {
 		[data-messages] :is(a, button, summary, input, textarea) {
 			transition: none;
 			animation: none;
+		}
+		form[data-composer] progress {
+			--progress-bar-indeterminate-animation-duration: 10s;
 		}
 	}
 }

@@ -1,5 +1,5 @@
 /** Detect supported raster files by bytes and strip metadata so GPS EXIF is never published.
- * Photos currently live in branch-isolated D1; migrate to branch-isolated R2 before large-scale usage. */
+ * New photos are stored in branch-isolated R2; legacy D1 BLOB reads remain supported. */
 import { cleanRasterImage } from '../../media/image.js';
 
 const MAX_PHOTO_BYTES = 750_000;

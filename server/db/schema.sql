@@ -72,6 +72,7 @@ CREATE TABLE IF NOT EXISTS message_media (
   alt        TEXT NOT NULL DEFAULT '',
   width      INTEGER,
   height     INTEGER,
+  r2_key     TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -91,6 +92,7 @@ CREATE TABLE IF NOT EXISTS message_link_previews (
   site_name    TEXT NOT NULL DEFAULT '',
   image_mime   TEXT,
   image_blob   BLOB,
+  image_r2_key TEXT,
   image_width  INTEGER,
   image_height INTEGER,
   created_at   TEXT NOT NULL DEFAULT (datetime('now'))
@@ -177,6 +179,7 @@ CREATE TABLE IF NOT EXISTS light_photos (
 	user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 	mime TEXT NOT NULL,
 	image BLOB NOT NULL,
+	r2_key TEXT,
 	created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_light_photos_user_created ON light_photos(user_id, created_at);

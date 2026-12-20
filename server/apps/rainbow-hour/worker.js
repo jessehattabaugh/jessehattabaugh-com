@@ -32,6 +32,7 @@ import { readForm } from '../../http/request.js';
 import { createPageRenderer, json, redirect } from '../../http/responses.js';
 import { validPushEndpoint, validPushKeys, vapidConfig } from '../../push/vapid.js';
 import { loginRedirect, sessionUser } from '../../auth/service.js';
+import { logError } from '../../log.js';
 /** @import { RouteContext } from '../../types.js' */
 
 const page = createPageRenderer(rainbowHourPage, rainbowHourFragment);
@@ -205,18 +206,18 @@ export const rainbowHandlers = {
 					weather = /** @type {import('../../../shared/rainbow-hour/weather.js').DirectionalRainbowForecast} */ (await cached.json());
 				}
 			} catch (cacheError) {
-				console.error('Rainbow weather cache read failed', cacheError);
+				logError(cacheError, { app: 'rainbow-hour', operation: 'cacheRead' });
 			}
 			if (!weather) {
 				weather = await fetchDirectionalRainbowWeather(samplePoints);
 				ctx.waitUntil(caches.default.put(cacheKey, Response.json(weather, {
 					headers: { 'Cache-Control': 'public, max-age=300' },
-				})).catch((cacheError) => { console.error('Rainbow weather cache write failed', cacheError); }));
+				})).catch((cacheError) => { logError(cacheError, { app: 'rainbow-hour', operation: 'cacheWrite' }); }));
 			}
 			const assessment = assessRainbowHour(nowMs, latitude, longitude, weather, assessmentOpts);
 			return page(request, { user, values, coords, assessment, ...tuningProps, vapidPublicKey });
 		} catch (error) {
-			console.error('Weather forecast check failed', error);
+			logError(error, { app: 'rainbow-hour', operation: 'weatherFetch' });
 			const assessment = assessRainbowHour(nowMs, latitude, longitude, null, assessmentOpts);
 			return page(request, {
 				user,

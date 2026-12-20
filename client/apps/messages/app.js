@@ -1,11 +1,22 @@
 /** Enhance server-rendered Jessages; never remove the baseline. */
-import { parseHTML } from '../../enhance/fragments.js';
+import { parseHTML, setHTML } from '../../enhance/fragments.js';
 import { registerAppWorker } from '../../enhance/worker.js';
 
 void registerAppWorker();
 
 const POLL_WITHOUT_PUSH_MS = 15000;
 const POLL_WITH_PUSH_MS = 60000;
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 10 * 1024 * 1024;
+const MAX_RAW_VIDEO_BYTES = 90 * 1024 * 1024;
+const MAX_CONVERTIBLE_VIDEO_SECONDS = 60;
+const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+const ALLOWED_VIDEO_TYPES = new Set(['video/mp4', 'video/webm', 'video/quicktime']);
+
+/** @param {number} bytes */
+function formatMegabytes(bytes) {
+	return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 /**
  * Enhances a post share disclosure with Web Share API and clipboard copy-link fallback.
@@ -65,13 +76,23 @@ export class MessageShare extends HTMLElement {
 }
 
 /**
- * Shows a local preview thumbnail before uploading a photo or video in a message composer.
+ * Shows a local preview thumbnail, validates media immediately before upload, prevents
+ * duplicate submissions, and reports live upload/conversion progress via `<progress>`.
  * @markup data-media-preview - Container where the local image or video preview is rendered.
+ * @markup data-upload-progress - Wrapper revealed while uploading or converting media.
+ * @markup data-upload-label - Label associated with the `<progress>` indicator.
+ * @markup data-upload-status - Polite live region reporting percentage and conversion status.
+ * @markup data-client-error - Inline alert region for instant client-side or edge upload errors.
  */
 export class MessageComposer extends HTMLElement {
 	/** @type {AbortController | null} */
 	#connection = null;
 	#objectUrl = '';
+	/** @type {XMLHttpRequest | null} */
+	#xhr = null;
+	#submitting = false;
+	/** @type {number | null} */
+	#videoDuration = null;
 
 	/** @internal */
 	connectedCallback() {
@@ -79,32 +100,250 @@ export class MessageComposer extends HTMLElement {
 		if (!(form instanceof HTMLFormElement)) { return; }
 		const input = form.querySelector('input[type="file"][name="media"]');
 		const container = form.querySelector('[data-media-preview]');
-		if (!(input instanceof HTMLInputElement) || !(container instanceof HTMLElement)) { return; }
+		const progressWrap = form.querySelector('[data-upload-progress]');
+		const progressEl = progressWrap?.querySelector('progress');
+		const progressLabel = progressWrap?.querySelector('[data-upload-label]');
+		const progressStatus = progressWrap?.querySelector('[data-upload-status]');
+		const errorEl = form.querySelector('[data-client-error]');
+		const submitBtn = form.querySelector('button[type="submit"]');
 		this.#connection?.abort();
 		const { signal } = (this.#connection = new AbortController());
-		input.addEventListener('change', () => {
-			this.#revoke();
-			container.replaceChildren();
-			const file = input.files?.[0];
-			if (!file) { container.hidden = true; return; }
-			this.#objectUrl = URL.createObjectURL(file);
-			if (file.type.startsWith('video/')) {
-				const video = document.createElement('video');
-				video.src = this.#objectUrl;
-				video.controls = true;
-				video.muted = true;
-				video.playsInline = true;
-				container.append(video);
-				container.hidden = false;
-			} else if (file.type.startsWith('image/')) {
-				const img = document.createElement('img');
-				img.src = this.#objectUrl;
-				img.alt = 'Selected media preview';
-				container.append(img);
-				container.hidden = false;
-			} else {
-				container.hidden = true;
+
+		/** @param {string} message */
+		const showError = (message) => {
+			if (errorEl instanceof HTMLElement) {
+				errorEl.textContent = message;
+				errorEl.hidden = false;
 			}
+			if (input instanceof HTMLInputElement) {
+				input.setAttribute('aria-invalid', 'true');
+			}
+		};
+
+		const clearError = () => {
+			if (errorEl instanceof HTMLElement) {
+				errorEl.textContent = '';
+				errorEl.hidden = true;
+			}
+			if (input instanceof HTMLInputElement) {
+				input.removeAttribute('aria-invalid');
+			}
+		};
+
+		/** @param {string} message */
+		const showNotice = (message) => {
+			if (progressStatus instanceof HTMLElement) {
+				progressStatus.textContent = message;
+			}
+			if (progressWrap instanceof HTMLElement && !this.#submitting) {
+				progressWrap.hidden = !message;
+				if (progressLabel instanceof HTMLElement) { progressLabel.hidden = true; }
+				if (progressEl instanceof HTMLProgressElement) { progressEl.hidden = true; }
+			}
+		};
+
+		const resetSubmitting = () => {
+			this.#submitting = false;
+			this.#xhr = null;
+			if (submitBtn instanceof HTMLButtonElement) { submitBtn.disabled = false; }
+			if (progressWrap instanceof HTMLElement) { progressWrap.hidden = true; }
+			if (progressLabel instanceof HTMLElement) { progressLabel.hidden = false; }
+			if (progressEl instanceof HTMLProgressElement) {
+				progressEl.hidden = false;
+				progressEl.removeAttribute('value');
+			}
+			if (progressStatus instanceof HTMLElement) { progressStatus.textContent = ''; }
+		};
+
+		/** @param {File | undefined} file @returns {string | null} */
+		const validateSelectedFile = (file) => {
+			if (!file || file.size === 0) { return null; }
+			const mime = file.type.toLowerCase();
+			if (mime && !ALLOWED_IMAGE_TYPES.has(mime) && !ALLOWED_VIDEO_TYPES.has(mime)) {
+				return 'Choose a JPEG, PNG, WebP, or GIF photo (up to 2 MB) or an MP4, WebM, or MOV video (up to 90 MB).';
+			}
+			if (ALLOWED_IMAGE_TYPES.has(mime) && file.size > MAX_IMAGE_BYTES) {
+				return `This image is ${formatMegabytes(file.size)}. Choose a JPEG, PNG, WebP, or GIF photo up to 2 MB.`;
+			}
+			if (ALLOWED_VIDEO_TYPES.has(mime)) {
+				if (file.size > MAX_RAW_VIDEO_BYTES) {
+					return `This video is ${formatMegabytes(file.size)}. Choose an MP4, WebM, or MOV video up to 90 MB.`;
+				}
+				if (file.size > MAX_VIDEO_BYTES && this.#videoDuration !== null && Number.isFinite(this.#videoDuration) && this.#videoDuration > MAX_CONVERTIBLE_VIDEO_SECONDS) {
+					return `This video is ${Math.ceil(this.#videoDuration)} seconds long (${formatMegabytes(file.size)}). Videos over 10 MB must be 1 minute or shorter so the server can compress them.`;
+				}
+			}
+			return null;
+		};
+
+		if (input instanceof HTMLInputElement && container instanceof HTMLElement) {
+			input.addEventListener('change', () => {
+				this.#revoke();
+				this.#videoDuration = null;
+				clearError();
+				showNotice('');
+				container.replaceChildren();
+				const file = input.files?.[0];
+				if (!file) { container.hidden = true; return; }
+				const validationError = validateSelectedFile(file);
+				if (validationError) {
+					showError(validationError);
+				} else if (ALLOWED_VIDEO_TYPES.has(file.type.toLowerCase()) && file.size > MAX_VIDEO_BYTES) {
+					showNotice(`This video (${formatMegabytes(file.size)}) will be compressed to MP4 on the server when you post.`);
+				}
+				this.#objectUrl = URL.createObjectURL(file);
+				if (file.type.startsWith('video/')) {
+					const video = document.createElement('video');
+					video.src = this.#objectUrl;
+					video.controls = true;
+					video.muted = true;
+					video.playsInline = true;
+					video.addEventListener('loadedmetadata', () => {
+						this.#videoDuration = Number.isFinite(video.duration) ? video.duration : null;
+						const metaError = validateSelectedFile(file);
+						if (metaError) {
+							showNotice('');
+							showError(metaError);
+						}
+					}, { signal });
+					container.append(video);
+					container.hidden = false;
+				} else if (file.type.startsWith('image/')) {
+					const img = document.createElement('img');
+					img.src = this.#objectUrl;
+					img.alt = 'Selected media preview';
+					container.append(img);
+					container.hidden = false;
+				} else {
+					container.hidden = true;
+				}
+			}, { signal });
+		}
+
+		form.addEventListener('submit', (event) => {
+			if (!('XMLHttpRequest' in window) || !('FormData' in window)) { return; }
+			event.preventDefault();
+			if (this.#submitting) { return; }
+			const file = input instanceof HTMLInputElement ? input.files?.[0] : undefined;
+			const validationError = validateSelectedFile(file);
+			if (validationError) {
+				showError(validationError);
+				if (input instanceof HTMLInputElement) { input.focus(); }
+				return;
+			}
+			clearError();
+			const formData = new FormData(form, event.submitter);
+			this.#submitting = true;
+			const isLargeVideo = Boolean(file && file.type.startsWith('video/') && file.size > MAX_VIDEO_BYTES);
+			if (submitBtn instanceof HTMLButtonElement) { submitBtn.disabled = true; }
+			if (progressWrap instanceof HTMLElement) { progressWrap.hidden = false; }
+			if (progressLabel instanceof HTMLElement) {
+				progressLabel.hidden = false;
+				progressLabel.textContent = file ? 'Uploading media…' : 'Sending…';
+			}
+			if (progressEl instanceof HTMLProgressElement) {
+				progressEl.hidden = false;
+				if (file && file.size > 0) {
+					progressEl.max = file.size;
+					progressEl.value = 0;
+				} else {
+					progressEl.removeAttribute('value');
+				}
+			}
+			if (progressStatus instanceof HTMLElement) {
+				progressStatus.textContent = file ? 'Uploading… 0%' : 'Sending…';
+			}
+
+			const targetSelector = form.getAttribute('data-target') ?? '#main';
+			const target = document.querySelector(targetSelector);
+			const xhr = new XMLHttpRequest();
+			this.#xhr = xhr;
+			const method = (form.getAttribute('method') ?? 'post').toUpperCase();
+			const action = form.getAttribute('action') ?? location.href;
+			xhr.open(method, action);
+			xhr.setRequestHeader('X-Fragment', 'true');
+			xhr.setRequestHeader('Accept', 'text/html');
+
+			xhr.upload.addEventListener('progress', (progressEvent) => {
+				if (!(progressEl instanceof HTMLProgressElement) || !progressEvent.lengthComputable || progressEvent.total <= 0) { return; }
+				progressEl.max = progressEvent.total;
+				progressEl.value = progressEvent.loaded;
+				const percent = Math.min(100, Math.round((progressEvent.loaded / progressEvent.total) * 100));
+				if (progressStatus instanceof HTMLElement) {
+					progressStatus.textContent = `Uploading… ${percent}% (${formatMegabytes(progressEvent.loaded)} / ${formatMegabytes(progressEvent.total)})`;
+				}
+			});
+
+			xhr.upload.addEventListener('load', () => {
+				if (progressEl instanceof HTMLProgressElement) { progressEl.removeAttribute('value'); }
+				const label = isLargeVideo ? 'Converting video on server…' : 'Saving…';
+				if (progressLabel instanceof HTMLElement) { progressLabel.textContent = label; }
+				if (progressStatus instanceof HTMLElement) { progressStatus.textContent = label; }
+			});
+
+			xhr.addEventListener('load', async () => {
+				const contentType = xhr.getResponseHeader('Content-Type') ?? '';
+				const bodyText = xhr.responseText ?? '';
+				const isFragment = contentType.includes('text/html') && !/<!doctype|<html[\s>]/i.test(bodyText);
+				const responseUrl = xhr.responseURL ? new URL(xhr.responseURL, location.href) : null;
+				const redirectedElsewhere = Boolean(responseUrl && responseUrl.origin === location.origin && responseUrl.pathname !== new URL(action, location.href).pathname);
+
+				if (redirectedElsewhere) {
+					location.assign(responseUrl?.href ?? action);
+					return;
+				}
+				if (xhr.status === 413 && !isFragment) {
+					resetSubmitting();
+					showError('The upload was too large. Choose a photo up to 2 MB or a video up to 90 MB.');
+					return;
+				}
+				if (!isFragment || !target) {
+					if (xhr.status >= 200 && xhr.status < 400) {
+						location.assign(responseUrl?.href ?? action);
+						return;
+					}
+					resetSubmitting();
+					showError('Could not complete the upload. Please try again.');
+					return;
+				}
+
+				let swapped = false;
+				const applySwap = () => {
+					setHTML(target, bodyText);
+					if (responseUrl && responseUrl.origin === location.origin && responseUrl.href !== location.href) {
+						history.pushState(null, '', responseUrl.href);
+					}
+					document.dispatchEvent(new Event('fragment-loaded'));
+					swapped = true;
+				};
+				if ('startViewTransition' in document && typeof document.startViewTransition === 'function') {
+					const transition = document.startViewTransition(applySwap);
+					await transition.updateCallbackDone;
+				} else {
+					applySwap();
+				}
+				if (swapped) {
+					const focusTarget = target.querySelector('[role="alert"]:not([hidden]), h1, h2') ?? (target instanceof HTMLElement ? target : null);
+					if (focusTarget instanceof HTMLElement) {
+						focusTarget.tabIndex = -1;
+						focusTarget.focus();
+					}
+				}
+				if (this.isConnected) {
+					resetSubmitting();
+				}
+			});
+
+			xhr.addEventListener('error', () => {
+				resetSubmitting();
+				showError('Upload failed due to a network error. Please try again.');
+			});
+
+			xhr.addEventListener('abort', () => {
+				if (this.isConnected) { resetSubmitting(); }
+			});
+
+			xhr.send(formData);
 		}, { signal });
 	}
 
@@ -112,6 +351,9 @@ export class MessageComposer extends HTMLElement {
 	disconnectedCallback() {
 		this.#connection?.abort();
 		this.#connection = null;
+		this.#xhr?.abort();
+		this.#xhr = null;
+		this.#submitting = false;
 		this.#revoke();
 	}
 

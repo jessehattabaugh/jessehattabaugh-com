@@ -38,10 +38,17 @@ if (production) {
 	if (config.d1_databases.some((/** @type {{ database_id: string }} */ db) => { return db.database_id === databaseId; })) {
 		throw new Error('Refusing to bind a production database to a preview version.');
 	}
+	const previewR2Buckets = (config.r2_buckets ?? []).map((bucket) => {
+		if (!bucket.preview_bucket_name || bucket.preview_bucket_name === bucket.bucket_name) {
+			throw new Error(`Refusing to bind production R2 bucket ${bucket.bucket_name} to a preview version.`);
+		}
+		return { ...bucket, 'bucket_name': bucket.preview_bucket_name };
+	});
 	const previewConfig = {
 		...config,
 		vars: { .../** @type {Record<string, string>} */ (config.vars ?? {}), PREVIEW_BRANCH: alias, PREVIEW_DB_NAME: databaseName },
 		'd1_databases': [{ ...config.d1_databases[0], binding: 'DB', 'database_name': databaseName, 'database_id': databaseId }],
+		'r2_buckets': previewR2Buckets,
 		'preview_urls': true,
 	};
 	delete previewConfig.routes;

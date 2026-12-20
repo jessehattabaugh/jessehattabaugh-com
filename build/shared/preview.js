@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 export const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export const WRANGLER = fileURLToPath(new URL('../../node_modules/wrangler/bin/wrangler.js', import.meta.url));
 
-/** @returns {Record<string, unknown> & { name: string, d1_databases: Array<{ binding: string, database_name: string, database_id: string, migrations_dir?: string }>, routes?: unknown, triggers?: unknown }} */
+/** @returns {Record<string, unknown> & { name: string, d1_databases: Array<{ binding: string, database_name: string, database_id: string, migrations_dir?: string }>, r2_buckets?: Array<{ binding: string, bucket_name: string, preview_bucket_name?: string }>, routes?: unknown, triggers?: unknown }} */
 export function readConfig() {
 	// Skip JSON string literals when stripping JSONC comments/trailing commas,
 	// so URLs and comment-looking text inside values survive unchanged.

@@ -67,7 +67,7 @@ async function hydrateMessages(db, rows) {
 			).bind(...chunk),
 			db.prepare(
 				`SELECT id, message_id AS messageId, url, title, description, site_name AS siteName,
-				   (image_blob IS NOT NULL) AS hasImage, image_width AS imageWidth, image_height AS imageHeight
+				   (image_blob IS NOT NULL OR image_r2_key IS NOT NULL) AS hasImage, image_width AS imageWidth, image_height AS imageHeight
 				 FROM message_link_previews
 				 WHERE message_id IN (${placeholders})
 				 ORDER BY created_at ASC, rowid ASC`,
@@ -385,8 +385,8 @@ export function getUserConversation(db, userId) {
  *   verified?: boolean,
  *   verificationId?: string | null,
  *   isPublic?: boolean,
- *   media?: { id: string, kind: 'image' | 'video', mime: string, byteSize: number, alt: string, width?: number | null, height?: number | null, chunks: Uint8Array[] } | null,
- *   previews?: Array<{ url: string, title: string, description: string, siteName: string, imageMime: string | null, imageBlob: Uint8Array | null, imageWidth?: number | null, imageHeight?: number | null }>,
+ *   media?: { id: string, kind: 'image' | 'video', mime: string, byteSize: number, alt: string, width?: number | null, height?: number | null, r2Key?: string | null, chunks?: Uint8Array[] } | null,
+ *   previews?: Array<{ id?: string, url: string, title: string, description: string, siteName: string, imageMime: string | null, imageBlob: Uint8Array | null, imageR2Key?: string | null, imageWidth?: number | null, imageHeight?: number | null }>,
  * }} opts
  */
 export async function createMessage(db, { id, conversationId, senderUserId, content, verified = true, verificationId = null, isPublic = false, media = null, previews = [] }) {
@@ -399,29 +399,34 @@ export async function createMessage(db, { id, conversationId, senderUserId, cont
 	if (media) {
 		statements.push(
 			db.prepare(
-				'INSERT INTO message_media (id, message_id, kind, mime, byte_size, alt, width, height) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-			).bind(media.id, id, media.kind, media.mime, media.byteSize, media.alt, media.width ?? null, media.height ?? null),
-			...media.chunks.map((chunk, index) => {
-				return db.prepare(
-					'INSERT INTO message_media_chunks (media_id, chunk_index, data) VALUES (?, ?, ?)',
-				).bind(media.id, index, chunk);
-			}),
+				'INSERT INTO message_media (id, message_id, kind, mime, byte_size, alt, width, height, r2_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+			).bind(media.id, id, media.kind, media.mime, media.byteSize, media.alt, media.width ?? null, media.height ?? null, media.r2Key ?? null),
 		);
+		if (!media.r2Key && media.chunks?.length) {
+			statements.push(
+				...media.chunks.map((chunk, index) => {
+					return db.prepare(
+						'INSERT INTO message_media_chunks (media_id, chunk_index, data) VALUES (?, ?, ?)',
+					).bind(media.id, index, chunk);
+				}),
+			);
+		}
 	}
 	for (const preview of previews) {
 		statements.push(
 			db.prepare(
-				`INSERT INTO message_link_previews (id, message_id, url, title, description, site_name, image_mime, image_blob, image_width, image_height)
-				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				`INSERT INTO message_link_previews (id, message_id, url, title, description, site_name, image_mime, image_blob, image_r2_key, image_width, image_height)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			).bind(
-				crypto.randomUUID(),
+				preview.id ?? crypto.randomUUID(),
 				id,
 				preview.url,
 				preview.title,
 				preview.description,
 				preview.siteName,
 				preview.imageMime,
-				preview.imageBlob,
+				preview.imageR2Key ? null : preview.imageBlob,
+				preview.imageR2Key ?? null,
 				preview.imageWidth ?? null,
 				preview.imageHeight ?? null,
 			),
@@ -440,12 +445,12 @@ export async function createMessage(db, { id, conversationId, senderUserId, cont
  * @param {string} mediaId
  * @param {string | null} viewerUserId
  * @param {boolean} viewerIsOwner
- * @returns {Promise<{ id: string, kind: string, mime: string, byteSize: number, isPublic: number } | null>}
+ * @returns {Promise<{ id: string, kind: string, mime: string, byteSize: number, r2Key: string | null, isPublic: number } | null>}
  */
 export async function getMediaMetadata(db, mediaId, viewerUserId, viewerIsOwner) {
 	const row = await db
 		.prepare(
-			`SELECT mm.id, mm.kind, mm.mime, mm.byte_size AS byteSize, m.is_public AS isPublic
+			`SELECT mm.id, mm.kind, mm.mime, mm.byte_size AS byteSize, mm.r2_key AS r2Key, m.is_public AS isPublic
 			 FROM message_media mm
 			 JOIN messages m ON m.id = mm.message_id
 			 JOIN conversations c ON c.id = m.conversation_id
@@ -454,7 +459,7 @@ export async function getMediaMetadata(db, mediaId, viewerUserId, viewerIsOwner)
 		)
 		.bind(mediaId, viewerIsOwner ? 1 : 0, viewerUserId ?? '')
 		.first();
-	return /** @type {{ id: string, kind: string, mime: string, byteSize: number, isPublic: number } | null} */ (row ?? null);
+	return /** @type {{ id: string, kind: string, mime: string, byteSize: number, r2Key: string | null, isPublic: number } | null} */ (row ?? null);
 }
 
 /**
@@ -484,21 +489,21 @@ export async function getMediaChunks(db, mediaId, startChunk, endChunk) {
  * @param {string} previewId
  * @param {string | null} viewerUserId
  * @param {boolean} viewerIsOwner
- * @returns {Promise<{ mime: string, isPublic: number } | null>}
+ * @returns {Promise<{ mime: string, imageR2Key: string | null, isPublic: number } | null>}
  */
 export async function getPreviewMetadata(db, previewId, viewerUserId, viewerIsOwner) {
 	const row = await db
 		.prepare(
-			`SELECT lp.image_mime AS mime, m.is_public AS isPublic
+			`SELECT lp.image_mime AS mime, lp.image_r2_key AS imageR2Key, m.is_public AS isPublic
 			 FROM message_link_previews lp
 			 JOIN messages m ON m.id = lp.message_id
 			 JOIN conversations c ON c.id = m.conversation_id
-			 WHERE lp.id = ? AND lp.image_blob IS NOT NULL AND lp.image_mime IS NOT NULL
+			 WHERE lp.id = ? AND (lp.image_blob IS NOT NULL OR lp.image_r2_key IS NOT NULL) AND lp.image_mime IS NOT NULL
 			   AND (m.is_public = 1 OR ? = 1 OR c.visitor_user_id = ?)`,
 		)
 		.bind(previewId, viewerIsOwner ? 1 : 0, viewerUserId ?? '')
 		.first();
-	return /** @type {{ mime: string, isPublic: number } | null} */ (row ?? null);
+	return /** @type {{ mime: string, imageR2Key: string | null, isPublic: number } | null} */ (row ?? null);
 }
 
 /**
@@ -507,21 +512,38 @@ export async function getPreviewMetadata(db, previewId, viewerUserId, viewerIsOw
  * @param {string} previewId
  * @param {string | null} viewerUserId
  * @param {boolean} viewerIsOwner
- * @returns {Promise<{ mime: string, image: ArrayBuffer | number[], isPublic: number } | null>}
+ * @returns {Promise<{ mime: string, image: ArrayBuffer | number[] | null, imageR2Key: string | null, isPublic: number } | null>}
  */
 export async function getPreviewImage(db, previewId, viewerUserId, viewerIsOwner) {
 	const row = await db
 		.prepare(
-			`SELECT lp.image_mime AS mime, lp.image_blob AS image, m.is_public AS isPublic
+			`SELECT lp.image_mime AS mime, lp.image_blob AS image, lp.image_r2_key AS imageR2Key, m.is_public AS isPublic
 			 FROM message_link_previews lp
 			 JOIN messages m ON m.id = lp.message_id
 			 JOIN conversations c ON c.id = m.conversation_id
-			 WHERE lp.id = ? AND lp.image_blob IS NOT NULL AND lp.image_mime IS NOT NULL
+			 WHERE lp.id = ? AND (lp.image_blob IS NOT NULL OR lp.image_r2_key IS NOT NULL) AND lp.image_mime IS NOT NULL
 			   AND (m.is_public = 1 OR ? = 1 OR c.visitor_user_id = ?)`,
 		)
 		.bind(previewId, viewerIsOwner ? 1 : 0, viewerUserId ?? '')
 		.first();
-	return /** @type {{ mime: string, image: ArrayBuffer | number[], isPublic: number } | null} */ (row ?? null);
+	return /** @type {{ mime: string, image: ArrayBuffer | number[] | null, imageR2Key: string | null, isPublic: number } | null} */ (row ?? null);
+}
+
+/**
+ * Return media and preview asset IDs attached to a message so visibility changes can purge edge cache.
+ * @param {D1Database} db
+ * @param {string} messageId
+ * @returns {Promise<{ mediaIds: string[], previewIds: string[] }>}
+ */
+export async function getMessageAssetIds(db, messageId) {
+	const [mediaRes, previewRes] = await db.batch([
+		db.prepare('SELECT id FROM message_media WHERE message_id = ?').bind(messageId),
+		db.prepare('SELECT id FROM message_link_previews WHERE message_id = ? AND (image_blob IS NOT NULL OR image_r2_key IS NOT NULL)').bind(messageId),
+	]);
+	return {
+		mediaIds: /** @type {Array<{ id: string }>} */ (mediaRes.results).map((row) => { return row.id; }),
+		previewIds: /** @type {Array<{ id: string }>} */ (previewRes.results).map((row) => { return row.id; }),
+	};
 }
 
 /** @param {D1Database} db @param {string} endpoint @param {string} userId */

@@ -13,13 +13,18 @@
 			"!/*.css",
 			"!/*.png",
 			"!/*.svg",
+			"!/*.webp",
+			"!/*.ico",
+			"!/*.txt",
+			"!/*.woff2",
+			"!/sitemap.xml",
 			"!/*.json",
 			"!/*.webmanifest",
 			"!/*.md",
 			"!/*/LICENSE"
 		]
 	},
-	"compatibility_date": "2026-05-01",
+	"compatibility_date": "2026-12-19",
 	"d1_databases": [
 		{
 			"binding": "DB",
@@ -28,6 +33,16 @@
 			"migrations_dir": "server/db/migrations"
 		}
 	],
+	"r2_buckets": [
+		{
+			"binding": "MEDIA_BUCKET",
+			"bucket_name": "jessehattabaugh-media",
+			"preview_bucket_name": "jessehattabaugh-media-preview"
+		}
+	],
+	"media": {
+		"binding": "MEDIA"
+	},
 	"main": "./server/index.js",
 	"minify": true,
 	"name": "jessehattabaugh-com",

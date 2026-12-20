@@ -110,7 +110,7 @@ export function lightsfinderDocs() {
 		`,
 		privacyAndLimits: html`
 			<p>Your photo, address, and map pin are public. Route planning sends coordinates to the routing service. The offline shell never caches private pages, photos, or map tiles.</p>
-			<p>Verified accounts can post 10 sightings and upload 20 photos a day (JPEG, PNG, or WebP up to 750 KB; the server strips EXIF, XMP, and IPTC metadata). If you miss a required field, your uploaded photo waits 24 hours so you can finish the form.</p>
+			<p>Verified accounts can post 10 sightings and upload 20 photos a day (JPEG, PNG, or WebP up to 750 KB, stored in Cloudflare R2; the server strips EXIF, XMP, and IPTC metadata). If you miss a required field, your uploaded photo waits 24 hours so you can finish the form.</p>
 			<p>County, state, and country awards group sightings by the regions people enter. Multiple ratings from you on one house average into a single vote, and a display needs at least 3 distinct voters to qualify. Three spam flags hide a post for review; three “lights down” reports pull it from routes (or mark your own house down immediately).</p>
 		`,
 	});
@@ -133,12 +133,12 @@ export function messagesDocs() {
 			<p>Turn JavaScript off and you can still sign in with an email code, send messages, and click “Refresh messages” to check for my reply.</p>
 		`,
 		enhancements: html`
-			<p>With JavaScript on, the browser <a href="${paths.colophon}">polls for replies automatically</a>, previews images and video before you send, lets you add a passkey, and supports push notifications.</p>
+			<p>With JavaScript on, the browser <a href="${paths.colophon}">polls for replies automatically</a>, validates and previews images and video before you send, shows live upload and conversion progress, lets you add a passkey, and supports push notifications.</p>
 			<p>Subscribe to post alerts to hear when I publish, or sign in for reply alerts. Keep in mind a snippet of the message appears in the notification banner.</p>
 		`,
 		privacyAndLimits: html`
-			<p>Conversations live on the server behind a signed cookie (<code>__Host-msgsession</code>) shared across my apps. Passkey accounts can verify a recovery email to access threads on another device.</p>
-			<p>Attachments support JPEG, PNG, WebP, or GIF up to 2 MB, and MP4, WebM, or MOV up to 10 MB. The server strips metadata from JPEG, PNG, and WebP images (GIFs and videos keep theirs), and fetches link previews for URLs you include. Installing the PWA caches the app shell; reading and sending still require a connection.</p>
+			<p>Conversations live on the server behind a signed cookie (<code>__Host-msgsession</code>) shared across my apps, and media files are stored in Cloudflare R2.</p>
+			<p>Attachments support JPEG, PNG, WebP, or GIF up to 2 MB, and MP4, WebM, or MOV videos up to 90 MB. Videos larger than 10 MB are uploaded temporarily to R2 (auto-expired after 24 hours) and compressed to an H.264 MP4 under 10 MB (up to 1 minute long) via Cloudflare Media Transformations; unconvertible or over-limit clips are rejected. The server strips metadata from JPEG, PNG, and WebP images (GIFs and videos keep theirs), and fetches link previews for URLs you include. Installing the PWA caches the app shell; reading and sending still require a connection.</p>
 		`,
 	});
 }
