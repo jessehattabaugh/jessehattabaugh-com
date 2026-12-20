@@ -50,6 +50,18 @@ const speculationRules = new Raw(
 	}),
 );
 
+export function appInstall() {
+	return html`<app-install><install><noscript><a href="#install">Install app</a></noscript><button type="button" class="btn btn--outline" data-install hidden>Install app</button></install></app-install>`;
+}
+
+function installInstructions() {
+	return html`<p id="install" tabindex="-1">
+		Use the Install app button if available, or look for Install in your browser’s menu.
+		On iPhone or iPad, open this page in Safari and choose Share, then Add to Home Screen.
+		<a href="#main">Continue to app</a>
+	</p>`;
+}
+
 /**
  * @param {object} opts
  * @param {string} opts.title
@@ -61,6 +73,7 @@ const speculationRules = new Raw(
  * @param {Raw} [opts.scripts]
  * @param {string} [opts.app] App identity; omitting it selects the site layout.
  * @param {string} [opts.appScope] Canonical app root when rendering a nested app page.
+ * @param {boolean} [opts.sidebarControls] The app renders account and install controls in its own sidebar.
  * @param {{ display_name: string } | null} [opts.user]
  * @returns {Raw}
  */
@@ -74,6 +87,7 @@ export const layout = ({
 	scripts = html``,
 	app,
 	appScope = app ? path : '',
+	sidebarControls = false,
 	user,
 }) => {
 	const normalizedPath = path !== '/' && path.endsWith('/') ? path.slice(0, -1) : path;
@@ -116,15 +130,13 @@ export const layout = ({
 			</head>
 			<body data-app="${app ?? ''}"${appScope && html` data-app-scope="${appScope}"`}>
 				<a class="skip-link" href="#main">Skip to content</a>
-				${app ? html`<header>
+				${sidebarControls && installInstructions()}
+				${app && !sidebarControls && html`<header>
 					${siteAccount({ user, returnTo: appScope })}
-					<app-install><install><button type="button" class="btn btn--outline" data-install hidden>Install app</button></install></app-install>
-					<p id="install" tabindex="-1">
-						Use the Install app button if available, or look for Install in your browser’s menu.
-						On iPhone or iPad, open this page in Safari and choose Share, then Add to Home Screen.
-						<a href="#main">Continue to app</a>
-					</p>
-				</header>` : html`<header>
+					${appInstall()}
+					${installInstructions()}
+				</header>`}
+				${!app && html`<header>
 					<nav aria-label="Main">
 						<a href="/"${normalizedPath === '/' && html` aria-current="page"`}
 							><img src="${paths.avatar}" alt="" width="36" height="36" />Jesse Hattabaugh</a

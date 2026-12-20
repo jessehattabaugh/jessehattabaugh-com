@@ -73,7 +73,7 @@
 	}
 
 	/* Keep account chrome on the site palette even when an app overrides :root. */
-	:root, nav[aria-label='Site account'] {
+	:root, body > header nav[aria-label='Site account'] {
 		color-scheme: light dark;
 		--color-bg: light-dark(#f7f4ee, #0d0b14);
 		--color-surface: light-dark(#fffdf9, #161321);

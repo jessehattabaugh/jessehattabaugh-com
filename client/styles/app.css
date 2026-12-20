@@ -13,47 +13,47 @@
 		justify-content: space-between;
 		flex-wrap: wrap;
 		gap: .75rem;
-		#install {
-			flex-basis: 100%;
-			margin: 0;
-			&:not(:target) { display: none; }
-			a { display: inline-flex; align-items: center; min-block-size: 44px; }
-		}
-		app-install { display: contents; }
-		app-install > install {
-			display: inline-flex;
-			align-items: center;
-			font-family: var(--font-sans);
-			font-size: .875rem;
-			font-weight: 600;
-			line-height: 1.25;
-			border-radius: var(--radius);
-			transition: background-color 0.15s, color 0.15s, border-color 0.15s;
-			&:not(:has(> [data-install]:not([hidden]))) {
-				min-block-size: 44px;
-				padding: .5rem 1rem;
-				background-color: var(--color-surface);
-				color: var(--color-accent);
-				border: 2px solid var(--color-accent);
-				cursor: pointer;
-				&:hover {
-					background-color: var(--color-accent);
-					color: var(--color-on-accent);
-				}
-			}
-			> [data-install] {
-				min-block-size: 44px;
-				padding: .5rem 1rem;
-				font-size: .875rem;
-				background-color: var(--color-surface);
-			}
-			> [data-install]:hover {
+	}
+	#install {
+		flex-basis: 100%;
+		margin: 0;
+		&:not(:target) { display: none; }
+		a { display: inline-flex; align-items: center; min-block-size: 44px; }
+	}
+	app-install { display: contents; }
+	app-install > install {
+		display: inline-flex;
+		align-items: center;
+		font-family: var(--font-sans);
+		font-size: .875rem;
+		font-weight: 600;
+		line-height: 1.25;
+		border-radius: var(--radius);
+		transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+		&:not(:has(> [data-install]:not([hidden]))) {
+			min-block-size: 44px;
+			padding: .5rem 1rem;
+			background-color: var(--color-surface);
+			color: var(--color-accent);
+			border: 2px solid var(--color-accent);
+			cursor: pointer;
+			&:hover {
 				background-color: var(--color-accent);
+				color: var(--color-on-accent);
 			}
+		}
+		> [data-install] {
+			min-block-size: 44px;
+			padding: .5rem 1rem;
+			font-size: .875rem;
+			background-color: var(--color-surface);
+		}
+		> [data-install]:hover {
+			background-color: var(--color-accent);
 		}
 	}
 	@media (display-mode: standalone), (display-mode: minimal-ui), (display-mode: window-controls-overlay) {
-		install { display: none; }
+		app-install > install { display: none; }
 	}
 	push-subscription [data-push-unavailable] {
 		p {
@@ -70,7 +70,7 @@
 			text-underline-offset: 3px;
 		}
 	}
-	nav[aria-label='Site account'] {
+	body > header nav[aria-label='Site account'] {
 		display: flex;
 		align-items: center;
 		justify-content: flex-start;
@@ -143,7 +143,7 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		body > header app-install > install {
+		app-install > install {
 			transition: none;
 		}
 	}

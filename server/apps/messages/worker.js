@@ -1,4 +1,4 @@
-import { getOwner, claimOwner } from '../../data/accounts.js';
+import { getOwner, claimOwner, normalizeEmail } from '../../data/accounts.js';
 import {
 	getOrCreateConversation,
 	getVisitorConversation,
@@ -61,7 +61,19 @@ function mediaCacheKey(origin, kind, assetId) {
 	return new Request(new URL(`/_cache/messages-media/${kind}/${encodeURIComponent(assetId)}`, origin));
 }
 
-const page = createPageRenderer(messagesPage, messagesFragment);
+const renderPage = createPageRenderer(messagesPage, messagesFragment);
+
+/** @param {Request} request @param {import('./templates.js').MessagesData} data @param {number} status */
+async function page(request, data, status) {
+	if (data.user?.email) {
+		const email = new TextEncoder().encode(normalizeEmail(data.user.email));
+		const digest = await crypto.subtle.digest('SHA-256', email);
+		const hash = Array.from(new Uint8Array(digest), (byte) => { return byte.toString(16).padStart(2, '0'); }).join('');
+		const avatar = `https://www.gravatar.com/avatar/${hash}?s=80&d=mp`;
+		return renderPage(request, { ...data, avatar }, status);
+	}
+	return renderPage(request, data, status);
+}
 
 /** @param {ArrayBuffer | number[]} raw */
 function toUint8Array(raw) {

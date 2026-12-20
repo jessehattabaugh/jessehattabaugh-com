@@ -40,7 +40,8 @@ test('installed Jessages keeps About inside and opens site and app links separat
 			await app.getByRole('link', { name: 'Open Jessages' }).click();
 			await expect(app).toHaveURL(manifestId);
 			const home = context.waitForEvent('page');
-			await app.getByRole('link', { name: 'Jesse Hattabaugh home' }).click();
+			await app.getByRole('button', { name: /^Account menu for / }).click();
+			await app.getByRole('link', { name: 'Back to jessehattabaugh.com' }).click();
 			await expect((await home).getByRole('heading', { level: 1 })).toHaveText(routes.home.heading);
 			await expect(app).toHaveURL(manifestId);
 
