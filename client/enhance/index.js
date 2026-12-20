@@ -22,10 +22,29 @@ function upgradeElements() {
 	}
 }
 
-// Load install prompt handling before `load` settles on app pages so early
-// `beforeinstallprompt` events are never missed, while non-app pages skip it.
-if (document.querySelector('app-install')) {
-	await import('./install.js').catch((error) => { console.error('Install enhancement unavailable', error); });
+/** @param {MouseEvent} event */
+function activatedLink(event) {
+	if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) { return null; }
+	const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+	return link instanceof HTMLAnchorElement && !link.target && !link.hasAttribute('download') ? link : null;
+}
+
+// Load before `load` settles so early beforeinstallprompt events are never missed.
+const { appScope } = document.body.dataset;
+if (appScope) {
+	const app = await import('./install.js').catch((error) => { console.error('Install enhancement unavailable', error); });
+	// Let the browser dispatch the original link to another installed app or tab.
+	// This must precede fragment handling and work without View Transitions.
+	document.addEventListener('click', (event) => {
+		if (!app?.isStandalone()) { return; }
+		const link = activatedLink(event);
+		if (!link || link.protocol !== location.protocol || link.origin !== location.origin) { return; }
+		if (link.pathname.startsWith(appScope) || link.pathname === appScope.slice(0, -1)) { return; }
+		link.target = '_blank';
+		link.relList.add('noopener');
+		// A running app can be moved back into a regular browser tab.
+		setTimeout(() => { link.removeAttribute('target'); }, 0);
+	});
 }
 upgradeElements();
 document.addEventListener('fragment-loaded', upgradeElements);
@@ -74,9 +93,8 @@ if ('startViewTransition' in document && 'fetch' in window && 'FormData' in wind
 	});
 
 	document.addEventListener('click', async (event) => {
-		if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) { return; }
-		const link = event.target instanceof Element ? event.target.closest('a[data-target]') : null;
-		if (!(link instanceof HTMLAnchorElement) || link.target || link.hasAttribute('download')) { return; }
+		const link = activatedLink(event);
+		if (!link?.hasAttribute('data-target')) { return; }
 		event.preventDefault();
 		try { await follow(link); } catch { location.assign(link.href); }
 	});
