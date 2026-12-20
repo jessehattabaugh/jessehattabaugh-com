@@ -15,6 +15,14 @@ Guidelines for coding agents working in this repository. Keep code minimal, stan
 - **Execution boundaries:** `build/` (Node), `server/` (Cloudflare Worker + `server/db/`), `client/` (browser code mirrored 1:1 to public URLs), `shared/` (only true cross-domain reuse; browser-safe shared modules are published explicitly), and `test/` (deployed-preview E2E suites). Reserve `<domain>/shared/` for multi-consumer reuse within one domain.
 - **Static assets:** Store authored artwork and static data in matching file types (`.svg`, `.css`, `.json`), never duplicated in JS strings. Name web app manifests `manifest.webmanifest`.
 
+## Version control & branching
+
+- **Single main branch:** Must be deployable at all times. Keep history linear with `git rebase` and `git push --force-with-lease`.
+- **Feature Branches** Group related changes together and rebase `main` only when complete and passing all tests. Never merge `main` into a feature branch; rebase instead.
+- **Atomic Commits:** Make small, focused commits that represent a single logical change.
+- **Descriptive Commit Messages:** Describe what and why, not how.
+- **Pull Requests:** Use PRs for code review and discussion before merging into `main`. Include a clear description of the changes and any relevant context.
+
 ## Modern web standards & CSS
 
 - **Native platform features:** Use `@layer`, native CSS nesting, custom properties, `light-dark()`, logical properties (`inline-size`, `block-size`, `margin-block`, `padding-inline`), `:has()`, `<dialog>` with `commandfor`, `<details>`/`<summary>`, Declarative Shadow DOM, native ES modules with import attributes, `URLPattern`, `FormData`, `AbortController`, `document.startViewTransition` (scope cross-document `@view-transition` to `@media (scripting: enabled)`), and Speculation Rules.
