@@ -5,7 +5,7 @@ const APP_URL = sw.registration.scope;
 const ICON_URL = new URL('./icon.svg', APP_URL).pathname;
 
 const CACHE_PREFIX = 'messages-';
-const CACHE = 'messages-v9';
+const CACHE = 'messages-v10';
 const PRECACHE = ['./icon.svg', './icons.svg', '/styles/base.css', '/styles/app.css', '/components/web-counter/styles.css', './styles.css'].map((asset) => { return new URL(asset, APP_URL).href; });
 
 registerPrecacheLifecycle(sw, { cacheName: CACHE, cachePrefix: CACHE_PREFIX, assets: PRECACHE });

@@ -2,16 +2,28 @@ import { html } from '../html.js';
 import { paths } from '../routes.js';
 
 /** Static pages omit user because they cannot know the visitor's session. Null means signed out.
- * @param {{ user?: {display_name: string} | null, returnTo?: string }} data
+ * @param {{ user?: {display_name: string} | null, returnTo?: string, trigger?: import('../html.js').Raw }} data
  */
-export function siteAccount({ user, returnTo = paths.messages }) {
+export function siteAccount({ user, returnTo = paths.messages, trigger }) {
+	const actions = html`
+		${user === null
+			? html`<a href="${paths.login}?returnTo=${encodeURIComponent(returnTo)}">Sign in</a>`
+			: html`<a href="${paths.profile}?returnTo=${encodeURIComponent(returnTo)}">Your account</a>`}
+		${user && html`<form method="post" action="${paths.logout}" aria-label="Sign out" data-no-enhance><input type="hidden" name="returnTo" value="${returnTo}" /><button type="submit">Sign out</button></form>`}`;
+	if (trigger) {
+		return html`<site-account><nav aria-label="Site account">
+			<button type="button" popovertarget="account-menu" aria-label="Account menu for ${user?.display_name ?? 'signed-out visitor'}">${trigger}</button>
+			<div popover id="account-menu">
+				${actions}
+				<a href="${paths.home}">Back to jessehattabaugh.com</a>
+			</div>
+		</nav></site-account>`;
+	}
 	return html`<site-account><nav aria-label="Site account">
 		<a href="${paths.home}" aria-label="Jesse Hattabaugh home"><img src="${paths.avatar}" alt="" width="36" height="36" /></a>
 		${user && html`<p>Signed in as ${user.display_name}.</p>`}
-		${user === null
-			? html`<span>Signed out</span><a href="${paths.login}?returnTo=${encodeURIComponent(returnTo)}">Sign in</a>`
-			: html`<a href="${paths.profile}?returnTo=${encodeURIComponent(returnTo)}">Your account</a>`}
-		${user && html`<form method="post" action="${paths.logout}" aria-label="Sign out" data-no-enhance><input type="hidden" name="returnTo" value="${returnTo}" /><button type="submit">Sign out</button></form>`}
+		${user === null && html`<span>Signed out</span>`}
+		${actions}
 	</nav></site-account>`;
 }
 

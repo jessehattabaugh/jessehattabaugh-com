@@ -52,6 +52,12 @@ export const test = /** @type {any} */ (base).extend({
 });
 export { expect };
 
+/** @param {import('@playwright/test').Page} page */
+export async function signOutOfJessages(page) {
+	await page.getByRole('button', { name: /^Account menu for / }).click();
+	await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+}
+
 /** @param {import('@playwright/test').Page} page @param {string} email */
 export async function confirmationLink(page, email) {
 	const db = await previewDatabase();
@@ -95,7 +101,7 @@ export async function emailSignIn(page, identity) {
 	await expect(page.getByRole('button', { name: 'Email me a sign-in code', exact: true })).toHaveCount(0);
 	await page.goto(await confirmationLink(page, identity.email));
 	await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
-	await expect(page.getByText(`Signed in as ${identity.name}.`, { exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: `Account menu for ${identity.name}`, exact: true })).toBeVisible();
 	await page.waitForLoadState('load');
 }
 
@@ -118,6 +124,6 @@ export async function signIn(page, identity) {
 	link.searchParams.set('token', token);
 	await page.goto(link.toString());
 	await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
-	await expect(page.getByText(`Signed in as ${identity.name}.`, { exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: `Account menu for ${identity.name}`, exact: true })).toBeVisible();
 	await page.waitForLoadState('load');
 }

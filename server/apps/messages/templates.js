@@ -1,7 +1,7 @@
 import { html } from '../../../shared/html.js';
-import { layout } from '../../../shared/templates/layout.js';
+import { appInstall, layout } from '../../../shared/templates/layout.js';
 import { paths } from '../../../shared/routes.js';
-import { accountSettings, signInLink } from '../../../shared/templates/account.js';
+import { accountSettings, signInLink, siteAccount } from '../../../shared/templates/account.js';
 import { pushSubscription } from '../../../shared/templates/push-subscription.js';
 
 /**
@@ -47,6 +47,7 @@ import { pushSubscription } from '../../../shared/templates/push-subscription.js
  * @typedef {object} MessagesData
  * @property {{ id: string, display_name: string, is_owner: number, email?: string | null, email_verified?: number } | null} [user]
  * @property {string} [origin]
+ * @property {string} [avatar]
  * @property {FeedPost[]} [posts]
  * @property {FeedPost} [selectedPost]
  * @property {Array<{ id: string, display_name: string, href: string }>} [conversations]
@@ -260,6 +261,30 @@ function composer(data, { modal = false } = {}) {
 }
 
 /** @param {MessagesData} data */
+function toolbarControls({ user, avatar, vapidPublicKey }) {
+	const handle = user?.email?.split('@')[0];
+	const trigger = html`
+		<span data-avatar>${avatar ? html`<img src="${avatar}" alt="" width="40" height="40" referrerpolicy="no-referrer" />` : icon('account')}</span>
+		<span data-identity>
+			<strong>${user?.display_name ?? 'Signed out'}</strong>
+			${handle && html`<span>@${handle}</span>`}
+		</span>
+		${icon('more')}`;
+	return html`
+		<button type="button" popovertarget="app-options" aria-label="Installation and notifications">${icon('bell')}</button>
+		<div id="app-options" popover>
+			${appInstall()}
+			${vapidPublicKey && pushSubscription({
+				action: paths.messagePush,
+				returnTo: paths.messages,
+				vapidPublicKey,
+				label: user ? 'Enable message notifications' : 'Enable post notifications',
+			})}
+		</div>
+		${siteAccount({ user: user ?? null, trigger })}`;
+}
+
+/** @param {MessagesData} data */
 export function messagesFragment(data = {}) {
 	const { user, error, notice, origin = '' } = data;
 	const isOwner = Boolean(user?.is_owner);
@@ -381,6 +406,7 @@ export function messagesFragment(data = {}) {
 					${isOwner && html`<a href="${paths.analytics}">${icon('analytics')}<span>Visitor analytics</span></a>`}
 				</nav>
 				<a href="${composeHref}" data-compose-trigger>${icon('compose')}<span>${isOwner ? 'New post' : 'New message'}</span></a>
+				${toolbarControls(data)}
 			</aside>
 			<div data-timeline>
 				<header data-feed-header>
@@ -397,15 +423,6 @@ export function messagesFragment(data = {}) {
 				${timeline}
 			</div>
 			<aside data-sidebar aria-label="More">
-				${data.vapidPublicKey && html`
-					<section aria-label="Notifications">
-						${pushSubscription({
-							action: paths.messagePush,
-							returnTo: paths.messages,
-							vapidPublicKey: data.vapidPublicKey,
-							label: user ? 'Enable message notifications' : 'Enable post notifications',
-						})}
-					</section>`}
 				${!user && html`<section aria-label="Message Jesse"><h2>Want to write to me?</h2>
 					${signInLink({ label: 'Sign in to your conversation', explanation: ', then choose “New message”. You’ll find my replies under “My messages”.' })}
 				</section>`}
@@ -440,7 +457,7 @@ export function messagesPage(data = {}) {
 		title: pageTitle,
 		path: paths.messages,
 		app: 'messages',
-		user: data.user,
+		sidebarControls: true,
 		description,
 		body: messagesFragment(data),
 		head: html`

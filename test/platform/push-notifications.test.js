@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test as base, expect, signIn } from '../shared/auth.js';
+import { test as base, expect, signOutOfJessages, signIn } from '../shared/auth.js';
 import { previewDatabase } from '../shared/database.js';
 import { deleteRainbowSubscription } from '../../server/apps/rainbow-hour/data.js';
 import { deleteFeedPushSubscription } from '../../server/apps/messages/data.js';
@@ -50,6 +50,13 @@ const test = /** @type {typeof base} */ (/** @type {any} */ (base).extend({
 	},
 }));
 
+/** @param {import('@playwright/test').Page} page */
+async function openNotificationControls(page) {
+	if (await page.evaluate(() => { return matchMedia('(width < 68rem)').matches; })) {
+		await page.getByRole('button', { name: 'Installation and notifications' }).click();
+	}
+}
+
 test.skip(({ javaScriptEnabled }) => { return !javaScriptEnabled; }, 'Web Push is a browser JavaScript API.');
 test.skip(process.env.E2E_PUSH_FLOW !== '1', 'Opt in with E2E_PUSH_FLOW=1; this suite exercises persistent Chromium profiles and live push-service delivery.');
 
@@ -60,6 +67,7 @@ test('sending a verified message notifies the admin once', async ({ page, contex
 	const message = `Verified sender ${randomUUID()}`;
 	await context.grantPermissions(['notifications']);
 	await signIn(page, owner);
+	await openNotificationControls(page);
 	await page.getByRole('button', { name: 'Enable message notifications', exact: true }).click();
 	await expect(page.getByRole('button', { name: 'Disable notifications', exact: true })).toBeVisible({ timeout: 60000 });
 	const visitorContext = await browser.newContext({ ...testInfo.project.use });
@@ -99,6 +107,7 @@ test('a long Unicode reply delivers a notification preview and preserves the ful
 	await signIn(page, visitor);
 	const ownerContext = await browser.newContext({ ...testInfo.project.use });
 	try {
+		await openNotificationControls(page);
 		await page.getByRole('button', { name: 'Enable message notifications', exact: true }).click();
 		await expect(page.getByRole('button', { name: 'Disable notifications', exact: true })).toBeVisible({ timeout: 60000 });
 		const ownerPage = await ownerContext.newPage();
@@ -116,6 +125,7 @@ test('a long Unicode reply delivers a notification preview and preserves the ful
 		await page.getByRole('navigation', { name: 'Feed views', exact: true }).getByRole('link', { name: 'My messages', exact: true }).click();
 		await page.getByRole('link', { name: 'Refresh messages', exact: true }).click();
 		await expect(page.getByRole('list', { name: 'Messages', exact: true }).getByText(message, { exact: true })).toBeVisible();
+		await openNotificationControls(page);
 		await page.getByRole('button', { name: 'Disable notifications', exact: true }).click();
 		await expect(page.getByRole('button', { name: 'Enable message notifications', exact: true })).toBeVisible();
 	} finally {
@@ -132,6 +142,7 @@ test('message notifications can be enabled, disabled, and enabled again', async 
 	test.setTimeout(150000);
 	await context.grantPermissions(['notifications']);
 	await signIn(page, identities.create());
+	await openNotificationControls(page);
 	const enable = page.getByRole('button', { name: 'Enable message notifications', exact: true });
 	await expect(enable).toBeVisible();
 	const disable = page.getByRole('button', { name: 'Disable notifications', exact: true });
@@ -140,12 +151,14 @@ test('message notifications can be enabled, disabled, and enabled again', async 
 		await expect(disable).toBeVisible({ timeout: 60000 });
 		// The same browser endpoint must not masquerade as enabled for a new
 		// account. Explicit enable transfers it; reloading confirms server state.
-		await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+		await signOutOfJessages(page);
 		await signIn(page, identities.create());
+		await openNotificationControls(page);
 		await expect(enable).toBeEnabled();
 		await enable.click();
 		await expect(disable).toBeVisible({ timeout: 60000 });
 		await page.reload();
+		await openNotificationControls(page);
 		await expect(disable).toBeEnabled();
 		await disable.click();
 		await expect(enable).toBeVisible();
@@ -205,6 +218,7 @@ test('publishing an owner post pushes a notification to anonymous Jessages subsc
 	const marker = `Broadcast ${randomUUID()}`;
 	await context.grantPermissions(['notifications']);
 	await page.goto('/apps/messages/');
+	await openNotificationControls(page);
 	const enable = page.getByRole('button', { name: 'Enable post notifications', exact: true });
 	await expect(enable).toBeVisible();
 	const ownerContext = await browser.newContext({ ...testInfo.project.use });
@@ -244,6 +258,7 @@ test('browsers that deny notifications hide the enable button and link to setup 
 	});
 
 	await page.goto('/apps/messages/');
+	await openNotificationControls(page);
 	await expect(page.getByText('Your browser doesn’t allow push notifications.', { exact: true })).toBeVisible({ timeout: 20000 });
 	await expect(page.getByRole('button', { name: 'Enable post notifications', exact: true })).toBeHidden();
 	const instructions = page.getByRole('link', { name: 'How to enable push notifications in Chrome', exact: true });
@@ -293,6 +308,7 @@ test('incognito push service rejection hides the enable button and links to setu
 		await signIn(incognitoPage, identities.create());
 
 		await incognitoPage.goto('/apps/messages/');
+		await openNotificationControls(incognitoPage);
 		const msgEnable = incognitoPage.getByRole('button', { name: 'Enable message notifications', exact: true });
 		const msgUnavailable = incognitoPage.getByText('Your browser doesn’t allow push notifications.', { exact: true });
 		await expect(msgEnable.or(msgUnavailable)).toBeVisible({ timeout: 20000 });

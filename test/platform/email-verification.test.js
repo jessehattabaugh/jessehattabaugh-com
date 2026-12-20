@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { test, expect, signIn, emailSignIn, confirmationLink } from '../shared/auth.js';
+import { test, expect, signOutOfJessages, signIn, emailSignIn, confirmationLink } from '../shared/auth.js';
 import { previewDatabase } from '../shared/database.js';
 import { expireVerification } from '../shared/fixtures.js';
 import { paths } from '../../shared/routes.js';
@@ -119,7 +119,7 @@ test.describe('real email delivery and verification', () => {
 		await expect(page.getByText(second, { exact: true })).toBeVisible();
 		await page.reload();
 		await expect(page.getByText(first, { exact: true })).toBeVisible();
-		await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+		await signOutOfJessages(page);
 		await expect(page.getByRole('link', { name: 'Sign in to your conversation' })).toBeVisible();
 		await page.goto(confirmation);
 		await expect(page.getByRole('alert')).toContainText('expired or is invalid');
@@ -177,7 +177,7 @@ test.describe('real email delivery and verification', () => {
 		await expect(page.getByRole('status').filter({ hasText: 'Check your email to confirm your request.' })).toBeVisible();
 		await page.goto(await confirmationLink(page, recovery.email));
 		await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
-		await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+		await signOutOfJessages(page);
 		await signIn(page, { ...identity, email: recovery.email });
 		await page.getByRole('navigation', { name: 'Feed views', exact: true }).getByRole('link', { name: 'My messages', exact: true }).click();
 		await expect(page.getByText(message, { exact: true })).toBeVisible();
@@ -210,10 +210,10 @@ test.describe('real email delivery and verification', () => {
 		await page.getByRole('button', { name: 'Send', exact: true }).click();
 		await expect(page.getByText(message, { exact: true })).toBeVisible();
 		// Subsequent sign-in uses the passkey directly without an email link.
-		await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+		await signOutOfJessages(page);
 		await page.goto(paths.login);
 		await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
-		await expect(page.getByText(`Signed in as ${identity.name}.`, { exact: true })).toBeVisible();
+		await expect(page.getByRole('button', { name: `Account menu for ${identity.name}`, exact: true })).toBeVisible();
 		await page.getByRole('navigation', { name: 'Feed views', exact: true }).getByRole('link', { name: 'My messages', exact: true }).click();
 		await expect(page.getByText(message, { exact: true })).toBeVisible();
 	});
@@ -225,7 +225,7 @@ test.describe('real email delivery and verification', () => {
 		await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true } });
 		const identity = identities.create();
 		await emailSignIn(page, identity);
-		await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+		await signOutOfJessages(page);
 		await page.goto(paths.login);
 		await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
 		await expect(page.getByText(/No valid passkey was found/)).toBeVisible();
@@ -236,10 +236,10 @@ test.describe('real email delivery and verification', () => {
 		await expect(page.getByRole('status').filter({ hasText: 'Check your email' })).toBeVisible();
 		await page.goto(await confirmationLink(page, identity.email));
 		await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
-		await expect(page.getByText(`Signed in as ${identity.name}.`, { exact: true })).toBeVisible();
-		await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+		await expect(page.getByRole('button', { name: `Account menu for ${identity.name}`, exact: true })).toBeVisible();
+		await signOutOfJessages(page);
 		await page.goto(paths.login);
 		await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
-		await expect(page.getByText(`Signed in as ${identity.name}.`, { exact: true })).toBeVisible();
+		await expect(page.getByRole('button', { name: `Account menu for ${identity.name}`, exact: true })).toBeVisible();
 	});
 });

@@ -14,6 +14,15 @@ for (const { path, heading, handler } of pages) {
 		await expect(page.getByRole('heading', { name: heading, level: 1, exact: true })).toBeVisible();
 		const footer = page.getByRole('contentinfo');
 		await expect(footer.getByRole('status', { name: 'Page views' })).toBeVisible();
+		if (path === paths.messages) {
+			const account = page.getByRole('navigation', { name: 'Site account' });
+			await account.getByRole('button', { name: /Account menu/ }).click();
+			await expect(account.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
+			await expect(account.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
+			await account.getByRole('link', { name: 'Back to jessehattabaugh.com' }).click();
+			await expect(page.getByRole('heading', { level: 1, name: routes.home.heading, exact: true })).toBeVisible();
+			return;
+		}
 		const portrait = page.getByRole('navigation', { name: /Main|Site account/ }).locator('a img').first();
 		await expect(portrait).toBeVisible();
 		await expectImageLoaded(portrait);

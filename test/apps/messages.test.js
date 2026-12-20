@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import sharp from 'sharp';
-import { test, expect, signIn } from '../shared/auth.js';
+import { test, expect, signOutOfJessages, signIn } from '../shared/auth.js';
 import { previewDatabase } from '../shared/database.js';
 import { createUser, getUserByEmailAny } from '../../server/data/accounts.js';
 import { createEmailVerification } from '../../server/data/email-verification.js';
@@ -103,6 +103,63 @@ test('unauthenticated conversation and inbox links offer email sign-in', async (
 	await expect(page.getByRole('contentinfo')).toBeVisible();
 });
 
+test('installation and post notifications are available from the Jessages toolbar', async ({ page, isMobile, javaScriptEnabled }) => {
+	await page.goto('/apps/messages/');
+	const toolbar = page.getByRole('complementary', { name: 'Jessages toolbar' });
+	if (isMobile) {
+		await toolbar.getByRole('button', { name: 'Installation and notifications' }).click();
+	}
+	// Native install controls do not yet have a Playwright role.
+	if (await page.evaluate(() => { return 'HTMLInstallElement' in window; })) {
+		await expect(toolbar.locator('install')).toBeInViewport();
+	} else if (!javaScriptEnabled) {
+		await expect(toolbar.getByRole('link', { name: 'Install app' })).toBeInViewport();
+	}
+	if (javaScriptEnabled) {
+		const enable = toolbar.getByRole('button', { name: 'Enable post notifications' });
+		const instructions = toolbar.getByRole('link', { name: /How to enable push notifications/ });
+		await expect(enable.or(instructions)).toBeInViewport({ timeout: 15000 });
+	}
+});
+
+test('the Jessages toolbar keeps the account menu available at every width', async ({ page, identities }) => {
+	const identity = identities.create();
+	await signIn(page, identity);
+	const toolbar = page.getByRole('complementary', { name: 'Jessages toolbar' });
+	const account = toolbar.getByRole('button', { name: `Account menu for ${identity.name}` });
+	const avatar = account.locator('img');
+	const hash = createHash('sha256').update(identity.email.toLowerCase()).digest('hex');
+	await expect(avatar).toHaveAttribute('src', new RegExp(`^https://www\\.gravatar\\.com/avatar/${hash}\\?`));
+	await expect(avatar).toBeInViewport();
+	const signOut = toolbar.getByRole('button', { name: 'Sign out' });
+	await expect(signOut).toBeHidden();
+	await account.press('Enter');
+	await expect(signOut).toBeInViewport();
+	const home = toolbar.getByRole('link', { name: 'Back to jessehattabaugh.com' });
+	await expect(home).toBeInViewport();
+	const bottomItem = await home.boundingBox();
+	const trigger = await account.boundingBox();
+	if (!bottomItem || !trigger) { throw new Error('Expected a visible menu above the account button'); }
+	const gap = trigger.y - (bottomItem.y + bottomItem.height);
+	expect(gap).toBeGreaterThanOrEqual(0);
+	expect(gap).toBeLessThan(48);
+	await page.keyboard.press('Escape');
+	await expect(signOut).toBeHidden();
+
+	const handle = account.getByText(`@${identity.email.split('@')[0]}`, { exact: true });
+	await page.setViewportSize({ width: 1260, height: 800 });
+	await expect(account.getByText(identity.name, { exact: true })).toBeVisible();
+	await expect(handle).toBeVisible();
+	const bounds = await account.boundingBox();
+	expect(bounds?.x).toBeLessThan(300);
+	expect(bounds?.y).toBeGreaterThan(700);
+	await page.setViewportSize({ width: 1259, height: 800 });
+	await expect(handle).toBeHidden();
+	await expect(avatar).toBeInViewport();
+	await signOutOfJessages(page);
+	await expect(toolbar.getByRole('button', { name: /signed-out visitor/ })).toBeVisible();
+});
+
 test('shared account controls validate, reject conflicting emails, and retain history across recovery email updates', async ({ page, identities }) => {
 	const identity = identities.create();
 	const existingOther = identities.create();
@@ -117,6 +174,7 @@ test('shared account controls validate, reject conflicting emails, and retain hi
 	await page.getByRole('button', { name: 'Send', exact: true }).click();
 	await expect(page.getByText(message, { exact: true })).toBeVisible();
 
+	await page.getByRole('button', { name: /^Account menu for / }).click();
 	await page.getByRole('navigation', { name: 'Site account' }).getByRole('link', { name: 'Your account', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'Your account', exact: true })).toBeVisible();
 	await expect(page.getByRole('navigation', { name: 'Main', exact: true })).toBeVisible();
@@ -146,7 +204,7 @@ test('shared account controls validate, reject conflicting emails, and retain hi
 	});
 	await page.goto(`/verify?token=${token}`);
 	await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
-	await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+	await signOutOfJessages(page);
 	await signIn(page, { ...identity, email: recovery.email });
 	await page.getByRole('navigation', { name: 'Feed views', exact: true }).getByRole('link', { name: 'My messages', exact: true }).click();
 	await expect(page.getByText(message, { exact: true })).toBeVisible();
@@ -199,7 +257,7 @@ test('passkey sign-in without a valid passkey asks for email, then name only for
 
 	const existing = identities.create();
 	await signIn(page, existing);
-	await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+	await signOutOfJessages(page);
 	await page.goto('/login');
 	await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
 	await expect(page.getByText(/No valid passkey was found/)).toBeVisible();
@@ -221,7 +279,7 @@ test('a pending passkey is unusable until its own email link is confirmed, and a
 		page.waitForEvent('load'),
 		page.getByRole('button', { name: 'Add a passkey', exact: true }).click(),
 	]);
-	await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+	await signOutOfJessages(page);
 
 	// Move the passkey out of passkeys into an unconfirmed passkey-link verification,
 	// matching the state right after unverified passkey signup before mailbox confirmation.
@@ -257,7 +315,7 @@ test('a pending passkey is unusable until its own email link is confirmed, and a
 
 	// If the real owner confirms a separate email sign-in link, the pending passkey stays unattached.
 	await signIn(page, identity);
-	await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+	await signOutOfJessages(page);
 	await page.goto('/login');
 	await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
 	await expect(page.getByText(/No valid passkey was found/)).toBeVisible();
@@ -265,11 +323,11 @@ test('a pending passkey is unusable until its own email link is confirmed, and a
 	// Confirming the passkey-link email itself attaches the passkey so it can sign in directly.
 	await page.goto(`/verify?token=${passkeyToken}`);
 	await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
-	await expect(page.getByText(`Signed in as ${identity.name}.`, { exact: true })).toBeVisible();
-	await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+	await expect(page.getByRole('button', { name: `Account menu for ${identity.name}`, exact: true })).toBeVisible();
+	await signOutOfJessages(page);
 	await page.goto('/login');
 	await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
-	await expect(page.getByText(`Signed in as ${identity.name}.`, { exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: `Account menu for ${identity.name}`, exact: true })).toBeVisible();
 });
 
 test('passkeys provide an optional alternative to email sign-in', async ({ page, context, identities, javaScriptEnabled }) => {
@@ -284,7 +342,7 @@ test('passkeys provide an optional alternative to email sign-in', async ({ page,
 		page.waitForEvent('load'),
 		page.getByRole('button', { name: 'Add a passkey', exact: true }).click(),
 	]);
-	await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+	await signOutOfJessages(page);
 	await page.goto('/apps/rainbow-hour/');
 	await page.getByRole('navigation', { name: 'Site account' }).getByRole('link', { name: 'Sign in', exact: true }).click();
 	await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
@@ -297,11 +355,13 @@ test('signed account status follows the visitor between apps and clears on sign-
 	await signIn(page, identity);
 	// These navigations share one page and must run in order.
 	/* eslint-disable no-await-in-loop */
-	for (const path of ['/apps/rainbow-hour/', '/apps/lightsfinder/', '/apps/messages/']) {
+	for (const path of ['/apps/rainbow-hour/', '/apps/lightsfinder/']) {
 		await page.goto(path);
 		await expect(page.getByRole('navigation', { name: 'Site account', exact: true }).getByText(`Signed in as ${identity.name}.`, { exact: true })).toBeVisible();
 	}
 	/* eslint-enable no-await-in-loop */
+	await page.goto('/apps/messages/');
+	await expect(page.getByRole('button', { name: `Account menu for ${identity.name}`, exact: true })).toBeVisible();
 	await page.goto('/apps/rainbow-hour/');
 	await page.getByRole('navigation', { name: 'Site account', exact: true }).getByRole('button', { name: 'Sign out', exact: true }).click();
 	await page.goto('/apps/lightsfinder/');

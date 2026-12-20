@@ -35,6 +35,8 @@
 @layer app {
 
 	body[data-app='messages'] {
+		> #install { margin: var(--space-md) auto; padding-inline: var(--space-md); }
+
 		> header {
 			inline-size: 100%;
 			max-inline-size: 76rem;
@@ -69,6 +71,93 @@
 			border-block-start: 1px solid var(--color-border);
 
 			[data-brand] { display: none; }
+
+			[popovertarget] {
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				min-inline-size: 3rem;
+				min-block-size: 3rem;
+				border: 0;
+				border-radius: var(--radius-pill);
+				background: transparent;
+				color: var(--color-text);
+				cursor: pointer;
+
+				&:hover, &:has(+ :popover-open) { background: var(--color-surface-elevated); }
+				&:focus-visible { outline-offset: -2px; }
+			}
+
+			[popover] {
+				position: fixed;
+				inset: auto auto 5.25rem .5rem;
+				position-anchor: auto;
+				bottom: calc(anchor(top, 4.75rem) + .5rem);
+				left: clamp(.5rem, anchor(left, .5rem), 100% - 19rem);
+				margin: 0;
+				inline-size: min(18.5rem, 100% - 1rem);
+				max-block-size: calc(100dvh - 5rem);
+				padding: .5rem;
+				border: 1px solid var(--color-border);
+				border-radius: 1rem;
+				background: light-dark(#fff, #16181c);
+				color: var(--color-text);
+				box-shadow: 0 4px 24px light-dark(rgb(15 20 25 / .18), rgb(255 255 255 / .15));
+
+				form { margin: 0; }
+			}
+
+			[popovertarget="app-options"]:not(:has(+ div :is(install, form, [data-push-unavailable]):not([hidden]))) {
+				display: none;
+			}
+
+			#app-options {
+				&:popover-open { display: grid; }
+				gap: .5rem;
+				install, button {
+					justify-self: stretch;
+					justify-content: center;
+					font-size: .875rem;
+				}
+				install { padding: 0; border-radius: var(--radius-pill); }
+				button { padding-inline: .5rem; }
+			}
+
+			site-account {
+				order: -1;
+				font-size: .9375rem;
+				line-height: 1.3;
+
+				[data-avatar] {
+					display: grid;
+					place-items: center;
+					flex: none;
+					inline-size: 40px;
+					block-size: 40px;
+					border-radius: 50%;
+					overflow: hidden;
+					background: var(--color-accent-subtle);
+					color: var(--color-accent-text);
+				}
+				[data-identity], [popovertarget] > svg { display: none; }
+
+				[popover] :is(a, button) {
+					display: flex;
+					align-items: center;
+					inline-size: 100%;
+					min-block-size: 44px;
+					padding-inline: .75rem;
+					border: 0;
+					border-radius: var(--radius);
+					background: transparent;
+					color: inherit;
+					text-decoration: none;
+					font-weight: 600;
+					cursor: pointer;
+					overflow-wrap: anywhere;
+					&:hover { background: var(--color-accent-subtle); }
+				}
+			}
 
 			> nav {
 				display: flex;
@@ -555,12 +644,15 @@
 
 			[data-toolbar] {
 				position: sticky;
-				inset: .75rem auto auto;
+				inset: 0 auto auto;
+				grid-row: 1 / 3;
+				block-size: 100dvh;
+				overflow-y: auto;
 				z-index: 10;
 				flex-direction: column;
 				align-items: center;
 				gap: .35rem;
-				padding-block: .5rem;
+				padding-block: 1rem;
 				background: transparent;
 				border: 0;
 
@@ -574,6 +666,7 @@
 				}
 
 				> nav {
+					flex: none;
 					flex-direction: column;
 					align-items: center;
 					overflow: visible;
@@ -582,10 +675,14 @@
 				a[data-compose-trigger] {
 					position: static;
 					margin-block-start: .75rem;
+					margin-block-end: auto;
 					min-inline-size: 3.25rem;
 					min-block-size: 3.25rem;
 					box-shadow: none;
 				}
+
+				> * { flex-shrink: 0; }
+				site-account { order: 0; }
 			}
 
 			[data-timeline] {
@@ -606,7 +703,10 @@
 			grid-template-columns: 14.5rem minmax(0, 38rem) minmax(16rem, 20rem);
 
 			[data-toolbar] {
+				grid-row: 1;
 				align-items: stretch;
+				[popovertarget="app-options"] { display: none; }
+				#app-options:not(:popover-open) { display: contents; }
 
 				> nav {
 					align-items: stretch;
@@ -644,6 +744,28 @@
 				inset-block-start: .75rem;
 				align-self: start;
 				padding-block-start: .75rem;
+			}
+		}
+	}
+
+	@media (min-width: 78.75rem) {
+		[data-messages] {
+			grid-template-columns: 16.25rem minmax(0, 38rem) minmax(16rem, 20rem);
+
+			[data-toolbar] site-account [popovertarget] {
+				inline-size: 100%;
+				padding: .625rem;
+				gap: .625rem;
+				text-align: start;
+				> svg { display: block; flex: none; }
+
+				[data-identity] {
+					display: grid;
+					flex: 1;
+					min-inline-size: 0;
+					> * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+					> span { color: var(--color-text-muted); }
+				}
 			}
 		}
 	}

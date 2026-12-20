@@ -138,6 +138,7 @@ export function messagesDocs() {
 			<p>Subscribe to post alerts to hear when I publish, or sign in for reply alerts. Keep in mind a snippet of the message appears in the notification banner.</p>
 		`,
 		privacyAndLimits: html`
+			<p>When you’re signed in, your browser requests your picture from Gravatar using a hash of your email address. On wide screens, your account button also shows your name and a handle based on the part of your email before the @. Your Gravatar and handle stay off the public feed.</p>
 			<p>Conversations live on the server behind a signed cookie (<code>__Host-msgsession</code>) shared across my apps, and media files are stored in Cloudflare R2.</p>
 			<p>Attachments support JPEG, PNG, WebP, or GIF up to 2 MB, and MP4, WebM, or MOV videos up to 90 MB. Videos larger than 10 MB are uploaded temporarily to R2 (auto-expired after 24 hours) and compressed to an H.264 MP4 under 10 MB (up to 1 minute long) via Cloudflare Media Transformations; unconvertible or over-limit clips are rejected. The server strips metadata from JPEG, PNG, and WebP images (GIFs and videos keep theirs), and fetches link previews for URLs you include. Installing the PWA caches the app shell; reading and sending still require a connection.</p>
 		`,
