@@ -860,3 +860,56 @@ test('an unconvertible video over 10 MiB returns 422 and keeps the dialog and dr
 	await expect(page.getByRole('dialog', { name: 'New post', exact: true })).toBeVisible();
 	await expect(page.getByLabel('What’s happening?', { exact: true })).toHaveValue(marker);
 });
+
+/**
+ * Build a synthetic MP4 with `moov/mvhd` placed after `mdat` at EOF so tests verify R2 range-based duration checks.
+ * @param {number} totalBytes
+ * @param {number} durationSeconds
+ * @returns {Buffer}
+ */
+function buildMp4WithEofMoov(totalBytes, durationSeconds) {
+	const mvhd = Buffer.alloc(108);
+	mvhd.writeUInt32BE(mvhd.length, 0);
+	mvhd.write('mvhd', 4, 'ascii');
+	mvhd.writeUInt32BE(1000, 20);
+	mvhd.writeUInt32BE(Math.round(durationSeconds * 1000), 24);
+
+	const moov = Buffer.alloc(8 + mvhd.length);
+	moov.writeUInt32BE(moov.length, 0);
+	moov.write('moov', 4, 'ascii');
+	mvhd.copy(moov, 8);
+
+	const mdatSize = totalBytes - SAMPLE_MP4.length - moov.length;
+	const mp4 = Buffer.alloc(totalBytes);
+	SAMPLE_MP4.copy(mp4, 0);
+	mp4.writeUInt32BE(mdatSize, SAMPLE_MP4.length);
+	mp4.write('mdat', SAMPLE_MP4.length + 4, 'ascii');
+	moov.copy(mp4, totalBytes - moov.length);
+	return mp4;
+}
+
+test('an overlong video over 10 MiB is rejected with 422 instead of being truncated', async ({ page, identities, javaScriptEnabled, isMobile }) => {
+	test.skip(isMobile, 'Large video duration validation runs on desktop with and without JS.');
+	const owner = await identities.owner();
+	await signIn(page, owner);
+	const marker = `Overlong video ${randomUUID()}`;
+	const overlongMp4 = buildMp4WithEofMoov(10 * 1024 * 1024 + 512 * 1024, 75);
+
+	await page.getByRole('link', { name: 'New post', exact: true }).click();
+	await page.getByLabel('What’s happening?', { exact: true }).fill(marker);
+	await page.getByLabel('Photo or video', { exact: true }).setInputFiles({
+		name: 'too-long.mp4',
+		mimeType: 'video/mp4',
+		buffer: overlongMp4,
+	});
+	await page.getByRole('button', { name: 'Post', exact: true }).click();
+	if (javaScriptEnabled) {
+		await expect(page.getByRole('progressbar')).toBeVisible();
+	}
+
+	await expect(page.getByRole('alert')).toContainText('75 seconds long', { timeout: 60000 });
+	await expect(page.getByRole('alert')).toContainText('1 minute or shorter');
+	await expect(page.getByRole('dialog', { name: 'New post', exact: true })).toBeVisible();
+	await expect(page.getByLabel('What’s happening?', { exact: true })).toHaveValue(marker);
+	await expect(page.getByRole('list', { name: 'All messages', exact: true }).getByText(marker)).toHaveCount(0);
+});
