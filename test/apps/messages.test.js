@@ -913,3 +913,65 @@ test('an overlong video over 10 MiB is rejected with 422 instead of being trunca
 	await expect(page.getByLabel('What’s happening?', { exact: true })).toHaveValue(marker);
 	await expect(page.getByRole('list', { name: 'All messages', exact: true }).getByText(marker)).toHaveCount(0);
 });
+
+test('post-file multipart failures after >=5 MiB uploads reject cleanly', async ({ page, identities, javaScriptEnabled }, testInfo) => {
+	test.skip(!javaScriptEnabled || testInfo.project.name !== 'Desktop Chrome', 'Raw multipart failure checks run once on Desktop Chrome with JS.');
+	const owner = await identities.owner();
+	await signIn(page, owner);
+	const { origin } = new URL(page.url());
+	const mediaPayload = Buffer.alloc(5 * 1024 * 1024 + 64 * 1024);
+	SAMPLE_MP4.copy(mediaPayload, 0);
+
+	// 1. Oversized text part (> 131_072 bytes) after completed >=5 MiB file part -> 413
+	const boundary1 = `----oversize-${randomUUID()}`;
+	const oversizedBody = Buffer.concat([
+		Buffer.from(
+			`--${boundary1}\r\n`
+			+ 'Content-Disposition: form-data; name="mode"\r\n\r\n'
+			+ 'post\r\n'
+			+ `--${boundary1}\r\n`
+			+ 'Content-Disposition: form-data; name="media"; filename="clip.mp4"\r\n'
+			+ 'Content-Type: video/mp4\r\n\r\n',
+		),
+		mediaPayload,
+		Buffer.from(
+			`\r\n--${boundary1}\r\n`
+			+ 'Content-Disposition: form-data; name="content"\r\n\r\n'
+			+ `${'a'.repeat(140 * 1024)}\r\n`
+			+ `--${boundary1}--\r\n`,
+		),
+	]);
+	const oversizedResponse = await page.request.post('/apps/messages/', {
+		headers: {
+			Origin: origin,
+			'Content-Type': `multipart/form-data; boundary=${boundary1}`,
+		},
+		data: oversizedBody,
+	});
+	expect(oversizedResponse.status()).toBe(413);
+	expect(await oversizedResponse.text()).toContain('The upload was too large or unreadable.');
+
+	// 2. Malformed boundary trailer after completed >=5 MiB file part -> 400
+	const boundary2 = `----malformed-${randomUUID()}`;
+	const malformedBody = Buffer.concat([
+		Buffer.from(
+			`--${boundary2}\r\n`
+			+ 'Content-Disposition: form-data; name="mode"\r\n\r\n'
+			+ 'post\r\n'
+			+ `--${boundary2}\r\n`
+			+ 'Content-Disposition: form-data; name="media"; filename="clip.mp4"\r\n'
+			+ 'Content-Type: video/mp4\r\n\r\n',
+		),
+		mediaPayload,
+		Buffer.from(`\r\n--${boundary2}XX\r\n`),
+	]);
+	const malformedResponse = await page.request.post('/apps/messages/', {
+		headers: {
+			Origin: origin,
+			'Content-Type': `multipart/form-data; boundary=${boundary2}`,
+		},
+		data: malformedBody,
+	});
+	expect(malformedResponse.status()).toBe(400);
+	expect(await malformedResponse.text()).toContain('The upload was too large or unreadable.');
+});
