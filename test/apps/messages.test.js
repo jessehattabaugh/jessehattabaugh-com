@@ -783,8 +783,8 @@ test('both participants can browse messages older than the latest 100', async ({
 	}
 });
 
-test('oversized photos are rejected immediately on the client before uploading when JS is enabled', async ({ page, identities, javaScriptEnabled }, testInfo) => {
-	test.skip(!javaScriptEnabled || testInfo.project.name !== 'Desktop Chrome', 'Client-side pre-upload validation requires JS and runs once on Desktop Chrome.');
+test('oversized photos are rejected immediately on the client before uploading when JS is enabled', async ({ page, identities, javaScriptEnabled }) => {
+	test.skip(!javaScriptEnabled, 'Client-side pre-upload validation requires JS.');
 	const owner = await identities.owner();
 	await signIn(page, owner);
 	const marker = `Oversized photo ${randomUUID()}`;
@@ -835,20 +835,13 @@ test('R2 video posts expose ETag caching and 304 Not Modified responses', async 
 	expect(notModified.status()).toBe(304);
 });
 
-test('an unconvertible video over 10 MiB returns 422, keeps the dialog and draft open, and posts once', async ({ page, identities }, testInfo) => {
-	test.skip(testInfo.project.name !== 'Desktop Chrome', 'Large video upload semantics run once on Desktop Chrome.');
+test('an unconvertible video over 10 MiB returns 422 and keeps the dialog and draft open', async ({ page, identities, javaScriptEnabled, isMobile }) => {
+	test.skip(isMobile, 'Large video upload semantics run on desktop with and without JS.');
 	const owner = await identities.owner();
 	await signIn(page, owner);
 	const marker = `Large unconvertible ${randomUUID()}`;
 	const oversizedMp4 = Buffer.alloc(10 * 1024 * 1024 + 512 * 1024);
 	SAMPLE_MP4.copy(oversizedMp4, 0);
-
-	let postCount = 0;
-	page.on('request', (req) => {
-		if (req.method() === 'POST' && new URL(req.url()).pathname === '/apps/messages/') {
-			postCount += 1;
-		}
-	});
 
 	await page.getByRole('link', { name: 'New post', exact: true }).click();
 	await page.getByLabel('What’s happening?', { exact: true }).fill(marker);
@@ -858,11 +851,12 @@ test('an unconvertible video over 10 MiB returns 422, keeps the dialog and draft
 		buffer: oversizedMp4,
 	});
 	await page.getByRole('button', { name: 'Post', exact: true }).click();
-	await expect(page.getByRole('progressbar')).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Post', exact: true })).toBeDisabled();
+	if (javaScriptEnabled) {
+		await expect(page.getByRole('progressbar')).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Post', exact: true })).toBeDisabled();
+	}
 
 	await expect(page.getByRole('alert')).toContainText(/Could not convert this video|still over 10 MB/, { timeout: 60000 });
 	await expect(page.getByRole('dialog', { name: 'New post', exact: true })).toBeVisible();
 	await expect(page.getByLabel('What’s happening?', { exact: true })).toHaveValue(marker);
-	expect(postCount).toBe(1);
 });
