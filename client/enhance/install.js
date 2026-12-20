@@ -10,7 +10,7 @@ const standaloneQueries = [
 ].map((mode) => { return window.matchMedia(`(display-mode: ${mode})`); });
 const hasNativeInstall = 'HTMLInstallElement' in window;
 
-function isStandalone() {
+export function isStandalone() {
 	return Boolean(/** @type {StandaloneNavigator} */ (navigator).standalone) ||
 		standaloneQueries.some((query) => { return query.matches; });
 }
