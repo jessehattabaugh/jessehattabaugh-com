@@ -407,15 +407,30 @@ async function processUploadedMedia(env, upload) {
 }
 
 /**
+ * Best-effort deletion of permanent R2 keys during submission rollback.
+ * @param {import('../../types.js').Env} env
+ * @param {string[]} keys
+ */
+async function deleteR2Keys(env, keys) {
+	if (keys.length === 0) { return; }
+	await Promise.allSettled(keys.map((key) => {
+		return env.MEDIA_BUCKET.delete(key).catch((error) => {
+			logError(error, { app: 'messages', operation: 'rollbackR2Media', key });
+		});
+	}));
+}
+
+/**
  * Store any fetched OpenGraph preview images in R2 and return preview rows ready for D1.
+ * Appends each successfully written key to `cleanupKeys` after all concurrent writes settle,
+ * so partial failures never orphan already-written preview objects.
  * @param {import('../../types.js').Env} env
  * @param {import('./opengraph.js').OpenGraphPreview[]} rawPreviews
- * @returns {Promise<{ previews: Array<{ id: string, url: string, title: string, description: string, siteName: string, imageMime: string | null, imageBlob: null, imageR2Key: string | null, imageWidth: number | null, imageHeight: number | null }>, uploadedKeys: string[] }>}
+ * @param {string[]} cleanupKeys
+ * @returns {Promise<Array<{ id: string, url: string, title: string, description: string, siteName: string, imageMime: string | null, imageBlob: null, imageR2Key: string | null, imageWidth: number | null, imageHeight: number | null }>>}
  */
-async function storePreviewImages(env, rawPreviews) {
-	/** @type {string[]} */
-	const uploadedKeys = [];
-	const previews = await Promise.all(rawPreviews.map(async (preview) => {
+async function storePreviewImages(env, rawPreviews, cleanupKeys) {
+	const results = await Promise.allSettled(rawPreviews.map(async (preview) => {
 		const id = crypto.randomUUID();
 		/** @type {string | null} */
 		let imageR2Key = null;
@@ -424,7 +439,6 @@ async function storePreviewImages(env, rawPreviews) {
 			await env.MEDIA_BUCKET.put(key, preview.imageBlob, {
 				httpMetadata: { contentType: preview.imageMime },
 			});
-			uploadedKeys.push(key);
 			imageR2Key = key;
 		}
 		return {
@@ -440,7 +454,26 @@ async function storePreviewImages(env, rawPreviews) {
 			imageHeight: preview.imageHeight,
 		};
 	}));
-	return { previews, uploadedKeys };
+	/** @type {Array<{ id: string, url: string, title: string, description: string, siteName: string, imageMime: string | null, imageBlob: null, imageR2Key: string | null, imageWidth: number | null, imageHeight: number | null }>} */
+	const previews = [];
+	let hasError = false;
+	/** @type {unknown} */
+	let firstError;
+	for (const result of results) {
+		if (result.status === 'fulfilled') {
+			previews.push(result.value);
+			if (result.value.imageR2Key) {
+				cleanupKeys.push(result.value.imageR2Key);
+			}
+		} else if (!hasError) {
+			hasError = true;
+			firstError = result.reason;
+		}
+	}
+	if (hasError) {
+		throw firstError;
+	}
+	return previews;
 }
 
 /**
@@ -516,13 +549,12 @@ async function submitOwnerPost(request, env, ctx, url, fields, upload, user) {
 		}, 422, user);
 	}
 
-	const feedConversation = await getOrCreateConversation(env.DB, user.id);
 	const postId = crypto.randomUUID();
-	const rawPreviews = content ? await fetchPostOpenGraph(content, [url.origin, env.SITE_ORIGIN]) : [];
-	const { previews, uploadedKeys } = await storePreviewImages(env, rawPreviews);
-	const cleanupKeys = [...uploadedKeys];
-	if (mediaCheck.media) { cleanupKeys.push(mediaCheck.media.r2Key); }
+	const cleanupKeys = mediaCheck.media ? [mediaCheck.media.r2Key] : [];
 	try {
+		const feedConversation = await getOrCreateConversation(env.DB, user.id);
+		const rawPreviews = content ? await fetchPostOpenGraph(content, [url.origin, env.SITE_ORIGIN]) : [];
+		const previews = await storePreviewImages(env, rawPreviews, cleanupKeys);
 		await createMessage(env.DB, {
 			id: postId,
 			conversationId: feedConversation.id,
@@ -543,9 +575,7 @@ async function submitOwnerPost(request, env, ctx, url, fields, upload, user) {
 			previews,
 		});
 	} catch (error) {
-		await Promise.all(cleanupKeys.map((key) => {
-			return env.MEDIA_BUCKET.delete(key).catch(() => { return undefined; });
-		}));
+		await deleteR2Keys(env, cleanupKeys);
 		throw error;
 	}
 	ctx.waitUntil(
@@ -661,11 +691,10 @@ async function submitMessage(request, env, ctx, url) {
 	}
 
 	const messageId = crypto.randomUUID();
-	const rawPreviews = message ? await fetchPostOpenGraph(message, [url.origin, env.SITE_ORIGIN]) : [];
-	const { previews, uploadedKeys } = await storePreviewImages(env, rawPreviews);
-	const cleanupKeys = [...uploadedKeys];
-	if (mediaCheck.media) { cleanupKeys.push(mediaCheck.media.r2Key); }
+	const cleanupKeys = mediaCheck.media ? [mediaCheck.media.r2Key] : [];
 	try {
+		const rawPreviews = message ? await fetchPostOpenGraph(message, [url.origin, env.SITE_ORIGIN]) : [];
+		const previews = await storePreviewImages(env, rawPreviews, cleanupKeys);
 		await createMessage(env.DB, {
 			id: messageId,
 			conversationId,
@@ -686,9 +715,7 @@ async function submitMessage(request, env, ctx, url) {
 			previews,
 		});
 	} catch (error) {
-		await Promise.all(cleanupKeys.map((key) => {
-			return env.MEDIA_BUCKET.delete(key).catch(() => { return undefined; });
-		}));
+		await deleteR2Keys(env, cleanupKeys);
 		throw error;
 	}
 	ctx.waitUntil(
