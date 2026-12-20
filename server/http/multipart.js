@@ -102,7 +102,7 @@ function parsePartHeaders(headerText) {
  * @typedef {object} StreamingFileSink
  * @property {(chunk: Uint8Array) => Promise<void>} write
  * @property {() => Promise<T>} finish
- * @property {() => Promise<void>} abort
+ * @property {() => Promise<void>} abort May be called if `finish` rejects or parsing fails after `finish` resolves; must clean up both in-progress and finalized temporary storage.
  */
 
 /**
@@ -158,14 +158,17 @@ export async function readStreamingMultipart(request, { maxTotalBytes, maxTextBy
 	let textPartBytes = 0;
 	/** @type {StreamingFileSink<T> | null} */
 	let activeSink = null;
+	/** @type {StreamingFileSink<T> | null} */
+	let retainedSink = null;
 	/** @type {T | null} */
 	let finishedFile = null;
 	let sawFile = false;
 
-	const abortActive = async () => {
-		if (activeSink) {
-			const sink = activeSink;
-			activeSink = null;
+	const abortRetained = async () => {
+		const sink = retainedSink ?? activeSink;
+		activeSink = null;
+		retainedSink = null;
+		if (sink) {
 			await sink.abort().catch(() => { return undefined; });
 		}
 	};
@@ -262,7 +265,9 @@ export async function readStreamingMultipart(request, { maxTotalBytes, maxTextBy
 								currentName = null;
 							} else {
 								sawFile = true;
-								activeSink = onFileStart({ filename: meta.filename, contentType: meta.contentType });
+								const sink = onFileStart({ filename: meta.filename, contentType: meta.contentType });
+								activeSink = sink;
+								retainedSink = sink;
 							}
 						}
 						state = 'body';
@@ -298,7 +303,7 @@ export async function readStreamingMultipart(request, { maxTotalBytes, maxTextBy
 		}
 		return { fields, file: finishedFile };
 	} catch (error) {
-		await abortActive();
+		await abortRetained();
 		if (error instanceof MultipartBodyError) { throw error; }
 		if (error instanceof RequestBodyError) {
 			throw new MultipartBodyError(error.status, fields);
