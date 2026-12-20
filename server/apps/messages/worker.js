@@ -370,11 +370,16 @@ async function processUploadedMedia(env, upload) {
 		if (!upload.storedInR2) {
 			return { valid: false, error: MEDIA_ERROR_DEFAULT };
 		}
-		const transcoded = await transcodeLargeVideo(env, upload.tmpKey);
+		const transcoded = await transcodeLargeVideo(env, upload.tmpKey, sniffed.mime);
 		if (!transcoded.ok) {
-			const error = transcoded.reason === 'too-large'
-				? 'This video is still over 10 MB after compression. Try trimming it to under 1 minute or lowering the resolution.'
-				: 'Could not convert this video on the server. Videos over 10 MB must be H.264 MP4 clips up to 1 minute long so they can be compressed under 10 MB.';
+			let error;
+			if (transcoded.reason === 'too-long') {
+				error = `This video is ${Math.ceil(transcoded.durationSeconds ?? 61)} seconds long. Videos over 10 MB must be 1 minute or shorter so the server can compress them without trimming.`;
+			} else if (transcoded.reason === 'too-large') {
+				error = 'This video is still over 10 MB after compression. Try trimming it to under 1 minute or lowering the resolution.';
+			} else {
+				error = 'Could not convert this video on the server. Videos over 10 MB must be H.264 MP4 clips up to 1 minute long with readable duration metadata so they can be compressed under 10 MB.';
+			}
 			return { valid: false, error };
 		}
 		await env.MEDIA_BUCKET.put(finalKey, transcoded.bytes, {
