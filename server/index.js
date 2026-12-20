@@ -11,6 +11,8 @@ import { rainbowWakeCron } from './apps/rainbow-hour/cron.js';
 import { SECURITY_HEADERS } from '../shared/security-headers.js';
 import { isSameOriginRequest, RequestBodyError, ServiceError } from './http/request.js';
 import { addAnalytics, handleAnalytics } from './analytics/worker.js';
+import { createRequestEnv, attachBookmarkCookie } from './db/session.js';
+import { logError } from './log.js';
 
 const securityHeaderEntries = Object.entries(SECURITY_HEADERS);
 
@@ -36,16 +38,6 @@ function finalize(response, env, { head = false, noStore = false } = {}) {
 /** @param {number} status @param {Record<string, string>} [headers] */
 function failure(status, headers = {}) {
 	return new Response(render(errorPage()), { status, headers: { 'Content-Type': 'text/html;charset=utf-8', 'Cache-Control': 'no-store', ...headers } });
-}
-
-/** @param {unknown} error @param {Record<string, unknown>} [fields] */
-function logError(error, fields = {}) {
-	console.error(JSON.stringify({
-		level: 'error',
-		message: error instanceof Error ? error.message : String(error),
-		name: error instanceof Error ? error.name : undefined,
-		...fields,
-	}));
 }
 
 /** @param {unknown} error @param {import('./types.js').Env} env @param {Request} [request] @param {URL} [url] */
@@ -138,7 +130,12 @@ for (const route of dynamicRoutes) {
 			const hasSession = Boolean(request.headers.get('Cookie')?.includes('__Host-msgsession='));
 			const isPublicGetPage = request.method === 'GET' && !hasSession && PUBLIC_GET_APP_ROUTES.has(route.name);
 			context.set('noStore', !isPublicGetPage);
-			const response = await handle({ request, env: context.env, ctx: context.get('execution'), url });
+			const { env: requestEnv, session } = createRequestEnv(request, context.env);
+			const response = attachBookmarkCookie(
+				await handle({ request, env: requestEnv, ctx: context.get('execution'), url }),
+				request,
+				session,
+			);
 			if (isPublicGetPage && !response.headers.has('Cache-Control') && !response.headers.has('Set-Cookie') && response.status >= 200 && response.status < 300) {
 				const headers = new Headers(response.headers);
 				headers.set('Cache-Control', 'no-cache');

@@ -14,6 +14,7 @@
  *   PREVIEW_BRANCH?: string,
  *   PREVIEW_DB_NAME?: string,
  * }} Env
+ * @typedef {import('@cloudflare/workers-types').D1Database | import('@cloudflare/workers-types').D1DatabaseSession} DbClient
  * @typedef {{ request: Request, env: Env, ctx: ExecutionContext, url: URL }} RouteContext
  */
 

@@ -38,21 +38,22 @@ export function getLight(db, id) {
 export function draftPhoto(db, id, user) {
 	return db.prepare('SELECT id FROM light_photos WHERE id = ? AND user_id = ? AND NOT EXISTS (SELECT 1 FROM light_posts WHERE photo_id = ?) AND created_at > datetime(\'now\', \'-1 day\')').bind(id, user, id).first();
 }
-/** @param {DB} db @param {string} user @param {string} mime @param {ArrayBuffer} image */
-export async function savePhoto(db, user, mime, image) {
-	const id = crypto.randomUUID();
-	// Batch expired-draft cleanup with the conditional insert to avoid an extra round-trip.
-	const [, result] = await db.batch([
+/** @param {DB} db @param {string} id @param {string} user @param {string} mime @param {string} r2KeyValue */
+export async function savePhoto(db, id, user, mime, r2KeyValue) {
+	// Select expired draft R2 keys, delete expired drafts, and conditionally insert in one batch.
+	const [expired, , result] = await db.batch([
+		db.prepare(`SELECT r2_key FROM light_photos WHERE r2_key IS NOT NULL AND created_at < datetime('now', '-1 day') AND NOT EXISTS (SELECT 1 FROM light_posts WHERE photo_id = light_photos.id)`),
 		db.prepare(`DELETE FROM light_photos WHERE created_at < datetime('now', '-1 day') AND NOT EXISTS (SELECT 1 FROM light_posts WHERE photo_id = light_photos.id)`),
-		db.prepare(`INSERT INTO light_photos (id, user_id, mime, image) SELECT ?, ?, ?, ?
+		db.prepare(`INSERT INTO light_photos (id, user_id, mime, image, r2_key) SELECT ?, ?, ?, ?, ?
 			WHERE (SELECT COUNT(*) FROM light_photos WHERE user_id = ? AND created_at > datetime('now', '-1 day')) < 20`)
-			.bind(id, user, mime, image, user),
+			.bind(id, user, mime, new Uint8Array(0), r2KeyValue, user),
 	]);
-	return result.meta.changes ? id : null;
+	const expiredR2Keys = /** @type {Array<{ r2_key: string }>} */ (expired.results).map((row) => { return row.r2_key; });
+	return { id: result.meta.changes ? id : null, expiredR2Keys };
 }
 /** @param {DB} db @param {string} id @param {string | null} user @param {boolean} [moderator] */
 export function getPhoto(db, id, user, moderator = false) {
-	return db.prepare(`SELECT ph.mime, ph.image,
+	return db.prepare(`SELECT ph.mime, ph.image, ph.r2_key,
 		(p.id IS NOT NULL AND p.status != 'hidden') AS is_public
 		FROM light_photos ph
 		LEFT JOIN light_posts p ON p.photo_id = ph.id
@@ -61,7 +62,7 @@ export function getPhoto(db, id, user, moderator = false) {
 			(p.id IS NULL AND ph.user_id = ?)
 		)`)
 		.bind(id, moderator ? 1 : 0, user).first()
-		.then((row) => { return /** @type {{mime: string, image: number[] | ArrayBuffer, is_public: number} | null} */ (row); });
+		.then((row) => { return /** @type {{mime: string, image: number[] | ArrayBuffer, r2_key: string | null, is_public: number} | null} */ (row); });
 }
 /** @param {DB} db @param {Omit<LightPost, 'created_at' | 'average' | 'votes' | 'status'>} post */
 export async function publishLight(db, post) {

@@ -11,6 +11,7 @@ import { authPage, authFragment } from '../templates/auth.js';
 import { paths } from '../../shared/routes.js';
 import { readForm, readJson } from '../http/request.js';
 import { createPageRenderer, json, redirect } from '../http/responses.js';
+import { logError } from '../log.js';
 /** @import { RouteContext } from '../types.js' */
 
 const authResponse = createPageRenderer(authPage, authFragment);
@@ -43,7 +44,7 @@ async function completePasskey(request, env, url, registration) {
 		try {
 			info = await verifyRegistration({ credential: body.credential, expectedChallenge: stored.challenge, expectedOrigin: origin, expectedRPID: rpId });
 		} catch (error) {
-			console.error(error);
+			logError(error, { component: 'auth', operation: 'verifyRegistration', type: stored.type });
 			return json({ error: 'The passkey could not be verified.' }, 422);
 		}
 		const payload = JSON.parse(stored.payload ?? '{}');
@@ -76,7 +77,7 @@ async function completePasskey(request, env, url, registration) {
 		try {
 			info = await verifyRegistration({ credential: body.credential, expectedChallenge: stored.challenge, expectedOrigin: origin, expectedRPID: rpId });
 		} catch (error) {
-			console.error(error);
+			logError(error, { component: 'auth', operation: 'verifyRegistration', type: stored.type });
 			return json({ error: 'The passkey could not be verified.' }, 422);
 		}
 		await createPasskey(env.DB, { id: info.credentialId, userId: user.id, publicKey: info.publicKey, counter: info.counter, transports: info.transports, backedUp: info.backedUp });
@@ -92,7 +93,7 @@ async function completePasskey(request, env, url, registration) {
 		try {
 			info = await verifyAuthentication({ credential: body.credential, expectedChallenge: stored.challenge, expectedOrigin: origin, expectedRPID: rpId, storedPublicKey: passkey.public_key, storedCounter: passkey.counter });
 		} catch (error) {
-			console.error(error);
+			logError(error, { component: 'auth', operation: 'verifyAuthentication' });
 			return json({ error: 'The passkey could not be verified.' }, 422);
 		}
 		await updatePasskeyCounter(env.DB, { id: passkey.id, counter: info.newCounter, backedUp: info.backedUp });
@@ -207,7 +208,7 @@ export const authHandlers = {
 			// push-service latency or failures never delay the sender's session redirect.
 			ctx.waitUntil(
 				notifyNewMessage(env, { conversationId: completed.conversationId, senderIsOwner: !!user.is_owner, senderName: user.display_name, content: completed.content, verified: true })
-					.catch((error) => { console.error('Message notification failed', error); }),
+					.catch((error) => { logError(error, { component: 'auth', operation: 'messageNotification' }); }),
 			);
 		}
 		const destination = verification.purpose === 'guest-message' ? paths.messages : returnTarget(JSON.parse(verification.payload ?? '{}').returnTo);

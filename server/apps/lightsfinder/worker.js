@@ -11,6 +11,8 @@ import { lightsfinder, lightsfinderFragment, lightsHref } from './templates.js';
 import { upcomingHoliday, distance, normalize, holidayKey, validHoliday } from './model.js';
 import { cleanPhoto } from './photos.js';
 import { planCircuit } from './routing.js';
+import { r2Key } from '../../media/r2.js';
+import { logError } from '../../log.js';
 
 /** @typedef {import('./templates.js').Filters} Filters */
 /** @typedef {import('./templates.js').LightsData} LightsData */
@@ -126,12 +128,41 @@ async function servePhoto(request, env, ctx, url) {
 			headers: { 'Content-Type': 'text/html;charset=utf-8' },
 		});
 	}
+	if (photo.r2_key) {
+		const object = await env.MEDIA_BUCKET.get(photo.r2_key);
+		if (!object) {
+			return new Response(render(html`<p>Photo not found.</p>`), {
+				status: 404,
+				headers: { 'Content-Type': 'text/html;charset=utf-8' },
+			});
+		}
+		const cacheControl = photo.is_public ? 'public, max-age=3600' : 'private, no-store';
+		if (request.headers.get('If-None-Match') === object.httpEtag) {
+			await object.body?.cancel();
+			return new Response(null, { status: 304, headers: { ETag: object.httpEtag, 'Cache-Control': cacheControl } });
+		}
+		const headers = {
+			'Content-Type': photo.mime,
+			'Content-Disposition': 'inline',
+			'Content-Length': String(object.size),
+			ETag: object.httpEtag,
+			'Cache-Control': cacheControl,
+		};
+		if (photo.is_public && key) {
+			const [clientBody, cacheBody] = object.body.tee();
+			ctx.waitUntil(caches.default.put(key, new Response(cacheBody, { status: 200, headers })).catch((error) => {
+				logError(error, { app: 'lightsfinder', operation: 'photoCacheWrite', photoId });
+			}));
+			return new Response(clientBody, { headers });
+		}
+		return new Response(object.body, { headers });
+	}
 	const bytes = photo.image instanceof ArrayBuffer ? photo.image : new Uint8Array(photo.image);
 	if (photo.is_public) {
 		const headers = { 'Content-Type': photo.mime, 'Content-Disposition': 'inline', 'Cache-Control': 'public, max-age=3600' };
 		if (key) {
 			ctx.waitUntil(caches.default.put(key, new Response(bytes, { headers })).catch((error) => {
-				return console.error('Lightsfinder photo cache write failed', error);
+				logError(error, { app: 'lightsfinder', operation: 'photoCacheWrite', photoId });
 			}));
 		}
 		return new Response(bytes, { headers });
@@ -141,8 +172,8 @@ async function servePhoto(request, env, ctx, url) {
 	});
 }
 
-/** @param {Request} request @param {import('../../types.js').Env} env @param {FormData} form @param {Record<string, string>} rawValues @param {Filters} filters @param {Account} user @param {LightsData} base @param {string} today @param {number} currentYear */
-async function handlePublish(request, env, form, rawValues, filters, user, base, today, currentYear) {
+/** @param {Request} request @param {import('../../types.js').Env} env @param {ExecutionContext} ctx @param {FormData} form @param {Record<string, string>} rawValues @param {Filters} filters @param {Account} user @param {LightsData} base @param {string} today @param {number} currentYear */
+async function handlePublish(request, env, ctx, form, rawValues, filters, user, base, today, currentYear) {
 	const shareFilters = { ...filters, view: 'share' };
 	/** @type {Record<string, string>} */
 	const values = { ...rawValues, holiday: holidayKey(rawValues.holiday ?? '', rawValues.customHoliday ?? '') };
@@ -153,11 +184,26 @@ async function handlePublish(request, env, form, rawValues, filters, user, base,
 		if (!photo) {
 			return page(request, { ...base, filters: shareFilters, values, error: 'Choose a genuine JPEG, PNG, or WebP photo up to 750 KB.' }, 422);
 		}
-		const savedPhotoId = await savePhoto(env.DB, user.id, photo.mime, photo.image);
-		if (!savedPhotoId) {
+		const photoId = crypto.randomUUID();
+		const storageKey = r2Key(env, 'lightsfinder', 'photos', photoId);
+		await env.MEDIA_BUCKET.put(storageKey, photo.image, {
+			httpMetadata: { contentType: photo.mime },
+		});
+		const saved = await savePhoto(env.DB, photoId, user.id, photo.mime, storageKey);
+		if (saved.expiredR2Keys.length > 0) {
+			ctx.waitUntil(Promise.all(saved.expiredR2Keys.map((expiredKey) => {
+				return env.MEDIA_BUCKET.delete(expiredKey).catch((error) => {
+					logError(error, { app: 'lightsfinder', operation: 'deleteExpiredDraftPhoto', key: expiredKey });
+				});
+			})));
+		}
+		if (!saved.id) {
+			await env.MEDIA_BUCKET.delete(storageKey).catch((error) => {
+				logError(error, { app: 'lightsfinder', operation: 'deleteRejectedPhoto', key: storageKey });
+			});
 			return page(request, { ...base, filters: shareFilters, values, error: 'Daily photo limit reached. Try again tomorrow.' }, 429);
 		}
-		values.photoId = savedPhotoId;
+		values.photoId = saved.id;
 		hasPhoto = true;
 	}
 	const photo = hasPhoto || (values.photoId ? Boolean(await draftPhoto(env.DB, values.photoId, user.id)) : false);
@@ -219,7 +265,7 @@ async function handlePost(request, env, ctx, url, filters, user, base, today, cu
 			.map(([key, value]) => { return [key, String(value)]; }),
 	);
 	if (values.action === 'publish') {
-		return handlePublish(request, env, form, values, filters, user, base, today, currentYear);
+		return handlePublish(request, env, ctx, form, values, filters, user, base, today, currentYear);
 	}
 	const post = values.id ? await getLight(env.DB, values.id) : null;
 	if (!post || (post.status === 'hidden' && !user.is_owner)) {
@@ -285,7 +331,7 @@ async function handleRoutePlan(request, env, q, filters, base, today) {
 		const posts = planned ? planned.posts : candidates.slice(0, 500).filter((post) => { return distance(filters, post) <= filters.radius; });
 		return page(request, { ...base, values, circuit: planned, routeMessage, posts });
 	} catch (error) {
-		console.error('Lightsfinder road routing failed', error);
+		logError(error, { app: 'lightsfinder', operation: 'routePlan' });
 		return page(request, {
 			...base,
 			values,

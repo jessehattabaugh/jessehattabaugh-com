@@ -43,6 +43,7 @@ if ('startViewTransition' in document && 'fetch' in window && 'FormData' in wind
 	}
 
 	document.addEventListener('submit', async (event) => {
+		if (event.defaultPrevented) { return; }
 		const form = event.target;
 		if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-target') || form.hasAttribute('data-no-enhance')) { return; }
 		event.preventDefault();

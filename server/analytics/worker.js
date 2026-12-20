@@ -6,6 +6,7 @@ import { loginRedirect, sessionUser } from '../auth/service.js';
 import { createPageRenderer } from '../http/responses.js';
 import { analyticsFragment, analyticsPage } from '../templates/analytics.js';
 import { analyticsConfigured, readAnalytics, viewCount } from './data.js';
+import { logError } from '../log.js';
 
 const windowDays = 30;
 const page = createPageRenderer(analyticsPage, analyticsFragment);
@@ -22,15 +23,15 @@ async function publicCount(origin, pathname, env, ctx) {
 	try {
 		const cached = await caches.default.match(key);
 		if (cached) { return /** @type {number | null} */ (await cached.json()); }
-	} catch (error) { console.error('Web Analytics cache read failed', error); }
+	} catch (error) { logError(error, { component: 'analytics', operation: 'cacheRead' }); }
 
 	let views = null;
 	try { views = viewCount(await readAnalytics(env, windowDays, false, pathname)); }
-	catch (error) { console.error('Public Web Analytics unavailable', error); }
+	catch (error) { logError(error, { component: 'analytics', operation: 'publicRead' }); }
 
 	ctx.waitUntil(caches.default.put(key, Response.json(views, {
 		headers: { 'Cache-Control': `public, max-age=${views === null ? 30 : 300}` },
-	})).catch((error) => { console.error('Web Analytics cache write failed', error); }));
+	})).catch((error) => { logError(error, { component: 'analytics', operation: 'cacheWrite' }); }));
 	return views;
 }
 
@@ -80,7 +81,7 @@ export async function handleAnalytics({ request, env, url }) {
 		const report = await readAnalytics(env, days, true);
 		return page(request, { days, report, views: viewCount(report) }, 200, headers);
 	} catch (err) {
-		console.error('Owner Web Analytics unavailable', err);
+		logError(err, { component: 'analytics', operation: 'ownerRead' });
 		return page(request, { days, notice: 'Cloudflare Web Analytics could not be loaded. Try again shortly.' }, 503, headers);
 	}
 }

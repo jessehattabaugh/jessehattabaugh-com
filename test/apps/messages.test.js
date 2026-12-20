@@ -782,3 +782,87 @@ test('both participants can browse messages older than the latest 100', async ({
 		await ownerContext.close();
 	}
 });
+
+test('oversized photos are rejected immediately on the client before uploading when JS is enabled', async ({ page, identities, javaScriptEnabled }, testInfo) => {
+	test.skip(!javaScriptEnabled || testInfo.project.name !== 'Desktop Chrome', 'Client-side pre-upload validation requires JS and runs once on Desktop Chrome.');
+	const owner = await identities.owner();
+	await signIn(page, owner);
+	const marker = `Oversized photo ${randomUUID()}`;
+	const oversizedPng = Buffer.alloc(2 * 1024 * 1024 + 1024);
+	SAMPLE_PNG.copy(oversizedPng, 0);
+
+	await page.getByRole('link', { name: 'New post', exact: true }).click();
+	await page.getByLabel('What’s happening?', { exact: true }).fill(marker);
+	await page.getByLabel('Photo or video', { exact: true }).setInputFiles({
+		name: 'too-big.png',
+		mimeType: 'image/png',
+		buffer: oversizedPng,
+	});
+	await expect(page.getByRole('alert')).toContainText('up to 2 MB');
+	await page.getByRole('button', { name: 'Post', exact: true }).click();
+	await expect(page.getByRole('dialog', { name: 'New post', exact: true })).toBeVisible();
+	await expect(page.getByLabel('What’s happening?', { exact: true })).toHaveValue(marker);
+});
+
+test('R2 video posts expose ETag caching and 304 Not Modified responses', async ({ page, request, identities, javaScriptEnabled }, testInfo) => {
+	test.skip(!javaScriptEnabled || testInfo.project.name !== 'Desktop Chrome', 'Progress indicator and R2 ETag checks run on Desktop Chrome with JS.');
+	const owner = await identities.owner();
+	await signIn(page, owner);
+	const marker = `R2 ETag video ${randomUUID()}`;
+	const videoBytes = Buffer.alloc(256 * 1024);
+	SAMPLE_MP4.copy(videoBytes, 0);
+
+	await page.getByRole('link', { name: 'New post', exact: true }).click();
+	await page.getByLabel('What’s happening?', { exact: true }).fill(marker);
+	await page.getByLabel('Photo or video', { exact: true }).setInputFiles({
+		name: 'clip.mp4',
+		mimeType: 'video/mp4',
+		buffer: videoBytes,
+	});
+	await page.getByRole('button', { name: 'Post', exact: true }).click();
+
+	const item = page.getByRole('list', { name: 'All messages', exact: true }).getByRole('listitem').filter({ hasText: marker });
+	await expect(item).toBeVisible();
+	const videoSrc = await item.locator('video').getAttribute('src');
+	expect(videoSrc).toContain('/apps/messages/media?id=');
+
+	const fullResponse = await request.get(videoSrc ?? '');
+	expect(fullResponse.status()).toBe(200);
+	const { etag } = fullResponse.headers();
+	expect(etag).toBeTruthy();
+
+	const notModified = await request.get(videoSrc ?? '', { headers: { 'If-None-Match': etag ?? '' } });
+	expect(notModified.status()).toBe(304);
+});
+
+test('an unconvertible video over 10 MiB returns 422, keeps the dialog and draft open, and posts once', async ({ page, identities }, testInfo) => {
+	test.skip(testInfo.project.name !== 'Desktop Chrome', 'Large video upload semantics run once on Desktop Chrome.');
+	const owner = await identities.owner();
+	await signIn(page, owner);
+	const marker = `Large unconvertible ${randomUUID()}`;
+	const oversizedMp4 = Buffer.alloc(10 * 1024 * 1024 + 512 * 1024);
+	SAMPLE_MP4.copy(oversizedMp4, 0);
+
+	let postCount = 0;
+	page.on('request', (req) => {
+		if (req.method() === 'POST' && new URL(req.url()).pathname === '/apps/messages/') {
+			postCount += 1;
+		}
+	});
+
+	await page.getByRole('link', { name: 'New post', exact: true }).click();
+	await page.getByLabel('What’s happening?', { exact: true }).fill(marker);
+	await page.getByLabel('Photo or video', { exact: true }).setInputFiles({
+		name: 'too-large-invalid.mp4',
+		mimeType: 'video/mp4',
+		buffer: oversizedMp4,
+	});
+	await page.getByRole('button', { name: 'Post', exact: true }).click();
+	await expect(page.getByRole('progressbar')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Post', exact: true })).toBeDisabled();
+
+	await expect(page.getByRole('alert')).toContainText(/Could not convert this video|still over 10 MB/, { timeout: 60000 });
+	await expect(page.getByRole('dialog', { name: 'New post', exact: true })).toBeVisible();
+	await expect(page.getByLabel('What’s happening?', { exact: true })).toHaveValue(marker);
+	expect(postCount).toBe(1);
+});

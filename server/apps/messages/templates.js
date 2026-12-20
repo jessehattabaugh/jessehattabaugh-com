@@ -210,11 +210,18 @@ function ownerPostComposer(data) {
 		<textarea id="post-content" name="content" rows="4" maxlength="10000" placeholder="Write something or attach a photo or video."${data.error && data.openCompose && html` aria-invalid="true" aria-describedby="compose-error"`}>${data.postValues?.content ?? ''}</textarea>
 		<div data-composer-fields>
 			<label for="post-media">Photo or video</label>
-			<input id="post-media" name="media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" />
+			<input id="post-media" name="media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" aria-describedby="post-media-hint" />
+			<p id="post-media-hint" data-hint>Photos up to 2 MB (JPEG, PNG, WebP, GIF) or videos up to 90 MB (MP4, WebM, MOV; videos over 10 MB are compressed on the server up to 1 minute).</p>
 			<label for="post-alt">Alt text</label>
 			<input id="post-alt" name="alt" type="text" maxlength="300" placeholder="Describe the photo or video" value="${data.postValues?.alt ?? ''}" />
 		</div>
 		<div data-media-preview hidden></div>
+		<div data-upload-progress hidden>
+			<label for="post-upload-progress" data-upload-label>Uploading…</label>
+			<progress id="post-upload-progress" max="100"></progress>
+			<p role="status" data-upload-status></p>
+		</div>
+		<p role="alert" data-client-error hidden></p>
 		<button type="submit" class="btn">Post</button>
 	</form></message-composer>`;
 }
@@ -223,6 +230,7 @@ function ownerPostComposer(data) {
 function composer(data, { modal = false } = {}) {
 	const canAttachMedia = data.user?.email_verified === 1;
 	const pickConversation = !modal && !data.conversationId;
+	const prefix = modal ? 'modal-message' : 'reply';
 	return html`<message-composer><form method="post" action="${paths.messages}" ${canAttachMedia && html`enctype="multipart/form-data" `}data-target="#main" data-composer aria-label="Send message">
 		${modal && html`<input type="hidden" name="composer" value="modal" />`}
 		${!modal && data.conversationId && html`<input type="hidden" name="conversationId" value="${data.conversationId}" />`}
@@ -235,11 +243,18 @@ function composer(data, { modal = false } = {}) {
 		<label for="message">Message</label>
 		<textarea id="message" name="message" rows="4" maxlength="10000"${modal && !data.user?.is_owner && html` aria-describedby="${data.error && data.openCompose ? 'message-hint compose-error' : 'message-hint'}"`}${!modal && data.error && !data.openCompose && html` aria-describedby="messages-error"`}${data.error && html` aria-invalid="true"`}${!canAttachMedia && html` required`}>${data.values?.message ?? ''}</textarea>
 		${canAttachMedia && html`<div data-composer-fields>
-			<label for="message-media">Photo or video (optional)</label>
-			<input id="message-media" name="media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" />
+			<label for="${prefix}-media">Photo or video (optional)</label>
+			<input id="${prefix}-media" name="media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" aria-describedby="${prefix}-media-hint" />
+			<p id="${prefix}-media-hint" data-hint>Photos up to 2 MB (JPEG, PNG, WebP, GIF) or videos up to 90 MB (MP4, WebM, MOV; videos over 10 MB are compressed on the server up to 1 minute).</p>
 		</div>
 		<div data-media-preview hidden></div>`}
 		${modal && !data.user?.is_owner && html`<p id="message-hint" data-hint>Only you and I can see this at first. I can publish your message and any attachment under your name on the public feed and in RSS.</p>`}
+		<div data-upload-progress hidden>
+			<label for="${prefix}-upload-progress" data-upload-label>Uploading…</label>
+			<progress id="${prefix}-upload-progress" max="100"></progress>
+			<p role="status" data-upload-status></p>
+		</div>
+		<p role="alert" data-client-error hidden></p>
 		<button type="submit" class="btn">Send</button>
 	</form></message-composer>`;
 }

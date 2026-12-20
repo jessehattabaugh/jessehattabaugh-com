@@ -252,7 +252,7 @@
 				},
 				{
 					"kind": "class",
-					"description": "Shows a local preview thumbnail before uploading a photo or video in a message composer.",
+					"description": "Shows a local preview thumbnail, validates media immediately before upload, prevents\nduplicate submissions, and reports live upload/conversion progress via `<progress>`.",
 					"name": "MessageComposer",
 					"superclass": {
 						"name": "HTMLElement"
@@ -261,6 +261,22 @@
 						{
 							"name": "data-media-preview",
 							"description": "Container where the local image or video preview is rendered."
+						},
+						{
+							"name": "data-upload-progress",
+							"description": "Wrapper revealed while uploading or converting media."
+						},
+						{
+							"name": "data-upload-label",
+							"description": "Label associated with the `<progress>` indicator."
+						},
+						{
+							"name": "data-upload-status",
+							"description": "Polite live region reporting percentage and conversion status."
+						},
+						{
+							"name": "data-client-error",
+							"description": "Inline alert region for instant client-side or edge upload errors."
 						}
 					],
 					"tagName": "message-composer",
