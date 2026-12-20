@@ -51,6 +51,6 @@ export function crunchFragment(data) {
 /** @param {CrunchData} data */
 export function crunchTime(data) {
 	return layout({ title: 'Crunch Time', app: 'crunch-time', user: data.user, path: paths.crunch, description: 'A situp-powered pocket pet. Teach Mochi your rhythm, track your workouts, and turn small reps into big friendship.', viewTransitions: false,
-		head: html`<link rel="stylesheet" href="./styles.css" /><link rel="manifest" href="./manifest.webmanifest" /><meta name="theme-color" content="#f5ead7" />`,
+		head: html`<meta name="theme-color" content="#f5ead7" />`,
 		body: crunchFragment(data), scripts: html`<script type="module" src="./app.js" data-service-worker="./sw.js"></script>` });
 }

@@ -7,6 +7,10 @@ for (const [path, scope] of [
 	[paths.rainbow, paths.rainbow],
 	[paths.lightsfinder, paths.lightsfinder],
 	[paths.crunch, paths.crunch],
+	[paths.messagesDocs, paths.messages],
+	[paths.rainbowDocs, paths.rainbow],
+	[paths.lightsfinderDocs, paths.lightsfinder],
+	[paths.crunchDocs, paths.crunch],
 ]) {
 	const root = path === paths.home ? '/branding' : scope.slice(0, -1);
 	test(`${path} serves valid favicon and install manifest icons`, async ({ page }, testInfo) => {

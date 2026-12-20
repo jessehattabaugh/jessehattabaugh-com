@@ -444,10 +444,8 @@ export function messagesPage(data = {}) {
 		description,
 		body: messagesFragment(data),
 		head: html`
-			<link rel="manifest" href="./manifest.webmanifest" />
 			<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
 			<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
-			<link rel="stylesheet" href="./styles.css" />
 			<link rel="alternate" type="application/rss+xml" title="Jessages RSS Feed" href="${paths.messagesFeed}" />
 			<meta property="og:type" content="${post ? 'article' : 'website'}" />
 			<meta property="og:title" content="${pageTitle}" />

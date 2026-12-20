@@ -5,7 +5,7 @@ import { getEmailVerification, completeEmailVerification, hasPendingPasskeyVerif
 import { verifyRegistration, verifyAuthentication, createRegistrationOptions, createAuthenticationOptions } from './webauthn.js';
 import { createSession, sessionCookieHeader } from './session.js';
 import { emailCodeToken } from './email-code.js';
-import { sessionUser, emailVerification, validEmail, returnTarget } from './service.js';
+import { sessionUser, emailVerification, validEmail, returnTarget, loginRedirect } from './service.js';
 import { notifyNewMessage } from '../apps/messages/notifications.js';
 import { authPage, authFragment } from '../templates/auth.js';
 import { paths } from '../../shared/routes.js';
@@ -225,7 +225,7 @@ export const authHandlers = {
 	/** @param {RouteContext} context */
 	async profile({ request, env, url }) {
 		const user = await sessionUser(request, env);
-		if (!user) { return redirect(paths.login, {}, 302); }
+		if (!user) { return loginRedirect(url.searchParams.get('returnTo') ?? undefined); }
 		if (request.method === 'GET') { return renderAccountPage(request, url, user); }
 		const form = await readForm(request);
 		const returnTo = returnTarget(form.get('returnTo'));

@@ -1,7 +1,6 @@
 import { html } from '../../shared/html.js';
 import { paths } from '../../shared/routes.js';
 import { layout } from '../../shared/templates/layout.js';
-import { breadcrumb } from '../shared/breadcrumb.js';
 
 /**
  * @typedef {object} AppDocOptions
@@ -22,10 +21,11 @@ function appDocPage(options) {
 	return layout({
 		title: `About ${options.name}`,
 		path: options.path,
+		app: options.slug,
+		appScope: options.appPath,
 		description: options.description,
 		body: html`
 			<article data-app-doc>
-				${breadcrumb([{ label: 'Apps', href: paths.apps }, { label: options.name, href: options.path }])}
 				<header>
 					<div data-app-doc-hero>
 						<img src="${options.appPath}icon.svg" alt="" width="64" height="64" />
@@ -51,6 +51,7 @@ function appDocPage(options) {
 				</section>
 				<p>
 					<a href="${options.appPath}">Launch ${options.name}</a> &middot;
+					<a href="${paths.apps}">All apps</a> &middot;
 					<a href="https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/server/apps/${options.slug}" rel="noopener noreferrer">Server source</a> &middot;
 					<a href="https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/apps/${options.slug}" rel="noopener noreferrer">Client source</a>
 				</p>

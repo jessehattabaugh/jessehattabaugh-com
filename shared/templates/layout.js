@@ -60,6 +60,7 @@ const speculationRules = new Raw(
  * @param {Raw} [opts.head]
  * @param {Raw} [opts.scripts]
  * @param {string} [opts.app] App identity; omitting it selects the site layout.
+ * @param {string} [opts.appScope] Canonical app root when rendering a nested app page.
  * @param {{ display_name: string } | null} [opts.user]
  * @returns {Raw}
  */
@@ -72,10 +73,11 @@ export const layout = ({
 	head = html``,
 	scripts = html``,
 	app,
+	appScope = app ? path : '',
 	user,
 }) => {
 	const normalizedPath = path !== '/' && path.endsWith('/') ? path.slice(0, -1) : path;
-	const iconRoot = app ? '.' : '/branding';
+	const iconRoot = app ? appScope : '/branding/';
 	const activeNavRoute = navigationRoutes
 		.filter((route) => {
 			return normalizedPath === route.path.replace(/\/$/, '') || (route.path.endsWith('/') && path.startsWith(route.path));
@@ -94,10 +96,11 @@ export const layout = ({
 				<link rel="stylesheet" href="/styles/base.css" />
 				<link rel="stylesheet" href="${paths.webCounter}styles.css" />
 				<link rel="stylesheet" href="${app ? '/styles/app.css' : '/styles/main.css'}" />
-				<link rel="icon" href="${iconRoot}/icon-32.png" type="image/png" sizes="32x32" />
-				<link rel="icon" href="${iconRoot}/icon.svg" type="image/svg+xml" sizes="any" />
-				<link rel="apple-touch-icon" href="${iconRoot}/apple-touch-icon.png" sizes="180x180" />
-				${app || !path ? html`` : html`<link rel="manifest" href="/manifest.webmanifest" />`}
+				${app && html`<link rel="stylesheet" href="${appScope}styles.css" />`}
+				<link rel="icon" href="${iconRoot}icon-32.png" type="image/png" sizes="32x32" />
+				<link rel="icon" href="${iconRoot}icon.svg" type="image/svg+xml" sizes="any" />
+				<link rel="apple-touch-icon" href="${iconRoot}apple-touch-icon.png" sizes="180x180" />
+				${path && html`<link rel="manifest" href="${appScope || paths.home}manifest.webmanifest" />`}
 				${viewTransitions ? html`<link rel="expect" href="#main" blocking="render" />` : html``}
 				${head}
 				<style>
@@ -111,10 +114,10 @@ export const layout = ({
 				</style>
 				<script type="speculationrules">${speculationRules}</script>
 			</head>
-			<body data-app="${app ?? ''}">
+			<body data-app="${app ?? ''}"${appScope && html` data-app-scope="${appScope}"`}>
 				<a class="skip-link" href="#main">Skip to content</a>
 				${app ? html`<header>
-					${siteAccount({ user, returnTo: path })}
+					${siteAccount({ user, returnTo: appScope })}
 					<app-install><install><button type="button" class="btn btn--outline" data-install hidden>Install app</button></install></app-install>
 					<p id="install" tabindex="-1">
 						Use the Install app button if available, or look for Install in your browser’s menu.
