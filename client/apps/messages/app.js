@@ -90,7 +90,6 @@ export class MessageComposer extends HTMLElement {
 	#objectUrl = '';
 	/** @type {XMLHttpRequest | null} */
 	#xhr = null;
-	#submitting = false;
 	/** @type {number | null} */
 	#videoDuration = null;
 
@@ -105,18 +104,20 @@ export class MessageComposer extends HTMLElement {
 		const progressLabel = progressWrap?.querySelector('[data-upload-label]');
 		const progressStatus = progressWrap?.querySelector('[data-upload-status]');
 		const errorEl = form.querySelector('[data-client-error]');
-		const submitBtn = form.querySelector('button[type="submit"]');
+		const dialog = form.closest('dialog');
+		const closer = dialog?.querySelector('a[data-dialog-close]');
+		const controls = form.querySelectorAll('button:enabled, input:enabled, textarea:enabled, select:enabled');
 		const baseDescribedBy = input instanceof HTMLInputElement ? (input.getAttribute('aria-describedby') ?? '').trim() : '';
 		this.#connection?.abort();
 		const { signal } = (this.#connection = new AbortController());
 
-		/** @param {string} message */
-		const showError = (message) => {
+		/** @param {string} message @param {boolean} [invalidFile] */
+		const showError = (message, invalidFile = false) => {
 			if (errorEl instanceof HTMLElement) {
 				errorEl.textContent = message;
 				errorEl.hidden = false;
 			}
-			if (input instanceof HTMLInputElement) {
+			if (invalidFile && input instanceof HTMLInputElement) {
 				input.setAttribute('aria-invalid', 'true');
 				if (errorEl instanceof HTMLElement && errorEl.id) {
 					input.setAttribute('aria-describedby', [baseDescribedBy, errorEl.id].filter(Boolean).join(' '));
@@ -144,17 +145,28 @@ export class MessageComposer extends HTMLElement {
 			if (progressStatus instanceof HTMLElement) {
 				progressStatus.textContent = message;
 			}
-			if (progressWrap instanceof HTMLElement && !this.#submitting) {
+			if (progressWrap instanceof HTMLElement && !this.#xhr) {
 				progressWrap.hidden = !message;
 				if (progressLabel instanceof HTMLElement) { progressLabel.hidden = true; }
 				if (progressEl instanceof HTMLProgressElement) { progressEl.hidden = true; }
 			}
 		};
 
+		/** @param {boolean} busy */
+		const setBusy = (busy) => {
+			for (const control of controls) { control.toggleAttribute('disabled', busy); }
+			if (closer) {
+				if (busy) { closer.setAttribute('aria-disabled', 'true'); }
+				else { closer.removeAttribute('aria-disabled'); }
+			}
+		};
+		dialog?.addEventListener('cancel', (event) => {
+			if (this.#xhr) { event.preventDefault(); }
+		}, { signal });
+
 		const resetSubmitting = () => {
-			this.#submitting = false;
 			this.#xhr = null;
-			if (submitBtn instanceof HTMLButtonElement) { submitBtn.disabled = false; }
+			setBusy(false);
 			if (progressWrap instanceof HTMLElement) { progressWrap.hidden = true; }
 			if (progressLabel instanceof HTMLElement) { progressLabel.hidden = false; }
 			if (progressEl instanceof HTMLProgressElement) {
@@ -162,6 +174,20 @@ export class MessageComposer extends HTMLElement {
 				progressEl.removeAttribute('value');
 			}
 			if (progressStatus instanceof HTMLElement) { progressStatus.textContent = ''; }
+		};
+		signal.addEventListener('abort', () => {
+			this.#xhr?.abort();
+			resetSubmitting();
+		}, { once: true });
+
+		/** @param {string} message */
+		const fail = (message) => {
+			resetSubmitting();
+			showError(message);
+			if (errorEl instanceof HTMLElement) {
+				errorEl.tabIndex = -1;
+				errorEl.focus();
+			}
 		};
 
 		/** @param {File | undefined} file @returns {string | null} */
@@ -196,7 +222,7 @@ export class MessageComposer extends HTMLElement {
 				if (!file) { container.hidden = true; return; }
 				const validationError = validateSelectedFile(file);
 				if (validationError) {
-					showError(validationError);
+					showError(validationError, true);
 				} else if (ALLOWED_VIDEO_TYPES.has(file.type.toLowerCase()) && file.size > MAX_VIDEO_BYTES) {
 					showNotice(`This video (${formatMegabytes(file.size)}) will be compressed to MP4 on the server when you post.`);
 				}
@@ -208,11 +234,12 @@ export class MessageComposer extends HTMLElement {
 					video.muted = true;
 					video.playsInline = true;
 					video.addEventListener('loadedmetadata', () => {
+						if (input.files?.[0] !== file) { return; }
 						this.#videoDuration = Number.isFinite(video.duration) ? video.duration : null;
 						const metaError = validateSelectedFile(file);
-						if (metaError) {
+						if (metaError && !this.#xhr) {
 							showNotice('');
-							showError(metaError);
+							showError(metaError, true);
 						}
 					}, { signal });
 					container.append(video);
@@ -232,42 +259,39 @@ export class MessageComposer extends HTMLElement {
 		form.addEventListener('submit', (event) => {
 			if (!('XMLHttpRequest' in window) || !('FormData' in window)) { return; }
 			event.preventDefault();
-			if (this.#submitting) { return; }
+			if (this.#xhr) { return; }
 			const file = input instanceof HTMLInputElement ? input.files?.[0] : undefined;
 			const validationError = validateSelectedFile(file);
 			if (validationError) {
-				showError(validationError);
+				showError(validationError, true);
 				if (input instanceof HTMLInputElement) { input.focus(); }
 				return;
 			}
 			clearError();
 			try {
 				const formData = new FormData(form, event.submitter);
-				this.#submitting = true;
-				const isLargeVideo = Boolean(file && file.type.startsWith('video/') && file.size > MAX_VIDEO_BYTES);
-				if (submitBtn instanceof HTMLButtonElement) { submitBtn.disabled = true; }
+				const xhr = new XMLHttpRequest();
+				this.#xhr = xhr;
+				// Disabled controls are omitted from FormData, including the selected file.
+				setBusy(true);
+				const isVideo = file && file.type.startsWith('video/');
 				if (progressWrap instanceof HTMLElement) { progressWrap.hidden = false; }
 				if (progressLabel instanceof HTMLElement) {
 					progressLabel.hidden = false;
-					progressLabel.textContent = file ? 'Uploading media…' : 'Sending…';
+					const uploadLabel = isVideo ? 'Uploading video…' : 'Uploading media…';
+					progressLabel.textContent = file ? uploadLabel : 'Sending…';
 				}
 				if (progressEl instanceof HTMLProgressElement) {
 					progressEl.hidden = false;
-					if (file && file.size > 0) {
-						progressEl.max = file.size;
-						progressEl.value = 0;
-					} else {
-						progressEl.removeAttribute('value');
-					}
+					progressEl.removeAttribute('value');
 				}
 				if (progressStatus instanceof HTMLElement) {
-					progressStatus.textContent = file ? 'Uploading… 0%' : 'Sending…';
+					progressStatus.textContent = file ? '0%' : '';
 				}
+				progressWrap?.scrollIntoView({ block: 'nearest' });
 
 				const targetSelector = form.getAttribute('data-target') ?? '#main';
 				const target = document.querySelector(targetSelector);
-				const xhr = new XMLHttpRequest();
-				this.#xhr = xhr;
 				const method = (form.getAttribute('method') ?? 'post').toUpperCase();
 				const action = form.getAttribute('action') ?? location.href;
 				xhr.open(method, action);
@@ -275,20 +299,20 @@ export class MessageComposer extends HTMLElement {
 				xhr.setRequestHeader('Accept', 'text/html');
 
 				xhr.upload.addEventListener('progress', (progressEvent) => {
-					if (!(progressEl instanceof HTMLProgressElement) || !progressEvent.lengthComputable || progressEvent.total <= 0) { return; }
+					if (!file || !(progressEl instanceof HTMLProgressElement) || !progressEvent.lengthComputable || progressEvent.total <= 0) { return; }
 					progressEl.max = progressEvent.total;
 					progressEl.value = progressEvent.loaded;
 					const percent = Math.min(100, Math.round((progressEvent.loaded / progressEvent.total) * 100));
 					if (progressStatus instanceof HTMLElement) {
-						progressStatus.textContent = `Uploading… ${percent}% (${formatMegabytes(progressEvent.loaded)} / ${formatMegabytes(progressEvent.total)})`;
+						progressStatus.textContent = `${percent}% (${formatMegabytes(progressEvent.loaded)} / ${formatMegabytes(progressEvent.total)})`;
 					}
 				});
 
 				xhr.upload.addEventListener('load', () => {
 					if (progressEl instanceof HTMLProgressElement) { progressEl.removeAttribute('value'); }
-					const label = isLargeVideo ? 'Converting video on server…' : 'Saving…';
+					const label = isVideo && file.size > MAX_VIDEO_BYTES ? 'Converting video…' : 'Saving…';
 					if (progressLabel instanceof HTMLElement) { progressLabel.textContent = label; }
-					if (progressStatus instanceof HTMLElement) { progressStatus.textContent = label; }
+					if (progressStatus instanceof HTMLElement) { progressStatus.textContent = file ? 'Upload complete.' : ''; }
 				});
 
 				xhr.addEventListener('load', async () => {
@@ -299,27 +323,28 @@ export class MessageComposer extends HTMLElement {
 						const responseUrl = xhr.responseURL ? new URL(xhr.responseURL, location.href) : null;
 						const redirectedElsewhere = Boolean(responseUrl && responseUrl.origin === location.origin && responseUrl.pathname !== new URL(action, location.href).pathname);
 
+						if (xhr.status >= 400) {
+							// Keep the original form. A fragment swap would discard the file selection.
+							const reason = contentType.includes('text/html')
+								? parseHTML(bodyText).querySelector('#compose-error, #messages-error')?.textContent?.trim()
+								: '';
+							if (reason) { fail(reason); }
+							else if (xhr.status === 413) { fail('The upload was too large. Choose a photo up to 2 MB or a video up to 90 MB.'); }
+							else { fail(`The server rejected the request (HTTP ${xhr.status}). Please try again.`); }
+							return;
+						}
 						if (redirectedElsewhere) {
 							location.assign(responseUrl?.href ?? action);
 							return;
 						}
-						if (xhr.status === 413 && !isFragment) {
-							resetSubmitting();
-							showError('The upload was too large. Choose a photo up to 2 MB or a video up to 90 MB.');
-							return;
-						}
 						if (!isFragment || !target) {
-							if (xhr.status >= 200 && xhr.status < 400) {
-								location.assign(responseUrl?.href ?? action);
-								return;
-							}
-							resetSubmitting();
-							showError('Could not complete the upload. Please try again.');
+							location.assign(responseUrl?.href ?? action);
 							return;
 						}
 
 						let swapped = false;
 						const applySwap = () => {
+							if (signal.aborted) { return; }
 							setHTML(target, bodyText);
 							if (responseUrl && responseUrl.origin === location.origin && responseUrl.href !== location.href) {
 								history.pushState(null, '', responseUrl.href);
@@ -345,25 +370,20 @@ export class MessageComposer extends HTMLElement {
 						}
 					} catch {
 						if (this.isConnected) {
-							resetSubmitting();
-							showError('Could not display the server response. Please reload and check your post.');
+							fail('Could not display the server response. Please reload and check your post.');
 						}
 					}
 				});
 
-				xhr.addEventListener('error', () => {
-					resetSubmitting();
-					showError('Upload failed due to a network error. Please try again.');
-				});
-
+				xhr.addEventListener('error', () => { fail('Network error. Check your connection and try again.'); });
+				xhr.addEventListener('timeout', () => { fail('The request timed out. Please try again.'); });
 				xhr.addEventListener('abort', () => {
-					if (this.isConnected) { resetSubmitting(); }
+					if (!signal.aborted) { fail('The request was interrupted. Please try again.'); }
 				});
 
 				xhr.send(formData);
 			} catch {
-				resetSubmitting();
-				HTMLFormElement.prototype.submit.call(form);
+				fail('Could not start sending. Check your connection and try again.');
 			}
 		}, { signal });
 	}
@@ -372,9 +392,6 @@ export class MessageComposer extends HTMLElement {
 	disconnectedCallback() {
 		this.#connection?.abort();
 		this.#connection = null;
-		this.#xhr?.abort();
-		this.#xhr = null;
-		this.#submitting = false;
 		this.#revoke();
 	}
 
@@ -421,7 +438,7 @@ export class ComposeDialog extends HTMLElement {
 			const closer = event.target.closest('a[data-dialog-close]');
 			if (closer instanceof HTMLAnchorElement && this.contains(closer)) {
 				event.preventDefault();
-				dialog.close();
+				if (closer.getAttribute('aria-disabled') !== 'true') { dialog.close(); }
 			}
 		}, { signal });
 		dialog.addEventListener('close', () => {
