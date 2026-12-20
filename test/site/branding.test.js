@@ -1,13 +1,14 @@
 import { test, expect } from '@playwright/test';
 import { paths } from '../../shared/routes.js';
 
-for (const [path, root] of [
-	[paths.home, '/branding'],
-	[paths.messages, '/apps/messages'],
-	[paths.rainbow, '/apps/rainbow-hour'],
-	[paths.lightsfinder, '/apps/lightsfinder'],
-	[paths.crunch, '/apps/crunch-time'],
+for (const [path, scope] of [
+	[paths.home, paths.home],
+	[paths.messages, paths.messages],
+	[paths.rainbow, paths.rainbow],
+	[paths.lightsfinder, paths.lightsfinder],
+	[paths.crunch, paths.crunch],
 ]) {
+	const root = path === paths.home ? '/branding' : scope.slice(0, -1);
 	test(`${path} serves valid favicon and install manifest icons`, async ({ page }, testInfo) => {
 		test.skip(testInfo.project.name !== 'Desktop Chrome', 'Favicon and manifest checks do not depend on viewport or JS.');
 		await page.goto(path);
@@ -36,6 +37,8 @@ for (const [path, root] of [
 		const response = await page.request.get(manifestLink.href);
 		expect(response.ok()).toBe(true);
 		const manifest = await response.json();
+		expect(new URL(manifest.scope, manifestLink.href).pathname).toBe(scope);
+		expect(manifest.id).toBe(scope);
 		await Promise.all([192, 512].map(async (size) => {
 			const icon = manifest.icons.find((/** @type {{ sizes?: string }} */ item) => { return item.sizes === `${size}x${size}`; });
 			expect(icon).toBeTruthy();

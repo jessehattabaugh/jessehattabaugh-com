@@ -12,7 +12,7 @@ Create the server and client directories for `<slug>`:
 - `client/apps/<slug>/app.js` — optional feature-detected progressive enhancement.
 - `client/apps/<slug>/styles.css` — app stylesheet loaded after `/styles/app.css`.
 - `client/apps/<slug>/sw.js` — service worker scoped to `/apps/<slug>/` (never cache private/authenticated pages or mutations).
-- `client/apps/<slug>/manifest.webmanifest` — PWA manifest referencing relative icons.
+- `client/apps/<slug>/manifest.webmanifest` — PWA manifest referencing relative icons. Set `id` to `/apps/<slug>/` because browsers resolve IDs against the origin. Use `./` for `scope` and `start_url`.
 - `client/apps/<slug>/icon.svg` — app icon (`build/prepare-inputs.js` rasterizes `icon-32.png`, `apple-touch-icon.png`, `icon-192.png`, and `icon-512.png` automatically unless authored PNGs are present).
 - `client/apps/<slug>/offline.html` (optional) — public offline fallback served by `sw.js`.
 
