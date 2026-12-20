@@ -835,8 +835,7 @@ test('R2 video posts expose ETag caching and 304 Not Modified responses', async 
 	expect(notModified.status()).toBe(304);
 });
 
-test('an unconvertible video over 10 MiB returns 422 and keeps the dialog and draft open', async ({ page, identities, javaScriptEnabled, isMobile }) => {
-	test.skip(isMobile, 'Large video upload semantics run on desktop with and without JS.');
+test('an unconvertible video keeps the draft open for a successful retry', async ({ page, identities, javaScriptEnabled }) => {
 	const owner = await identities.owner();
 	await signIn(page, owner);
 	const marker = `Large unconvertible ${randomUUID()}`;
@@ -844,21 +843,42 @@ test('an unconvertible video over 10 MiB returns 422 and keeps the dialog and dr
 	SAMPLE_MP4.copy(oversizedMp4, 0);
 
 	await page.getByRole('link', { name: 'New post', exact: true }).click();
-	await page.getByLabel('What’s happening?', { exact: true }).fill(marker);
-	await page.getByLabel('Photo or video', { exact: true }).setInputFiles({
+	const dialog = page.getByRole('dialog', { name: 'New post', exact: true });
+	const content = dialog.getByLabel('What’s happening?', { exact: true });
+	const media = dialog.getByLabel('Photo or video', { exact: true });
+	const post = dialog.getByRole('button', { name: 'Post', exact: true });
+	const close = dialog.getByRole('link', { name: 'Close composer' });
+	const progress = dialog.getByRole('progressbar');
+	await content.fill(marker);
+	await dialog.getByLabel('Alt text').fill('A short clip');
+	await media.setInputFiles({
 		name: 'too-large-invalid.mp4',
 		mimeType: 'video/mp4',
 		buffer: oversizedMp4,
 	});
-	await page.getByRole('button', { name: 'Post', exact: true }).click();
+	await post.click();
 	if (javaScriptEnabled) {
-		await expect(page.getByRole('progressbar')).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Post', exact: true })).toBeDisabled();
+		await expect(progress).toBeInViewport();
+		await expect(progress).toHaveAccessibleName(/Uploading video|Converting video/);
+		await expect(post).toBeDisabled();
+		await expect(media).toBeDisabled();
+		await expect(close).toBeDisabled();
+		await page.keyboard.press('Escape');
 	}
 
-	await expect(page.getByRole('alert')).toContainText(/Could not convert this video|still over 10 MB/, { timeout: 60000 });
-	await expect(page.getByRole('dialog', { name: 'New post', exact: true })).toBeVisible();
-	await expect(page.getByLabel('What’s happening?', { exact: true })).toHaveValue(marker);
+	await expect(dialog.getByRole('alert')).toContainText(/Could not convert this video|still over 10 MB/, { timeout: 60000 });
+	await expect(progress).toBeHidden();
+	await expect(post).toBeEnabled();
+	await expect(close).toBeEnabled();
+	await expect(media).toBeEnabled();
+	await expect(content).toHaveValue(marker);
+	await expect(dialog.getByLabel('Alt text')).toHaveValue('A short clip');
+	if (javaScriptEnabled) { await expect(media).toHaveValue(/too-large-invalid\.mp4$/); }
+
+	await media.setInputFiles({ name: 'clip.mp4', mimeType: 'video/mp4', buffer: SAMPLE_MP4 });
+	await post.click();
+	const feed = page.getByRole('list', { name: 'All messages', exact: true });
+	await expect(feed.getByText(marker, { exact: true })).toBeVisible();
 });
 
 /**

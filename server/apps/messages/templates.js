@@ -204,7 +204,7 @@ function postCard(post, { origin, isOwner, single = false, returnTo = 'feed' }) 
 
 /** @param {MessagesData} data */
 function ownerPostComposer(data) {
-	return html`<message-composer><form method="post" action="${paths.messages}" enctype="multipart/form-data" data-target="#main" data-composer aria-label="New post">
+	return html`<message-composer><form method="post" action="${paths.messages}" enctype="multipart/form-data" data-target="#main" data-no-enhance data-composer aria-label="New post">
 		<input type="hidden" name="mode" value="post" />
 		<label for="post-content">What’s happening?</label>
 		<textarea id="post-content" name="content" rows="4" maxlength="10000" placeholder="Write something or attach a photo or video."${data.error && data.openCompose && html` aria-invalid="true" aria-describedby="compose-error"`}>${data.postValues?.content ?? ''}</textarea>
@@ -231,7 +231,7 @@ function composer(data, { modal = false } = {}) {
 	const canAttachMedia = data.user?.email_verified === 1;
 	const pickConversation = !modal && !data.conversationId;
 	const prefix = modal ? 'modal-message' : 'reply';
-	return html`<message-composer><form method="post" action="${paths.messages}" ${canAttachMedia && html`enctype="multipart/form-data" `}data-target="#main" data-composer aria-label="Send message">
+	return html`<message-composer><form method="post" action="${paths.messages}" ${canAttachMedia && html`enctype="multipart/form-data" `}data-target="#main" data-no-enhance data-composer aria-label="Send message">
 		${modal && html`<input type="hidden" name="composer" value="modal" />`}
 		${!modal && data.conversationId && html`<input type="hidden" name="conversationId" value="${data.conversationId}" />`}
 		${pickConversation && html`
