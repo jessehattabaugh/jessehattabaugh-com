@@ -106,6 +106,7 @@ export class MessageComposer extends HTMLElement {
 		const progressStatus = progressWrap?.querySelector('[data-upload-status]');
 		const errorEl = form.querySelector('[data-client-error]');
 		const submitBtn = form.querySelector('button[type="submit"]');
+		const baseDescribedBy = input instanceof HTMLInputElement ? (input.getAttribute('aria-describedby') ?? '').trim() : '';
 		this.#connection?.abort();
 		const { signal } = (this.#connection = new AbortController());
 
@@ -117,6 +118,9 @@ export class MessageComposer extends HTMLElement {
 			}
 			if (input instanceof HTMLInputElement) {
 				input.setAttribute('aria-invalid', 'true');
+				if (errorEl instanceof HTMLElement && errorEl.id) {
+					input.setAttribute('aria-describedby', [baseDescribedBy, errorEl.id].filter(Boolean).join(' '));
+				}
 			}
 		};
 
@@ -127,6 +131,11 @@ export class MessageComposer extends HTMLElement {
 			}
 			if (input instanceof HTMLInputElement) {
 				input.removeAttribute('aria-invalid');
+				if (baseDescribedBy) {
+					input.setAttribute('aria-describedby', baseDescribedBy);
+				} else {
+					input.removeAttribute('aria-describedby');
+				}
 			}
 		};
 
@@ -232,118 +241,130 @@ export class MessageComposer extends HTMLElement {
 				return;
 			}
 			clearError();
-			const formData = new FormData(form, event.submitter);
-			this.#submitting = true;
-			const isLargeVideo = Boolean(file && file.type.startsWith('video/') && file.size > MAX_VIDEO_BYTES);
-			if (submitBtn instanceof HTMLButtonElement) { submitBtn.disabled = true; }
-			if (progressWrap instanceof HTMLElement) { progressWrap.hidden = false; }
-			if (progressLabel instanceof HTMLElement) {
-				progressLabel.hidden = false;
-				progressLabel.textContent = file ? 'Uploading media…' : 'Sending…';
-			}
-			if (progressEl instanceof HTMLProgressElement) {
-				progressEl.hidden = false;
-				if (file && file.size > 0) {
-					progressEl.max = file.size;
-					progressEl.value = 0;
-				} else {
-					progressEl.removeAttribute('value');
+			try {
+				const formData = new FormData(form, event.submitter);
+				this.#submitting = true;
+				const isLargeVideo = Boolean(file && file.type.startsWith('video/') && file.size > MAX_VIDEO_BYTES);
+				if (submitBtn instanceof HTMLButtonElement) { submitBtn.disabled = true; }
+				if (progressWrap instanceof HTMLElement) { progressWrap.hidden = false; }
+				if (progressLabel instanceof HTMLElement) {
+					progressLabel.hidden = false;
+					progressLabel.textContent = file ? 'Uploading media…' : 'Sending…';
 				}
-			}
-			if (progressStatus instanceof HTMLElement) {
-				progressStatus.textContent = file ? 'Uploading… 0%' : 'Sending…';
-			}
-
-			const targetSelector = form.getAttribute('data-target') ?? '#main';
-			const target = document.querySelector(targetSelector);
-			const xhr = new XMLHttpRequest();
-			this.#xhr = xhr;
-			const method = (form.getAttribute('method') ?? 'post').toUpperCase();
-			const action = form.getAttribute('action') ?? location.href;
-			xhr.open(method, action);
-			xhr.setRequestHeader('X-Fragment', 'true');
-			xhr.setRequestHeader('Accept', 'text/html');
-
-			xhr.upload.addEventListener('progress', (progressEvent) => {
-				if (!(progressEl instanceof HTMLProgressElement) || !progressEvent.lengthComputable || progressEvent.total <= 0) { return; }
-				progressEl.max = progressEvent.total;
-				progressEl.value = progressEvent.loaded;
-				const percent = Math.min(100, Math.round((progressEvent.loaded / progressEvent.total) * 100));
+				if (progressEl instanceof HTMLProgressElement) {
+					progressEl.hidden = false;
+					if (file && file.size > 0) {
+						progressEl.max = file.size;
+						progressEl.value = 0;
+					} else {
+						progressEl.removeAttribute('value');
+					}
+				}
 				if (progressStatus instanceof HTMLElement) {
-					progressStatus.textContent = `Uploading… ${percent}% (${formatMegabytes(progressEvent.loaded)} / ${formatMegabytes(progressEvent.total)})`;
+					progressStatus.textContent = file ? 'Uploading… 0%' : 'Sending…';
 				}
-			});
 
-			xhr.upload.addEventListener('load', () => {
-				if (progressEl instanceof HTMLProgressElement) { progressEl.removeAttribute('value'); }
-				const label = isLargeVideo ? 'Converting video on server…' : 'Saving…';
-				if (progressLabel instanceof HTMLElement) { progressLabel.textContent = label; }
-				if (progressStatus instanceof HTMLElement) { progressStatus.textContent = label; }
-			});
+				const targetSelector = form.getAttribute('data-target') ?? '#main';
+				const target = document.querySelector(targetSelector);
+				const xhr = new XMLHttpRequest();
+				this.#xhr = xhr;
+				const method = (form.getAttribute('method') ?? 'post').toUpperCase();
+				const action = form.getAttribute('action') ?? location.href;
+				xhr.open(method, action);
+				xhr.setRequestHeader('X-Fragment', 'true');
+				xhr.setRequestHeader('Accept', 'text/html');
 
-			xhr.addEventListener('load', async () => {
-				const contentType = xhr.getResponseHeader('Content-Type') ?? '';
-				const bodyText = xhr.responseText ?? '';
-				const isFragment = contentType.includes('text/html') && !/<!doctype|<html[\s>]/i.test(bodyText);
-				const responseUrl = xhr.responseURL ? new URL(xhr.responseURL, location.href) : null;
-				const redirectedElsewhere = Boolean(responseUrl && responseUrl.origin === location.origin && responseUrl.pathname !== new URL(action, location.href).pathname);
-
-				if (redirectedElsewhere) {
-					location.assign(responseUrl?.href ?? action);
-					return;
-				}
-				if (xhr.status === 413 && !isFragment) {
-					resetSubmitting();
-					showError('The upload was too large. Choose a photo up to 2 MB or a video up to 90 MB.');
-					return;
-				}
-				if (!isFragment || !target) {
-					if (xhr.status >= 200 && xhr.status < 400) {
-						location.assign(responseUrl?.href ?? action);
-						return;
+				xhr.upload.addEventListener('progress', (progressEvent) => {
+					if (!(progressEl instanceof HTMLProgressElement) || !progressEvent.lengthComputable || progressEvent.total <= 0) { return; }
+					progressEl.max = progressEvent.total;
+					progressEl.value = progressEvent.loaded;
+					const percent = Math.min(100, Math.round((progressEvent.loaded / progressEvent.total) * 100));
+					if (progressStatus instanceof HTMLElement) {
+						progressStatus.textContent = `Uploading… ${percent}% (${formatMegabytes(progressEvent.loaded)} / ${formatMegabytes(progressEvent.total)})`;
 					}
-					resetSubmitting();
-					showError('Could not complete the upload. Please try again.');
-					return;
-				}
+				});
 
-				let swapped = false;
-				const applySwap = () => {
-					setHTML(target, bodyText);
-					if (responseUrl && responseUrl.origin === location.origin && responseUrl.href !== location.href) {
-						history.pushState(null, '', responseUrl.href);
-					}
-					document.dispatchEvent(new Event('fragment-loaded'));
-					swapped = true;
-				};
-				if ('startViewTransition' in document && typeof document.startViewTransition === 'function') {
-					const transition = document.startViewTransition(applySwap);
-					await transition.updateCallbackDone;
-				} else {
-					applySwap();
-				}
-				if (swapped) {
-					const focusTarget = target.querySelector('[role="alert"]:not([hidden]), h1, h2') ?? (target instanceof HTMLElement ? target : null);
-					if (focusTarget instanceof HTMLElement) {
-						focusTarget.tabIndex = -1;
-						focusTarget.focus();
-					}
-				}
-				if (this.isConnected) {
-					resetSubmitting();
-				}
-			});
+				xhr.upload.addEventListener('load', () => {
+					if (progressEl instanceof HTMLProgressElement) { progressEl.removeAttribute('value'); }
+					const label = isLargeVideo ? 'Converting video on server…' : 'Saving…';
+					if (progressLabel instanceof HTMLElement) { progressLabel.textContent = label; }
+					if (progressStatus instanceof HTMLElement) { progressStatus.textContent = label; }
+				});
 
-			xhr.addEventListener('error', () => {
+				xhr.addEventListener('load', async () => {
+					try {
+						const contentType = xhr.getResponseHeader('Content-Type') ?? '';
+						const bodyText = xhr.responseText ?? '';
+						const isFragment = contentType.includes('text/html') && !/<!doctype|<html[\s>]/i.test(bodyText);
+						const responseUrl = xhr.responseURL ? new URL(xhr.responseURL, location.href) : null;
+						const redirectedElsewhere = Boolean(responseUrl && responseUrl.origin === location.origin && responseUrl.pathname !== new URL(action, location.href).pathname);
+
+						if (redirectedElsewhere) {
+							location.assign(responseUrl?.href ?? action);
+							return;
+						}
+						if (xhr.status === 413 && !isFragment) {
+							resetSubmitting();
+							showError('The upload was too large. Choose a photo up to 2 MB or a video up to 90 MB.');
+							return;
+						}
+						if (!isFragment || !target) {
+							if (xhr.status >= 200 && xhr.status < 400) {
+								location.assign(responseUrl?.href ?? action);
+								return;
+							}
+							resetSubmitting();
+							showError('Could not complete the upload. Please try again.');
+							return;
+						}
+
+						let swapped = false;
+						const applySwap = () => {
+							setHTML(target, bodyText);
+							if (responseUrl && responseUrl.origin === location.origin && responseUrl.href !== location.href) {
+								history.pushState(null, '', responseUrl.href);
+							}
+							document.dispatchEvent(new Event('fragment-loaded'));
+							swapped = true;
+						};
+						if ('startViewTransition' in document && typeof document.startViewTransition === 'function') {
+							const transition = document.startViewTransition(applySwap);
+							await transition.updateCallbackDone;
+						} else {
+							applySwap();
+						}
+						if (swapped) {
+							const focusTarget = target.querySelector('[role="alert"]:not([hidden]), h1, h2') ?? (target instanceof HTMLElement ? target : null);
+							if (focusTarget instanceof HTMLElement) {
+								focusTarget.tabIndex = -1;
+								focusTarget.focus();
+							}
+						}
+						if (this.isConnected) {
+							resetSubmitting();
+						}
+					} catch {
+						if (this.isConnected) {
+							resetSubmitting();
+							showError('Could not display the server response. Please reload and check your post.');
+						}
+					}
+				});
+
+				xhr.addEventListener('error', () => {
+					resetSubmitting();
+					showError('Upload failed due to a network error. Please try again.');
+				});
+
+				xhr.addEventListener('abort', () => {
+					if (this.isConnected) { resetSubmitting(); }
+				});
+
+				xhr.send(formData);
+			} catch {
 				resetSubmitting();
-				showError('Upload failed due to a network error. Please try again.');
-			});
-
-			xhr.addEventListener('abort', () => {
-				if (this.isConnected) { resetSubmitting(); }
-			});
-
-			xhr.send(formData);
+				HTMLFormElement.prototype.submit.call(form);
+			}
 		}, { signal });
 	}
 

@@ -221,7 +221,7 @@ function ownerPostComposer(data) {
 			<progress id="post-upload-progress" max="100"></progress>
 			<p role="status" data-upload-status></p>
 		</div>
-		<p role="alert" data-client-error hidden></p>
+		<p id="post-client-error" role="alert" data-client-error hidden></p>
 		<button type="submit" class="btn">Post</button>
 	</form></message-composer>`;
 }
@@ -254,7 +254,7 @@ function composer(data, { modal = false } = {}) {
 			<progress id="${prefix}-upload-progress" max="100"></progress>
 			<p role="status" data-upload-status></p>
 		</div>
-		<p role="alert" data-client-error hidden></p>
+		<p id="${prefix}-client-error" role="alert" data-client-error hidden></p>
 		<button type="submit" class="btn">Send</button>
 	</form></message-composer>`;
 }
