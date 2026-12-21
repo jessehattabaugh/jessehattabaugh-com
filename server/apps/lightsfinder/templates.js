@@ -135,7 +135,7 @@ function sightingStatus(p, f, active) {
 function renderCard(p, data, detail = false) {
 	const { filters: f, today, user } = data;
 	const active = p.status === 'active' && p.ends >= today && p.season === f.season;
-	return html`<article aria-label="${p.title}" data-post>
+	return html`<article aria-label="${p.title}" data-post class="card">
 		<img src="${paths.lightsfinder}?photo=${p.photo_id}" alt="${p.title} holiday decorations" width="640" height="420" loading="lazy" />
 		<div>
 			<p data-eyebrow>${sightingStatus(p, f, active)}</p>
@@ -187,7 +187,7 @@ function renderShareForm(data) {
 	} else {
 		shareAuth = signInLink({ returnTo: paths.lightsfinder, label: 'Sign in to share lights ↗', button: true });
 	}
-	return html`<section aria-label="Share lights" data-panel>
+	return html`<section aria-label="Share lights" data-panel class="card">
 		<p data-eyebrow>Share a sighting</p>
 		<h2>Where did you see the lights?</h2>
 		<p>Take a picture from the street. Anyone who visits the map can see the photo, the address and the coordinates.</p>
@@ -240,7 +240,7 @@ function renderShareForm(data) {
 function renderRouteForm(data) {
 	const f = data.filters;
 	const v = data.values ?? {};
-	return html`<section aria-label="Plan a drive" data-panel>
+	return html`<section aria-label="Plan a drive" data-panel class="card">
 		<p data-eyebrow>Plan a drive</p>
 		<h2>How far do you want to drive?</h2>
 		<p>Tell me how much time you have and I’ll try to get you past as many displays as I can and back home again.</p>
@@ -274,7 +274,7 @@ function renderCircuit(data) {
 	if (data.routeMessage) { return html`<p role="status">${data.routeMessage}</p>`; }
 	const route = data.circuit;
 	if (!route) { return html``; }
-	return html`<section aria-label="Your lights loop" data-panel>
+	return html`<section aria-label="Your lights loop" data-panel class="card">
 		<h2>Your lights loop</h2>
 		<p data-metrics><strong>${route.posts.length}</strong> light stops · <strong>${(route.distance / 1000).toFixed(1)} km</strong> · <strong>${Math.ceil(route.duration / 60)} min</strong></p>
 		<ol>
@@ -298,7 +298,7 @@ function renderAwards(data) {
 	const winner = rows.find((p) => { return p.votes >= 3; });
 	// Close only after the latest listed display ends; rankings remain transparent about mutable community data.
 	const closed = rows.length > 0 && rows.every((p) => { return p.season_end < data.today; }) && f.season < new Date(data.today).getUTCFullYear();
-	return html`<section aria-label="Season awards" data-panel>
+	return html`<section aria-label="Season awards" data-panel class="card">
 		<p data-eyebrow>Season awards</p>
 		<h2>Who has the best lights?</h2>
 		<p>Pick a county, state or country to see how the houses stack up.</p>
@@ -337,7 +337,7 @@ function renderAwards(data) {
 /** @param {LightsData} data */
 function renderModeration(data) {
 	if (!data.user?.is_owner) { return html``; }
-	return html`<section aria-label="Moderation queue" data-panel>
+	return html`<section aria-label="Moderation queue" data-panel class="card">
 		<h2>Moderation queue</h2>
 		<p>Review reports and restore, mark taken down, or hide posts. Resolving clears their reports.</p>
 		${(data.queue ?? []).map((p) => {
@@ -369,7 +369,7 @@ function renderExplorer(data, holiday) {
 	if (data.selected) {
 		sightings = renderCard(data.selected, data, true);
 	} else if (data.posts.length) {
-		sightings = html`<ol data-sightings>${data.posts.map((p) => { return html`<li>${renderCard(p, data)}</li>`; })}</ol>`;
+		sightings = html`<ol data-sightings class="list-plain">${data.posts.map((p) => { return html`<li>${renderCard(p, data)}</li>`; })}</ol>`;
 	} else {
 		sightings = html`<div data-empty>
 			<span aria-hidden="true">✧</span>
@@ -391,7 +391,7 @@ function renderExplorer(data, holiday) {
 			</aside>
 		`;
 	return html`
-		<div data-explorer><aside>${sidebar}</aside>${renderMap(data)}</div>
+		<div data-explorer class="card"><aside>${sidebar}</aside>${renderMap(data)}</div>
 		${renderCircuit(data)}
 		<section aria-label="Nearby sightings">
 			<div data-section-heading>

@@ -13,17 +13,17 @@ export function crunchFragment(data) {
 		${data.error && html`<p id="crunch-error" role="alert">${data.error}</p>`}
 		${data.notice && html`<p role="status">${data.notice}</p>`}
 		<div data-dashboard>
-			<section aria-labelledby="pet-heading" data-mood="${data.reps > 0 ? 'happy' : 'ready'}">
+			<section aria-labelledby="pet-heading" class="card" data-mood="${data.reps > 0 ? 'happy' : 'ready'}">
 				<div data-pet-title><h2 id="pet-heading">Meet Mochi</h2><span>YOUR POCKET POWERHOUSE</span></div>
 				<div data-pet-stage><span aria-hidden="true">✦</span><img src="./mochi.svg" width="300" height="330" fetchpriority="high" alt="Mochi, a smiling peach-colored kitten with a headband, tiny strong arms, and six-pack abs" /><span aria-hidden="true">✧</span></div>
-				<p data-cheer role="status">${data.reps > 0 ? 'You showed up for me. I’m so proud of you!' : 'Hi, I’m Mochi! Let’s get stronger together.'}</p>
+				<p data-cheer class="card" role="status">${data.reps > 0 ? 'You showed up for me. I’m so proud of you!' : 'Hi, I’m Mochi! Let’s get stronger together.'}</p>
 				<p>${mood} · Level ${1 + Math.floor(data.reps / 50)}</p>
 				<label for="pet-fullness">Snack happiness</label><meter id="pet-fullness" min="0" max="100" value="${fullness}">${fullness}%</meter>
 				<p>Snacks keep Mochi satisfied. Your progress never disappears when you rest.</p>
 				<dl><div><dt>Lifetime situps</dt><dd>${data.reps}</dd></div><div><dt>Snack points</dt><dd>${points}</dd></div><div><dt>Meals shared</dt><dd>${data.meals}</dd></div></dl>
 				${points >= 10 ? html`<form action="${paths.crunch}" method="post" aria-label="Feed Mochi" data-no-enhance><input type="hidden" name="action" value="feed" /><input type="hidden" name="id" value="${data.mealId}" /><button type="submit">Feed Mochi · 10 points</button></form>` : html`<p>Save ${10 - points} more situps to feed Mochi a snack.</p>`}
 			</section>
-			<section aria-labelledby="workout-heading">
+			<section aria-labelledby="workout-heading" class="card">
 				<p data-eyebrow>YOUR NEXT LITTLE WIN</p><h2 id="workout-heading">Let’s do some situps.</h2><p>One situp = one snack point. Every effort counts.</p>
 				<p data-storage-status role="status" hidden></p>
 				<form action="${paths.crunch}" method="post" aria-label="Log situps" data-workout data-no-enhance>
@@ -42,8 +42,8 @@ export function crunchFragment(data) {
 				</form>
 			</section>
 		</div>
-		<section aria-labelledby="how-heading"><h2 id="how-heading">Your tiny training partner</h2><ol><li><strong>Get comfortable.</strong> Hold your phone securely against your chest in the same position each time.</li><li><strong>Teach your rhythm.</strong> Recline, hold still, then do 3 comfortable, complete situps. Calibrate standard and twisting styles separately.</li><li><strong>Move together.</strong> Mochi counts full up-and-back movements, notices changes from your examples, and cheers you on. Finish, review your count, and save.</li></ol><p>Motion cues estimate how your phone moves, not your body’s alignment. They cannot certify safe form. Stop if movement hurts.</p></section>
-		<section aria-labelledby="history-heading"><h2 id="history-heading">Little wins, adding up</h2>${data.history.length ? html`<ul data-history>${data.history.map((workout) => { return html`<li><strong>${workout.reps} situps</strong><span>${workout.style === 'twist' ? 'With a twist' : 'Standard'}</span><time datetime="${workout.created_at.replace(' ', 'T')}Z">${workout.created_at.slice(0, 10)}</time></li>`; })}</ul><p>Your 20 most recent workouts.</p>` : html`<p>Your first little win belongs right here. You’ve got this!</p>`}</section>
+		<section aria-labelledby="how-heading" class="card"><h2 id="how-heading">Your tiny training partner</h2><ol><li><strong>Get comfortable.</strong> Hold your phone securely against your chest in the same position each time.</li><li><strong>Teach your rhythm.</strong> Recline, hold still, then do 3 comfortable, complete situps. Calibrate standard and twisting styles separately.</li><li><strong>Move together.</strong> Mochi counts full up-and-back movements, notices changes from your examples, and cheers you on. Finish, review your count, and save.</li></ol><p>Motion cues estimate how your phone moves, not your body’s alignment. They cannot certify safe form. Stop if movement hurts.</p></section>
+		<section aria-labelledby="history-heading" class="card"><h2 id="history-heading">Little wins, adding up</h2>${data.history.length ? html`<ul data-history class="list-plain">${data.history.map((workout) => { return html`<li><strong>${workout.reps} situps</strong><span>${workout.style === 'twist' ? 'With a twist' : 'Standard'}</span><time datetime="${workout.created_at.replace(' ', 'T')}Z">${workout.created_at.slice(0, 10)}</time></li>`; })}</ul><p>Your 20 most recent workouts.</p>` : html`<p>Your first little win belongs right here. You’ve got this!</p>`}</section>
 		<details><summary>Privacy &amp; device support</summary><p>Workouts and Mochi belong to this browser’s device cookie, separate from your site account. Use this browser at least every 30 days to keep access; clearing cookies loses access. Calibration and unfinished counts stay on this device. Raw motion samples are never uploaded. Saving and feeding require an internet connection.</p><p>Without motion or speech support, use the count field. Without JavaScript, manual logging, history, and feeding still work.</p></details>
 		<p><a href="${paths.crunchDocs}">About Crunch Time</a></p>
 	</article></crunch-time>`;

@@ -1,39 +1,68 @@
 /* The same responsive document is used with and without JavaScript. */
 @layer theme {
-	body[data-app='messages'],
-	:root:has([data-messages]) {
+	:root:has([data-app='messages']) {
 		color-scheme: light dark;
 		accent-color: var(--color-accent);
 		--color-bg: light-dark(#fff, #000);
-		--color-surface: light-dark(#fff, #000);
-		--color-surface-elevated: light-dark(#f7f9f9, #16181c);
-		--color-surface-hover: light-dark(#f7f9f9, #0c0f14);
-		--color-header-bg: light-dark(rgb(255 255 255 / .86), rgb(0 0 0 / .82));
+		--color-surface: var(--color-bg);
 		--color-text: light-dark(#0f1419, #e7e9ea);
-		--color-text-muted: light-dark(#536471, #8b98a5);
 		--color-accent: light-dark(#006ec7, #38a9f5);
-		--color-accent-hover: light-dark(#005aa3, #6bc2ff);
 		--color-on-accent: light-dark(#fff, #081421);
-		--color-compose-bg: light-dark(#006ec7, #0b74d8);
-		--color-compose-hover: light-dark(#005aa3, #0963ba);
-		--color-compose-fg: #fff;
-		--color-accent-subtle: light-dark(#e8f5fd, #0b2436);
-		--color-accent-text: light-dark(#005ea6, #6bc2ff);
-		--color-border: light-dark(#eff3f4, #2f3336);
-		--color-border-strong: light-dark(#cfd9de, #3e4144);
-		--color-badge-private-bg: light-dark(#fef3c7, #3b2808);
-		--color-badge-private-text: light-dark(#78350f, #fcd34d);
-		--color-bubble-received: light-dark(#eff3f4, #1e2329);
-		--color-bubble-sent: light-dark(#e8f5fd, #0c2d48);
 		--color-error: light-dark(#b91c1c, #f87171);
-		--color-media-bg: light-dark(#0f1419, #16181c);
+		--color-warning: light-dark(#d97706, #fbbf24);
+		--color-surface-elevated: light-dark(
+			color-mix(in oklab, var(--color-text) 4%, var(--color-bg)),
+			color-mix(in oklab, var(--color-text) 20%, var(--color-bg))
+		);
+		--color-surface-hover: light-dark(
+			var(--color-surface-elevated),
+			color-mix(in oklab, var(--color-text) 14%, var(--color-bg))
+		);
+		--color-header-bg: light-dark(
+			color-mix(in oklab, var(--color-bg) 86%, transparent),
+			color-mix(in oklab, var(--color-bg) 82%, transparent)
+		);
+		--color-text-muted: color-mix(in oklab, var(--color-text) 68%, var(--color-bg));
+		--color-accent-hover: color-mix(in oklab, var(--color-accent) 80%, var(--color-text));
+		--color-accent-subtle: light-dark(
+			color-mix(in oklab, var(--color-accent) 10%, var(--color-bg)),
+			color-mix(in oklab, var(--color-accent) 26%, var(--color-bg))
+		);
+		--color-accent-text: var(--color-accent-hover);
+		--color-compose-bg: light-dark(var(--color-accent), color-mix(in oklab, var(--color-accent) 68%, #000));
+		--color-compose-hover: color-mix(in oklab, var(--color-compose-bg) 86%, #000);
+		--color-compose-fg: #fff;
+		--color-border: light-dark(
+			color-mix(in oklab, var(--color-text) 8%, var(--color-bg)),
+			color-mix(in oklab, var(--color-text) 31%, var(--color-bg))
+		);
+		--color-border-strong: light-dark(
+			color-mix(in oklab, var(--color-text) 18%, var(--color-bg)),
+			color-mix(in oklab, var(--color-text) 37%, var(--color-bg))
+		);
+		--color-badge-private-bg: light-dark(
+			color-mix(in oklab, var(--color-warning) 14%, var(--color-bg)),
+			color-mix(in oklab, var(--color-warning) 32%, var(--color-bg))
+		);
+		--color-badge-private-text: light-dark(
+			color-mix(in oklab, var(--color-warning) 65%, var(--color-text)),
+			color-mix(in oklab, var(--color-warning) 82%, var(--color-text))
+		);
+		--color-bubble-received: light-dark(
+			var(--color-border),
+			color-mix(in oklab, var(--color-text) 24%, var(--color-bg))
+		);
+		--color-bubble-sent: light-dark(
+			var(--color-accent-subtle),
+			color-mix(in oklab, var(--color-accent) 30%, var(--color-bg))
+		);
+		--color-media-bg: light-dark(var(--color-text), var(--color-surface-elevated));
 		--radius: .75rem;
 		--radius-pill: 9999px;
 	}
 }
 
 @layer app {
-
 	body[data-app='messages'] {
 		> #install { margin: var(--space-md) auto; padding-inline: var(--space-md); }
 
@@ -100,9 +129,9 @@
 				padding: .5rem;
 				border: 1px solid var(--color-border);
 				border-radius: 1rem;
-				background: light-dark(#fff, #16181c);
+				background: light-dark(var(--color-bg), var(--color-surface-elevated));
 				color: var(--color-text);
-				box-shadow: 0 4px 24px light-dark(rgb(15 20 25 / .18), rgb(255 255 255 / .15));
+				box-shadow: 0 4px 24px light-dark(color-mix(in oklab, var(--color-text) 18%, transparent), color-mix(in oklab, var(--color-text) 15%, transparent));
 
 				form { margin: 0; }
 			}
@@ -179,15 +208,6 @@
 
 					&:hover { background: var(--color-surface-elevated); }
 					&[aria-current='page'] { color: var(--color-accent); font-weight: 700; }
-
-					> span {
-						position: absolute;
-						inline-size: 1px;
-						block-size: 1px;
-						overflow: hidden;
-						clip-path: inset(50%);
-						white-space: nowrap;
-					}
 				}
 			}
 
@@ -212,15 +232,15 @@
 				box-shadow: 0 4px 16px rgb(0 0 0 / .3);
 
 				&:hover { background: var(--color-compose-hover); color: var(--color-compose-fg); }
+			}
 
-				> span {
-					position: absolute;
-					inline-size: 1px;
-					block-size: 1px;
-					overflow: hidden;
-					clip-path: inset(50%);
-					white-space: nowrap;
-				}
+			:is(> nav a, a[data-compose-trigger]) > span {
+				position: absolute;
+				inline-size: 1px;
+				block-size: 1px;
+				overflow: hidden;
+				clip-path: inset(50%);
+				white-space: nowrap;
 			}
 		}
 
@@ -286,22 +306,13 @@
 				background: var(--color-surface-elevated);
 
 				h2 { margin-block: 0 var(--space-sm); font-size: 1.1rem; }
-				ul { list-style: none; padding: 0; }
 				a { overflow-wrap: anywhere; }
 			}
 		}
 
 		/* ── Feed ── */
-		ol[data-feed-list] {
-			list-style: none;
-			padding: 0;
-			margin: 0;
-			max-inline-size: none;
-
-			> li {
-				margin: 0;
-				border-block-end: 1px solid var(--color-border);
-			}
+		ol[data-feed-list] > li {
+			border-block-end: 1px solid var(--color-border);
 		}
 
 		article[data-post] {
@@ -411,10 +422,9 @@
 		}
 
 		aside[data-og-card] {
-			border: 1px solid var(--color-border-strong);
+			border-color: var(--color-border-strong);
 			border-radius: 1rem;
 			overflow: hidden;
-			background: var(--color-surface);
 
 			> a {
 				display: grid;
@@ -464,7 +474,6 @@
 			> summary::-webkit-details-marker { display: none; }
 
 			> ul {
-				list-style: none;
 				margin: .4rem 0 0;
 				padding: .35rem;
 				display: flex;
@@ -505,11 +514,8 @@
 		}
 
 		ol[aria-label='Messages'] {
-			list-style: none;
-			padding: 0;
 			display: grid;
 			gap: var(--space-md);
-			max-inline-size: none;
 
 			li {
 				max-inline-size: 88%;
@@ -534,8 +540,6 @@
 			}
 		}
 
-		[data-timeline] nav[aria-label='Conversations'] ul { list-style: none; padding: 0; }
-
 		form[data-composer] {
 			display: grid;
 			gap: var(--space-sm);
@@ -556,9 +560,7 @@
 				display: grid;
 				gap: var(--space-xs);
 
-				label {
-					font-size: .9rem;
-				}
+				label { font-size: .9rem; }
 			}
 
 			[data-upload-status] {
@@ -601,7 +603,7 @@
 			block-size: fit-content;
 		}
 
-		&::backdrop { background: light-dark(rgb(15 20 25 / .45), rgb(91 112 131 / .45)); }
+		&::backdrop { background: color-mix(in oklab, var(--color-text-muted) 45%, transparent); }
 
 		> header {
 			display: flex;
@@ -714,13 +716,7 @@
 					a {
 						justify-content: flex-start;
 						padding-inline: var(--space-md);
-						> span {
-							position: static;
-							inline-size: auto;
-							block-size: auto;
-							clip-path: none;
-							font-size: 1.1rem;
-						}
+						> span { font-size: 1.1rem; }
 					}
 				}
 
@@ -728,12 +724,13 @@
 					inline-size: 100%;
 					padding-inline: 1.25rem;
 					padding-block: .65rem;
-					> span {
-						position: static;
-						inline-size: auto;
-						block-size: auto;
-						clip-path: none;
-					}
+				}
+
+				:is(> nav a, a[data-compose-trigger]) > span {
+					position: static;
+					inline-size: auto;
+					block-size: auto;
+					clip-path: none;
 				}
 			}
 
@@ -779,17 +776,11 @@
 			}
 			[data-feed-header] > nav a {
 				border-block-end-color: transparent;
-				&[aria-current='page'] {
-					border-block-end-color: Highlight;
-				}
+				&[aria-current='page'] { border-block-end-color: Highlight; }
 			}
 		}
-		dialog[data-compose-dialog] > header a[data-dialog-close] {
-			border: 1px solid ButtonText;
-		}
-		form[data-composer] progress {
-			border: 1px solid CanvasText;
-		}
+		dialog[data-compose-dialog] > header a[data-dialog-close] { border: 1px solid ButtonText; }
+		form[data-composer] progress { border: 1px solid CanvasText; }
 	}
 
 	@media (prefers-reduced-motion: reduce) {
