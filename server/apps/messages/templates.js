@@ -215,10 +215,13 @@ function ownerPostComposer(data) {
 			<label for="post-media">Photo or video</label>
 			<input id="post-media" name="media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" aria-describedby="post-media-hint" />
 			<p id="post-media-hint" data-hint>${mediaHint}</p>
+		</div>
+		<div data-composer-fields data-media-alt>
 			<label for="post-alt">Alt text</label>
 			<input id="post-alt" name="alt" type="text" maxlength="300" placeholder="Describe the photo or video" value="${data.postValues?.alt ?? ''}" />
 		</div>
 		<div data-media-preview hidden></div>
+		<button type="button" class="btn btn--outline" data-remove-media hidden>Remove attachment</button>
 		<div data-upload-progress hidden>
 			<label for="post-upload-progress" data-upload-label>Uploading…</label>
 			<progress id="post-upload-progress" max="100"></progress>
@@ -250,7 +253,8 @@ function composer(data, { modal = false } = {}) {
 			<input id="${prefix}-media" name="media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" aria-describedby="${prefix}-media-hint" />
 			<p id="${prefix}-media-hint" data-hint>${mediaHint}</p>
 		</div>
-		<div data-media-preview hidden></div>`}
+		<div data-media-preview hidden></div>
+		<button type="button" class="btn btn--outline" data-remove-media hidden>Remove attachment</button>`}
 		${modal && !data.user?.is_owner && html`<p id="message-hint" data-hint>Only you and I can see this at first. I can publish your message and any attachment under your name on the public feed and in RSS.</p>`}
 		<div data-upload-progress hidden>
 			<label for="${prefix}-upload-progress" data-upload-label>Uploading…</label>

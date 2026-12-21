@@ -263,6 +263,14 @@
 							"description": "Container where the local image or video preview is rendered."
 						},
 						{
+							"name": "data-media-alt",
+							"description": "Description fields shown when a post has an attachment."
+						},
+						{
+							"name": "data-remove-media",
+							"description": "Clears the selected or pasted attachment."
+						},
+						{
 							"name": "data-upload-progress",
 							"description": "Wrapper revealed while uploading or converting media."
 						},
