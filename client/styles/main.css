@@ -16,9 +16,9 @@
 
 	:root {
 		color-scheme: light dark;
-		--color-bg: light-dark(#1760d8, #061021);
-		--color-surface: light-dark(rgb(8 34 72 / 0.56), rgb(12 26 48 / 0.66));
-		--color-surface-subtle: light-dark(rgb(6 28 62 / 0.48), rgb(7 17 34 / 0.72));
+		--color-bg: light-dark(#1e52ab, #030c18);
+		--color-surface: light-dark(rgb(18 68 120 / 0.48), rgb(20 32 52 / 0.76));
+		--color-surface-subtle: light-dark(rgb(16 62 110 / 0.40), rgb(12 22 38 / 0.80));
 		--color-text: light-dark(#ffffff, #f0f8ff);
 		--color-text-muted: light-dark(#f2faff, #b5d4ea);
 		--color-accent: light-dark(#d4fcff, #6beeff);
@@ -26,8 +26,8 @@
 		--color-accent-soft: light-dark(rgb(255 255 255 / 0.22), rgb(107 238 255 / 0.16));
 		--color-on-accent: #041e2e;
 		--color-spark: light-dark(#ffb8e6, #ff79c6);
-		--color-border: light-dark(rgb(255 255 255 / 0.30), rgb(148 220 255 / 0.22));
-		--color-border-strong: light-dark(rgb(255 255 255 / 0.52), rgb(156 226 255 / 0.38));
+		--color-border: light-dark(rgb(255 255 255 / 0.34), rgb(148 202 242 / 0.20));
+		--color-border-strong: light-dark(rgb(255 255 255 / 0.56), rgb(156 214 252 / 0.36));
 		--color-input-border: light-dark(#2a6994, #53a9d6);
 		--color-error: light-dark(#ffe0e8, #ff9ab0);
 		--color-success: light-dark(#b4ffdc, #6ef5be);
@@ -53,41 +53,59 @@
 			0 0 18px light-dark(rgb(4 22 58 / 0.22), rgb(176 132 255 / 0.24));
 		--aero-headline-gradient: linear-gradient(
 			100deg var(--in-oklab),
-			light-dark(#b6faff, #59e8ff) 0%,
-			#f7fdff 38%,
-			light-dark(#e9d4ff, #e4a8ff) 72%,
-			light-dark(#b8ffe0, #ff8cd8) 100%
+			light-dark(#9cf6ff, #52efff) 0%,
+			light-dark(#d8f8ff, #8aeaff) 28%,
+			light-dark(#f2c6ff, #c5c8ff) 52%,
+			light-dark(#a8ffdb, #e2a4ff) 76%,
+			light-dark(#f0c4ff, #ff8ee0) 100%
 		);
 		--aero-card-headline-gradient: linear-gradient(
 			100deg var(--in-oklab),
-			light-dark(#041e42, #59e8ff) 0%,
-			light-dark(#003f70, #f7fdff) 48%,
-			light-dark(#37278c, #e4a8ff) 100%
+			light-dark(#041e42, #52efff) 0%,
+			light-dark(#003f70, #b8f4ff) 48%,
+			light-dark(#3b2c8f, #e2a4ff) 100%
 		);
 		--aero-cta-gradient: linear-gradient(
 			100deg var(--in-oklab),
-			light-dark(#6af5ff, #48eeff) 0%,
-			light-dark(#8bf9b9, #6ef5b4) 50%,
-			light-dark(#dcff75, #cbff6e) 100%
+			light-dark(#b5fc8c, #5cf0e8) 0%,
+			light-dark(#d9ff84, #8cf2ae) 52%,
+			light-dark(#9dfcb0, #c2fb78) 100%
 		);
 		--aero-cta-hover-gradient: linear-gradient(
 			100deg var(--in-oklab),
-			#8ffaff 0%,
-			#a6ffca 50%,
-			#ebff94 100%
+			light-dark(#caffaa, #7ef6f0) 0%,
+			light-dark(#e7ffa4, #a8f8c4) 52%,
+			light-dark(#bcffcb, #d4ff96) 100%
 		);
-		--aero-nav-bg: light-dark(rgb(8 36 74 / 0.54), rgb(10 22 42 / 0.68));
-		--aero-nav-active: light-dark(rgb(255 255 255 / 0.24), rgb(120 218 255 / 0.18));
+		--aero-outline-bg: linear-gradient(
+			100deg,
+			light-dark(rgb(18 76 128 / 0.46), rgb(24 52 72 / 0.78)),
+			light-dark(rgb(18 76 128 / 0.46), rgb(34 36 74 / 0.78))
+		);
+		--aero-outline-bg-hover: linear-gradient(
+			100deg,
+			light-dark(rgb(24 92 148 / 0.60), rgb(32 68 94 / 0.88)),
+			light-dark(rgb(24 92 148 / 0.60), rgb(48 44 98 / 0.88))
+		);
+		--aero-outline-border: light-dark(rgb(255 255 255 / 0.46), rgb(156 206 255 / 0.34));
+		--aero-outline-border-hover: light-dark(rgb(255 255 255 / 0.78), #6beeff);
+		--aero-outline-text: #ffffff;
+		--aero-outline-text-hover: #ffffff;
+		--aero-outline-shadow:
+			inset 0 1px 0 light-dark(rgb(255 255 255 / 0.42), rgb(255 255 255 / 0.16)),
+			0 6px 22px -8px light-dark(rgb(6 32 76 / 0.32), rgb(164 114 255 / 0.34));
+		--aero-nav-bg: light-dark(rgb(14 58 106 / 0.62), rgb(20 30 47 / 0.84));
+		--aero-nav-active: light-dark(rgb(96 172 220 / 0.36), rgb(45 66 85 / 0.88));
 		--aero-mint-text: light-dark(#baffdf, #7ef7c2);
-		--aero-chip-bg: light-dark(rgb(8 34 72 / 0.50), rgb(12 30 56 / 0.72));
+		--aero-chip-bg: light-dark(rgb(18 74 126 / 0.46), rgb(20 36 56 / 0.78));
 		--aero-chip-border: var(--color-border);
 		--aero-inner-border: var(--color-border);
-		--aero-code-bg: light-dark(rgb(6 26 56 / 0.56), rgb(8 20 38 / 0.82));
+		--aero-code-bg: light-dark(rgb(12 46 86 / 0.56), rgb(10 20 36 / 0.86));
 		--aero-code-text: light-dark(#e8fcff, #a3f2ff);
 		--aero-input-bg: light-dark(rgb(255 255 255 / 0.96), #091830);
 		--aero-input-text: light-dark(#062038, #f0f8ff);
 		--aero-scrollbar-thumb: light-dark(#9ce8ff, #3e7ea6);
-		--aero-scrollbar-track: light-dark(#1250b8, #071326);
+		--aero-scrollbar-track: light-dark(#1e52ab, #030c18);
 		--font-display: 'Segoe UI Variable Display', 'SF Pro Display', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 		--radius: 0.875rem;
 		--radius-lg: 1.375rem;
@@ -116,9 +134,9 @@
 		background-color: var(--color-bg);
 		background-image: linear-gradient(
 			135deg var(--in-oklab),
-			light-dark(#1760d8, #061021) 0%,
-			light-dark(#007f94, #062834) 52%,
-			light-dark(#6352e0, #1b1336) 100%
+			light-dark(#1e52ab, #030c18) 0%,
+			light-dark(#177a9e, #04111f) 52%,
+			light-dark(#6956bd, #070d1e) 100%
 		);
 		background-repeat: no-repeat;
 		background-size: 100% 100%;
@@ -132,9 +150,9 @@
 		z-index: -2;
 		pointer-events: none;
 		background:
-			radial-gradient(ellipse 52% 46% at 14% 18%, light-dark(rgb(23 96 216 / 0.90), rgb(10 32 72 / 0.92)), transparent 68%),
-			radial-gradient(ellipse 54% 48% at 86% 84%, light-dark(rgb(99 82 224 / 0.88), rgb(44 24 88 / 0.88)), transparent 68%),
-			radial-gradient(ellipse 46% 42% at 18% 86%, light-dark(rgb(20 86 196 / 0.88), rgb(8 24 52 / 0.88)), transparent 70%);
+			radial-gradient(ellipse 52% 46% at 14% 18%, light-dark(rgb(30 82 171 / 0.88), rgb(4 16 34 / 0.90)), transparent 68%),
+			radial-gradient(ellipse 54% 48% at 86% 84%, light-dark(rgb(105 86 189 / 0.86), rgb(34 20 68 / 0.42)), transparent 68%),
+			radial-gradient(ellipse 46% 42% at 16% 86%, light-dark(rgb(37 130 177 / 0.82), rgb(14 30 62 / 0.72)), transparent 70%);
 
 		@media (prefers-reduced-motion: no-preference) {
 			will-change: transform;
@@ -149,8 +167,8 @@
 
 	/* Scroll-driven parallax bloom layer moving slower than foreground content. */
 	body::after {
-		--aero-bloom-yg-alpha: 0.28;
-		--aero-bloom-yg-mid-alpha: 0.16;
+		--aero-bloom-yg-alpha: 0.34;
+		--aero-bloom-yg-mid-alpha: 0.20;
 		--aero-bloom-aqua-alpha: 0.28;
 		content: '';
 		position: fixed;
@@ -160,16 +178,16 @@
 		z-index: -1;
 		pointer-events: none;
 		background:
-			radial-gradient(ellipse 46rem 28rem at 92% 8%, light-dark(rgb(148 228 84 / var(--aero-bloom-yg-alpha)), rgb(10 92 110 / 0.28)), transparent 70%),
-			radial-gradient(ellipse 42rem 28rem at 68% 30%, light-dark(rgb(112 218 106 / var(--aero-bloom-yg-mid-alpha)), transparent), transparent 70%),
-			radial-gradient(ellipse 48rem 34rem at 50% 44%, light-dark(rgb(0 186 196 / var(--aero-bloom-aqua-alpha)), rgb(4 108 124 / 0.30)), transparent 70%),
-			radial-gradient(ellipse 44rem 30rem at 20% 72%, light-dark(rgb(42 84 218 / 0.54), rgb(32 26 78 / 0.44)), transparent 70%),
-			radial-gradient(ellipse 50rem 34rem at 84% 90%, light-dark(rgb(104 80 230 / 0.64), rgb(52 26 100 / 0.50)), transparent 70%);
+			radial-gradient(ellipse 48rem 30rem at 92% 8%, light-dark(rgb(126 218 158 / var(--aero-bloom-yg-alpha)), rgb(20 74 88 / 0.56)), transparent 70%),
+			radial-gradient(ellipse 44rem 28rem at 70% 28%, light-dark(rgb(102 206 184 / var(--aero-bloom-yg-mid-alpha)), rgb(14 54 72 / 0.24)), transparent 70%),
+			radial-gradient(ellipse 48rem 34rem at 60% 44%, light-dark(rgb(44 166 206 / var(--aero-bloom-aqua-alpha)), rgb(6 46 66 / 0.22)), transparent 70%),
+			radial-gradient(ellipse 44rem 30rem at 18% 74%, light-dark(rgb(38 131 177 / 0.56), rgb(16 34 72 / 0.46)), transparent 70%),
+			radial-gradient(ellipse 50rem 34rem at 86% 92%, light-dark(rgb(105 86 189 / 0.66), rgb(38 22 76 / 0.28)), transparent 70%);
 
 		@media (min-width: 48rem) {
-			--aero-bloom-yg-alpha: 0.56;
-			--aero-bloom-yg-mid-alpha: 0.32;
-			--aero-bloom-aqua-alpha: 0.46;
+			--aero-bloom-yg-alpha: 0.68;
+			--aero-bloom-yg-mid-alpha: 0.42;
+			--aero-bloom-aqua-alpha: 0.50;
 		}
 
 		@supports ((animation-timeline: scroll()) and (animation-range: entry)) {
@@ -213,9 +231,9 @@
 	}
 
 	header {
-		border-block-end: 1px solid var(--color-border);
+		border-block-end: 1px solid light-dark(rgb(255 255 255 / 0.22), rgb(148 202 242 / 0.14));
 		padding: 0.65rem clamp(1rem, 4vw, 2rem);
-		background: light-dark(rgb(8 42 84 / 0.44), rgb(6 16 33 / 0.64));
+		background: light-dark(rgb(22 76 132 / 0.22), rgb(2 12 24 / 0.68));
 		backdrop-filter: blur(18px) saturate(135%);
 
 		@media (min-width: 48rem) {
@@ -369,7 +387,7 @@
 		padding: var(--space-md) clamp(1rem, 4vw, 2rem);
 		color: var(--color-text-muted);
 		font-size: 0.875rem;
-		background: light-dark(rgb(8 34 72 / 0.48), rgb(6 15 30 / 0.74));
+		background: light-dark(rgb(20 62 118 / 0.46), rgb(3 11 23 / 0.82));
 		backdrop-filter: blur(18px);
 
 		> div {
@@ -403,22 +421,39 @@
 	[data-aether-wing] > details,
 	[data-aether-wing] > section ol li,
 	[data-game-kit-docs] > nav:has(ol) {
-		--color-surface: light-dark(rgb(236 249 255 / 0.64), rgb(12 26 48 / 0.66));
-		--color-surface-subtle: light-dark(rgb(255 255 255 / 0.30), rgb(7 17 34 / 0.72));
+		--color-surface: light-dark(rgb(238 250 255 / 0.48), rgb(20 32 52 / 0.76));
+		--color-surface-subtle: light-dark(rgb(255 255 255 / 0.26), rgb(12 22 38 / 0.80));
 		--color-text: light-dark(#04182b, #f0f8ff);
-		--color-text-muted: light-dark(#0f2d47, #b5d4ea);
-		--color-accent: light-dark(#003f70, #6beeff);
-		--color-accent-hover: light-dark(#002847, #b8f8ff);
-		--color-border: light-dark(rgb(255 255 255 / 0.62), rgb(148 220 255 / 0.22));
-		--color-border-strong: light-dark(rgb(4 44 77 / 0.34), rgb(156 226 255 / 0.38));
-		--color-error: light-dark(#850d25, #ff9ab0);
-		--color-success: light-dark(#024c35, #6ef5be);
-		--aero-mint-text: light-dark(#00425c, #7ef7c2);
-		--aero-chip-bg: light-dark(rgb(255 255 255 / 0.38), rgb(12 30 56 / 0.72));
-		--aero-chip-border: light-dark(rgb(4 44 77 / 0.24), rgb(148 220 255 / 0.22));
-		--aero-inner-border: light-dark(rgb(4 44 77 / 0.20), rgb(148 220 255 / 0.22));
-		--aero-code-bg: light-dark(rgb(255 255 255 / 0.42), rgb(8 20 38 / 0.82));
+		--color-text-muted: light-dark(#0a253d, #b5d4ea);
+		--color-accent: light-dark(#003560, #6beeff);
+		--color-accent-hover: light-dark(#00213d, #b8f8ff);
+		--color-border: light-dark(rgb(255 255 255 / 0.56), rgb(148 202 242 / 0.20));
+		--color-border-strong: light-dark(rgb(4 44 77 / 0.34), rgb(156 214 252 / 0.36));
+		--color-error: light-dark(#66071a, #ff9ab0);
+		--color-success: light-dark(#023b29, #6ef5be);
+		--aero-mint-text: light-dark(#00384e, #7ef7c2);
+		--aero-chip-bg: light-dark(rgb(255 255 255 / 0.34), rgb(20 36 56 / 0.78));
+		--aero-chip-border: light-dark(rgb(4 44 77 / 0.24), rgb(148 202 242 / 0.20));
+		--aero-inner-border: light-dark(rgb(4 44 77 / 0.20), rgb(148 202 242 / 0.20));
+		--aero-code-bg: light-dark(rgb(255 255 255 / 0.38), rgb(10 20 36 / 0.86));
 		--aero-code-text: light-dark(#042c4d, #a3f2ff);
+		--aero-outline-bg: linear-gradient(
+			100deg,
+			light-dark(rgb(240 250 255 / 0.72), rgb(24 52 72 / 0.78)),
+			light-dark(rgb(240 250 255 / 0.72), rgb(34 36 74 / 0.78))
+		);
+		--aero-outline-bg-hover: linear-gradient(
+			100deg,
+			light-dark(rgb(255 255 255 / 0.90), rgb(32 68 94 / 0.88)),
+			light-dark(rgb(255 255 255 / 0.90), rgb(48 44 98 / 0.88))
+		);
+		--aero-outline-border: light-dark(rgb(4 44 77 / 0.30), rgb(156 206 255 / 0.34));
+		--aero-outline-border-hover: light-dark(#003560, #6beeff);
+		--aero-outline-text: light-dark(#04182b, #f0f8ff);
+		--aero-outline-text-hover: light-dark(#00213d, #ffffff);
+		--aero-outline-shadow:
+			inset 0 1px 0 light-dark(rgb(255 255 255 / 0.78), rgb(255 255 255 / 0.16)),
+			0 6px 20px -10px rgb(0 0 0 / 0.28);
 		--aero-glass-sheen: linear-gradient(
 			160deg,
 			light-dark(rgb(255 255 255 / 0.34), rgb(255 255 255 / 0.09)) 0%,
@@ -442,7 +477,7 @@
 		box-shadow:
 			inset 0 1px 0 rgb(255 255 255 / 0.75),
 			inset 0 -2px 6px rgb(0 70 60 / 0.18),
-			0 8px 24px -4px light-dark(rgb(90 255 190 / 0.42), rgb(72 238 255 / 0.36));
+			0 8px 26px -4px light-dark(rgb(162 255 118 / 0.56), rgb(92 240 232 / 0.44));
 
 		&:hover:not(:disabled) {
 			background: var(--aero-cta-hover-gradient);
@@ -450,22 +485,20 @@
 			box-shadow:
 				inset 0 1px 0 rgb(255 255 255 / 0.85),
 				inset 0 -2px 6px rgb(0 70 60 / 0.18),
-				0 12px 30px -4px light-dark(rgb(110 255 210 / 0.56), rgb(72 238 255 / 0.50));
+				0 12px 32px -4px light-dark(rgb(176 255 136 / 0.68), rgb(92 240 232 / 0.56));
 		}
 
 		&.btn--outline {
-			background: var(--aero-glass-sheen), light-dark(rgb(240 250 255 / 0.70), rgb(16 32 58 / 0.60));
+			background: var(--aero-glass-sheen), var(--aero-outline-bg);
 			backdrop-filter: blur(16px);
-			border: 1px solid light-dark(rgb(4 44 77 / 0.30), rgb(156 226 255 / 0.38));
-			color: light-dark(#04182b, #f0f8ff);
-			box-shadow:
-				inset 0 1px 0 light-dark(rgb(255 255 255 / 0.78), rgb(255 255 255 / 0.16)),
-				0 6px 20px -10px rgb(0 0 0 / 0.28);
+			border: 1px solid var(--aero-outline-border);
+			color: var(--aero-outline-text);
+			box-shadow: var(--aero-outline-shadow);
 
 			&:hover:not(:disabled) {
-				background: var(--aero-glass-sheen), light-dark(rgb(255 255 255 / 0.88), rgb(26 52 88 / 0.74));
-				border-color: light-dark(#003f70, #6beeff);
-				color: light-dark(#002847, #ffffff);
+				background: var(--aero-glass-sheen), var(--aero-outline-bg-hover);
+				border-color: var(--aero-outline-border-hover);
+				color: var(--aero-outline-text-hover);
 				box-shadow:
 					inset 0 1px 0 light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.48)),
 					0 8px 24px -6px light-dark(rgb(0 82 138 / 0.26), rgb(107 238 255 / 0.30));
@@ -658,8 +691,8 @@
 				transform: scale(1.22, 1.55);
 				background: radial-gradient(
 					closest-side at 50% 50%,
-					light-dark(rgb(138 250 255 / 0.30), rgb(0 209 255 / 0.26)) 0%,
-					light-dark(rgb(175 170 255 / 0.16), rgb(175 110 255 / 0.15)) 54%,
+					light-dark(rgb(142 248 255 / 0.32), rgb(24 148 196 / 0.24)) 0%,
+					light-dark(rgb(138 228 220 / 0.16), rgb(40 112 168 / 0.12)) 54%,
 					transparent 100%
 				);
 			}
@@ -689,7 +722,7 @@
 				span {
 					padding: 0.24rem 0.72rem;
 					border-radius: var(--radius-pill);
-					background: light-dark(rgb(6 28 62 / 0.52), rgb(10 24 46 / 0.72));
+					background: var(--aero-chip-bg);
 					border: 1px solid var(--color-border);
 					box-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.25), rgb(255 255 255 / 0.1));
 				}
