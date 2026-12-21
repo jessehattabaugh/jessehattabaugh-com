@@ -190,7 +190,8 @@ export const routes = {
 	// Public identity assets.
 	avatar: { path: '/branding/avatar-96.png' },
 	portrait: { path: '/branding/portrait.webp' },
-	heroArt: { path: '/branding/aero-globe.webp' },
+	heroArtLight: { path: '/branding/aero-globe-light.webp' },
+	heroArtDark: { path: '/branding/aero-globe.webp' },
 
 	// Errors and redirects.
 	notFound: { path: '/404/', template: ['build/templates/not-found.js', 'notFound'] },

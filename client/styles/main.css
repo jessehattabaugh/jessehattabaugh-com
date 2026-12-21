@@ -642,6 +642,10 @@
 				);
 			}
 
+			picture {
+				display: contents;
+			}
+
 			img {
 				grid-area: 1 / 1;
 				inline-size: 38rem;
