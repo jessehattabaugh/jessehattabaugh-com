@@ -1,7 +1,7 @@
 import { html } from '../../../shared/html.js';
 import { appInstall, layout } from '../../../shared/templates/layout.js';
 import { paths } from '../../../shared/routes.js';
-import { accountSettings, signInLink, siteAccount } from '../../../shared/templates/account.js';
+import { signInLink, siteAccount } from '../../../shared/templates/account.js';
 import { pushSubscription } from '../../../shared/templates/push-subscription.js';
 
 /**
@@ -60,11 +60,8 @@ import { pushSubscription } from '../../../shared/templates/push-subscription.js
  * @property {boolean} [openCompose]
  * @property {string} [error]
  * @property {string} [notice]
- * @property {boolean} [canSetup]
- * @property {boolean} [canRegister]
- * @property {boolean} [canUpdateEmail]
  * @property {string} [vapidPublicKey]
- * @property {{ name?: string, email?: string, message?: string, alt?: string }} [values]
+ * @property {{ message?: string, alt?: string }} [values]
  * @property {{ content?: string, alt?: string }} [postValues]
  */
 
@@ -428,13 +425,12 @@ export function messagesFragment(data = {}) {
 				${emailUnverified && unverifiedNotice}
 				${timeline}
 			</div>
-			<aside data-sidebar aria-label="More">
+			${(!user || (isOwner && view !== 'inbox' && !data.selectedPost && conversationList)) && html`<aside data-sidebar aria-label="More">
 				${!user && html`<section aria-label="Message Jesse"><h2>Want to write to me?</h2>
 					${signInLink({ label: 'Sign in to your conversation', explanation: ', then choose “New message”. You’ll find my replies under “My messages”.' })}
 				</section>`}
-				${isOwner && view !== 'inbox' && !data.selectedPost && conversationList && html`<section aria-label="Inbox">${conversationList}</section>`}
-				${user && html`<section aria-label="Account">${accountSettings({ user, email: data.values?.email, canRegister: data.canRegister, canUpdateEmail: data.canUpdateEmail, canSetup: data.canSetup })}</section>`}
-			</aside>
+				${isOwner && html`<section aria-label="Inbox">${conversationList}</section>`}
+			</aside>`}
 			<compose-dialog><dialog id="compose-dialog" closedby="any" data-compose-dialog aria-labelledby="compose-dialog-title"${data.openCompose && html` open`}>
 				<header>
 					<h2 id="compose-dialog-title">${isOwner ? 'New post' : 'New message'}</h2>

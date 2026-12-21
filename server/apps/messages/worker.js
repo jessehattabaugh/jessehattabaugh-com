@@ -1,4 +1,4 @@
-import { getOwner, claimOwner, normalizeEmail } from '../../data/accounts.js';
+import { claimOwner, normalizeEmail } from '../../data/accounts.js';
 import {
 	getOrCreateConversation,
 	getVisitorConversation,
@@ -171,17 +171,13 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 	const selectedConversationPromise = user?.is_owner && requestedConversationId
 		? getVisitorConversation(env.DB, requestedConversationId)
 		: Promise.resolve(null);
-	const ownerPromise = user && env.OWNER_SETUP_TOKEN && user.email_verified === 1 && !user.is_owner
-		? getOwner(env.DB)
-		: Promise.resolve({ id: 'skip', 'display_name': '' });
 	let postsPromise = Promise.resolve(/** @type {import('./data.js').HydratedMessage[] | undefined} */ (undefined));
 	if (shouldLoadPosts) {
 		postsPromise = view === 'feed' && user?.is_owner ? getAllMessagesFeed(env.DB, 50) : getPublicPosts(env.DB, 50);
 	}
 
-	const [posts, existingOwner, allConversations, selectedConversation, ownConversation] = await Promise.all([
+	const [posts, allConversations, selectedConversation, ownConversation] = await Promise.all([
 		postsPromise,
-		ownerPromise,
 		allConversationsPromise,
 		selectedConversationPromise,
 		userConversationPromise,
@@ -199,10 +195,6 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 	};
 
 	if (user) {
-		data.values = { name: user.display_name, email: user.email ?? '' };
-		data.canRegister = true;
-		data.canUpdateEmail = true;
-		data.canSetup = !!env.OWNER_SETUP_TOKEN && user.email_verified === 1 && !user.is_owner && !existingOwner;
 		let conversationId = requestedConversationId;
 		if (user.is_owner && allConversations) {
 			if (conversationId && !selectedConversation) {
@@ -270,7 +262,6 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 	return page(request, {
 		...data,
 		...extra,
-		values: { ...data.values, ...extra.values },
 		postValues: { ...data.postValues, ...extra.postValues },
 	}, status);
 }

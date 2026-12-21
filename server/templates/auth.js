@@ -7,6 +7,7 @@ import { accountSettings } from '../../shared/templates/account.js';
  * @typedef {'email' | 'email-name' | 'check-email' | 'passkey-email' | 'passkey-register-new' | 'passkey-register-existing'} LoginStep
  * @typedef {object} AuthData
  * @property {'login' | 'verify' | 'profile'} [screen]
+ * @property {boolean} [canSetup]
  * @property {LoginStep} [step]
  * @property {{display_name: string} | null} [user]
  * @property {string} [error]
@@ -41,7 +42,7 @@ function content(data) {
 			<p><a href="${paths.login}?returnTo=${encodeURIComponent(returnTo)}">Request a new sign-in code</a></p>
 		`;
 	}
-	if (screen === 'profile') { return accountSettings({ user: data.user, email: values.email, canRegister: true, canUpdateEmail: true, returnTo }); }
+	if (screen === 'profile') { return accountSettings({ user: data.user, email: values.email, canSetup: data.canSetup, canRegister: true, canUpdateEmail: true, returnTo }); }
 	if (screen === 'verify') {
 		if (!data.token) { return html`<a href="${paths.login}">Request a new sign-in code</a>`; }
 		let instruction = 'Confirm your email address to sign in to my apps in this browser.';
