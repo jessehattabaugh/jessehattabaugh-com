@@ -109,22 +109,63 @@
 		overflow-x: clip;
 	}
 
-	body {
+	html {
 		background-color: var(--color-bg);
-		background-image:
-			radial-gradient(ellipse 46rem 28rem at 94% 8%, light-dark(rgb(28 198 168 / 0.36), rgb(16 122 146 / 0.24)), transparent 70%),
-			radial-gradient(ellipse 56rem 40rem at 8% 12%, light-dark(rgb(23 96 216 / 0.96), rgb(10 29 61 / 0.94)), transparent 68%),
-			radial-gradient(ellipse 48rem 34rem at 52% 28%, light-dark(rgb(8 120 181 / 0.84), rgb(0 209 255 / 0.08)), transparent 72%),
-			radial-gradient(ellipse 58rem 40rem at 90% 94%, light-dark(rgb(99 82 224 / 0.90), rgb(36 23 68 / 0.90)), transparent 68%),
-			radial-gradient(ellipse 52rem 36rem at 12% 92%, light-dark(rgb(20 86 196 / 0.96), rgb(8 20 44 / 0.94)), transparent 72%),
-			linear-gradient(
-				135deg var(--in-oklab),
-				light-dark(#1760d8, #061021) 0%,
-				light-dark(#0878b5, #0b3d4e) 52%,
-				light-dark(#6352e0, #1b1336) 100%
-			);
+		background-image: linear-gradient(
+			135deg var(--in-oklab),
+			light-dark(#1760d8, #061021) 0%,
+			light-dark(#0878b5, #0b3d4e) 52%,
+			light-dark(#6352e0, #1b1336) 100%
+		);
 		background-repeat: no-repeat;
 		background-size: 100% 100%;
+	}
+
+	/* Ambient drifting cerulean, cobalt, and iris-violet orbs on the compositor thread. */
+	html::before {
+		content: '';
+		position: fixed;
+		inset: -16%;
+		z-index: -2;
+		pointer-events: none;
+		background:
+			radial-gradient(ellipse 52% 46% at 14% 18%, light-dark(rgb(23 96 216 / 0.90), rgb(10 32 72 / 0.92)), transparent 68%),
+			radial-gradient(ellipse 54% 48% at 86% 84%, light-dark(rgb(99 82 224 / 0.88), rgb(44 24 88 / 0.88)), transparent 68%),
+			radial-gradient(ellipse 46% 42% at 18% 86%, light-dark(rgb(20 86 196 / 0.88), rgb(8 24 52 / 0.88)), transparent 70%);
+
+		@media (prefers-reduced-motion: no-preference) {
+			will-change: transform;
+			animation: aero-bg-drift 24s ease-in-out infinite alternate;
+		}
+	}
+
+	body {
+		background: transparent;
+		isolation: isolate;
+	}
+
+	/* Scroll-driven parallax bloom layer moving slower than foreground content. */
+	body::after {
+		content: '';
+		position: fixed;
+		inset-inline: -12%;
+		inset-block-start: -8%;
+		block-size: 160lvh;
+		z-index: -1;
+		pointer-events: none;
+		background:
+			radial-gradient(ellipse 44rem 26rem at 90% 10%, light-dark(rgb(26 194 166 / 0.36), rgb(16 128 152 / 0.28)), transparent 70%),
+			radial-gradient(ellipse 46rem 32rem at 54% 34%, light-dark(rgb(8 122 184 / 0.62), rgb(0 200 245 / 0.12)), transparent 70%),
+			radial-gradient(ellipse 44rem 30rem at 22% 66%, light-dark(rgb(48 82 216 / 0.56), rgb(36 28 84 / 0.44)), transparent 70%),
+			radial-gradient(ellipse 50rem 34rem at 82% 88%, light-dark(rgb(104 80 230 / 0.66), rgb(56 28 106 / 0.52)), transparent 70%);
+
+		@supports ((animation-timeline: scroll()) and (animation-range: entry)) {
+			@media (prefers-reduced-motion: no-preference) {
+				will-change: transform;
+				animation: aero-bg-parallax linear both;
+				animation-timeline: scroll(root);
+			}
+		}
 	}
 
 	body::before {
@@ -1312,6 +1353,10 @@
 	}
 
 	@media (forced-colors: active) {
+		html::before,
+		body::after {
+			display: none;
+		}
 		main h1 {
 			background: none;
 			-webkit-text-fill-color: currentColor;
@@ -1353,5 +1398,26 @@
 		[data-apps] > ul > li:is(:hover, :focus-within) {
 			transform: none;
 		}
+	}
+}
+
+@keyframes aero-bg-drift {
+	0% {
+		transform: translate3d(-2.5%, -2%, 0) scale(1);
+	}
+	50% {
+		transform: translate3d(2%, 1.5%, 0) scale(1.04);
+	}
+	100% {
+		transform: translate3d(-1.5%, 2.5%, 0) scale(1.02);
+	}
+}
+
+@keyframes aero-bg-parallax {
+	from {
+		transform: translate3d(0, 0, 0);
+	}
+	to {
+		transform: translate3d(0, -32lvh, 0);
 	}
 }
