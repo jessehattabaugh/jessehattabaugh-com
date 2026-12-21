@@ -395,12 +395,6 @@
 		max-inline-size: var(--site-width);
 
 		h1,
-		h2,
-		h3,
-		h4 {
-			paint-order: stroke fill;
-		}
-		h1,
 		h2 {
 			font-family: var(--font-display);
 			letter-spacing: -0.02em;
@@ -411,10 +405,6 @@
 		}
 		h2 {
 			font-weight: 700;
-		}
-		h3,
-		h4 {
-			-webkit-text-stroke: 1.5px var(--aero-heading-stroke);
 		}
 		h1 {
 			font-size: clamp(2rem, 1.15rem + 2.8vw, 3.35rem);
@@ -1536,9 +1526,6 @@
 		main h2,
 		main h3 {
 			text-shadow: none;
-		}
-		main :is(h1, h2, h3, h4) {
-			-webkit-text-stroke: 0;
 		}
 		[data-hero-art] img {
 			filter: none;
