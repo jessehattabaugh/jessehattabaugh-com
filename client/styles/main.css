@@ -94,6 +94,12 @@
 		}
 	}
 
+	html,
+	body,
+	body > main {
+		overflow-x: clip;
+	}
+
 	body {
 		background-color: var(--color-bg);
 		background-image:
@@ -488,35 +494,10 @@
 		position: relative;
 		isolation: isolate;
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: clamp(2rem, 4.5vw, 3.5rem);
 		align-items: center;
 		padding-block: clamp(0.75rem, 3vw, 2.25rem);
-
-		/* Soft ambient radial backlight behind the water-globe artwork. */
-		&::before {
-			content: '';
-			position: absolute;
-			z-index: -1;
-			pointer-events: none;
-			inset-block-end: 2rem;
-			inset-inline-start: 50%;
-			inline-size: min(26rem, 90vw);
-			aspect-ratio: 1;
-			border-radius: 50%;
-			background:
-				radial-gradient(closest-side at 42% 38%, light-dark(rgb(138 250 255 / 0.24), rgb(0 209 255 / 0.22)), transparent 100%),
-				radial-gradient(closest-side at 64% 64%, light-dark(rgb(220 155 255 / 0.18), rgb(255 121 198 / 0.14)), transparent 100%);
-			transform: translateX(-50%);
-
-			@media (min-width: 52rem) {
-				inset-block-start: 50%;
-				inset-block-end: auto;
-				inset-inline-start: auto;
-				inset-inline-end: -1rem;
-				inline-size: 32rem;
-				transform: translateY(-50%);
-			}
-		}
 
 		h1 {
 			margin-block-end: var(--space-md);
@@ -540,19 +521,45 @@
 		}
 
 		[data-hero-art] {
+			position: relative;
+			isolation: isolate;
 			margin: 0;
+			min-inline-size: 0;
 			display: grid;
+			grid-template-columns: minmax(0, 1fr);
 			justify-items: center;
-			gap: 0.85rem;
+			align-items: center;
+			gap: 1rem;
 			inline-size: 100%;
 
+			/* Lock the radial backlight to the exact grid cell of the water-globe image. */
+			&::before {
+				content: '';
+				grid-area: 1 / 1;
+				z-index: -1;
+				pointer-events: none;
+				inline-size: 38rem;
+				block-size: 100%;
+				border-radius: 50%;
+				transform: scale(1.22, 1.55);
+				background: radial-gradient(
+					closest-side at 50% 50%,
+					light-dark(rgb(138 250 255 / 0.30), rgb(0 209 255 / 0.26)) 0%,
+					light-dark(rgb(175 170 255 / 0.16), rgb(175 110 255 / 0.15)) 54%,
+					transparent 100%
+				);
+			}
+
 			img {
-				inline-size: min(100%, 29rem);
+				grid-area: 1 / 1;
+				inline-size: 38rem;
+				max-inline-size: none;
 				block-size: auto;
 				filter: drop-shadow(0 18px 34px light-dark(rgb(5 24 62 / 0.34), rgb(0 0 0 / 0.58)));
 			}
 
 			figcaption {
+				grid-row: 2;
 				display: flex;
 				flex-wrap: wrap;
 				justify-content: center;
@@ -571,8 +578,9 @@
 			}
 		}
 
-		@media (min-width: 52rem) {
-			grid-template-columns: minmax(0, 1.15fr) minmax(18rem, 0.95fr);
+		@media (min-width: 66rem) {
+			grid-template-columns: minmax(0, 1fr) 38rem;
+			gap: clamp(1.5rem, 3vw, 2.75rem);
 		}
 	}
 
