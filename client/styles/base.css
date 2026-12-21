@@ -77,26 +77,18 @@
 		color-scheme: light dark;
 		--color-bg: light-dark(#f7f4ee, #0d0b14);
 		--color-surface: light-dark(#fffdf9, #161321);
-		--color-surface-subtle: light-dark(#efeae0, #1f1b2e);
 		--color-text: light-dark(#17141f, #f1edf7);
-		--color-text-muted: light-dark(#524c5c, #a9a1b8);
 		--color-accent: light-dark(#6d28d9, #b78bfa);
-		--color-accent-hover: light-dark(#541cb0, #d1b3ff);
-		--color-accent-soft: light-dark(#ede6fc, #271e42);
 		--color-on-accent: light-dark(#ffffff, #120c1f);
-		--color-spark: light-dark(#b8146b, #ff6ec0);
-		--color-border: light-dark(#dcd5c9, #2c263e);
-		--color-border-strong: light-dark(#c5bcb0, #3f3758);
-		--color-input-border: light-dark(#767067, #8b83a3);
 		--color-error: light-dark(#c62828, #f87171);
 		--color-success: light-dark(#047857, #34d399);
-		--gradient-prism: linear-gradient(
-			115deg,
-			light-dark(#6d28d9, #9f67ff) 0%,
-			light-dark(#c81674, #ff4da6) 58%,
-			light-dark(#d96b1f, #ffb35c) 100%
-		);
-		--color-grid: light-dark(rgb(109 40 217 / 0.055), rgb(183 139 250 / 0.07));
+		--color-surface-subtle: color-mix(in oklab, var(--color-text) 6%, var(--color-bg));
+		--color-text-muted: color-mix(in oklab, var(--color-text) 74%, var(--color-bg));
+		--color-accent-hover: color-mix(in oklab, var(--color-accent) 78%, var(--color-text));
+		--color-accent-soft: color-mix(in oklab, var(--color-accent) 12%, var(--color-surface));
+		--color-border: color-mix(in oklab, var(--color-text) 14%, var(--color-bg));
+		--color-border-strong: color-mix(in oklab, var(--color-text) 24%, var(--color-bg));
+		--color-input-border: color-mix(in oklab, var(--color-text) 55%, var(--color-bg));
 		--font-display: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia, ui-serif, serif;
 		--font-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
 		--font-mono: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, monospace;
@@ -225,6 +217,54 @@
 	dialog::backdrop {
 		overflow: hidden;
 		overscroll-behavior: contain;
+	}
+
+	/* Reusable structural & surface primitives */
+	.list-plain {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+		max-inline-size: none;
+		> li { margin: 0; }
+	}
+	.touch-target {
+		display: inline-flex;
+		align-items: center;
+		min-block-size: 44px;
+	}
+	.sr-only {
+		position: absolute;
+		inline-size: 1px;
+		block-size: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+	.card {
+		background: var(--color-surface);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-lg);
+	}
+	.chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		padding: 0.2rem 0.65rem;
+		border-radius: var(--radius-pill);
+		background: var(--color-surface-subtle);
+		border: 1px solid var(--color-border);
+		font-family: var(--font-mono);
+		font-size: 0.6875rem;
+		font-weight: 600;
+		letter-spacing: 0.13em;
+		text-transform: uppercase;
+	}
+	.meta {
+		font-family: var(--font-mono);
+		font-size: 0.75rem;
+		text-transform: uppercase;
+		letter-spacing: 0.12em;
+		color: var(--color-text-muted);
 	}
 
 	/* Shared button base */
