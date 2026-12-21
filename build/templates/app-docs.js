@@ -134,7 +134,8 @@ export function messagesDocs() {
 			<p>Turn JavaScript off and you can still sign in with an email code, send messages, and click “Refresh messages” to check for my reply.</p>
 		`,
 		enhancements: html`
-			<p>With JavaScript on, the browser <a href="${paths.colophon}">polls for replies automatically</a>, validates and previews images and video before you send, shows live upload and conversion progress, lets you add a passkey, and supports push notifications.</p>
+			<p>With JavaScript on, you can paste an image directly into a post or message. You can preview or remove an attachment before sending and follow its upload and compression progress.</p>
+			<p>The browser also <a href="${paths.colophon}">polls for replies automatically</a>, lets you add a passkey, and supports push notifications.</p>
 			<p>Subscribe to post alerts to hear when I publish, or sign in for reply alerts. Keep in mind a snippet of the message appears in the notification banner.</p>
 		`,
 		privacyAndLimits: html`

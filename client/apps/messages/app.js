@@ -80,6 +80,8 @@ export class MessageShare extends HTMLElement {
  * Shows a local preview thumbnail, validates media immediately before upload, prevents
  * duplicate submissions, and reports live upload/conversion progress via `<progress>`.
  * @markup data-media-preview - Container where the local image or video preview is rendered.
+ * @markup data-media-alt - Description fields shown when a post has an attachment.
+ * @markup data-remove-media - Clears the selected or pasted attachment.
  * @markup data-upload-progress - Wrapper revealed while uploading or converting media.
  * @markup data-upload-label - Label associated with the `<progress>` indicator.
  * @markup data-upload-status - Polite live region reporting percentage and conversion status.
@@ -213,20 +215,26 @@ export class MessageComposer extends HTMLElement {
 		};
 
 		if (input instanceof HTMLInputElement && container instanceof HTMLElement) {
-			input.addEventListener('change', () => {
+			const altFields = form.querySelector('[data-media-alt]');
+			const alt = form.querySelector('input[name="alt"]');
+			const remove = form.querySelector('[data-remove-media]');
+			const updateAttachment = () => {
 				this.#revoke();
 				this.#videoDuration = null;
 				clearError();
 				showNotice('');
 				container.replaceChildren();
+				container.hidden = true;
 				const file = input.files?.[0];
-				if (!file) { container.hidden = true; return; }
 				const validationError = validateSelectedFile(file);
+				if (remove instanceof HTMLButtonElement) { remove.hidden = !file; }
+				if (altFields instanceof HTMLElement) { altFields.hidden = !file?.size || Boolean(validationError); }
+				if (!file?.size) { return; }
 				if (validationError) {
 					showError(validationError, true);
-					container.hidden = true;
 					return;
-				} else if (ALLOWED_IMAGE_TYPES.has(file.type.toLowerCase()) && file.size > MAX_IMAGE_BYTES) {
+				}
+				if (ALLOWED_IMAGE_TYPES.has(file.type.toLowerCase()) && file.size > MAX_IMAGE_BYTES) {
 					showNotice(`This image (${formatMegabytes(file.size)}) will be compressed on the server when you post.`);
 				} else if (ALLOWED_VIDEO_TYPES.has(file.type.toLowerCase()) && file.size > MAX_VIDEO_BYTES) {
 					showNotice(`This video (${formatMegabytes(file.size)}) will be compressed to MP4 on the server when you post.`);
@@ -255,9 +263,28 @@ export class MessageComposer extends HTMLElement {
 					img.alt = 'Selected media preview';
 					container.append(img);
 					container.hidden = false;
-				} else {
-					container.hidden = true;
 				}
+			};
+			updateAttachment();
+			input.addEventListener('change', () => {
+				if (alt instanceof HTMLInputElement) { alt.value = ''; }
+				updateAttachment();
+			}, { signal });
+			remove?.addEventListener('click', () => {
+				input.value = '';
+				input.dispatchEvent(new Event('change', { bubbles: true }));
+				input.focus();
+			}, { signal });
+			form.addEventListener('reset', () => { queueMicrotask(updateAttachment); }, { signal });
+			form.addEventListener('paste', (event) => {
+				if (event.defaultPrevented || input.disabled || !event.clipboardData || typeof DataTransfer !== 'function') { return; }
+				const image = Array.from(event.clipboardData.files).find((file) => { return file.type.startsWith('image/'); });
+				if (!image) { return; }
+				const transfer = new DataTransfer();
+				transfer.items.add(image);
+				input.files = transfer.files;
+				event.preventDefault();
+				input.dispatchEvent(new Event('change', { bubbles: true }));
 			}, { signal });
 		}
 

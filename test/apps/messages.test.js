@@ -843,6 +843,39 @@ test('both participants can browse messages older than the latest 100', async ({
 	}
 });
 
+test('pasting an image attaches it to the post and removing it clears its description', async ({ page, identities, javaScriptEnabled }) => {
+	test.skip(!javaScriptEnabled, 'Clipboard attachments require JavaScript.');
+	await signIn(page, await identities.owner());
+	await page.getByRole('link', { name: 'New post', exact: true }).click();
+	const content = page.getByLabel('What’s happening?', { exact: true });
+	const alt = page.getByLabel('Alt text', { exact: true });
+	const preview = page.getByRole('img', { name: 'Selected media preview' });
+	await expect(alt).toBeHidden();
+	const marker = `Paste ${randomUUID()}`;
+	await content.fill(marker);
+	const paste = async () => {
+		await content.evaluate((element, data) => {
+			const clipboardData = new DataTransfer();
+			clipboardData.items.add(new File([new Uint8Array(data)], 'clipboard.png', { type: 'image/png' }));
+			clipboardData.setData('text/plain', 'Image source');
+			element.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+		}, [...SAMPLE_PNG]);
+	};
+	await paste();
+	await expect(preview).toBeVisible();
+	await alt.fill('Old description');
+	await page.getByRole('button', { name: 'Remove attachment' }).click();
+	await expect(preview).toBeHidden();
+	await expect(alt).toBeHidden();
+	await paste();
+	await expect(alt).toHaveValue('');
+	await expect(content).toHaveValue(marker);
+	const description = `Pasted photo ${randomUUID()}`;
+	await alt.fill(description);
+	await page.getByRole('button', { name: 'Post', exact: true }).click();
+	await expect(page.getByRole('img', { name: description, exact: true })).toBeVisible();
+});
+
 for (const width of [1024, 2400]) {
 	test(`a ${width}px photo over 2 MB is published as a bounded WebP`, async ({ page, identities, request, javaScriptEnabled }) => {
 		await signIn(page, await identities.owner());
@@ -939,12 +972,13 @@ test('an unconvertible video keeps the draft open for a successful retry', async
 	const close = dialog.getByRole('link', { name: 'Close composer' });
 	const progress = dialog.getByRole('progressbar');
 	await content.fill(marker);
-	await dialog.getByLabel('Alt text').fill('A short clip');
+	if (javaScriptEnabled) { await expect(dialog.getByLabel('Alt text')).toBeHidden(); }
 	await media.setInputFiles({
 		name: 'too-large-invalid.mp4',
 		mimeType: 'video/mp4',
 		buffer: oversizedMp4,
 	});
+	await dialog.getByLabel('Alt text').fill('A short clip');
 	await post.click();
 	if (javaScriptEnabled) {
 		await expect(progress).toBeInViewport();
