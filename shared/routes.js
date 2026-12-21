@@ -193,6 +193,11 @@ export const routes = {
 	heroArtLight: { path: '/branding/aero-globe-light.webp' },
 	heroArtDark: { path: '/branding/aero-globe.webp' },
 
+	// Public font assets.
+	fontDisplay: { path: '/fonts/plus-jakarta-sans-latin.woff2' },
+	fontSans: { path: '/fonts/inter-latin.woff2' },
+	fontMono: { path: '/fonts/jetbrains-mono-latin.woff2' },
+
 	// Errors and redirects.
 	notFound: { path: '/404/', template: ['build/templates/not-found.js', 'notFound'] },
 	error: { path: '/500/', template: ['shared/templates/error.js', 'error'] },
