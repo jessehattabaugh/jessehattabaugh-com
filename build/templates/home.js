@@ -23,13 +23,16 @@ function homeFragment() {
 				</nav>
 			</div>
 			<figure data-hero-art>
-				<img
-					src="${paths.heroArt}"
-					alt="Translucent glass water globe with koi fish and lotus flowers, encircled by an iridescent ring, floating bubbles, and optical discs"
-					width="880"
-					height="542"
-					fetchpriority="high"
-				/>
+				<picture>
+					<source srcset="${paths.heroArtDark}" media="(prefers-color-scheme: dark)" type="image/webp" />
+					<img
+						src="${paths.heroArtLight}"
+						alt="Translucent glass water globe with koi fish and lotus flowers, encircled by an iridescent ring, floating bubbles, and optical discs"
+						width="880"
+						height="542"
+						fetchpriority="high"
+					/>
+				</picture>
 				<figcaption>
 					<span>0 bundlers</span>
 					<span>4 PWAs</span>
