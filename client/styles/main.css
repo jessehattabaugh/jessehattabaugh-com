@@ -275,7 +275,8 @@
 			font-size: clamp(2.25rem, 1.35rem + 3.2vw, 3.75rem);
 			font-weight: 800;
 			letter-spacing: -0.03em;
-			line-height: 1.06;
+			line-height: 1.15;
+			padding-block-end: 0.14em;
 			color: var(--color-text);
 
 			@supports (background-clip: text) or (-webkit-background-clip: text) {
