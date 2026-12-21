@@ -13,8 +13,10 @@
 			display: block;
 			padding: 1.25rem;
 			border-radius: var(--radius-lg, 1.125rem);
-			background: var(--color-surface);
+			background: var(--aero-glass-sheen, none), var(--color-surface);
+			backdrop-filter: blur(20px);
 			border: 1px solid var(--color-border);
+			box-shadow: var(--aero-glass-shadow, none);
 			margin-block: 1.5rem;
 			h2 { margin-block-start: 0; }
 			ol { columns: 2 15rem; padding-inline-start: 1.5rem; max-inline-size: none; }
@@ -57,9 +59,9 @@
 
 		dialog {
 			max-inline-size: min(26rem, 90vw);
-			color: var(--color-text);
-			background: var(--color-surface);
-			border: 1px solid var(--color-border);
+			color: #f0f8ff;
+			background: #0b1d38;
+			border: 1px solid rgb(148 220 255 / 0.38);
 			border-radius: var(--radius);
 			padding: 1.25rem;
 		}
