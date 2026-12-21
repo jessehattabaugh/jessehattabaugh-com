@@ -75,7 +75,7 @@ export const routes = {
 		navigation: 'Contact',
 		navigationOrder: 4,
 	},
-	setup: { path: '/apps/messages/setup', handler: 'messages', methods: ['POST'] },
+	setup: { path: '/apps/messages/setup', handler: 'auth', methods: ['POST'] },
 	messagePush: { path: '/apps/messages/push', handler: 'messages', methods: ['POST'] },
 	messagesFeed: { path: '/apps/messages/feed.xml', handler: 'messages', methods: ['GET'] },
 	messagesMedia: { path: '/apps/messages/media', handler: 'messages', methods: ['GET'] },

@@ -180,6 +180,31 @@ async function openAccount(page) {
 	await expect(page.getByRole('heading', { name: 'Your account', exact: true })).toBeVisible();
 }
 
+test('invalid owner setup tokens can be corrected on Your account', async ({ page, identities }) => {
+	await signIn(page, identities.create());
+	await openAccount(page);
+	const setup = page.getByText('Set up the site owner', { exact: true });
+	test.skip(!await setup.isVisible(), 'Setup requires a configured token and a preview without an existing owner.');
+	await setup.click();
+	const input = page.getByLabel('Owner setup token');
+	async function submitInvalidToken() {
+		const token = randomUUID();
+		await input.fill(token);
+		const [response] = await Promise.all([
+			page.waitForResponse((res) => { return res.request().method() === 'POST'; }),
+			page.getByRole('button', { name: 'Become site owner' }).click(),
+		]);
+		expect(response.status()).toBe(422);
+		await expect(page.getByRole('heading', { name: 'Your account' })).toBeVisible();
+		await expect(page.getByRole('alert')).toHaveText('The owner setup token is invalid.');
+		await expect(input).toBeVisible();
+		await expect(input).toHaveAccessibleDescription('The owner setup token is invalid.');
+		await expect(input).toHaveValue(token);
+	}
+	await submitInvalidToken();
+	await submitInvalidToken();
+});
+
 test('shared account controls validate, reject conflicting emails, and retain history across recovery email updates', async ({ page, identities }) => {
 	const identity = identities.create();
 	const existingOther = identities.create();

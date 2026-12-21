@@ -1,4 +1,4 @@
-import { claimOwner, normalizeEmail } from '../../data/accounts.js';
+import { normalizeEmail } from '../../data/accounts.js';
 import {
 	getOrCreateConversation,
 	getVisitorConversation,
@@ -47,7 +47,6 @@ import { readForm, RequestBodyError } from '../../http/request.js';
 import { readStreamingMultipart, MultipartBodyError } from '../../http/multipart.js';
 import { r2Key, R2StreamWriter, copyR2Object } from '../../media/r2.js';
 import { logError } from '../../log.js';
-import { timingSafeEqualStrings } from '../../crypto/timing-safe.js';
 import { validPushEndpoint, validPushKeys, vapidConfig } from '../../push/vapid.js';
 /** @import { RouteContext } from '../../types.js' */
 
@@ -742,22 +741,6 @@ export const messagesHandlers = {
 	/** @param {RouteContext} context */
 	messages({ request, env, ctx, url }) {
 		return request.method === 'GET' ? renderMessagesPage(request, env, url) : submitMessage(request, env, ctx, url);
-	},
-	/** @param {RouteContext} context */
-	async setup({ request, env, url }) {
-		const user = await sessionUser(request, env);
-		if (!user) { return loginRedirect(); }
-		if (user.email_verified !== 1) {
-			return renderMessagesPage(request, env, url, { error: 'Verify your email address before claiming site ownership.' }, 403, user);
-		}
-		const token = String((await readForm(request)).get('setupToken') ?? '');
-		if (!env.OWNER_SETUP_TOKEN || !(await timingSafeEqualStrings(token, env.OWNER_SETUP_TOKEN))) {
-			return renderMessagesPage(request, env, url, { error: 'The owner setup token is invalid.' }, 422, user);
-		}
-		if (!(await claimOwner(env.DB, user.id))) {
-			return renderMessagesPage(request, env, url, { error: 'A site owner has already been configured.' }, 409, user);
-		}
-		return redirect(paths.messages);
 	},
 	/** @param {RouteContext} context */
 	async messagePush({ request, env, url }) {

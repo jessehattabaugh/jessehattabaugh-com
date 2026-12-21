@@ -1,4 +1,5 @@
-import { getOwner, getOrCreateUserByEmail, getUserById, getUserByEmailAny, normalizeEmail } from '../data/accounts.js';
+import { timingSafeEqualStrings } from '../crypto/timing-safe.js';
+import { claimOwner, getOwner, getOrCreateUserByEmail, getUserById, getUserByEmailAny, normalizeEmail } from '../data/accounts.js';
 import { createPasskey, getPasskeyById, getPasskeysByUserId, updatePasskeyCounter, createChallenge, consumeChallenge } from '../data/passkeys.js';
 import { getOrCreateConversation } from '../apps/messages/data.js';
 import { getEmailVerification, completeEmailVerification, hasPendingPasskeyVerification } from '../data/email-verification.js';
@@ -16,10 +17,11 @@ import { logError } from '../log.js';
 
 const authResponse = createPageRenderer(authPage, authFragment);
 
-/** @param {Request} request @param {URL} url @param {NonNullable<Awaited<ReturnType<typeof sessionUser>>>} user @param {import('../templates/auth.js').AuthData} [extra] @param {number} [status] */
-function renderAccountPage(request, url, user, extra = {}, status = 200) {
-	const checkEmail = url.searchParams.has('checkEmail');
-	return authResponse(request, { user, screen: 'profile', returnTo: returnTarget(url.searchParams.get('returnTo')),
+/** @param {Request} request @param {import('../types.js').Env} env @param {URL} url @param {NonNullable<Awaited<ReturnType<typeof sessionUser>>>} user @param {import('../templates/auth.js').AuthData} [extra] @param {number} [status] */
+async function renderAccountPage(request, env, url, user, extra = {}, status = 200) {
+	const checkEmail = request.method === 'GET' && url.searchParams.has('checkEmail');
+	const canSetup = !checkEmail && !!env.OWNER_SETUP_TOKEN && user.email_verified === 1 && !user.is_owner && !await getOwner(env.DB);
+	return authResponse(request, { user, screen: 'profile', canSetup, returnTo: returnTarget(url.searchParams.get('returnTo')),
 		step: checkEmail ? 'check-email' : undefined, notice: checkEmail ? 'Check your email to confirm your request.' : undefined,
 		...extra, values: { email: user.email ?? '', ...extra.values } }, status);
 }
@@ -223,19 +225,34 @@ export const authHandlers = {
 		});
 	},
 	/** @param {RouteContext} context */
-	async profile({ request, env, url }) {
+	async setup({ request, env, url }) {
 		const user = await sessionUser(request, env);
-		if (!user) { return loginRedirect(url.searchParams.get('returnTo') ?? undefined); }
-		if (request.method === 'GET') {
-			const canSetup = !!env.OWNER_SETUP_TOKEN && user.email_verified === 1 && !user.is_owner && !await getOwner(env.DB);
-			return renderAccountPage(request, url, user, { canSetup });
+		if (!user) { return loginRedirect(); }
+		if (user.email_verified !== 1) {
+			return renderAccountPage(request, env, url, user, { error: 'Verify your email address before claiming site ownership.' }, 403);
 		}
 		const form = await readForm(request);
 		const returnTo = returnTarget(form.get('returnTo'));
+		const token = String(form.get('setupToken') ?? '');
+		if (!env.OWNER_SETUP_TOKEN || !(await timingSafeEqualStrings(token, env.OWNER_SETUP_TOKEN))) {
+			return renderAccountPage(request, env, url, user, { returnTo, error: 'The owner setup token is invalid.', values: { setupToken: token } }, 422);
+		}
+		if (!(await claimOwner(env.DB, user.id))) {
+			return renderAccountPage(request, env, url, user, { returnTo, error: 'A site owner has already been configured.' }, 409);
+		}
+		return redirect(paths.messages);
+	},
+	/** @param {RouteContext} context */
+	async profile({ request, env, url }) {
+		const user = await sessionUser(request, env);
+		if (!user) { return loginRedirect(url.searchParams.get('returnTo') ?? undefined); }
+		if (request.method === 'GET') { return renderAccountPage(request, env, url, user); }
+		const form = await readForm(request);
+		const returnTo = returnTarget(form.get('returnTo'));
 		const email = normalizeEmail(String(form.get('email') ?? ''));
-		if (!validEmail(email)) { return renderAccountPage(request, url, user, { returnTo, error: 'Enter a valid recovery email address.', values: { email } }, 422); }
+		if (!validEmail(email)) { return renderAccountPage(request, env, url, user, { returnTo, error: 'Enter a valid recovery email address.', values: { email } }, 422); }
 		const existing = await getUserByEmailAny(env.DB, email);
-		if (existing && existing.id !== user.id) { return renderAccountPage(request, url, user, { returnTo, error: 'That email belongs to another account.', values: { email } }, 409); }
+		if (existing && existing.id !== user.id) { return renderAccountPage(request, env, url, user, { returnTo, error: 'That email belongs to another account.', values: { email } }, 409); }
 		await emailVerification(env, request, { userId: user.id, email, returnTo, purpose: 'profile' });
 		return redirect(`${paths.profile}?checkEmail=1&returnTo=${encodeURIComponent(returnTo)}`);
 	},
