@@ -26,10 +26,12 @@ import { loginRedirect, sessionUser } from '../../auth/service.js';
 import { notifyNewMessage, notifyNewPublicPost } from './notifications.js';
 import {
 	MAX_IMAGE_BYTES,
+	MAX_RAW_IMAGE_BYTES,
 	MAX_VIDEO_BYTES,
 	MAX_RAW_VIDEO_BYTES,
 	MEDIA_CHUNK_BYTES,
 	cleanRasterImage,
+	compressLargeImage,
 	validateVideo,
 	sniffMediaKind,
 	parseIsoBmffDimensions,
@@ -54,7 +56,7 @@ const MAX_URLENCODED_BYTES = 131_072; // 128 KiB for plain text forms
 const MAX_STREAM_RANGE_BYTES = 2 * 1024 * 1024; // Cap single-range video slices to keep Worker RAM bounded
 const STREAM_CHUNK_BATCH = 4; // 4 × 512 KiB = 2 MiB per pull
 const CONVERSATIONS_PAGE_SIZE = 100;
-const MEDIA_ERROR_DEFAULT = 'Choose a JPEG, PNG, WebP, or GIF photo (up to 2 MB) or an MP4, WebM, or MOV video (up to 90 MB; videos over 10 MB are compressed on the server up to 1 minute).';
+const MEDIA_ERROR_DEFAULT = 'Choose a JPEG, PNG, WebP, or GIF photo up to 20 MB or an MP4, WebM, or MOV video up to 90 MB. Videos over 10 MB must be 1 minute or shorter.';
 
 /** @param {string} origin @param {'id' | 'preview'} kind @param {string} assetId */
 function mediaCacheKey(origin, kind, assetId) {
@@ -302,12 +304,14 @@ async function processUploadedMedia(env, upload) {
 		const finalKey = r2Key(env, 'messages', 'media', mediaId);
 
 		if (sniffed.kind === 'image') {
-			if (upload.byteSize > MAX_IMAGE_BYTES || !upload.smallBytes) {
-				return { valid: false, error: 'Choose a JPEG, PNG, WebP, or GIF photo up to 2 MB.' };
+			if (upload.byteSize > MAX_RAW_IMAGE_BYTES) {
+				return { valid: false, error: 'Choose a JPEG, PNG, WebP, or GIF photo up to 20 MB.' };
 			}
-			const cleaned = cleanRasterImage(/** @type {ArrayBuffer} */ (upload.smallBytes.buffer), MAX_IMAGE_BYTES);
+			const cleaned = upload.byteSize <= MAX_IMAGE_BYTES && upload.smallBytes
+				? cleanRasterImage(/** @type {ArrayBuffer} */ (upload.smallBytes.buffer))
+				: await compressLargeImage(env, upload);
 			if (!cleaned) {
-				return { valid: false, error: MEDIA_ERROR_DEFAULT };
+				return { valid: false, error: 'Could not process this image. Try a smaller image or a different file.' };
 			}
 			await env.MEDIA_BUCKET.put(finalKey, cleaned.bytes, {
 				httpMetadata: { contentType: cleaned.mime },

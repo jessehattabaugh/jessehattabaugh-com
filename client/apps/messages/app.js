@@ -7,6 +7,7 @@ void registerAppWorker();
 const POLL_WITHOUT_PUSH_MS = 15000;
 const POLL_WITH_PUSH_MS = 60000;
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+const MAX_RAW_IMAGE_BYTES = 20 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 10 * 1024 * 1024;
 const MAX_RAW_VIDEO_BYTES = 90 * 1024 * 1024;
 const MAX_CONVERTIBLE_VIDEO_SECONDS = 60;
@@ -195,10 +196,10 @@ export class MessageComposer extends HTMLElement {
 			if (!file || file.size === 0) { return null; }
 			const mime = file.type.toLowerCase();
 			if (mime && !ALLOWED_IMAGE_TYPES.has(mime) && !ALLOWED_VIDEO_TYPES.has(mime)) {
-				return 'Choose a JPEG, PNG, WebP, or GIF photo (up to 2 MB) or an MP4, WebM, or MOV video (up to 90 MB).';
+				return 'Choose a JPEG, PNG, WebP, or GIF photo up to 20 MB or an MP4, WebM, or MOV video up to 90 MB.';
 			}
-			if (ALLOWED_IMAGE_TYPES.has(mime) && file.size > MAX_IMAGE_BYTES) {
-				return `This image is ${formatMegabytes(file.size)}. Choose a JPEG, PNG, WebP, or GIF photo up to 2 MB.`;
+			if (ALLOWED_IMAGE_TYPES.has(mime) && file.size > MAX_RAW_IMAGE_BYTES) {
+				return `This image is ${formatMegabytes(file.size)}. Choose a JPEG, PNG, WebP, or GIF photo up to 20 MB.`;
 			}
 			if (ALLOWED_VIDEO_TYPES.has(mime)) {
 				if (file.size > MAX_RAW_VIDEO_BYTES) {
@@ -223,6 +224,10 @@ export class MessageComposer extends HTMLElement {
 				const validationError = validateSelectedFile(file);
 				if (validationError) {
 					showError(validationError, true);
+					container.hidden = true;
+					return;
+				} else if (ALLOWED_IMAGE_TYPES.has(file.type.toLowerCase()) && file.size > MAX_IMAGE_BYTES) {
+					showNotice(`This image (${formatMegabytes(file.size)}) will be compressed on the server when you post.`);
 				} else if (ALLOWED_VIDEO_TYPES.has(file.type.toLowerCase()) && file.size > MAX_VIDEO_BYTES) {
 					showNotice(`This video (${formatMegabytes(file.size)}) will be compressed to MP4 on the server when you post.`);
 				}
@@ -310,7 +315,9 @@ export class MessageComposer extends HTMLElement {
 
 				xhr.upload.addEventListener('load', () => {
 					if (progressEl instanceof HTMLProgressElement) { progressEl.removeAttribute('value'); }
-					const label = isVideo && file.size > MAX_VIDEO_BYTES ? 'Converting video…' : 'Saving…';
+					let label = 'Saving…';
+					if (isVideo && file.size > MAX_VIDEO_BYTES) { label = 'Converting video…'; }
+					if (file?.type.startsWith('image/') && file.size > MAX_IMAGE_BYTES) { label = 'Compressing image…'; }
 					if (progressLabel instanceof HTMLElement) { progressLabel.textContent = label; }
 					if (progressStatus instanceof HTMLElement) { progressStatus.textContent = file ? 'Upload complete.' : ''; }
 				});
@@ -329,7 +336,7 @@ export class MessageComposer extends HTMLElement {
 								? parseHTML(bodyText).querySelector('#compose-error, #messages-error')?.textContent?.trim()
 								: '';
 							if (reason) { fail(reason); }
-							else if (xhr.status === 413) { fail('The upload was too large. Choose a photo up to 2 MB or a video up to 90 MB.'); }
+							else if (xhr.status === 413) { fail('The upload was too large. Choose a photo up to 20 MB or a video up to 90 MB.'); }
 							else { fail(`The server rejected the request (HTTP ${xhr.status}). Please try again.`); }
 							return;
 						}
