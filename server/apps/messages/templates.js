@@ -203,6 +203,8 @@ function postCard(post, { origin, isOwner, single = false, returnTo = 'feed' }) 
 	</article>`;
 }
 
+const mediaHint = 'Photos up to 20 MB (JPEG, PNG, WebP, GIF) or videos up to 90 MB (MP4, WebM, MOV). The server compresses photos over 2 MB and videos over 10 MB. Videos over 10 MB must be 1 minute or shorter.';
+
 /** @param {MessagesData} data */
 function ownerPostComposer(data) {
 	return html`<message-composer><form method="post" action="${paths.messages}" enctype="multipart/form-data" data-target="#main" data-no-enhance data-composer aria-label="New post">
@@ -212,7 +214,7 @@ function ownerPostComposer(data) {
 		<div data-composer-fields>
 			<label for="post-media">Photo or video</label>
 			<input id="post-media" name="media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" aria-describedby="post-media-hint" />
-			<p id="post-media-hint" data-hint>Photos up to 2 MB (JPEG, PNG, WebP, GIF) or videos up to 90 MB (MP4, WebM, MOV; videos over 10 MB are compressed on the server up to 1 minute).</p>
+			<p id="post-media-hint" data-hint>${mediaHint}</p>
 			<label for="post-alt">Alt text</label>
 			<input id="post-alt" name="alt" type="text" maxlength="300" placeholder="Describe the photo or video" value="${data.postValues?.alt ?? ''}" />
 		</div>
@@ -246,7 +248,7 @@ function composer(data, { modal = false } = {}) {
 		${canAttachMedia && html`<div data-composer-fields>
 			<label for="${prefix}-media">Photo or video (optional)</label>
 			<input id="${prefix}-media" name="media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" aria-describedby="${prefix}-media-hint" />
-			<p id="${prefix}-media-hint" data-hint>Photos up to 2 MB (JPEG, PNG, WebP, GIF) or videos up to 90 MB (MP4, WebM, MOV; videos over 10 MB are compressed on the server up to 1 minute).</p>
+			<p id="${prefix}-media-hint" data-hint>${mediaHint}</p>
 		</div>
 		<div data-media-preview hidden></div>`}
 		${modal && !data.user?.is_owner && html`<p id="message-hint" data-hint>Only you and I can see this at first. I can publish your message and any attachment under your name on the public feed and in RSS.</p>`}

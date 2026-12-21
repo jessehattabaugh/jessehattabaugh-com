@@ -843,12 +843,41 @@ test('both participants can browse messages older than the latest 100', async ({
 	}
 });
 
-test('oversized photos are rejected immediately on the client before uploading when JS is enabled', async ({ page, identities, javaScriptEnabled }) => {
+for (const width of [1024, 2400]) {
+	test(`a ${width}px photo over 2 MB is published as a bounded WebP`, async ({ page, identities, request, javaScriptEnabled }) => {
+		await signIn(page, await identities.owner());
+		const alt = `Blue rectangle ${randomUUID()}`;
+		// Uncompressed pixels exercise both sides of the 5 MiB temporary R2 threshold.
+		const buffer = await sharp({ create: { width, height: 900, channels: 3, background: 'blue' } })
+			.png({ compressionLevel: 0 }).toBuffer();
+		expect(buffer.length).toBeGreaterThan(2 * 1024 * 1024);
+		await page.getByRole('link', { name: 'New post', exact: true }).click();
+		await page.getByLabel('Photo or video', { exact: true }).setInputFiles({ name: 'blue.png', mimeType: 'image/png', buffer });
+		if (javaScriptEnabled) {
+			await expect(page.getByRole('status').filter({ hasText: 'will be compressed' })).toBeVisible();
+		}
+		await page.getByLabel('Alt text', { exact: true }).fill(alt);
+		await page.getByRole('button', { name: 'Post', exact: true }).click();
+		const photo = page.getByRole('img', { name: alt, exact: true });
+		await expect(photo).toBeVisible({ timeout: 30000 });
+		const response = await request.get(await photo.getAttribute('src') ?? '');
+		expect(response.status()).toBe(200);
+		expect(response.headers()['content-type']).toBe('image/webp');
+		const bytes = await response.body();
+		expect(bytes.length).toBeLessThanOrEqual(2 * 1024 * 1024);
+		const metadata = await sharp(bytes).metadata();
+		expect(metadata.width).toBe(Math.min(width, 2048));
+		await expect(photo).toHaveAttribute('width', String(metadata.width));
+		await expect(photo).toHaveAttribute('height', String(metadata.height));
+	});
+}
+
+test('photos above the Cloudflare input limit are rejected before uploading', async ({ page, identities, javaScriptEnabled }) => {
 	test.skip(!javaScriptEnabled, 'Client-side pre-upload validation requires JS.');
 	const owner = await identities.owner();
 	await signIn(page, owner);
 	const marker = `Oversized photo ${randomUUID()}`;
-	const oversizedPng = Buffer.alloc(2 * 1024 * 1024 + 1024);
+	const oversizedPng = Buffer.alloc(20 * 1024 * 1024 + 1024);
 	SAMPLE_PNG.copy(oversizedPng, 0);
 
 	await page.getByRole('link', { name: 'New post', exact: true }).click();
@@ -858,7 +887,7 @@ test('oversized photos are rejected immediately on the client before uploading w
 		mimeType: 'image/png',
 		buffer: oversizedPng,
 	});
-	await expect(page.getByRole('alert')).toContainText('up to 2 MB');
+	await expect(page.getByRole('alert')).toContainText('up to 20 MB');
 	await page.getByRole('button', { name: 'Post', exact: true }).click();
 	await expect(page.getByRole('dialog', { name: 'New post', exact: true })).toBeVisible();
 	await expect(page.getByLabel('What’s happening?', { exact: true })).toHaveValue(marker);

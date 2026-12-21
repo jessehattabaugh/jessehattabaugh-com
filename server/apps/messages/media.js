@@ -4,6 +4,7 @@ import { readBoundedStream } from '../../media/r2.js';
 import { logError } from '../../log.js';
 
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MiB
+export const MAX_RAW_IMAGE_BYTES = 20 * 1024 * 1024; // Cloudflare Images binding input limit
 export const MAX_VIDEO_BYTES = 10 * 1024 * 1024; // 10 MiB
 export const MAX_RAW_VIDEO_BYTES = 90 * 1024 * 1024; // 90 MiB (under Cloudflare Free zone 100 MB request body limit)
 export const MAX_CONVERTIBLE_VIDEO_SECONDS = 60;
@@ -74,6 +75,35 @@ export function parseIsoBmffDimensions(bytes, start = 0, end = bytes.length, dep
  */
 export function cleanRasterImage(buffer, maxBytes = MAX_IMAGE_BYTES) {
 	return sanitizeRasterImage(buffer, { maxBytes, allowGif: true });
+}
+
+/**
+ * Retry from the original only if the first WebP exceeds the stored size limit.
+ * Uploads smaller than an R2 multipart part are still in memory.
+ * @param {import('../../types.js').Env} env
+ * @param {{ smallBytes: Uint8Array | null, tmpKey: string }} upload
+ */
+export async function compressLargeImage(env, { smallBytes, tmpKey }) {
+	try {
+		for (const { size, quality } of [{ size: 2048, quality: 85 }, { size: 1280, quality: 75 }]) {
+			/* eslint-disable no-await-in-loop */
+			const source = smallBytes
+				? new Response(smallBytes).body
+				: (await env.MEDIA_BUCKET.get(tmpKey))?.body;
+			if (!source) { return null; }
+			const result = await env.IMAGES.input(source)
+				.transform({ width: size, height: size, fit: 'scale-down' })
+				.output({ format: 'image/webp', quality });
+			const bytes = await readBoundedStream(result.image(), MAX_IMAGE_BYTES);
+			/* eslint-enable no-await-in-loop */
+			if (!bytes) { continue; }
+			const image = cleanRasterImage(/** @type {ArrayBuffer} */ (bytes.buffer));
+			return image?.mime === 'image/webp' ? image : null;
+		}
+	} catch (error) {
+		logError(error, { app: 'messages', operation: 'compressLargeImage' });
+	}
+	return null;
 }
 
 /**

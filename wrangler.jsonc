@@ -40,6 +40,9 @@
 			"preview_bucket_name": "jessehattabaugh-media-preview"
 		}
 	],
+	"images": {
+		"binding": "IMAGES"
+	},
 	"media": {
 		"binding": "MEDIA"
 	},
