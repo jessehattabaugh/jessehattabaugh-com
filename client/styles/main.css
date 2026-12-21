@@ -411,7 +411,6 @@
 		}
 		h2 {
 			font-weight: 700;
-			-webkit-text-stroke: 2px var(--aero-heading-stroke);
 		}
 		h3,
 		h4 {
