@@ -110,15 +110,27 @@ test('installation and post notifications are available from the Jessages toolba
 		await toolbar.getByRole('button', { name: 'Installation and notifications' }).click();
 	}
 	// Native install controls do not yet have a Playwright role.
-	if (await page.evaluate(() => { return 'HTMLInstallElement' in window; })) {
-		await expect(toolbar.locator('install')).toBeInViewport();
-	} else if (!javaScriptEnabled) {
-		await expect(toolbar.getByRole('link', { name: 'Install app' })).toBeInViewport();
+	const native = await page.evaluate(() => { return 'HTMLInstallElement' in window; });
+	const install = native ? toolbar.locator('install') : toolbar.getByRole(javaScriptEnabled ? 'button' : 'link', { name: 'Install app' });
+	if (native || !javaScriptEnabled || await install.isVisible()) {
+		await expect(install).toBeInViewport();
+		if (isMobile) {
+			await expect(install).toHaveCSS('border-width', '0px');
+			await expect(install).toHaveCSS('border-radius', '12px');
+			if (native) { await expect(install).toHaveCSS('justify-self', 'start'); }
+		} else {
+			const compose = toolbar.getByRole('link', { name: 'New message' });
+			await expect(install).toHaveCSS('width', await compose.evaluate((el) => { return getComputedStyle(el).width; }));
+			await install.hover();
+			await expect(install).toHaveCSS('color', 'rgb(255, 255, 255)');
+			await expect(install).toHaveCSS('background-color', 'rgb(0, 90, 163)');
+		}
 	}
 	if (javaScriptEnabled) {
 		const enable = toolbar.getByRole('button', { name: 'Enable post notifications' });
 		const instructions = toolbar.getByRole('link', { name: /How to enable push notifications/ });
 		await expect(enable.or(instructions)).toBeInViewport({ timeout: 15000 });
+		if (isMobile && await enable.isVisible()) { await expect(enable).toHaveCSS('justify-content', 'flex-start'); }
 	}
 });
 
