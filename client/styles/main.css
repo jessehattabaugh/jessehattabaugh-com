@@ -73,7 +73,7 @@
 			#a6ffca 50%,
 			#ebff94 100%
 		);
-		--aero-nav-bg: light-dark(rgb(9 38 78 / 0.44), rgb(10 22 42 / 0.68));
+		--aero-nav-bg: light-dark(rgb(8 36 74 / 0.54), rgb(10 22 42 / 0.68));
 		--aero-nav-active: light-dark(rgb(255 255 255 / 0.24), rgb(120 218 255 / 0.18));
 		--aero-mint-text: light-dark(#baffdf, #7ef7c2);
 		--aero-chip-bg: light-dark(rgb(8 34 72 / 0.50), rgb(12 30 56 / 0.72));
@@ -114,7 +114,7 @@
 		background-image: linear-gradient(
 			135deg var(--in-oklab),
 			light-dark(#1760d8, #061021) 0%,
-			light-dark(#0878b5, #0b3d4e) 52%,
+			light-dark(#007f94, #062834) 52%,
 			light-dark(#6352e0, #1b1336) 100%
 		);
 		background-repeat: no-repeat;
@@ -146,6 +146,9 @@
 
 	/* Scroll-driven parallax bloom layer moving slower than foreground content. */
 	body::after {
+		--aero-bloom-yg-alpha: 0.28;
+		--aero-bloom-yg-mid-alpha: 0.16;
+		--aero-bloom-aqua-alpha: 0.28;
 		content: '';
 		position: fixed;
 		inset-inline: -12%;
@@ -154,10 +157,17 @@
 		z-index: -1;
 		pointer-events: none;
 		background:
-			radial-gradient(ellipse 44rem 26rem at 90% 10%, light-dark(rgb(26 194 166 / 0.36), rgb(16 128 152 / 0.28)), transparent 70%),
-			radial-gradient(ellipse 46rem 32rem at 54% 34%, light-dark(rgb(8 122 184 / 0.62), rgb(0 200 245 / 0.12)), transparent 70%),
-			radial-gradient(ellipse 44rem 30rem at 22% 66%, light-dark(rgb(48 82 216 / 0.56), rgb(36 28 84 / 0.44)), transparent 70%),
-			radial-gradient(ellipse 50rem 34rem at 82% 88%, light-dark(rgb(104 80 230 / 0.66), rgb(56 28 106 / 0.52)), transparent 70%);
+			radial-gradient(ellipse 46rem 28rem at 92% 8%, light-dark(rgb(148 228 84 / var(--aero-bloom-yg-alpha)), rgb(10 92 110 / 0.28)), transparent 70%),
+			radial-gradient(ellipse 42rem 28rem at 68% 30%, light-dark(rgb(112 218 106 / var(--aero-bloom-yg-mid-alpha)), transparent), transparent 70%),
+			radial-gradient(ellipse 48rem 34rem at 50% 44%, light-dark(rgb(0 186 196 / var(--aero-bloom-aqua-alpha)), rgb(4 108 124 / 0.30)), transparent 70%),
+			radial-gradient(ellipse 44rem 30rem at 20% 72%, light-dark(rgb(42 84 218 / 0.54), rgb(32 26 78 / 0.44)), transparent 70%),
+			radial-gradient(ellipse 50rem 34rem at 84% 90%, light-dark(rgb(104 80 230 / 0.64), rgb(52 26 100 / 0.50)), transparent 70%);
+
+		@media (min-width: 48rem) {
+			--aero-bloom-yg-alpha: 0.56;
+			--aero-bloom-yg-mid-alpha: 0.32;
+			--aero-bloom-aqua-alpha: 0.46;
+		}
 
 		@supports ((animation-timeline: scroll()) and (animation-range: entry)) {
 			@media (prefers-reduced-motion: no-preference) {
@@ -202,7 +212,7 @@
 	header {
 		border-block-end: 1px solid var(--color-border);
 		padding: 0.65rem clamp(1rem, 4vw, 2rem);
-		background: light-dark(rgb(8 38 78 / 0.38), rgb(6 16 33 / 0.64));
+		background: light-dark(rgb(8 42 84 / 0.44), rgb(6 16 33 / 0.64));
 		backdrop-filter: blur(18px) saturate(135%);
 
 		@media (min-width: 48rem) {
