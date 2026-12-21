@@ -126,6 +126,7 @@ test('the Jessages toolbar keeps the account menu available at every width', asy
 	const identity = identities.create();
 	await signIn(page, identity);
 	const toolbar = page.getByRole('complementary', { name: 'Jessages toolbar' });
+	await expect(page.getByRole('region', { name: 'Account', exact: true })).toHaveCount(0);
 	const account = toolbar.getByRole('button', { name: `Account menu for ${identity.name}` });
 	const avatar = account.locator('img');
 	const hash = createHash('sha256').update(identity.email.toLowerCase()).digest('hex');
@@ -160,6 +161,13 @@ test('the Jessages toolbar keeps the account menu available at every width', asy
 	await expect(toolbar.getByRole('button', { name: /signed-out visitor/ })).toBeVisible();
 });
 
+/** @param {import('@playwright/test').Page} page */
+async function openAccount(page) {
+	await page.getByRole('button', { name: /^Account menu for / }).click();
+	await page.getByRole('navigation', { name: 'Site account' }).getByRole('link', { name: 'Your account', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'Your account', exact: true })).toBeVisible();
+}
+
 test('shared account controls validate, reject conflicting emails, and retain history across recovery email updates', async ({ page, identities }) => {
 	const identity = identities.create();
 	const existingOther = identities.create();
@@ -174,9 +182,7 @@ test('shared account controls validate, reject conflicting emails, and retain hi
 	await page.getByRole('button', { name: 'Send', exact: true }).click();
 	await expect(page.getByText(message, { exact: true })).toBeVisible();
 
-	await page.getByRole('button', { name: /^Account menu for / }).click();
-	await page.getByRole('navigation', { name: 'Site account' }).getByRole('link', { name: 'Your account', exact: true }).click();
-	await expect(page.getByRole('heading', { name: 'Your account', exact: true })).toBeVisible();
+	await openAccount(page);
 	await expect(page.getByRole('navigation', { name: 'Main', exact: true })).toBeVisible();
 
 	await page.getByText('Recovery email', { exact: true }).first().click();
@@ -275,6 +281,7 @@ test('a pending passkey is unusable until its own email link is confirmed, and a
 
 	const identity = identities.create();
 	await signIn(page, identity);
+	await openAccount(page);
 	await Promise.all([
 		page.waitForEvent('load'),
 		page.getByRole('button', { name: 'Add a passkey', exact: true }).click(),
@@ -338,6 +345,7 @@ test('passkeys provide an optional alternative to email sign-in', async ({ page,
 	await signIn(page, identities.create());
 	// Sign out exists before enrollment; wait for the completed enrollment's
 	// navigation rather than allowing logout to interrupt the credential request.
+	await openAccount(page);
 	await Promise.all([
 		page.waitForEvent('load'),
 		page.getByRole('button', { name: 'Add a passkey', exact: true }).click(),

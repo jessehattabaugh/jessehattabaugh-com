@@ -1,4 +1,4 @@
-import { getOrCreateUserByEmail, getUserById, getUserByEmailAny, normalizeEmail } from '../data/accounts.js';
+import { getOwner, getOrCreateUserByEmail, getUserById, getUserByEmailAny, normalizeEmail } from '../data/accounts.js';
 import { createPasskey, getPasskeyById, getPasskeysByUserId, updatePasskeyCounter, createChallenge, consumeChallenge } from '../data/passkeys.js';
 import { getOrCreateConversation } from '../apps/messages/data.js';
 import { getEmailVerification, completeEmailVerification, hasPendingPasskeyVerification } from '../data/email-verification.js';
@@ -226,7 +226,10 @@ export const authHandlers = {
 	async profile({ request, env, url }) {
 		const user = await sessionUser(request, env);
 		if (!user) { return loginRedirect(url.searchParams.get('returnTo') ?? undefined); }
-		if (request.method === 'GET') { return renderAccountPage(request, url, user); }
+		if (request.method === 'GET') {
+			const canSetup = !!env.OWNER_SETUP_TOKEN && user.email_verified === 1 && !user.is_owner && !await getOwner(env.DB);
+			return renderAccountPage(request, url, user, { canSetup });
+		}
 		const form = await readForm(request);
 		const returnTo = returnTarget(form.get('returnTo'));
 		const email = normalizeEmail(String(form.get('email') ?? ''));
