@@ -2,11 +2,6 @@
 	[data-games] > section {
 		margin-block: 2rem;
 		padding: clamp(1.25rem, 3vw, 1.75rem);
-		background: var(--aero-glass-sheen, none), var(--color-surface);
-		backdrop-filter: blur(20px);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
-		box-shadow: var(--aero-glass-shadow, none);
 		display: grid;
 		gap: 1.5rem;
 		align-items: center;
@@ -29,18 +24,9 @@
 				display: flex;
 				flex-wrap: wrap;
 				gap: 0.4rem;
-				list-style: none;
-				padding: 0;
-				margin: 0;
 
 				li {
-					margin: 0;
-					padding: 0.18rem 0.6rem;
-					border-radius: var(--radius-pill);
-					background: var(--color-surface-subtle);
-					border: 1px solid var(--aero-chip-border, var(--color-border));
-					font-family: var(--font-mono);
-					font-size: 0.75rem;
+					font-weight: 500;
 					color: var(--color-text-muted);
 				}
 			}
@@ -61,18 +47,8 @@
 			margin-block-end: 1.5rem;
 		}
 		> details, > section { margin-block: 1.75rem; }
-		> details {
-			padding: 1rem 1.25rem;
-			border: 1px solid var(--color-border);
-			border-radius: var(--radius-lg);
-			background: var(--aero-glass-sheen, none), var(--color-surface);
-			backdrop-filter: blur(20px);
-			box-shadow: var(--aero-glass-shadow, none);
-		}
+		> details { padding: 1rem 1.25rem; }
 		> section ol {
-			list-style: none;
-			padding: 0;
-			max-inline-size: none;
 			display: grid;
 			gap: 0.75rem;
 
@@ -81,25 +57,26 @@
 			}
 
 			li {
-				margin: 0;
 				padding: 1rem 1.15rem;
 				border-radius: var(--radius);
-				background: var(--aero-glass-sheen, none), var(--color-surface);
-				backdrop-filter: blur(20px);
-				border: 1px solid var(--color-border);
-				box-shadow: var(--aero-glass-shadow, none);
 			}
 		}
 	}
 
 	game-world {
+		--world-bg: #0d1b30;
+		--world-ink: #e0eced;
+		--world-gold: #f3dba1;
+		--world-mint: #9be0c7;
+		--world-muted: color-mix(in oklab, var(--world-ink) 75%, var(--world-bg));
+		--world-border: color-mix(in oklab, var(--world-ink) 36%, var(--world-bg));
 		--game-screen-width: 100%;
 		--distance-blur: .01px;
 		margin-block: 1rem;
 		padding: clamp(.5rem, 2vw, 1.2rem);
-		color: #e0eced;
-		background: #0d1b30;
-		border: 1px solid rgb(148 220 255 / 0.34);
+		color: var(--world-ink);
+		background: var(--world-bg);
+		border: 1px solid color-mix(in oklab, var(--aero-edge, var(--world-ink)) 34%, transparent);
 		border-radius: var(--radius-lg, .8rem);
 		box-shadow: var(--aero-glass-shadow, none);
 
@@ -110,21 +87,21 @@
 			gap: .5rem;
 			margin-block-end: .75rem;
 			font-size: .75rem;
-			color: #adc6d0;
+			color: var(--world-muted);
 
 			label { display: grid; gap: .2rem; }
-			output { font-family: monospace; font-weight: 700; color: #f3dba1; font-size: clamp(.8rem, .7rem + .6vw, 1.1rem); }
+			output { font-family: monospace; font-weight: 700; color: var(--world-gold); font-size: clamp(.8rem, .7rem + .6vw, 1.1rem); }
 		}
 
 		game-input { display: flex; flex-direction: column; }
 		game-input > form { display: contents; }
 		button[type="reset"] { align-self: start; }
 		[data-world-hud] { order: -1; }
-		[data-native-controls] { order: 2; margin-block: .5rem; display: flex; gap: .75rem; flex-wrap: wrap; border-color: #526c89; }
+		[data-native-controls] { order: 2; margin-block: .5rem; display: flex; gap: .75rem; flex-wrap: wrap; border-color: var(--world-border); }
 		fieldset label { display: inline-flex; gap: .5rem; align-items: center; min-block-size: 44px; }
-		fieldset input { inline-size: 1.25rem; block-size: 1.25rem; accent-color: #7ec8ff; }
+		fieldset input { inline-size: 1.25rem; block-size: 1.25rem; accent-color: var(--world-mint); }
 		game-screen { border-radius: .3rem; }
-		[data-world-viewport]:focus-visible { outline: 3px solid #f2d393; outline-offset: -3px; }
+		[data-world-viewport]:focus-visible { outline: 3px solid var(--world-gold); outline-offset: -3px; }
 
 		[data-world-controls] {
 			flex-wrap: wrap;
@@ -138,25 +115,25 @@
 			padding: .5rem .8rem;
 			font: inherit;
 			font-weight: 600;
-			color: #d5e8e7;
-			background: #243752;
-			border: 1px solid #526c89;
+			color: var(--world-ink);
+			background: color-mix(in oklab, var(--world-ink) 14%, var(--world-bg));
+			border: 1px solid var(--world-border);
 			border-radius: .35rem;
 			cursor: pointer;
 
-			&:focus-visible { outline: 3px solid #f2d393; outline-offset: 2px; }
-			&:active:not(:disabled) { background: #416583; }
+			&:focus-visible { outline: 3px solid var(--world-gold); outline-offset: 2px; }
+			&:active:not(:disabled) { background: color-mix(in oklab, var(--world-ink) 30%, var(--world-bg)); }
 			&:disabled { opacity: .5; cursor: default; }
 		}
 
 		button[data-action="fire"], button[data-action="start"] {
-			color: #13263b;
-			background: #9be0c7;
-			border-color: #b3edda;
+			color: var(--world-bg);
+			background: var(--world-mint);
+			border-color: color-mix(in oklab, var(--world-mint) 75%, #ffffff);
 		}
 
-		[data-world-status] { min-block-size: 1.6em; margin-block: .65rem; color: #f3dba1; }
-		[data-world-controller] { font-size: .75rem; color: #adc6d0; margin-block: .5rem 0; }
+		[data-world-status] { min-block-size: 1.6em; margin-block: .65rem; color: var(--world-gold); }
+		[data-world-controller] { font-size: .75rem; color: var(--world-muted); margin-block: .5rem 0; }
 	}
 
 	/* Override the ground map's palette and repeat one runway tile on the same travel cycle. */

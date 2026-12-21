@@ -12,11 +12,6 @@
 		> nav:has(ol) {
 			display: block;
 			padding: 1.25rem;
-			border-radius: var(--radius-lg, 1.125rem);
-			background: var(--aero-glass-sheen, none), var(--color-surface);
-			backdrop-filter: blur(20px);
-			border: 1px solid var(--color-border);
-			box-shadow: var(--aero-glass-shadow, none);
 			margin-block: 1.5rem;
 			h2 { margin-block-start: 0; }
 			ol { columns: 2 15rem; padding-inline-start: 1.5rem; max-inline-size: none; }
@@ -30,7 +25,7 @@
 		}
 
 		figure[data-code] pre {
-			border-color: #445672;
+			border-color: var(--color-border-strong);
 			max-block-size: 24rem;
 			overflow: auto;
 
@@ -44,7 +39,7 @@
 
 	game-demo {
 		display: block;
-		--game-screen-background: #202440;
+		--game-screen-background: color-mix(in oklab, var(--aero-ink-dark, #04182b) 70%, #202440);
 		--game-screen-width: 25rem;
 
 		> label:not([hidden]) {
@@ -59,14 +54,14 @@
 
 		dialog {
 			max-inline-size: min(26rem, 90vw);
-			color: #f0f8ff;
-			background: #0b1d38;
-			border: 1px solid rgb(148 220 255 / 0.38);
+			color: var(--aero-ink-light, #f0f8ff);
+			background: var(--aero-ink-dark, #04182b);
+			border: 1px solid color-mix(in oklab, var(--aero-edge, #94caf2) 38%, transparent);
 			border-radius: var(--radius);
 			padding: 1.25rem;
 		}
 
-		dialog::backdrop { background: #121426ba; }
+		dialog::backdrop { background: color-mix(in oklab, var(--aero-ink-dark, #04182b) 73%, transparent); }
 
 		game-menu a {
 			display: inline-grid;

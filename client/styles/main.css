@@ -40,29 +40,68 @@
 
 	:root {
 		color-scheme: light dark;
+		/* Sky, glass, and neutral root primitives */
 		--color-bg: light-dark(#1e52ab, #030c18);
-		--color-surface: light-dark(rgb(18 68 120 / 0.48), rgb(20 32 52 / 0.76));
-		--color-surface-subtle: light-dark(rgb(16 62 110 / 0.40), rgb(12 22 38 / 0.80));
-		--color-text: light-dark(#ffffff, #f0f8ff);
-		--color-text-muted: light-dark(#f2faff, #b5d4ea);
-		--color-accent: light-dark(#d4fcff, #6beeff);
-		--color-accent-hover: light-dark(#ffffff, #b8f8ff);
-		--color-accent-soft: light-dark(rgb(255 255 255 / 0.22), rgb(107 238 255 / 0.16));
-		--color-on-accent: #041e2e;
-		--color-spark: light-dark(#ffb8e6, #ff79c6);
-		--color-border: light-dark(rgb(255 255 255 / 0.34), rgb(148 202 242 / 0.20));
-		--color-border-strong: light-dark(rgb(255 255 255 / 0.56), rgb(156 214 252 / 0.36));
-		--color-input-border: light-dark(#2a6994, #53a9d6);
-		--color-error: light-dark(#ffe0e8, #ff9ab0);
-		--color-success: light-dark(#b4ffdc, #6ef5be);
-		--color-grid: light-dark(rgb(255 255 255 / 0.08), rgb(110 230 255 / 0.07));
-		--gradient-prism: linear-gradient(
-			105deg var(--in-oklch),
-			#4ef2ff 0%,
-			#7ef7c2 38%,
-			#e2a9ff 74%,
-			#ff8ad4 100%
+		--aero-mid: light-dark(#177a9e, #04111f);
+		--aero-iris: light-dark(#6956bd, #070d1e);
+		--aero-glass: light-dark(#124478, #142034);
+		--aero-ice: #eefaff;
+		--aero-ink-dark: #04182b;
+		--aero-ink-light: #f0f8ff;
+		--aero-edge: light-dark(#ffffff, #94caf2);
+		--aero-shadow: light-dark(#05183a, #000000);
+		/* Prismatic spectrum root primitives */
+		--aero-cyan: #52efff;
+		--aero-mint: #7ef7c2;
+		--aero-lime: #c2fb78;
+		--aero-gold: #ffe97a;
+		--aero-pink: #ff8ad4;
+		--aero-lavender: #c9a6ff;
+		--aero-red: #ff5c7c;
+
+		/* Derived semantic tokens */
+		--color-surface: light-dark(
+			color-mix(in oklab, var(--aero-glass) 48%, transparent),
+			color-mix(in oklab, var(--aero-glass) 76%, transparent)
 		);
+		--color-surface-subtle: light-dark(
+			color-mix(in oklab, var(--aero-glass) 40%, transparent),
+			color-mix(in oklab, var(--color-bg) 82%, transparent)
+		);
+		--color-text: light-dark(#ffffff, var(--aero-ink-light));
+		--color-text-muted: light-dark(
+			color-mix(in oklab, #ffffff 92%, var(--aero-cyan)),
+			color-mix(in oklab, var(--aero-ink-light) 78%, var(--aero-glass))
+		);
+		--color-accent: light-dark(color-mix(in oklab, var(--aero-cyan) 45%, #ffffff), var(--aero-cyan));
+		--color-accent-hover: light-dark(#ffffff, color-mix(in oklab, var(--aero-cyan) 52%, #ffffff));
+		--color-accent-soft: light-dark(
+			rgb(255 255 255 / 0.22),
+			color-mix(in oklab, var(--aero-cyan) 16%, transparent)
+		);
+		--color-on-accent: var(--aero-ink-dark);
+		--color-border: light-dark(
+			color-mix(in oklab, var(--aero-edge) 34%, transparent),
+			color-mix(in oklab, var(--aero-edge) 20%, transparent)
+		);
+		--color-border-strong: light-dark(
+			color-mix(in oklab, var(--aero-edge) 56%, transparent),
+			color-mix(in oklab, var(--aero-edge) 36%, transparent)
+		);
+		--color-inner-border: var(--color-border);
+		--color-input-border: light-dark(
+			color-mix(in oklab, var(--aero-mid) 78%, var(--aero-ink-dark)),
+			color-mix(in oklab, var(--aero-cyan) 65%, var(--aero-glass))
+		);
+		--color-error: light-dark(
+			color-mix(in oklab, var(--aero-red) 28%, #ffffff),
+			color-mix(in oklab, var(--aero-red) 55%, #ffffff)
+		);
+		--color-success: light-dark(color-mix(in oklab, var(--aero-mint) 55%, #ffffff), var(--aero-mint));
+		--aero-mint-text: light-dark(color-mix(in oklab, var(--aero-mint) 60%, #ffffff), var(--aero-mint));
+
+		/* Derived glass effects & gradients */
+		--aero-highlight: light-dark(rgb(255 255 255 / 0.42), rgb(255 255 255 / 0.16));
 		--aero-glass-sheen: linear-gradient(
 			160deg,
 			light-dark(rgb(255 255 255 / 0.14), rgb(255 255 255 / 0.09)) 0%,
@@ -70,73 +109,49 @@
 			transparent 100%
 		);
 		--aero-glass-shadow:
-			inset 0 1px 0 light-dark(rgb(255 255 255 / 0.42), rgb(255 255 255 / 0.16)),
-			0 14px 36px -14px light-dark(rgb(5 24 58 / 0.40), rgb(0 0 0 / 0.68));
+			inset 0 1px 0 var(--aero-highlight),
+			0 14px 36px -14px light-dark(color-mix(in oklab, var(--aero-shadow) 40%, transparent), color-mix(in oklab, var(--aero-shadow) 68%, transparent));
 		--aero-heading-shadow:
-			0 1px 6px light-dark(rgb(4 22 58 / 0.40), rgb(90 232 255 / 0.36)),
-			0 0 18px light-dark(rgb(4 22 58 / 0.22), rgb(176 132 255 / 0.24));
+			0 1px 6px light-dark(color-mix(in oklab, var(--aero-shadow) 40%, transparent), color-mix(in oklab, var(--aero-cyan) 36%, transparent)),
+			0 0 18px light-dark(color-mix(in oklab, var(--aero-shadow) 22%, transparent), color-mix(in oklab, var(--aero-lavender) 24%, transparent));
 		--aero-heading-stroke: light-dark(rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.32));
+		--gradient-prism: linear-gradient(
+			105deg var(--in-oklch),
+			var(--aero-cyan) 0%,
+			var(--aero-mint) 38%,
+			var(--aero-lavender) 74%,
+			var(--aero-pink) 100%
+		);
 		--aero-headline-gradient: linear-gradient(
 			90deg var(--in-oklab),
-			light-dark(#9cf6ff, #52efff) 0%,
-			light-dark(#a8ffdb, #7ef7c2) 18%,
-			light-dark(#fff6a8, #ffe97a) 34%,
-			light-dark(#f8c2ef, #ff8ce2) 54%,
-			light-dark(#dfc6ff, #c9a6ff) 72%,
-			light-dark(#c6f0ff, #8cd8ff) 88%,
-			light-dark(#9cf6ff, #52efff) 100%
+			light-dark(color-mix(in oklab, var(--aero-cyan) 55%, #ffffff), var(--aero-cyan)) 0%,
+			light-dark(color-mix(in oklab, var(--aero-mint) 55%, #ffffff), var(--aero-mint)) 18%,
+			light-dark(color-mix(in oklab, var(--aero-gold) 55%, #ffffff), var(--aero-gold)) 34%,
+			light-dark(color-mix(in oklab, var(--aero-pink) 55%, #ffffff), var(--aero-pink)) 54%,
+			light-dark(color-mix(in oklab, var(--aero-lavender) 55%, #ffffff), var(--aero-lavender)) 72%,
+			light-dark(color-mix(in oklab, var(--aero-cyan) 35%, #ffffff), color-mix(in oklab, var(--aero-cyan) 70%, var(--aero-lavender))) 88%,
+			light-dark(color-mix(in oklab, var(--aero-cyan) 55%, #ffffff), var(--aero-cyan)) 100%
 		);
 		--aero-card-headline-gradient: linear-gradient(
 			90deg var(--in-oklab),
-			light-dark(#00466b, #52efff) 0%,
-			light-dark(#026654, #7ef7c2) 18%,
-			light-dark(#07588a, #ffe97a) 34%,
-			light-dark(#6d2494, #ff8ce2) 54%,
-			light-dark(#442994, #c9a6ff) 72%,
-			light-dark(#0a3780, #8cd8ff) 88%,
-			light-dark(#00466b, #52efff) 100%
+			light-dark(color-mix(in oklab, var(--aero-cyan) 42%, #000000), var(--aero-cyan)) 0%,
+			light-dark(color-mix(in oklab, var(--aero-mint) 42%, #000000), var(--aero-mint)) 18%,
+			light-dark(color-mix(in oklab, var(--aero-mid) 58%, #000000), var(--aero-gold)) 34%,
+			light-dark(color-mix(in oklab, var(--aero-pink) 42%, #000000), var(--aero-pink)) 54%,
+			light-dark(color-mix(in oklab, var(--aero-lavender) 42%, #000000), var(--aero-lavender)) 72%,
+			light-dark(color-mix(in oklab, var(--color-bg) 52%, #000000), color-mix(in oklab, var(--aero-cyan) 70%, var(--aero-lavender))) 88%,
+			light-dark(color-mix(in oklab, var(--aero-cyan) 42%, #000000), var(--aero-cyan)) 100%
 		);
-		--aero-cta-gradient: linear-gradient(
-			100deg var(--in-oklab),
-			light-dark(#b5fc8c, #5cf0e8) 0%,
-			light-dark(#d9ff84, #8cf2ae) 52%,
-			light-dark(#9dfcb0, #c2fb78) 100%
-		);
+		--aero-cta-a: light-dark(color-mix(in oklab, var(--aero-lime) 70%, var(--aero-mint)), color-mix(in oklab, var(--aero-cyan) 72%, var(--aero-mint)));
+		--aero-cta-b: light-dark(color-mix(in oklab, var(--aero-lime) 78%, var(--aero-gold)), color-mix(in oklab, var(--aero-mint) 80%, var(--aero-lime)));
+		--aero-cta-c: light-dark(color-mix(in oklab, var(--aero-mint) 78%, var(--aero-lime)), var(--aero-lime));
+		--aero-cta-gradient: linear-gradient(100deg var(--in-oklab), var(--aero-cta-a) 0%, var(--aero-cta-b) 52%, var(--aero-cta-c) 100%);
 		--aero-cta-hover-gradient: linear-gradient(
 			100deg var(--in-oklab),
-			light-dark(#caffaa, #7ef6f0) 0%,
-			light-dark(#e7ffa4, #a8f8c4) 52%,
-			light-dark(#bcffcb, #d4ff96) 100%
+			color-mix(in oklab, var(--aero-cta-a) 72%, #ffffff) 0%,
+			color-mix(in oklab, var(--aero-cta-b) 72%, #ffffff) 52%,
+			color-mix(in oklab, var(--aero-cta-c) 72%, #ffffff) 100%
 		);
-		--aero-outline-bg: linear-gradient(
-			100deg,
-			light-dark(rgb(18 76 128 / 0.46), rgb(24 52 72 / 0.78)),
-			light-dark(rgb(18 76 128 / 0.46), rgb(34 36 74 / 0.78))
-		);
-		--aero-outline-bg-hover: linear-gradient(
-			100deg,
-			light-dark(rgb(24 92 148 / 0.60), rgb(32 68 94 / 0.88)),
-			light-dark(rgb(24 92 148 / 0.60), rgb(48 44 98 / 0.88))
-		);
-		--aero-outline-border: light-dark(rgb(255 255 255 / 0.46), rgb(156 206 255 / 0.34));
-		--aero-outline-border-hover: light-dark(rgb(255 255 255 / 0.78), #6beeff);
-		--aero-outline-text: #ffffff;
-		--aero-outline-text-hover: #ffffff;
-		--aero-outline-shadow:
-			inset 0 1px 0 light-dark(rgb(255 255 255 / 0.42), rgb(255 255 255 / 0.16)),
-			0 6px 22px -8px light-dark(rgb(6 32 76 / 0.32), rgb(164 114 255 / 0.34));
-		--aero-nav-bg: light-dark(rgb(14 58 106 / 0.62), rgb(20 30 47 / 0.84));
-		--aero-nav-active: light-dark(rgb(96 172 220 / 0.36), rgb(45 66 85 / 0.88));
-		--aero-mint-text: light-dark(#baffdf, #7ef7c2);
-		--aero-chip-bg: light-dark(rgb(18 74 126 / 0.46), rgb(20 36 56 / 0.78));
-		--aero-chip-border: var(--color-border);
-		--aero-inner-border: var(--color-border);
-		--aero-code-bg: light-dark(rgb(12 46 86 / 0.56), rgb(10 20 36 / 0.86));
-		--aero-code-text: light-dark(#e8fcff, #a3f2ff);
-		--aero-input-bg: light-dark(rgb(255 255 255 / 0.96), #091830);
-		--aero-input-text: light-dark(#062038, #f0f8ff);
-		--aero-scrollbar-thumb: light-dark(#9ce8ff, #3e7ea6);
-		--aero-scrollbar-track: light-dark(#1e52ab, #030c18);
 		--font-display: 'Plus Jakarta Sans', 'Outfit', 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
 		--font-sans: 'Inter', 'Geist Sans', 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
 		--font-mono: 'JetBrains Mono', 'Geist Mono', 'IBM Plex Mono', ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, monospace;
@@ -144,17 +159,12 @@
 		--radius-lg: 1.375rem;
 		--site-width: 72rem;
 		accent-color: var(--color-accent);
-		scrollbar-color: var(--aero-scrollbar-thumb) var(--aero-scrollbar-track);
+		scrollbar-color: light-dark(color-mix(in oklab, var(--aero-cyan) 55%, #ffffff), color-mix(in oklab, var(--aero-cyan) 50%, var(--aero-glass))) var(--color-bg);
 	}
 
 	@media (min-width: 48rem) {
-		:root {
-			--header-offset: 5.5rem;
-		}
-
-		html {
-			scroll-padding-block-start: var(--header-offset);
-		}
+		:root { --header-offset: 5.5rem; }
+		html { scroll-padding-block-start: var(--header-offset); }
 	}
 
 	html,
@@ -169,9 +179,9 @@
 		background-color: var(--color-bg);
 		background-image: linear-gradient(
 			135deg var(--in-oklab),
-			light-dark(#1e52ab, #030c18) 0%,
-			light-dark(#177a9e, #04111f) 52%,
-			light-dark(#6956bd, #070d1e) 100%
+			var(--color-bg) 0%,
+			var(--aero-mid) 52%,
+			var(--aero-iris) 100%
 		);
 		background-repeat: no-repeat;
 		background-size: 100% 100%;
@@ -185,9 +195,9 @@
 		z-index: -2;
 		pointer-events: none;
 		background:
-			radial-gradient(ellipse 52% 46% at 14% 18%, light-dark(rgb(30 82 171 / 0.88), rgb(4 16 34 / 0.90)), transparent 68%),
-			radial-gradient(ellipse 54% 48% at 86% 84%, light-dark(rgb(105 86 189 / 0.86), rgb(34 20 68 / 0.42)), transparent 68%),
-			radial-gradient(ellipse 46% 42% at 16% 86%, light-dark(rgb(37 130 177 / 0.82), rgb(14 30 62 / 0.72)), transparent 70%);
+			radial-gradient(ellipse 52% 46% at 14% 18%, color-mix(in oklab, var(--color-bg) 89%, transparent), transparent 68%),
+			radial-gradient(ellipse 54% 48% at 86% 84%, light-dark(color-mix(in oklab, var(--aero-iris) 86%, transparent), color-mix(in oklab, var(--aero-lavender) 22%, transparent)), transparent 68%),
+			radial-gradient(ellipse 46% 42% at 16% 86%, light-dark(color-mix(in oklab, var(--aero-mid) 82%, transparent), color-mix(in oklab, var(--aero-mid) 72%, transparent)), transparent 70%);
 
 		@media (prefers-reduced-motion: no-preference) {
 			will-change: transform;
@@ -215,11 +225,11 @@
 		z-index: -1;
 		pointer-events: none;
 		background:
-			radial-gradient(ellipse 48rem 30rem at 92% 8%, light-dark(rgb(126 218 158 / var(--aero-bloom-yg-alpha)), rgb(20 74 88 / 0.56)), transparent 70%),
-			radial-gradient(ellipse 44rem 28rem at 70% 28%, light-dark(rgb(102 206 184 / var(--aero-bloom-yg-mid-alpha)), rgb(14 54 72 / 0.24)), transparent 70%),
-			radial-gradient(ellipse 48rem 34rem at 60% 44%, light-dark(rgb(44 166 206 / var(--aero-bloom-aqua-alpha)), rgb(6 46 66 / 0.22)), transparent 70%),
-			radial-gradient(ellipse 44rem 30rem at 18% 74%, light-dark(rgb(38 131 177 / 0.56), rgb(16 34 72 / 0.46)), transparent 70%),
-			radial-gradient(ellipse 50rem 34rem at 86% 92%, light-dark(rgb(105 86 189 / 0.66), rgb(38 22 76 / 0.28)), transparent 70%);
+			radial-gradient(ellipse 48rem 30rem at 92% 8%, light-dark(color-mix(in oklab, color-mix(in oklab, var(--aero-mint) 62%, var(--aero-mid)) calc(var(--aero-bloom-yg-alpha) * 100%), transparent), color-mix(in oklab, color-mix(in oklab, var(--aero-cyan) 28%, var(--aero-mid)) 56%, transparent)), transparent 70%),
+			radial-gradient(ellipse 44rem 28rem at 70% 28%, light-dark(color-mix(in oklab, color-mix(in oklab, var(--aero-mint) 48%, var(--aero-mid)) calc(var(--aero-bloom-yg-mid-alpha) * 100%), transparent), color-mix(in oklab, color-mix(in oklab, var(--aero-cyan) 20%, var(--aero-mid)) 24%, transparent)), transparent 70%),
+			radial-gradient(ellipse 48rem 34rem at 60% 44%, light-dark(color-mix(in oklab, color-mix(in oklab, var(--aero-cyan) 32%, var(--aero-mid)) calc(var(--aero-bloom-aqua-alpha) * 100%), transparent), color-mix(in oklab, color-mix(in oklab, var(--aero-cyan) 12%, var(--aero-mid)) 22%, transparent)), transparent 70%),
+			radial-gradient(ellipse 44rem 30rem at 18% 74%, light-dark(color-mix(in oklab, var(--aero-mid) 56%, transparent), color-mix(in oklab, var(--aero-mid) 46%, transparent)), transparent 70%),
+			radial-gradient(ellipse 50rem 34rem at 86% 92%, light-dark(color-mix(in oklab, var(--aero-iris) 66%, transparent), color-mix(in oklab, var(--aero-lavender) 18%, transparent)), transparent 70%);
 
 		@media (min-width: 48rem) {
 			--aero-bloom-yg-alpha: 0.68;
@@ -247,30 +257,33 @@
 	}
 
 	:not(pre) > code {
-		background: var(--aero-code-bg);
-		color: var(--aero-code-text);
-		border: 1px solid var(--aero-inner-border);
+		background: light-dark(color-mix(in oklab, var(--aero-glass) 56%, transparent), color-mix(in oklab, var(--color-bg) 86%, transparent));
+		color: light-dark(color-mix(in oklab, var(--aero-cyan) 20%, #ffffff), color-mix(in oklab, var(--aero-cyan) 72%, #ffffff));
+		border: 1px solid var(--color-inner-border);
 	}
 
 	form {
 		input,
 		textarea,
 		select {
-			background: var(--aero-input-bg);
-			color: var(--aero-input-text);
+			background: light-dark(rgb(255 255 255 / 0.96), color-mix(in oklab, var(--aero-ink-dark) 88%, var(--color-bg)));
+			color: light-dark(var(--aero-ink-dark), var(--aero-ink-light));
 			border-color: var(--color-input-border);
 
 			&:focus-visible {
-				border-color: light-dark(#0094b8, #6beeff);
-				box-shadow: 0 0 0 3px light-dark(rgb(107 238 255 / 0.45), rgb(107 238 255 / 0.28));
+				border-color: light-dark(color-mix(in oklab, var(--aero-cyan) 65%, var(--aero-ink-dark)), var(--aero-cyan));
+				box-shadow: 0 0 0 3px light-dark(color-mix(in oklab, var(--aero-cyan) 45%, transparent), color-mix(in oklab, var(--aero-cyan) 28%, transparent));
 			}
 		}
 	}
 
 	header {
-		border-block-end: 1px solid light-dark(rgb(255 255 255 / 0.22), rgb(148 202 242 / 0.14));
+		border-block-end: 1px solid light-dark(color-mix(in oklab, var(--aero-edge) 22%, transparent), color-mix(in oklab, var(--aero-edge) 14%, transparent));
 		padding: 0.65rem clamp(1rem, 4vw, 2rem);
-		background: light-dark(rgb(22 76 132 / 0.22), rgb(2 12 24 / 0.68));
+		background: light-dark(
+			color-mix(in oklab, var(--aero-glass) 22%, transparent),
+			color-mix(in oklab, var(--color-bg) 68%, transparent)
+		);
 		backdrop-filter: blur(18px) saturate(135%);
 
 		@media (min-width: 48rem) {
@@ -290,18 +303,18 @@
 		flex-wrap: wrap;
 
 		ul {
-			list-style: none;
 			padding: 0.2rem;
 			display: flex;
 			flex-wrap: wrap;
 			justify-content: center;
 			gap: 0.05rem;
-			max-inline-size: none;
 			border-radius: 1.5rem;
-			background: var(--aero-glass-sheen), var(--aero-nav-bg);
+			background:
+				var(--aero-glass-sheen),
+				light-dark(color-mix(in oklab, var(--aero-glass) 62%, transparent), color-mix(in oklab, var(--aero-glass) 84%, transparent));
 			border: 1px solid var(--color-border);
 			box-shadow:
-				inset 0 1px 0 light-dark(rgb(255 255 255 / 0.35), rgb(255 255 255 / 0.14)),
+				inset 0 1px 0 var(--aero-highlight),
 				0 8px 24px -10px rgb(0 0 0 / 0.35);
 
 			@media (min-width: 48rem) {
@@ -309,17 +322,13 @@
 				gap: 0.2rem;
 				border-radius: var(--radius-pill);
 			}
-
-			li {
-				margin-block-start: 0;
-			}
 		}
 
 		ul a {
 			display: inline-flex;
 			align-items: center;
 			min-block-size: 44px;
-			padding: 0.35rem 0.35rem;
+			padding: 0.35rem;
 			border-radius: var(--radius-pill);
 			text-decoration: none;
 			font-family: var(--font-sans);
@@ -338,13 +347,15 @@
 
 			&:hover {
 				color: #ffffff;
-				background: light-dark(rgb(255 255 255 / 0.16), rgb(120 218 255 / 0.12));
+				background: light-dark(rgb(255 255 255 / 0.16), color-mix(in oklab, var(--aero-cyan) 12%, transparent));
 			}
 			&[aria-current='page'] {
 				color: #ffffff;
-				background: var(--aero-nav-active);
-				box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.34);
-				font-weight: 600;
+				background: light-dark(
+					color-mix(in oklab, var(--aero-cyan) 36%, var(--aero-glass)),
+					color-mix(in oklab, var(--aero-edge) 28%, var(--aero-glass))
+				);
+				box-shadow: inset 0 1px 0 var(--aero-highlight);
 			}
 		}
 
@@ -369,7 +380,7 @@
 				border-radius: 50%;
 				border: 2px solid var(--color-border-strong);
 				box-shadow:
-					0 0 0 3px light-dark(rgb(255 255 255 / 0.18), rgb(107 238 255 / 0.16)),
+					0 0 0 3px light-dark(rgb(255 255 255 / 0.18), color-mix(in oklab, var(--aero-cyan) 16%, transparent)),
 					0 4px 14px rgb(0 0 0 / 0.28);
 				transition: border-color 0.15s, box-shadow 0.15s;
 			}
@@ -379,8 +390,8 @@
 				img {
 					border-color: var(--color-accent);
 					box-shadow:
-						0 0 0 3px light-dark(rgb(196 251 255 / 0.32), rgb(107 238 255 / 0.28)),
-						0 4px 18px rgb(0 209 255 / 0.32);
+						0 0 0 3px light-dark(color-mix(in oklab, var(--aero-cyan) 32%, transparent), color-mix(in oklab, var(--aero-cyan) 28%, transparent)),
+						0 4px 18px color-mix(in oklab, var(--aero-cyan) 32%, transparent);
 				}
 			}
 			&[aria-current='page'] {
@@ -405,9 +416,7 @@
 		h3 {
 			text-shadow: var(--aero-heading-shadow);
 		}
-		h2 {
-			font-weight: 700;
-		}
+		h2 { font-weight: 700; }
 		h1 {
 			font-size: clamp(2rem, 1.15rem + 2.8vw, 3.35rem);
 			font-weight: 800;
@@ -430,8 +439,8 @@
 					drop-shadow(-1px 0 0 var(--aero-heading-stroke))
 					drop-shadow(0 1px 0 var(--aero-heading-stroke))
 					drop-shadow(0 -1px 0 var(--aero-heading-stroke))
-					drop-shadow(0 2px 8px light-dark(rgb(4 22 58 / 0.44), rgb(90 232 255 / 0.42)))
-					drop-shadow(0 0 22px light-dark(rgb(4 22 58 / 0.24), rgb(176 132 255 / 0.30)));
+					drop-shadow(0 2px 8px light-dark(color-mix(in oklab, var(--aero-shadow) 44%, transparent), color-mix(in oklab, var(--aero-cyan) 42%, transparent)))
+					drop-shadow(0 0 22px light-dark(color-mix(in oklab, var(--aero-shadow) 24%, transparent), color-mix(in oklab, var(--aero-lavender) 30%, transparent)));
 
 				@media (prefers-reduced-motion: no-preference) {
 					animation: aero-heading-flow 10s linear infinite;
@@ -445,7 +454,10 @@
 		padding: var(--space-md) clamp(1rem, 4vw, 2rem);
 		color: var(--color-text-muted);
 		font-size: 0.875rem;
-		background: light-dark(rgb(20 62 118 / 0.46), rgb(3 11 23 / 0.82));
+		background: light-dark(
+			color-mix(in oklab, var(--aero-glass) 46%, transparent),
+			color-mix(in oklab, var(--color-bg) 82%, transparent)
+		);
 		backdrop-filter: blur(18px);
 
 		> div {
@@ -478,53 +490,39 @@
 }
 
 @layer components {
-	/* Light frosted ice-white glass surfaces for content boxes in light mode, keeping dark mode abyssal. */
-	[data-bento] [data-card],
-	[data-principles] li,
-	[data-specs] div,
-	[data-auth],
-	[data-status-page],
-	[data-portrait-card],
-	[data-apps] > ul > li,
-	[data-component-card],
-	[data-components] table,
-	[data-games] > section,
-	[data-aether-wing] > details,
-	[data-aether-wing] > section ol li,
-	[data-game-kit-docs] > nav:has(ol) {
-		--color-surface: light-dark(rgb(238 250 255 / 0.48), rgb(20 32 52 / 0.76));
-		--color-surface-subtle: light-dark(rgb(255 255 255 / 0.26), rgb(12 22 38 / 0.80));
-		--color-text: light-dark(#04182b, #f0f8ff);
-		--color-text-muted: light-dark(#0a253d, #b5d4ea);
-		--color-accent: light-dark(#003560, #6beeff);
-		--color-accent-hover: light-dark(#00213d, #b8f8ff);
-		--color-border: light-dark(rgb(255 255 255 / 0.56), rgb(148 202 242 / 0.20));
-		--color-border-strong: light-dark(rgb(4 44 77 / 0.34), rgb(156 214 252 / 0.36));
-		--color-error: light-dark(#66071a, #ff9ab0);
-		--color-success: light-dark(#023b29, #6ef5be);
-		--aero-mint-text: light-dark(#00384e, #7ef7c2);
-		--aero-chip-bg: light-dark(rgb(255 255 255 / 0.34), rgb(20 36 56 / 0.78));
-		--aero-chip-border: light-dark(rgb(4 44 77 / 0.24), rgb(148 202 242 / 0.20));
-		--aero-inner-border: light-dark(rgb(4 44 77 / 0.20), rgb(148 202 242 / 0.20));
-		--aero-code-bg: light-dark(rgb(255 255 255 / 0.38), rgb(10 20 36 / 0.86));
-		--aero-code-text: light-dark(#042c4d, #a3f2ff);
-		--aero-outline-bg: linear-gradient(
-			100deg,
-			light-dark(rgb(240 250 255 / 0.72), rgb(24 52 72 / 0.78)),
-			light-dark(rgb(240 250 255 / 0.72), rgb(34 36 74 / 0.78))
+	/* Light frosted ice-white glass surface for content boxes in light mode, keeping dark mode abyssal. */
+	.card {
+		--color-surface: light-dark(
+			color-mix(in oklab, var(--aero-ice) 48%, transparent),
+			color-mix(in oklab, var(--aero-glass) 76%, transparent)
 		);
-		--aero-outline-bg-hover: linear-gradient(
-			100deg,
-			light-dark(rgb(255 255 255 / 0.90), rgb(32 68 94 / 0.88)),
-			light-dark(rgb(255 255 255 / 0.90), rgb(48 44 98 / 0.88))
+		--color-surface-subtle: light-dark(
+			rgb(255 255 255 / 0.26),
+			color-mix(in oklab, var(--color-bg) 82%, transparent)
 		);
-		--aero-outline-border: light-dark(rgb(4 44 77 / 0.30), rgb(156 206 255 / 0.34));
-		--aero-outline-border-hover: light-dark(#003560, #6beeff);
-		--aero-outline-text: light-dark(#04182b, #f0f8ff);
-		--aero-outline-text-hover: light-dark(#00213d, #ffffff);
-		--aero-outline-shadow:
-			inset 0 1px 0 light-dark(rgb(255 255 255 / 0.78), rgb(255 255 255 / 0.16)),
-			0 6px 20px -10px rgb(0 0 0 / 0.28);
+		--color-text: light-dark(var(--aero-ink-dark), var(--aero-ink-light));
+		--color-text-muted: light-dark(
+			color-mix(in oklab, var(--aero-ink-dark) 90%, var(--aero-ice)),
+			color-mix(in oklab, var(--aero-ink-light) 78%, var(--aero-glass))
+		);
+		--color-accent: light-dark(color-mix(in oklab, var(--aero-mid) 58%, #000000), var(--aero-cyan));
+		--color-accent-hover: light-dark(color-mix(in oklab, var(--aero-mid) 40%, #000000), color-mix(in oklab, var(--aero-cyan) 52%, #ffffff));
+		--color-border: light-dark(
+			rgb(255 255 255 / 0.56),
+			color-mix(in oklab, var(--aero-edge) 20%, transparent)
+		);
+		--color-border-strong: light-dark(
+			color-mix(in oklab, var(--aero-ink-dark) 34%, transparent),
+			color-mix(in oklab, var(--aero-edge) 36%, transparent)
+		);
+		--color-inner-border: light-dark(
+			color-mix(in oklab, var(--aero-ink-dark) 22%, transparent),
+			color-mix(in oklab, var(--aero-edge) 20%, transparent)
+		);
+		--color-error: light-dark(color-mix(in oklab, var(--aero-red) 45%, #000000), color-mix(in oklab, var(--aero-red) 55%, #ffffff));
+		--color-success: light-dark(color-mix(in oklab, var(--aero-mint) 30%, #000000), var(--aero-mint));
+		--aero-mint-text: light-dark(color-mix(in oklab, var(--aero-mint) 20%, var(--aero-ink-dark)), var(--aero-mint));
+		--aero-highlight: light-dark(rgb(255 255 255 / 0.76), rgb(255 255 255 / 0.16));
 		--aero-glass-sheen: linear-gradient(
 			160deg,
 			light-dark(rgb(255 255 255 / 0.34), rgb(255 255 255 / 0.09)) 0%,
@@ -532,12 +530,46 @@
 			transparent 100%
 		);
 		--aero-glass-shadow:
-			inset 0 1px 0 light-dark(rgb(255 255 255 / 0.76), rgb(255 255 255 / 0.16)),
-			0 16px 38px -14px light-dark(rgb(5 28 68 / 0.28), rgb(0 0 0 / 0.68));
+			inset 0 1px 0 var(--aero-highlight),
+			0 16px 38px -14px light-dark(color-mix(in oklab, var(--aero-shadow) 28%, transparent), color-mix(in oklab, var(--aero-shadow) 68%, transparent));
 		--aero-heading-shadow:
-			0 1px 3px light-dark(rgb(4 24 43 / 0.18), rgb(90 232 255 / 0.30)),
-			0 0 14px light-dark(transparent, rgb(176 132 255 / 0.20));
+			0 1px 3px light-dark(color-mix(in oklab, var(--aero-ink-dark) 18%, transparent), color-mix(in oklab, var(--aero-cyan) 30%, transparent)),
+			0 0 14px light-dark(transparent, color-mix(in oklab, var(--aero-lavender) 20%, transparent));
 		color: var(--color-text);
+		background: var(--aero-glass-sheen), var(--color-surface);
+		backdrop-filter: blur(22px) saturate(135%);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-lg);
+		box-shadow: var(--aero-glass-shadow);
+
+		:not(pre) > code {
+			background: light-dark(rgb(255 255 255 / 0.38), color-mix(in oklab, var(--color-bg) 86%, transparent));
+			color: light-dark(color-mix(in oklab, var(--aero-mid) 52%, #000000), color-mix(in oklab, var(--aero-cyan) 72%, #ffffff));
+		}
+	}
+
+	.card-lift {
+		transition: transform 0.18s, border-color 0.18s, box-shadow 0.18s;
+
+		&:hover,
+		&:focus-within {
+			transform: translateY(-2px);
+			border-color: var(--card-accent, var(--color-accent));
+			box-shadow:
+				inset 0 1px 0 light-dark(rgb(255 255 255 / 0.96), rgb(255 255 255 / 0.45)),
+				0 20px 38px -14px light-dark(color-mix(in oklab, var(--aero-shadow) 36%, transparent), color-mix(in oklab, var(--aero-shadow) 72%, transparent)),
+				0 0 24px -8px color-mix(in oklab, var(--card-accent, var(--color-accent)) 45%, transparent);
+		}
+	}
+
+	.chip {
+		background: light-dark(color-mix(in oklab, var(--aero-glass) 46%, transparent), color-mix(in oklab, var(--aero-glass) 78%, transparent));
+		border-color: var(--color-inner-border);
+		box-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.28), rgb(255 255 255 / 0.12));
+	}
+
+	.card .chip {
+		background: light-dark(rgb(255 255 255 / 0.34), color-mix(in oklab, var(--aero-glass) 78%, transparent));
 	}
 
 	.btn {
@@ -551,32 +583,34 @@
 		border: 1px solid rgb(255 255 255 / 0.55);
 		box-shadow:
 			inset 0 1px 0 rgb(255 255 255 / 0.75),
-			inset 0 -2px 6px rgb(0 70 60 / 0.18),
-			0 8px 26px -4px light-dark(rgb(162 255 118 / 0.56), rgb(92 240 232 / 0.44));
+			inset 0 -2px 6px color-mix(in oklab, var(--aero-mint) 5%, rgb(0 0 0 / 0.18)),
+			0 8px 26px -4px light-dark(color-mix(in oklab, var(--aero-cta-a) 56%, transparent), color-mix(in oklab, var(--aero-cta-a) 44%, transparent));
 
 		&:hover:not(:disabled) {
 			background: var(--aero-cta-hover-gradient);
 			color: var(--color-on-accent);
 			box-shadow:
 				inset 0 1px 0 rgb(255 255 255 / 0.85),
-				inset 0 -2px 6px rgb(0 70 60 / 0.18),
-				0 12px 32px -4px light-dark(rgb(176 255 136 / 0.68), rgb(92 240 232 / 0.56));
+				inset 0 -2px 6px color-mix(in oklab, var(--aero-mint) 5%, rgb(0 0 0 / 0.18)),
+				0 12px 32px -4px light-dark(color-mix(in oklab, var(--aero-cta-a) 68%, transparent), color-mix(in oklab, var(--aero-cta-a) 56%, transparent));
 		}
 
 		&.btn--outline {
-			background: var(--aero-glass-sheen), var(--aero-outline-bg);
+			background: var(--aero-glass-sheen), var(--color-surface);
 			backdrop-filter: blur(16px);
-			border: 1px solid var(--aero-outline-border);
-			color: var(--aero-outline-text);
-			box-shadow: var(--aero-outline-shadow);
+			border: 1px solid var(--color-border-strong);
+			color: var(--color-text);
+			box-shadow:
+				inset 0 1px 0 var(--aero-highlight),
+				0 6px 22px -8px color-mix(in oklab, var(--aero-shadow) 32%, transparent);
 
 			&:hover:not(:disabled) {
-				background: var(--aero-glass-sheen), var(--aero-outline-bg-hover);
-				border-color: var(--aero-outline-border-hover);
-				color: var(--aero-outline-text-hover);
+				background: var(--aero-glass-sheen), color-mix(in oklab, var(--color-surface) 75%, var(--aero-ice));
+				border-color: var(--color-accent);
+				color: var(--color-accent-hover);
 				box-shadow:
 					inset 0 1px 0 light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.48)),
-					0 8px 24px -6px light-dark(rgb(0 82 138 / 0.26), rgb(107 238 255 / 0.30));
+					0 8px 24px -6px color-mix(in oklab, var(--aero-cyan) 30%, transparent);
 			}
 		}
 
@@ -594,37 +628,16 @@
 		}
 	}
 
-	[data-eyebrow] {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.4rem;
-		padding: 0.28rem 0.78rem;
-		border-radius: var(--radius-pill);
-		background: var(--aero-chip-bg);
-		border: 1px solid var(--aero-chip-border);
-		box-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.28), rgb(255 255 255 / 0.12));
-		font-family: var(--font-mono);
-		font-size: 0.6875rem;
-		font-weight: 600;
-		letter-spacing: 0.14em;
-		text-transform: uppercase;
+	[data-eyebrow],
+	[data-principles] [data-num] {
 		color: var(--aero-mint-text);
 		margin-block-end: 0.75rem;
 	}
 
 	[data-breadcrumb] {
-		font-family: var(--font-mono);
-		font-size: 0.75rem;
-		text-transform: uppercase;
-		letter-spacing: 0.12em;
-		color: var(--color-text-muted);
 		margin-block-end: var(--space-md);
 
 		ol {
-			list-style: none;
-			padding: 0;
-			margin: 0;
-			max-inline-size: none;
 			display: flex;
 			flex-wrap: wrap;
 			align-items: center;
@@ -632,7 +645,6 @@
 		}
 
 		li {
-			margin: 0;
 			display: inline-flex;
 			align-items: center;
 		}
@@ -661,20 +673,15 @@
 		container-type: inline-size;
 		margin-block: var(--space-lg);
 
-		table {
-			margin-block: 0;
-		}
+		table { margin-block: 0; }
 	}
 
 	[data-portrait-card] {
 		position: relative;
 		margin: 0;
 		padding: 0.75rem;
-		background: var(--aero-glass-sheen), var(--color-surface);
-		backdrop-filter: blur(22px) saturate(140%);
-		border: 1px solid var(--color-border-strong);
+		border-color: var(--color-border-strong);
 		border-radius: 1.5rem;
-		box-shadow: var(--aero-glass-shadow);
 
 		&::before {
 			content: '';
@@ -699,19 +706,7 @@
 			justify-content: center;
 			gap: 0.4rem 0.55rem;
 			padding-block: 0.8rem 0.2rem;
-			font-family: var(--font-mono);
-			font-size: 0.6875rem;
-			text-transform: uppercase;
-			letter-spacing: 0.13em;
 			color: var(--color-text);
-
-			span {
-				padding: 0.2rem 0.65rem;
-				border-radius: var(--radius-pill);
-				background: var(--aero-chip-bg);
-				border: 1px solid var(--aero-chip-border);
-				box-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.25), rgb(255 255 255 / 0.1));
-			}
 		}
 	}
 
@@ -725,19 +720,14 @@
 		align-items: center;
 		padding-block: clamp(0.75rem, 3vw, 2.25rem);
 
-		h1 {
-			margin-block-end: var(--space-md);
-		}
+		h1 { margin-block-end: var(--space-md); }
 
 		[data-hero-copy] > p:nth-of-type(2) {
 			font-size: clamp(0.9375rem, 0.9rem + 0.2vw, 1rem);
-			line-height: 1.6;
 			color: var(--color-text);
 		}
 
 		[data-hero-copy] > p:nth-of-type(3) {
-			font-size: 0.9375rem;
-			line-height: 1.6;
 			color: var(--color-text-muted);
 		}
 
@@ -772,22 +762,20 @@
 				transform: scale(1.22, 1.55);
 				background: radial-gradient(
 					closest-side at 50% 50%,
-					light-dark(rgb(142 248 255 / 0.32), rgb(24 148 196 / 0.24)) 0%,
-					light-dark(rgb(138 228 220 / 0.16), rgb(40 112 168 / 0.12)) 54%,
+					light-dark(color-mix(in oklab, var(--aero-cyan) 32%, transparent), color-mix(in oklab, var(--aero-cyan) 24%, transparent)) 0%,
+					light-dark(color-mix(in oklab, var(--aero-mint) 16%, transparent), color-mix(in oklab, var(--aero-mint) 10%, transparent)) 54%,
 					transparent 100%
 				);
 			}
 
-			picture {
-				display: contents;
-			}
+			picture { display: contents; }
 
 			img {
 				grid-area: 1 / 1;
 				inline-size: 38rem;
 				max-inline-size: none;
 				block-size: auto;
-				filter: drop-shadow(0 18px 34px light-dark(rgb(5 24 62 / 0.34), rgb(0 0 0 / 0.58)));
+				filter: drop-shadow(0 18px 34px light-dark(color-mix(in oklab, var(--aero-shadow) 34%, transparent), color-mix(in oklab, var(--aero-shadow) 58%, transparent)));
 			}
 
 			figcaption {
@@ -796,19 +784,7 @@
 				flex-wrap: wrap;
 				justify-content: center;
 				gap: 0.45rem 0.55rem;
-				font-family: var(--font-mono);
-				font-size: 0.6875rem;
-				text-transform: uppercase;
-				letter-spacing: 0.13em;
 				color: var(--color-text);
-
-				span {
-					padding: 0.24rem 0.72rem;
-					border-radius: var(--radius-pill);
-					background: var(--aero-chip-bg);
-					border: 1px solid var(--color-border);
-					box-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.25), rgb(255 255 255 / 0.1));
-				}
 			}
 		}
 
@@ -828,9 +804,6 @@
 		}
 
 		> ul {
-			list-style: none;
-			padding: 0;
-			max-inline-size: none;
 			display: grid;
 			gap: var(--space-md);
 			grid-template-columns: minmax(0, 1fr);
@@ -844,7 +817,6 @@
 		}
 
 		li {
-			margin: 0;
 			display: flex;
 
 			@media (min-width: 42rem) {
@@ -868,22 +840,6 @@
 			gap: var(--space-md);
 			inline-size: 100%;
 			padding: clamp(1.25rem, 3vw, 1.75rem);
-			background: var(--aero-glass-sheen), var(--color-surface);
-			backdrop-filter: blur(22px) saturate(135%);
-			border: 1px solid var(--color-border);
-			border-radius: var(--radius-lg);
-			box-shadow: var(--aero-glass-shadow);
-			transition: transform 0.18s, border-color 0.18s, box-shadow 0.18s;
-
-			&:hover,
-			&:focus-within {
-				transform: translateY(-2px);
-				border-color: var(--color-accent);
-				box-shadow:
-					inset 0 1px 0 light-dark(rgb(255 255 255 / 0.96), rgb(255 255 255 / 0.45)),
-					0 20px 38px -14px light-dark(rgb(5 28 68 / 0.36), rgb(0 0 0 / 0.72)),
-					0 0 24px -8px light-dark(rgb(0 132 196 / 0.28), rgb(107 238 255 / 0.28));
-			}
 
 			h3 {
 				margin-block: 0 0.4rem;
@@ -907,7 +863,6 @@
 			p {
 				color: var(--color-text-muted);
 				font-size: 0.875rem;
-				line-height: 1.6;
 			}
 
 			[data-card-action] {
@@ -916,18 +871,14 @@
 				gap: 0.35rem;
 				margin-block-start: auto;
 				padding-block-start: 0.25rem;
-				font-family: var(--font-mono);
-				font-size: 0.75rem;
 				font-weight: 600;
-				text-transform: uppercase;
-				letter-spacing: 0.12em;
 				color: var(--color-accent);
 			}
 		}
 
 		[data-card='wide'] {
 			background:
-				radial-gradient(ellipse at top right, light-dark(rgb(78 242 255 / 0.22), rgb(110 238 255 / 0.16)), transparent 60%),
+				radial-gradient(ellipse at top right, light-dark(color-mix(in oklab, var(--aero-cyan) 22%, transparent), color-mix(in oklab, var(--aero-cyan) 16%, transparent)), transparent 60%),
 				var(--aero-glass-sheen),
 				var(--color-surface);
 
@@ -940,8 +891,8 @@
 			[data-card-art] {
 				border-radius: var(--radius);
 				overflow: hidden;
-				border: 1px solid var(--aero-inner-border);
-				background: #0d1b30;
+				border: 1px solid var(--color-inner-border);
+				background: color-mix(in oklab, var(--aero-ink-dark) 90%, var(--color-bg));
 				box-shadow: 0 10px 26px -12px rgb(0 0 0 / 0.38);
 
 				img {
@@ -952,25 +903,23 @@
 			}
 		}
 
-		[data-card='apps'] {
-			[data-icon-dock] {
-				display: grid;
-				grid-template-columns: repeat(4, minmax(0, 1fr));
-				gap: 0.65rem;
-				padding: 0.75rem;
-				border-radius: var(--radius);
-				background: var(--color-surface-subtle);
-				border: 1px solid var(--aero-inner-border);
-				box-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.08));
+		[data-card='apps'] [data-icon-dock] {
+			display: grid;
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+			gap: 0.65rem;
+			padding: 0.75rem;
+			border-radius: var(--radius);
+			background: var(--color-surface-subtle);
+			border: 1px solid var(--color-inner-border);
+			box-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.08));
 
-				img {
-					inline-size: 100%;
-					max-inline-size: 3.25rem;
-					block-size: auto;
-					margin-inline: auto;
-					border-radius: 22%;
-					box-shadow: 0 6px 14px rgb(0 0 0 / 0.28);
-				}
+			img {
+				inline-size: 100%;
+				max-inline-size: 3.25rem;
+				block-size: auto;
+				margin-inline: auto;
+				border-radius: 22%;
+				box-shadow: 0 6px 14px rgb(0 0 0 / 0.28);
 			}
 		}
 	}
@@ -987,9 +936,6 @@
 		}
 
 		ol {
-			list-style: none;
-			padding: 0;
-			max-inline-size: none;
 			display: grid;
 			gap: var(--space-md);
 
@@ -998,31 +944,8 @@
 			}
 		}
 
-		li {
-			margin: 0;
-			padding: 1.25rem 1.35rem;
-			border-radius: var(--radius-lg);
-			background: var(--aero-glass-sheen), var(--color-surface);
-			backdrop-filter: blur(20px);
-			border: 1px solid var(--color-border);
-			box-shadow: var(--aero-glass-shadow);
-		}
-
-		[data-num] {
-			display: inline-flex;
-			align-items: center;
-			padding: 0.18rem 0.6rem;
-			border-radius: var(--radius-pill);
-			background: var(--aero-chip-bg);
-			border: 1px solid var(--aero-chip-border);
-			font-family: var(--font-mono);
-			font-size: 0.6875rem;
-			font-weight: 600;
-			letter-spacing: 0.14em;
-			text-transform: uppercase;
-			color: var(--aero-mint-text);
-			margin-block-end: 0.65rem;
-		}
+		li { padding: 1.25rem 1.35rem; }
+		[data-num] { margin-block-end: 0.65rem; }
 
 		h3 {
 			margin-block: 0 0.35rem;
@@ -1032,7 +955,6 @@
 
 		p {
 			font-size: 0.875rem;
-			line-height: 1.6;
 			color: var(--color-text-muted);
 		}
 	}
@@ -1065,17 +987,9 @@
 		div {
 			padding: 0.9rem 1.05rem;
 			border-radius: var(--radius);
-			background: var(--aero-glass-sheen), var(--color-surface);
-			backdrop-filter: blur(20px);
-			border: 1px solid var(--color-border);
-			box-shadow: var(--aero-glass-shadow);
 		}
 		dt {
-			font-family: var(--font-mono);
-			font-size: 0.6875rem;
 			font-weight: 600;
-			text-transform: uppercase;
-			letter-spacing: 0.14em;
 			color: var(--aero-mint-text);
 		}
 		dd {
@@ -1090,11 +1004,6 @@
 		max-inline-size: 34rem;
 		margin-inline: auto;
 		padding: clamp(1.5rem, 4vw, 2.5rem);
-		background: var(--aero-glass-sheen), var(--color-surface);
-		backdrop-filter: blur(22px) saturate(135%);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
-		box-shadow: var(--aero-glass-shadow);
 
 		h1 {
 			@supports (background-clip: text) or (-webkit-background-clip: text) {
@@ -1107,8 +1016,8 @@
 					drop-shadow(-1px 0 0 var(--aero-heading-stroke))
 					drop-shadow(0 1px 0 var(--aero-heading-stroke))
 					drop-shadow(0 -1px 0 var(--aero-heading-stroke))
-					drop-shadow(0 2px 5px light-dark(rgb(4 24 58 / 0.22), rgb(90 232 255 / 0.40)))
-					drop-shadow(0 0 22px light-dark(transparent, rgb(176 132 255 / 0.28)));
+					drop-shadow(0 2px 5px light-dark(color-mix(in oklab, var(--aero-shadow) 22%, transparent), color-mix(in oklab, var(--aero-cyan) 40%, transparent)))
+					drop-shadow(0 0 22px light-dark(transparent, color-mix(in oklab, var(--aero-lavender) 28%, transparent)));
 			}
 		}
 	}
@@ -1125,36 +1034,36 @@
 		}
 
 		[data-link-list] {
-			list-style: none;
-			padding: 0;
 			margin-block-start: var(--space-md);
 			display: flex;
 			flex-wrap: wrap;
 			gap: 0.65rem;
-			max-inline-size: none;
 
-			li { margin: 0; }
 			a {
 				display: inline-flex;
 				align-items: center;
 				min-block-size: 44px;
 				padding: 0.45rem 1.05rem;
 				border-radius: var(--radius-pill);
-				background: var(--aero-glass-sheen), light-dark(rgb(238 249 255 / 0.68), rgb(12 26 48 / 0.66));
+				background:
+					var(--aero-glass-sheen),
+					light-dark(color-mix(in oklab, var(--aero-ice) 68%, transparent), color-mix(in oklab, var(--aero-glass) 66%, transparent));
 				backdrop-filter: blur(16px);
 				border: 1px solid light-dark(rgb(255 255 255 / 0.64), var(--color-border));
 				box-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.78), rgb(255 255 255 / 0.12));
-				color: light-dark(#04182b, #f0f8ff);
+				color: light-dark(var(--aero-ink-dark), var(--aero-ink-light));
 				font-weight: 600;
 				font-size: 0.9375rem;
 				text-decoration: none;
 				transition: border-color 0.15s, color 0.15s, background-color 0.15s, box-shadow 0.15s;
 
 				&:hover {
-					border-color: light-dark(#003f70, #6beeff);
-					background: var(--aero-glass-sheen), light-dark(rgb(255 255 255 / 0.88), rgb(26 52 88 / 0.78));
-					color: light-dark(#002847, #ffffff);
-					box-shadow: 0 6px 20px -8px light-dark(rgb(0 82 138 / 0.28), rgb(107 238 255 / 0.36));
+					border-color: light-dark(color-mix(in oklab, var(--aero-mid) 58%, #000000), var(--aero-cyan));
+					background:
+						var(--aero-glass-sheen),
+						light-dark(rgb(255 255 255 / 0.88), color-mix(in oklab, var(--aero-cyan) 18%, var(--aero-glass)));
+					color: light-dark(color-mix(in oklab, var(--aero-mid) 40%, #000000), #ffffff);
+					box-shadow: 0 6px 20px -8px color-mix(in oklab, var(--aero-cyan) 34%, transparent);
 				}
 			}
 		}
@@ -1183,15 +1092,6 @@
 			font-size: 1.125rem;
 		}
 
-		ul {
-			list-style: none;
-			padding: 0;
-			max-inline-size: none;
-			margin: 0;
-		}
-
-		li { margin: 0; }
-
 		> ul {
 			margin-block-start: var(--space-lg);
 			display: grid;
@@ -1210,30 +1110,14 @@
 				align-items: start;
 				gap: 0.45rem 1rem;
 				padding: clamp(1.25rem, 3vw, 1.65rem);
-				border-radius: var(--radius-lg);
-				border: 1px solid var(--color-border);
-				background: var(--aero-glass-sheen), var(--color-surface);
-				backdrop-filter: blur(22px) saturate(135%);
-				border-block-start: 4px solid var(--app-accent, var(--color-accent));
-				box-shadow: var(--aero-glass-shadow);
+				border-block-start: 4px solid var(--card-accent, var(--color-accent));
 				overflow-wrap: anywhere;
-				transition: border-color 0.18s, box-shadow 0.18s, transform 0.18s;
-
-				&:hover,
-				&:focus-within {
-					transform: translateY(-2px);
-					border-color: var(--app-accent, var(--color-accent));
-					box-shadow:
-						inset 0 1px 0 light-dark(rgb(255 255 255 / 0.96), rgb(255 255 255 / 0.42)),
-						0 18px 34px -14px light-dark(rgb(5 28 68 / 0.34), rgb(0 0 0 / 0.52)),
-						0 0 24px -10px color-mix(in oklab, var(--app-accent, var(--color-accent)) 45%, transparent);
-				}
 			}
 
-			> li[data-app-card='messages'] { --app-accent: #5ae4ff; }
-			> li[data-app-card='rainbow-hour'] { --app-accent: #c5a6ff; }
-			> li[data-app-card='crunch-time'] { --app-accent: #7ef7c2; }
-			> li[data-app-card='lightsfinder'] { --app-accent: #ff9ee0; }
+			> li[data-app-card='messages'] { --card-accent: var(--aero-cyan); }
+			> li[data-app-card='rainbow-hour'] { --card-accent: var(--aero-lavender); }
+			> li[data-app-card='crunch-time'] { --card-accent: var(--aero-mint); }
+			> li[data-app-card='lightsfinder'] { --card-accent: var(--aero-pink); }
 		}
 
 		[data-app-actions] {
@@ -1290,15 +1174,15 @@
 		}
 
 		[data-app-actions] > a {
-			background: var(--app-accent, var(--color-accent));
+			background: var(--card-accent, var(--color-accent));
 			color: var(--color-on-accent);
-			border: 1px solid light-dark(rgb(6 32 56 / 0.18), rgb(255 255 255 / 0.45));
+			border: 1px solid light-dark(color-mix(in oklab, var(--aero-ink-dark) 18%, transparent), rgb(255 255 255 / 0.45));
 			box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.65);
 
 			&:is(:hover, :focus-visible) {
 				box-shadow:
 					inset 0 1px 0 rgb(255 255 255 / 0.8),
-					0 6px 18px color-mix(in oklab, var(--app-accent, var(--color-accent)) 45%, transparent);
+					0 6px 18px color-mix(in oklab, var(--card-accent, var(--color-accent)) 45%, transparent);
 			}
 		}
 
@@ -1309,9 +1193,9 @@
 			cursor: pointer;
 
 			&:hover {
-				background: var(--aero-glass-sheen), light-dark(rgb(255 255 255 / 0.56), rgb(26 52 88 / 0.78));
+				background: var(--aero-glass-sheen), light-dark(rgb(255 255 255 / 0.56), color-mix(in oklab, var(--aero-cyan) 18%, var(--aero-glass)));
 				border-color: var(--color-accent);
-				color: light-dark(#002847, #ffffff);
+				color: var(--color-accent-hover);
 			}
 
 			a {
@@ -1328,8 +1212,6 @@
 		li p,
 		li ul { grid-column: 1 / -1; }
 		li p {
-			font-size: 0.9375rem;
-			line-height: 1.6;
 			color: var(--color-text-muted);
 			margin-block-start: 0.2rem;
 		}
@@ -1342,15 +1224,7 @@
 			margin-block-start: 0.5rem;
 
 			li {
-				padding: 0.2rem 0.65rem;
-				background: var(--aero-chip-bg);
-				border: 1px solid var(--aero-chip-border);
-				border-radius: var(--radius-pill);
-				font-family: var(--font-mono);
-				font-size: 0.6875rem;
 				font-weight: 500;
-				text-transform: uppercase;
-				letter-spacing: 0.12em;
 				color: var(--color-text-muted);
 			}
 		}
@@ -1419,11 +1293,6 @@
 
 		[data-component-card] {
 			padding: clamp(1.25rem, 3vw, 1.75rem);
-			border: 1px solid var(--color-border);
-			border-radius: var(--radius-lg);
-			background: var(--aero-glass-sheen), var(--color-surface);
-			backdrop-filter: blur(22px) saturate(135%);
-			box-shadow: var(--aero-glass-shadow);
 			margin-block: var(--space-md);
 
 			h3 {
@@ -1444,17 +1313,13 @@
 			inline-size: 100%;
 			border-collapse: collapse;
 			margin-block: var(--space-lg);
-			background: var(--aero-glass-sheen), var(--color-surface);
-			backdrop-filter: blur(20px);
-			border: 1px solid var(--color-border);
 			border-radius: var(--radius);
-			box-shadow: var(--aero-glass-shadow);
 		}
 		th, td {
 			text-align: start;
 			vertical-align: top;
 			padding: 0.65rem 0.75rem;
-			border-block-end: 1px solid var(--aero-inner-border);
+			border-block-end: 1px solid var(--color-inner-border);
 			overflow-wrap: anywhere;
 		}
 		thead th {
@@ -1470,29 +1335,20 @@
 		}
 		figure[data-code] {
 			margin: var(--space-md) 0;
-			figcaption {
-				font-family: var(--font-mono);
-				font-size: 0.75rem;
-				text-transform: uppercase;
-				letter-spacing: 0.12em;
-				color: var(--color-text-muted);
-				margin-block-end: 0.35rem;
-			}
+			figcaption { margin-block-end: 0.35rem; }
 		}
 
 		/* Aero Micro-Lab glass showcase for live interactive component examples. */
 		[data-live-example] {
-			--example-surface: light-dark(rgb(224 245 255 / 0.70), rgb(8 22 44 / 0.78));
-			--example-grid: light-dark(rgb(0 92 145 / 0.08), rgb(107 238 255 / 0.08));
-			--example-edge: light-dark(rgb(4 44 77 / 0.28), var(--color-border-strong));
-			--example-glow: light-dark(rgb(78 242 255 / 0.22), rgb(107 238 255 / 0.16));
-			--example-trim: var(--gradient-prism);
-			--color-text-muted: light-dark(#0f2d47, #b5d4ea);
-			color: light-dark(#04182b, #f0f8ff);
+			--example-surface: light-dark(color-mix(in oklab, var(--aero-ice) 70%, transparent), color-mix(in oklab, var(--color-bg) 78%, transparent));
+			--example-grid: light-dark(color-mix(in oklab, var(--aero-mid) 10%, transparent), color-mix(in oklab, var(--aero-cyan) 8%, transparent));
+			--example-glow: light-dark(color-mix(in oklab, var(--aero-cyan) 22%, transparent), color-mix(in oklab, var(--aero-cyan) 16%, transparent));
+			--color-text-muted: light-dark(color-mix(in oklab, var(--aero-ink-dark) 88%, var(--aero-ice)), color-mix(in oklab, var(--aero-ink-light) 78%, var(--aero-glass)));
+			color: light-dark(var(--aero-ink-dark), var(--aero-ink-light));
 			min-inline-size: 0;
 			margin-block: var(--space-md);
 			padding: clamp(0.875rem, 3vw, 1.5rem);
-			border: 1px solid var(--example-edge);
+			border: 1px solid light-dark(color-mix(in oklab, var(--aero-ink-dark) 28%, transparent), var(--color-border-strong));
 			border-block-start: 0.25rem solid transparent;
 			border-radius: var(--radius) var(--radius-lg) var(--radius-lg);
 			background:
@@ -1500,7 +1356,7 @@
 				linear-gradient(var(--example-grid) 1px, transparent 1px) 0 0 / 1.25rem 1.25rem padding-box,
 				linear-gradient(90deg, var(--example-grid) 1px, transparent 1px) 0 0 / 1.25rem 1.25rem padding-box,
 				linear-gradient(var(--example-surface), var(--example-surface)) padding-box,
-				var(--example-trim) border-box;
+				var(--gradient-prism) border-box;
 			box-shadow: var(--aero-glass-shadow);
 
 			> :is(figure, p):first-child { margin-block-start: 0; }
@@ -1509,9 +1365,9 @@
 	}
 
 	code-block pre {
-		background: #081426;
-		color: #f4f2fc;
-		border-color: rgb(148 220 255 / 0.24);
+		background: color-mix(in oklab, var(--aero-ink-dark) 82%, var(--color-bg));
+		color: var(--aero-ink-light);
+		border-color: color-mix(in oklab, var(--aero-edge) 28%, transparent);
 	}
 
 	@media (forced-colors: active) {
@@ -1529,31 +1385,20 @@
 		main h3 {
 			text-shadow: none;
 		}
-		[data-hero-art] img {
-			filter: none;
-		}
-		[data-hero-art] figcaption span {
-			border: 1px solid CanvasText;
-		}
-		[data-breadcrumb] a[aria-current='page'] {
-			text-decoration: underline;
-		}
+		[data-hero-art] img { filter: none; }
+		[data-hero-art] figcaption span { border: 1px solid CanvasText; }
+		[data-breadcrumb] a[aria-current='page'] { text-decoration: underline; }
 		.btn,
 		.btn--outline,
+		.card,
 		nav[aria-label='Main'] ul,
-		[data-portrait-card],
-		[data-bento] [data-card],
-		[data-principles] li,
-		[data-apps] > ul > li,
-		[data-apps] [data-app-actions] > a,
-		[data-component-card] {
+		[data-apps] [data-app-actions] > a {
 			border: 1px solid ButtonText;
 		}
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		[data-bento] [data-card],
-		[data-apps] > ul > li,
+		.card-lift,
 		[data-apps] [data-app-actions] > a,
 		[data-apps] install,
 		[data-about] [data-link-list] a,
@@ -1561,39 +1406,22 @@
 		nav[aria-label='Main'] > a:first-child img {
 			transition: none;
 		}
-		[data-bento] [data-card]:is(:hover, :focus-within),
-		[data-apps] > ul > li:is(:hover, :focus-within) {
-			transform: none;
-		}
+		.card-lift:is(:hover, :focus-within) { transform: none; }
 	}
 }
 
 @keyframes aero-bg-drift {
-	0% {
-		transform: translate3d(-2.5%, -2%, 0) scale(1);
-	}
-	50% {
-		transform: translate3d(2%, 1.5%, 0) scale(1.04);
-	}
-	100% {
-		transform: translate3d(-1.5%, 2.5%, 0) scale(1.02);
-	}
+	0% { transform: translate3d(-2.5%, -2%, 0) scale(1); }
+	50% { transform: translate3d(2%, 1.5%, 0) scale(1.04); }
+	100% { transform: translate3d(-1.5%, 2.5%, 0) scale(1.02); }
 }
 
 @keyframes aero-bg-parallax {
-	from {
-		transform: translate3d(0, 0, 0);
-	}
-	to {
-		transform: translate3d(0, -32lvh, 0);
-	}
+	from { transform: translate3d(0, 0, 0); }
+	to { transform: translate3d(0, -32lvh, 0); }
 }
 
 @keyframes aero-heading-flow {
-	from {
-		background-position: 200% 50%;
-	}
-	to {
-		background-position: 0% 50%;
-	}
+	from { background-position: 200% 50%; }
+	to { background-position: 0% 50%; }
 }

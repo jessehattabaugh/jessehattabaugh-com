@@ -53,7 +53,7 @@ export function gameKit() {
 				${code('Game Kit imports', imports)}
 				<p><a href="${gameKitCatalog.module}">Published ES module</a> · <a href="${gameKitCatalog.stylesheet}">Published stylesheet</a></p>
 			</section>
-			<nav aria-labelledby="tutorial-steps">
+			<nav aria-labelledby="tutorial-steps" class="card">
 				<h2 id="tutorial-steps">Tutorial steps</h2>
 				<ol>${gameKitElements.map((tag) => {
 					return html`<li><a href="#${tag.slice(5)}">${lessons[tag].title}</a></li>`;

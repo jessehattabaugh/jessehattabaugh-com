@@ -10,5 +10,5 @@ export const codeBlockHead = html`<link rel="stylesheet" href="${paths.codeBlock
 export function codeExample({ caption, label = caption, language, source }) {
 	const highlighted = highlightCode(source, language);
 	const rendered = highlighted === undefined ? source : new Raw(highlighted);
-	return html`<figure data-code><figcaption>${caption}</figcaption><code-block language="${language}" data-highlighted="${language}"><pre tabindex="0" role="region" aria-label="${label}"><code>${rendered}</code></pre></code-block></figure>`;
+	return html`<figure data-code><figcaption class="meta">${caption}</figcaption><code-block language="${language}" data-highlighted="${language}"><pre tabindex="0" role="region" aria-label="${label}"><code>${rendered}</code></pre></code-block></figure>`;
 }

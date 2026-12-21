@@ -27,7 +27,7 @@ export function components() {
 		description:
 			'Reusable Custom Elements by Jesse Hattabaugh. Native HTML, ES modules, attributes down and events up.',
 		body: html`<article data-components>
-			<p data-eyebrow>Web Standard Custom Elements</p>
+			<p data-eyebrow class="chip">Web Standard Custom Elements</p>
 			<h1>Components</h1>
 			<p>
 				These are the actual Custom Elements running this site. Plain HTML underneath,
@@ -38,7 +38,7 @@ export function components() {
 				<h2 id="elements">Elements</h2>
 				${componentCatalog.map((component) => {
 					const showcase = showcases.get(component.tag);
-					return html`<section aria-label="${component.tag}" data-component-card>
+					return html`<section aria-label="${component.tag}" data-component-card class="card">
 						<h3><a href="${component.path}">${component.name ?? component.tag}</a></h3>
 						<p>${component.description}</p>
 						${showcase && html`<div data-live-example>${showcase()}</div>`}
@@ -58,7 +58,7 @@ export function components() {
 					stylesheet, and manifest.
 				</p>
 				${kitCatalog.map((kit) => {
-					return html`<section aria-label="${kit.name}" data-component-card>
+					return html`<section aria-label="${kit.name}" data-component-card class="card">
 						<h3><a href="${kit.path}">${kit.name}</a></h3>
 						<p>${kit.description}</p>
 						<p>
