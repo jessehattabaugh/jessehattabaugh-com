@@ -28,7 +28,7 @@
 		--color-spark: light-dark(#ffb8e6, #ff79c6);
 		--color-border: light-dark(rgb(255 255 255 / 0.30), rgb(148 220 255 / 0.22));
 		--color-border-strong: light-dark(rgb(255 255 255 / 0.52), rgb(156 226 255 / 0.38));
-		--color-input-border: light-dark(#0b4c7a, #53a9d6);
+		--color-input-border: light-dark(#2a6994, #53a9d6);
 		--color-error: light-dark(#ffe0e8, #ff9ab0);
 		--color-success: light-dark(#b4ffdc, #6ef5be);
 		--color-grid: light-dark(rgb(255 255 255 / 0.08), rgb(110 230 255 / 0.07));
@@ -55,6 +55,12 @@
 			light-dark(#e9d4ff, #e4a8ff) 72%,
 			light-dark(#b8ffe0, #ff8cd8) 100%
 		);
+		--aero-card-headline-gradient: linear-gradient(
+			100deg var(--in-oklab),
+			light-dark(#062b5c, #59e8ff) 0%,
+			light-dark(#00528a, #f7fdff) 48%,
+			light-dark(#4939a8, #e4a8ff) 100%
+		);
 		--aero-cta-gradient: linear-gradient(
 			100deg var(--in-oklab),
 			light-dark(#6af5ff, #48eeff) 0%,
@@ -70,9 +76,12 @@
 		--aero-nav-bg: light-dark(rgb(9 38 78 / 0.44), rgb(10 22 42 / 0.68));
 		--aero-nav-active: light-dark(rgb(255 255 255 / 0.24), rgb(120 218 255 / 0.18));
 		--aero-mint-text: light-dark(#baffdf, #7ef7c2);
+		--aero-chip-bg: light-dark(rgb(8 34 72 / 0.50), rgb(12 30 56 / 0.72));
+		--aero-chip-border: var(--color-border);
+		--aero-inner-border: var(--color-border);
 		--aero-code-bg: light-dark(rgb(6 26 56 / 0.56), rgb(8 20 38 / 0.82));
 		--aero-code-text: light-dark(#e8fcff, #a3f2ff);
-		--aero-input-bg: light-dark(rgb(242 250 255 / 0.94), #091830);
+		--aero-input-bg: light-dark(rgb(255 255 255 / 0.96), #091830);
 		--aero-input-text: light-dark(#062038, #f0f8ff);
 		--aero-scrollbar-thumb: light-dark(#9ce8ff, #3e7ea6);
 		--aero-scrollbar-track: light-dark(#0c3f84, #071326);
@@ -128,10 +137,10 @@
 		opacity: 0.9;
 	}
 
-	code {
+	:not(pre) > code {
 		background: var(--aero-code-bg);
 		color: var(--aero-code-text);
-		border: 1px solid var(--color-border);
+		border: 1px solid var(--aero-inner-border);
 	}
 
 	form {
@@ -320,6 +329,48 @@
 }
 
 @layer components {
+	/* Light frosted ice-white glass surfaces for content boxes in light mode, keeping dark mode abyssal. */
+	[data-bento] [data-card],
+	[data-principles] li,
+	[data-specs] div,
+	[data-auth],
+	[data-status-page],
+	[data-portrait-card],
+	[data-apps] > ul > li,
+	[data-component-card],
+	[data-components] table,
+	[data-games] > section,
+	[data-aether-wing] > details,
+	[data-aether-wing] > section ol li,
+	[data-game-kit-docs] > nav:has(ol) {
+		--color-surface: light-dark(rgb(236 248 255 / 0.84), rgb(12 26 48 / 0.66));
+		--color-surface-subtle: light-dark(rgb(14 82 140 / 0.09), rgb(7 17 34 / 0.72));
+		--color-text: light-dark(#062038, #f0f8ff);
+		--color-text-muted: light-dark(#1d4261, #b5d4ea);
+		--color-accent: light-dark(#00528a, #6beeff);
+		--color-accent-hover: light-dark(#003861, #b8f8ff);
+		--color-border: light-dark(rgb(255 255 255 / 0.78), rgb(148 220 255 / 0.22));
+		--color-border-strong: light-dark(rgb(10 74 126 / 0.30), rgb(156 226 255 / 0.38));
+		--color-error: light-dark(#a61b34, #ff9ab0);
+		--color-success: light-dark(#046246, #6ef5be);
+		--aero-mint-text: light-dark(#005370, #7ef7c2);
+		--aero-chip-bg: light-dark(rgb(0 112 168 / 0.11), rgb(12 30 56 / 0.72));
+		--aero-chip-border: light-dark(rgb(0 92 145 / 0.24), rgb(148 220 255 / 0.22));
+		--aero-inner-border: light-dark(rgb(10 74 126 / 0.18), rgb(148 220 255 / 0.22));
+		--aero-code-bg: light-dark(rgb(0 86 142 / 0.10), rgb(8 20 38 / 0.82));
+		--aero-code-text: light-dark(#06385e, #a3f2ff);
+		--aero-glass-sheen: linear-gradient(
+			160deg,
+			light-dark(rgb(255 255 255 / 0.64), rgb(255 255 255 / 0.09)) 0%,
+			light-dark(rgb(255 255 255 / 0.18), rgb(255 255 255 / 0.02)) 48%,
+			transparent 100%
+		);
+		--aero-glass-shadow:
+			inset 0 1px 0 light-dark(rgb(255 255 255 / 0.94), rgb(255 255 255 / 0.16)),
+			0 16px 38px -14px light-dark(rgb(5 28 68 / 0.30), rgb(0 0 0 / 0.68));
+		color: var(--color-text);
+	}
+
 	.btn {
 		background: var(--aero-cta-gradient);
 		color: var(--color-on-accent);
@@ -340,21 +391,21 @@
 		}
 
 		&.btn--outline {
-			background: var(--aero-glass-sheen), light-dark(rgb(8 34 72 / 0.48), rgb(16 32 58 / 0.60));
+			background: var(--aero-glass-sheen), light-dark(rgb(240 250 255 / 0.86), rgb(16 32 58 / 0.60));
 			backdrop-filter: blur(16px);
-			border: 1px solid var(--color-border-strong);
-			color: var(--color-text);
+			border: 1px solid light-dark(rgb(10 74 126 / 0.28), rgb(156 226 255 / 0.38));
+			color: light-dark(#062038, #f0f8ff);
 			box-shadow:
-				inset 0 1px 0 light-dark(rgb(255 255 255 / 0.40), rgb(255 255 255 / 0.16)),
-				0 6px 20px -10px rgb(0 0 0 / 0.35);
+				inset 0 1px 0 light-dark(rgb(255 255 255 / 0.82), rgb(255 255 255 / 0.16)),
+				0 6px 20px -10px rgb(0 0 0 / 0.28);
 
 			&:hover:not(:disabled) {
-				background: var(--aero-glass-sheen), light-dark(rgb(12 52 104 / 0.60), rgb(26 52 88 / 0.74));
-				border-color: var(--color-accent);
-				color: #ffffff;
+				background: var(--aero-glass-sheen), light-dark(rgb(255 255 255 / 0.96), rgb(26 52 88 / 0.74));
+				border-color: light-dark(#00528a, #6beeff);
+				color: light-dark(#003861, #ffffff);
 				box-shadow:
-					inset 0 1px 0 rgb(255 255 255 / 0.48),
-					0 8px 24px -6px light-dark(rgb(196 251 255 / 0.32), rgb(107 238 255 / 0.30));
+					inset 0 1px 0 light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.48)),
+					0 8px 24px -6px light-dark(rgb(0 82 138 / 0.26), rgb(107 238 255 / 0.30));
 			}
 		}
 
@@ -365,8 +416,8 @@
 			box-shadow: none;
 
 			&:hover:not(:disabled) {
-				color: #ffffff;
-				background: light-dark(rgb(255 255 255 / 0.14), rgb(107 238 255 / 0.12));
+				color: var(--color-text);
+				background: var(--color-surface-subtle);
 				box-shadow: none;
 			}
 		}
@@ -378,8 +429,8 @@
 		gap: 0.4rem;
 		padding: 0.28rem 0.78rem;
 		border-radius: var(--radius-pill);
-		background: light-dark(rgb(8 34 72 / 0.50), rgb(12 30 56 / 0.72));
-		border: 1px solid var(--color-border);
+		background: var(--aero-chip-bg);
+		border: 1px solid var(--aero-chip-border);
 		box-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.28), rgb(255 255 255 / 0.12));
 		font-family: var(--font-mono);
 		font-size: 0.72rem;
@@ -482,8 +533,8 @@
 			span {
 				padding: 0.2rem 0.65rem;
 				border-radius: var(--radius-pill);
-				background: light-dark(rgb(6 28 62 / 0.52), rgb(10 24 46 / 0.72));
-				border: 1px solid var(--color-border);
+				background: var(--aero-chip-bg);
+				border: 1px solid var(--aero-chip-border);
 				box-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.25), rgb(255 255 255 / 0.1));
 			}
 		}
@@ -646,9 +697,9 @@
 				transform: translateY(-2px);
 				border-color: var(--color-accent);
 				box-shadow:
-					inset 0 1px 0 rgb(255 255 255 / 0.45),
-					0 18px 36px -14px light-dark(rgb(6 32 76 / 0.50), rgb(0 0 0 / 0.72)),
-					0 0 24px -8px light-dark(rgb(138 250 255 / 0.36), rgb(107 238 255 / 0.28));
+					inset 0 1px 0 light-dark(rgb(255 255 255 / 0.96), rgb(255 255 255 / 0.45)),
+					0 20px 38px -14px light-dark(rgb(5 28 68 / 0.36), rgb(0 0 0 / 0.72)),
+					0 0 24px -8px light-dark(rgb(0 132 196 / 0.28), rgb(107 238 255 / 0.28));
 			}
 
 			h3 {
@@ -690,7 +741,7 @@
 
 		[data-card='wide'] {
 			background:
-				radial-gradient(ellipse at top right, light-dark(rgb(110 238 255 / 0.14), rgb(110 238 255 / 0.16)), transparent 60%),
+				radial-gradient(ellipse at top right, light-dark(rgb(78 242 255 / 0.22), rgb(110 238 255 / 0.16)), transparent 60%),
 				var(--aero-glass-sheen),
 				var(--color-surface);
 
@@ -703,9 +754,9 @@
 			[data-card-art] {
 				border-radius: var(--radius);
 				overflow: hidden;
-				border: 1px solid var(--color-border-strong);
+				border: 1px solid var(--aero-inner-border);
 				background: #0d1b30;
-				box-shadow: 0 10px 26px -12px rgb(0 0 0 / 0.55);
+				box-shadow: 0 10px 26px -12px rgb(0 0 0 / 0.38);
 
 				img {
 					inline-size: 100%;
@@ -723,8 +774,8 @@
 				padding: 0.75rem;
 				border-radius: var(--radius);
 				background: var(--color-surface-subtle);
-				border: 1px solid var(--color-border);
-				box-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.18), rgb(255 255 255 / 0.08));
+				border: 1px solid var(--aero-inner-border);
+				box-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.08));
 
 				img {
 					inline-size: 100%;
@@ -776,8 +827,8 @@
 			align-items: center;
 			padding: 0.18rem 0.6rem;
 			border-radius: var(--radius-pill);
-			background: light-dark(rgb(6 28 62 / 0.56), rgb(12 30 56 / 0.78));
-			border: 1px solid var(--color-border);
+			background: var(--aero-chip-bg);
+			border: 1px solid var(--aero-chip-border);
 			font-family: var(--font-mono);
 			font-size: 0.72rem;
 			font-weight: 700;
@@ -852,9 +903,19 @@
 		padding: clamp(1.5rem, 4vw, 2.5rem);
 		background: var(--aero-glass-sheen), var(--color-surface);
 		backdrop-filter: blur(22px) saturate(135%);
-		border: 1px solid var(--color-border-strong);
+		border: 1px solid var(--color-border);
 		border-radius: var(--radius-lg);
 		box-shadow: var(--aero-glass-shadow);
+
+		h1 {
+			@supports (background-clip: text) or (-webkit-background-clip: text) {
+				background: var(--aero-card-headline-gradient);
+				background-clip: text;
+				-webkit-background-clip: text;
+				-webkit-text-fill-color: transparent;
+				filter: drop-shadow(0 4px 18px light-dark(transparent, rgb(70 220 255 / 0.22)));
+			}
+		}
 	}
 
 	/* ── About page ── */
@@ -884,21 +945,21 @@
 				min-block-size: 44px;
 				padding: 0.45rem 1.05rem;
 				border-radius: var(--radius-pill);
-				background: var(--aero-glass-sheen), var(--color-surface);
+				background: var(--aero-glass-sheen), light-dark(rgb(238 249 255 / 0.86), rgb(12 26 48 / 0.66));
 				backdrop-filter: blur(16px);
-				border: 1px solid var(--color-border);
-				box-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.30), rgb(255 255 255 / 0.12));
-				color: var(--color-text);
+				border: 1px solid light-dark(rgb(255 255 255 / 0.78), var(--color-border));
+				box-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.88), rgb(255 255 255 / 0.12));
+				color: light-dark(#062038, #f0f8ff);
 				font-weight: 600;
 				font-size: 0.9375rem;
 				text-decoration: none;
 				transition: border-color 0.15s, color 0.15s, background-color 0.15s, box-shadow 0.15s;
 
 				&:hover {
-					border-color: var(--color-accent);
-					background: var(--aero-glass-sheen), light-dark(rgb(12 52 104 / 0.64), rgb(26 52 88 / 0.78));
-					color: #ffffff;
-					box-shadow: 0 6px 20px -8px light-dark(rgb(138 250 255 / 0.42), rgb(107 238 255 / 0.36));
+					border-color: light-dark(#00528a, #6beeff);
+					background: var(--aero-glass-sheen), light-dark(rgb(255 255 255 / 0.96), rgb(26 52 88 / 0.78));
+					color: light-dark(#003861, #ffffff);
+					box-shadow: 0 6px 20px -8px light-dark(rgb(0 82 138 / 0.28), rgb(107 238 255 / 0.36));
 				}
 			}
 		}
@@ -968,9 +1029,9 @@
 					transform: translateY(-2px);
 					border-color: var(--app-accent, var(--color-accent));
 					box-shadow:
-						inset 0 1px 0 rgb(255 255 255 / 0.42),
-						0 16px 32px -14px rgb(0 0 0 / 0.52),
-						0 0 24px -10px color-mix(in oklab, var(--app-accent, var(--color-accent)) 50%, transparent);
+						inset 0 1px 0 light-dark(rgb(255 255 255 / 0.96), rgb(255 255 255 / 0.42)),
+						0 18px 34px -14px light-dark(rgb(5 28 68 / 0.34), rgb(0 0 0 / 0.52)),
+						0 0 24px -10px color-mix(in oklab, var(--app-accent, var(--color-accent)) 45%, transparent);
 				}
 			}
 
@@ -1033,7 +1094,7 @@
 		[data-app-actions] > a {
 			background: var(--app-accent, var(--color-accent));
 			color: var(--color-on-accent);
-			border: 1px solid rgb(255 255 255 / 0.45);
+			border: 1px solid light-dark(rgb(6 32 56 / 0.18), rgb(255 255 255 / 0.45));
 			box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.65);
 
 			&:is(:hover, :focus-visible) {
@@ -1050,9 +1111,9 @@
 			cursor: pointer;
 
 			&:hover {
-				background: var(--aero-glass-sheen), light-dark(rgb(12 52 104 / 0.65), rgb(26 52 88 / 0.78));
+				background: var(--aero-glass-sheen), light-dark(rgb(0 112 168 / 0.16), rgb(26 52 88 / 0.78));
 				border-color: var(--color-accent);
-				color: #ffffff;
+				color: light-dark(#003861, #ffffff);
 			}
 
 			a {
@@ -1083,8 +1144,8 @@
 
 			li {
 				padding: 0.2rem 0.65rem;
-				background: light-dark(rgb(6 28 62 / 0.52), rgb(10 24 46 / 0.72));
-				border: 1px solid var(--color-border);
+				background: var(--aero-chip-bg);
+				border: 1px solid var(--aero-chip-border);
 				border-radius: var(--radius-pill);
 				font-family: var(--font-mono);
 				font-size: 0.75rem;
@@ -1192,7 +1253,7 @@
 			text-align: start;
 			vertical-align: top;
 			padding: 0.65rem 0.75rem;
-			border-block-end: 1px solid var(--color-border);
+			border-block-end: 1px solid var(--aero-inner-border);
 			overflow-wrap: anywhere;
 		}
 		thead th {
@@ -1218,11 +1279,13 @@
 
 		/* Aero Micro-Lab glass showcase for live interactive component examples. */
 		[data-live-example] {
-			--example-surface: light-dark(rgb(6 32 68 / 0.64), rgb(8 22 44 / 0.78));
-			--example-grid: light-dark(rgb(138 248 255 / 0.09), rgb(107 238 255 / 0.08));
-			--example-edge: var(--color-border-strong);
+			--example-surface: light-dark(rgb(220 243 255 / 0.88), rgb(8 22 44 / 0.78));
+			--example-grid: light-dark(rgb(0 92 145 / 0.08), rgb(107 238 255 / 0.08));
+			--example-edge: light-dark(rgb(10 74 126 / 0.28), var(--color-border-strong));
 			--example-glow: light-dark(rgb(78 242 255 / 0.22), rgb(107 238 255 / 0.16));
 			--example-trim: var(--gradient-prism);
+			--color-text-muted: light-dark(#1d4261, #b5d4ea);
+			color: light-dark(#062038, #f0f8ff);
 			min-inline-size: 0;
 			margin-block: var(--space-md);
 			padding: clamp(0.875rem, 3vw, 1.5rem);
@@ -1244,7 +1307,8 @@
 
 	code-block pre {
 		background: #081426;
-		border-color: var(--color-border);
+		color: #f4f2fc;
+		border-color: rgb(148 220 255 / 0.24);
 	}
 
 	@media (forced-colors: active) {
