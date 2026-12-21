@@ -48,6 +48,9 @@
 		--aero-glass-shadow:
 			inset 0 1px 0 light-dark(rgb(255 255 255 / 0.42), rgb(255 255 255 / 0.16)),
 			0 14px 36px -14px light-dark(rgb(5 24 58 / 0.40), rgb(0 0 0 / 0.68));
+		--aero-heading-shadow:
+			0 1px 6px light-dark(rgb(4 22 58 / 0.40), rgb(90 232 255 / 0.36)),
+			0 0 18px light-dark(rgb(4 22 58 / 0.22), rgb(176 132 255 / 0.24));
 		--aero-headline-gradient: linear-gradient(
 			100deg var(--in-oklab),
 			light-dark(#b6faff, #59e8ff) 0%,
@@ -337,6 +340,10 @@
 			font-family: var(--font-display);
 			letter-spacing: -0.025em;
 		}
+		h2,
+		h3 {
+			text-shadow: var(--aero-heading-shadow);
+		}
 		h1 {
 			font-size: clamp(2.25rem, 1.35rem + 3.2vw, 3.75rem);
 			font-weight: 800;
@@ -350,7 +357,9 @@
 				background-clip: text;
 				-webkit-background-clip: text;
 				-webkit-text-fill-color: transparent;
-				filter: drop-shadow(0 4px 18px light-dark(rgb(6 26 62 / 0.28), rgb(70 220 255 / 0.22)));
+				filter:
+					drop-shadow(0 2px 8px light-dark(rgb(4 22 58 / 0.44), rgb(90 232 255 / 0.42)))
+					drop-shadow(0 0 22px light-dark(rgb(4 22 58 / 0.24), rgb(176 132 255 / 0.30)));
 			}
 		}
 	}
@@ -419,6 +428,9 @@
 		--aero-glass-shadow:
 			inset 0 1px 0 light-dark(rgb(255 255 255 / 0.76), rgb(255 255 255 / 0.16)),
 			0 16px 38px -14px light-dark(rgb(5 28 68 / 0.28), rgb(0 0 0 / 0.68));
+		--aero-heading-shadow:
+			0 1px 3px light-dark(rgb(4 24 43 / 0.18), rgb(90 232 255 / 0.30)),
+			0 0 14px light-dark(transparent, rgb(176 132 255 / 0.20));
 		color: var(--color-text);
 	}
 
@@ -968,7 +980,9 @@
 				background-clip: text;
 				-webkit-background-clip: text;
 				-webkit-text-fill-color: transparent;
-				filter: drop-shadow(0 4px 18px light-dark(transparent, rgb(70 220 255 / 0.22)));
+				filter:
+					drop-shadow(0 2px 5px light-dark(rgb(4 24 58 / 0.22), rgb(90 232 255 / 0.40)))
+					drop-shadow(0 0 22px light-dark(transparent, rgb(176 132 255 / 0.28)));
 			}
 		}
 	}
@@ -1375,6 +1389,10 @@
 			background: none;
 			-webkit-text-fill-color: currentColor;
 			filter: none;
+		}
+		main h2,
+		main h3 {
+			text-shadow: none;
 		}
 		[data-hero-art] img {
 			filter: none;
