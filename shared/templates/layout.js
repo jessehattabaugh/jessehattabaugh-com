@@ -112,6 +112,8 @@ export const layout = ({
 				<link rel="stylesheet" href="/styles/base.css" />
 				<link rel="stylesheet" href="${paths.webCounter}styles.css" />
 				<link rel="stylesheet" href="${app ? '/styles/app.css' : '/styles/main.css'}" />
+				${!app && html`<link rel="preload" as="font" type="font/woff2" href="${paths.fontDisplay}" crossorigin />
+				<link rel="preload" as="font" type="font/woff2" href="${paths.fontSans}" crossorigin />`}
 				${app && html`<link rel="stylesheet" href="${appScope}styles.css" />`}
 				<link rel="icon" href="${iconRoot}icon-32.png" type="image/png" sizes="32x32" />
 				<link rel="icon" href="${iconRoot}icon.svg" type="image/svg+xml" sizes="any" />
