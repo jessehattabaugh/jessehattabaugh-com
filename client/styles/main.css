@@ -77,17 +77,22 @@
 			0 0 18px light-dark(rgb(4 22 58 / 0.22), rgb(176 132 255 / 0.24));
 		--aero-heading-stroke: light-dark(rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.32));
 		--aero-headline-gradient: linear-gradient(
-			100deg var(--in-oklab),
+			90deg var(--in-oklab),
 			light-dark(#9cf6ff, #52efff) 0%,
-			light-dark(#c2f2ff, #88dcff) 42%,
-			light-dark(#dfc8ff, #c9a6ff) 76%,
-			light-dark(#ecc6ff, #e69cff) 100%
+			light-dark(#a8ffdb, #7ef7c2) 22%,
+			light-dark(#c6f0ff, #8cd8ff) 45%,
+			light-dark(#dfc6ff, #c9a6ff) 68%,
+			light-dark(#f8c2ef, #ff8ce2) 86%,
+			light-dark(#9cf6ff, #52efff) 100%
 		);
 		--aero-card-headline-gradient: linear-gradient(
-			100deg var(--in-oklab),
-			light-dark(#042b4f, #52efff) 0%,
-			light-dark(#004e7c, #9ce4ff) 48%,
-			light-dark(#46329e, #d9a4ff) 100%
+			90deg var(--in-oklab),
+			light-dark(#00466b, #52efff) 0%,
+			light-dark(#02524c, #7ef7c2) 22%,
+			light-dark(#0a3780, #8cd8ff) 46%,
+			light-dark(#442994, #c9a6ff) 70%,
+			light-dark(#701e6e, #ff8ce2) 86%,
+			light-dark(#00466b, #52efff) 100%
 		);
 		--aero-cta-gradient: linear-gradient(
 			100deg var(--in-oklab),
@@ -423,7 +428,9 @@
 			color: var(--color-text);
 
 			@supports (background-clip: text) or (-webkit-background-clip: text) {
-				background: var(--aero-headline-gradient);
+				background-image: var(--aero-headline-gradient);
+				background-size: 200% 100%;
+				background-repeat: repeat-x;
 				background-clip: text;
 				-webkit-background-clip: text;
 				-webkit-text-fill-color: transparent;
@@ -434,6 +441,10 @@
 					drop-shadow(0 -1px 0 var(--aero-heading-stroke))
 					drop-shadow(0 2px 8px light-dark(rgb(4 22 58 / 0.44), rgb(90 232 255 / 0.42)))
 					drop-shadow(0 0 22px light-dark(rgb(4 22 58 / 0.24), rgb(176 132 255 / 0.30)));
+
+				@media (prefers-reduced-motion: no-preference) {
+					animation: aero-heading-flow 10s linear infinite;
+				}
 			}
 		}
 	}
@@ -1096,7 +1107,7 @@
 
 		h1 {
 			@supports (background-clip: text) or (-webkit-background-clip: text) {
-				background: var(--aero-card-headline-gradient);
+				background-image: var(--aero-card-headline-gradient);
 				background-clip: text;
 				-webkit-background-clip: text;
 				-webkit-text-fill-color: transparent;
@@ -1521,6 +1532,7 @@
 			background: none;
 			-webkit-text-fill-color: currentColor;
 			filter: none;
+			animation: none;
 		}
 		main h2,
 		main h3 {
@@ -1586,5 +1598,14 @@
 	}
 	to {
 		transform: translate3d(0, -32lvh, 0);
+	}
+}
+
+@keyframes aero-heading-flow {
+	from {
+		background-position: 200% 50%;
+	}
+	to {
+		background-position: 0% 50%;
 	}
 }
