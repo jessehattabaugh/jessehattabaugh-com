@@ -127,6 +127,9 @@
 	game-tileset, game-palette { display: none; }
 
 	game-world {
+		--world-sky: #172d50;
+		--world-glow: #ffd58a;
+		--world-shot: #aaffdc;
 		--native-x: 0;
 		--native-y: 1.1;
 		--native-bank: 2;
@@ -151,7 +154,7 @@
 			perspective-origin: 50% var(--horizon);
 			aspect-ratio: 8 / 5;
 			transform-style: preserve-3d;
-			background: #172d50;
+			background: var(--world-sky);
 		}
 
 		game-stage {
@@ -269,7 +272,7 @@
 				z-index: 1;
 			}
 
-			&:focus-within { outline: 2px solid #f8dd91; }
+			&:focus-within { outline: 2px solid color-mix(in oklab, var(--world-glow) 82%, #fff); }
 			&:has(input:checked) { visibility: hidden; counter-increment: targets 100; }
 
 			&[actor="scenery"], &[actor="enemy"] {
@@ -294,7 +297,7 @@
 			position: absolute;
 			inset: 40% 10% auto;
 			padding: .5rem;
-			background: #172d50;
+			background: var(--world-sky);
 			color: #e9efd4;
 			z-index: 5;
 		}
@@ -337,12 +340,12 @@
 		game-sprite[data-instance="shot"] {
 			--size: .12;
 			height: calc(8 * var(--unit));
-			background: #aaffdc;
-			box-shadow: 0 0 3px #c9fff0;
+			background: var(--world-shot);
+			box-shadow: 0 0 3px color-mix(in oklab, var(--world-shot) 65%, #fff);
 		}
 
-		game-sprite[data-instance="projectile"] { --size: .22; background: #ff7397; border: 1px solid #ffefb1; border-radius: 50%; }
-		game-sprite[data-instance="burst"] { --size: .7; border: 2px solid #ffd58a; border-radius: 50%; }
+		game-sprite[data-instance="projectile"] { --size: .22; background: #ff7397; border: 1px solid color-mix(in oklab, var(--world-glow) 55%, #fff); border-radius: 50%; }
+		game-sprite[data-instance="burst"] { --size: .7; border: 2px solid var(--world-glow); border-radius: 50%; }
 
 		game-sprite[invulnerable] > img { animation: game-hit-flash .14s step-end infinite var(--world-motion); }
 		button[data-action] { touch-action: none; user-select: none; }

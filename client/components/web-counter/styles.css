@@ -2,6 +2,9 @@
 @layer web-counter {
 	web-counter,
 	:host {
+		--reel-ink: #fff3d8;
+		--reel-base: #2c221d;
+		--reel-ones: #67251c;
 		display: inline-flex;
 		flex-wrap: wrap;
 		align-items: center;
@@ -15,15 +18,15 @@
 			position: relative;
 			display: inline-flex;
 			align-items: center;
-			color: #fff3d8;
+			color: var(--reel-ink);
 			font: 700 clamp(.875rem, .75rem + 1.25vw, 1.25rem)/1.45 ui-monospace, monospace;
 			font-variant-numeric: tabular-nums;
-			text-shadow: 0 1px #1e160f;
+			text-shadow: 0 1px color-mix(in oklab, var(--reel-base) 65%, #000);
 		}
 
 		> output:not(:has([data-reels])) {
 			padding: .2em .32em;
-			background: #33251e;
+			background: color-mix(in oklab, var(--reel-base) 90%, #fff);
 		}
 
 		/* Keep the formatted count available to assistive technology. */
@@ -40,9 +43,9 @@
 			display: inline-flex;
 			gap: 1px;
 			overflow: hidden;
-			border: 1px solid #19120e;
+			border: 1px solid color-mix(in oklab, var(--reel-base) 60%, #000);
 			border-radius: .1em;
-			background: #150f0d;
+			background: color-mix(in oklab, var(--reel-base) 50%, #000);
 		}
 
 		[data-reels] > span {
@@ -51,7 +54,12 @@
 			inline-size: .8em;
 			block-size: 1.45em;
 			overflow: hidden;
-			background: linear-gradient(#130e0c, #44362d 47%, #2c221d 53%, #17110e);
+			background: linear-gradient(
+				color-mix(in oklab, var(--reel-base) 45%, #000),
+				color-mix(in oklab, var(--reel-base) 82%, #fff) 47%,
+				var(--reel-base) 53%,
+				color-mix(in oklab, var(--reel-base) 55%, #000)
+			);
 			text-align: center;
 
 			&:not([data-empty])::before {
@@ -67,12 +75,17 @@
 				content: "";
 				position: absolute;
 				inset: 0;
-				background: linear-gradient(transparent 48%, #100b0855 49% 52%, transparent 53%);
-				box-shadow: inset 1px 0 #ffffff16, inset -1px 0 #0006;
+				background: linear-gradient(transparent 48%, color-mix(in oklab, var(--reel-base) 30%, rgb(0 0 0 / 0.33)) 49% 52%, transparent 53%);
+				box-shadow: inset 1px 0 rgb(255 255 255 / 0.09), inset -1px 0 rgb(0 0 0 / 0.4);
 			}
 
 			&:last-child {
-				background: linear-gradient(#3c1512, #8b382b 47%, #67251c 53%, #461814);
+				background: linear-gradient(
+					color-mix(in oklab, var(--reel-ones) 58%, #000),
+					color-mix(in oklab, var(--reel-ones) 78%, var(--reel-ink)) 47%,
+					var(--reel-ones) 53%,
+					color-mix(in oklab, var(--reel-ones) 68%, #000)
+				);
 			}
 		}
 	}

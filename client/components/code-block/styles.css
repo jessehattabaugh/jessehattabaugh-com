@@ -1,10 +1,14 @@
 @layer code-block {
-	code-block { display: block; }
+	code-block {
+		--code-bg: #141122;
+		--code-fg: #f4f2fc;
+		display: block;
+	}
 	code-block pre {
 		overflow-x: auto;
 		padding: var(--space-md, 1rem) 1.15rem;
-		background: #141122;
-		color: #f4f2fc;
+		background: var(--code-bg);
+		color: var(--code-fg);
 		border: 1px solid var(--color-border-strong, #3f3758);
 		border-radius: var(--radius, .625rem);
 		tab-size: 4;
@@ -12,11 +16,11 @@
 	}
 	code-block pre code { white-space: pre; }
 	code-block {
-		.hljs-tag { color: #b8b2d8; }
+		.hljs-tag { color: color-mix(in oklab, var(--code-fg) 72%, var(--code-bg)); }
 		.hljs-name, .hljs-keyword, .hljs-selector-tag, .hljs-built_in { color: #a8d8ff; }
 		.hljs-attr, .hljs-property, .hljs-attribute, .hljs-string { color: #f6d39c; }
 		.hljs-selector-class, .hljs-selector-id, .hljs-title { color: #9ee8c2; }
-		.hljs-comment { color: #8c84a8; }
+		.hljs-comment { color: color-mix(in oklab, var(--code-fg) 56%, var(--code-bg)); }
 		.hljs-number, .hljs-literal { color: #f4b183; }
 	}
 }
