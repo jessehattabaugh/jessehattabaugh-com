@@ -16,12 +16,12 @@
 
 	:root {
 		color-scheme: light dark;
-		--color-bg: light-dark(#0f4f9e, #061021);
+		--color-bg: light-dark(#1760d8, #061021);
 		--color-surface: light-dark(rgb(8 34 72 / 0.56), rgb(12 26 48 / 0.66));
 		--color-surface-subtle: light-dark(rgb(6 28 62 / 0.48), rgb(7 17 34 / 0.72));
-		--color-text: light-dark(#f5fbff, #f0f8ff);
-		--color-text-muted: light-dark(#ebf7ff, #b5d4ea);
-		--color-accent: light-dark(#c4fbff, #6beeff);
+		--color-text: light-dark(#ffffff, #f0f8ff);
+		--color-text-muted: light-dark(#f2faff, #b5d4ea);
+		--color-accent: light-dark(#d4fcff, #6beeff);
 		--color-accent-hover: light-dark(#ffffff, #b8f8ff);
 		--color-accent-soft: light-dark(rgb(255 255 255 / 0.22), rgb(107 238 255 / 0.16));
 		--color-on-accent: #041e2e;
@@ -57,9 +57,9 @@
 		);
 		--aero-card-headline-gradient: linear-gradient(
 			100deg var(--in-oklab),
-			light-dark(#062b5c, #59e8ff) 0%,
-			light-dark(#00528a, #f7fdff) 48%,
-			light-dark(#4939a8, #e4a8ff) 100%
+			light-dark(#041e42, #59e8ff) 0%,
+			light-dark(#003f70, #f7fdff) 48%,
+			light-dark(#37278c, #e4a8ff) 100%
 		);
 		--aero-cta-gradient: linear-gradient(
 			100deg var(--in-oklab),
@@ -84,7 +84,7 @@
 		--aero-input-bg: light-dark(rgb(255 255 255 / 0.96), #091830);
 		--aero-input-text: light-dark(#062038, #f0f8ff);
 		--aero-scrollbar-thumb: light-dark(#9ce8ff, #3e7ea6);
-		--aero-scrollbar-track: light-dark(#0c3f84, #071326);
+		--aero-scrollbar-track: light-dark(#1250b8, #071326);
 		--font-display: 'Segoe UI Variable Display', 'SF Pro Display', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 		--radius: 0.875rem;
 		--radius-lg: 1.375rem;
@@ -112,16 +112,16 @@
 	body {
 		background-color: var(--color-bg);
 		background-image:
-			radial-gradient(ellipse 46rem 28rem at 92% 4%, light-dark(rgb(24 166 158 / 0.36), rgb(16 122 146 / 0.24)), transparent 70%),
-			radial-gradient(ellipse 56rem 40rem at 8% 12%, light-dark(rgb(18 84 184 / 0.96), rgb(10 29 61 / 0.94)), transparent 68%),
-			radial-gradient(ellipse 48rem 34rem at 52% 28%, light-dark(rgb(15 110 158 / 0.82), rgb(0 209 255 / 0.08)), transparent 72%),
-			radial-gradient(ellipse 58rem 40rem at 90% 94%, light-dark(rgb(79 77 181 / 0.88), rgb(36 23 68 / 0.90)), transparent 68%),
-			radial-gradient(ellipse 52rem 36rem at 12% 92%, light-dark(rgb(12 60 132 / 0.96), rgb(8 20 44 / 0.94)), transparent 72%),
+			radial-gradient(ellipse 46rem 28rem at 94% 8%, light-dark(rgb(28 198 168 / 0.36), rgb(16 122 146 / 0.24)), transparent 70%),
+			radial-gradient(ellipse 56rem 40rem at 8% 12%, light-dark(rgb(23 96 216 / 0.96), rgb(10 29 61 / 0.94)), transparent 68%),
+			radial-gradient(ellipse 48rem 34rem at 52% 28%, light-dark(rgb(8 120 181 / 0.84), rgb(0 209 255 / 0.08)), transparent 72%),
+			radial-gradient(ellipse 58rem 40rem at 90% 94%, light-dark(rgb(99 82 224 / 0.90), rgb(36 23 68 / 0.90)), transparent 68%),
+			radial-gradient(ellipse 52rem 36rem at 12% 92%, light-dark(rgb(20 86 196 / 0.96), rgb(8 20 44 / 0.94)), transparent 72%),
 			linear-gradient(
 				135deg var(--in-oklab),
-				light-dark(#1254b8, #061021) 0%,
-				light-dark(#0e7a8c, #0b3d4e) 52%,
-				light-dark(#4f4db5, #1b1336) 100%
+				light-dark(#1760d8, #061021) 0%,
+				light-dark(#0878b5, #0b3d4e) 52%,
+				light-dark(#6352e0, #1b1336) 100%
 			);
 		background-repeat: no-repeat;
 		background-size: 100% 100%;
@@ -343,31 +343,31 @@
 	[data-aether-wing] > details,
 	[data-aether-wing] > section ol li,
 	[data-game-kit-docs] > nav:has(ol) {
-		--color-surface: light-dark(rgb(236 248 255 / 0.84), rgb(12 26 48 / 0.66));
-		--color-surface-subtle: light-dark(rgb(14 82 140 / 0.09), rgb(7 17 34 / 0.72));
-		--color-text: light-dark(#062038, #f0f8ff);
-		--color-text-muted: light-dark(#1d4261, #b5d4ea);
-		--color-accent: light-dark(#00528a, #6beeff);
-		--color-accent-hover: light-dark(#003861, #b8f8ff);
-		--color-border: light-dark(rgb(255 255 255 / 0.78), rgb(148 220 255 / 0.22));
-		--color-border-strong: light-dark(rgb(10 74 126 / 0.30), rgb(156 226 255 / 0.38));
-		--color-error: light-dark(#a61b34, #ff9ab0);
-		--color-success: light-dark(#046246, #6ef5be);
-		--aero-mint-text: light-dark(#005370, #7ef7c2);
-		--aero-chip-bg: light-dark(rgb(0 112 168 / 0.11), rgb(12 30 56 / 0.72));
-		--aero-chip-border: light-dark(rgb(0 92 145 / 0.24), rgb(148 220 255 / 0.22));
-		--aero-inner-border: light-dark(rgb(10 74 126 / 0.18), rgb(148 220 255 / 0.22));
-		--aero-code-bg: light-dark(rgb(0 86 142 / 0.10), rgb(8 20 38 / 0.82));
-		--aero-code-text: light-dark(#06385e, #a3f2ff);
+		--color-surface: light-dark(rgb(236 249 255 / 0.64), rgb(12 26 48 / 0.66));
+		--color-surface-subtle: light-dark(rgb(255 255 255 / 0.30), rgb(7 17 34 / 0.72));
+		--color-text: light-dark(#04182b, #f0f8ff);
+		--color-text-muted: light-dark(#0f2d47, #b5d4ea);
+		--color-accent: light-dark(#003f70, #6beeff);
+		--color-accent-hover: light-dark(#002847, #b8f8ff);
+		--color-border: light-dark(rgb(255 255 255 / 0.62), rgb(148 220 255 / 0.22));
+		--color-border-strong: light-dark(rgb(4 44 77 / 0.34), rgb(156 226 255 / 0.38));
+		--color-error: light-dark(#850d25, #ff9ab0);
+		--color-success: light-dark(#024c35, #6ef5be);
+		--aero-mint-text: light-dark(#00425c, #7ef7c2);
+		--aero-chip-bg: light-dark(rgb(255 255 255 / 0.38), rgb(12 30 56 / 0.72));
+		--aero-chip-border: light-dark(rgb(4 44 77 / 0.24), rgb(148 220 255 / 0.22));
+		--aero-inner-border: light-dark(rgb(4 44 77 / 0.20), rgb(148 220 255 / 0.22));
+		--aero-code-bg: light-dark(rgb(255 255 255 / 0.42), rgb(8 20 38 / 0.82));
+		--aero-code-text: light-dark(#042c4d, #a3f2ff);
 		--aero-glass-sheen: linear-gradient(
 			160deg,
-			light-dark(rgb(255 255 255 / 0.64), rgb(255 255 255 / 0.09)) 0%,
-			light-dark(rgb(255 255 255 / 0.18), rgb(255 255 255 / 0.02)) 48%,
+			light-dark(rgb(255 255 255 / 0.34), rgb(255 255 255 / 0.09)) 0%,
+			light-dark(rgb(255 255 255 / 0.10), rgb(255 255 255 / 0.02)) 48%,
 			transparent 100%
 		);
 		--aero-glass-shadow:
-			inset 0 1px 0 light-dark(rgb(255 255 255 / 0.94), rgb(255 255 255 / 0.16)),
-			0 16px 38px -14px light-dark(rgb(5 28 68 / 0.30), rgb(0 0 0 / 0.68));
+			inset 0 1px 0 light-dark(rgb(255 255 255 / 0.76), rgb(255 255 255 / 0.16)),
+			0 16px 38px -14px light-dark(rgb(5 28 68 / 0.28), rgb(0 0 0 / 0.68));
 		color: var(--color-text);
 	}
 
@@ -391,18 +391,18 @@
 		}
 
 		&.btn--outline {
-			background: var(--aero-glass-sheen), light-dark(rgb(240 250 255 / 0.86), rgb(16 32 58 / 0.60));
+			background: var(--aero-glass-sheen), light-dark(rgb(240 250 255 / 0.70), rgb(16 32 58 / 0.60));
 			backdrop-filter: blur(16px);
-			border: 1px solid light-dark(rgb(10 74 126 / 0.28), rgb(156 226 255 / 0.38));
-			color: light-dark(#062038, #f0f8ff);
+			border: 1px solid light-dark(rgb(4 44 77 / 0.30), rgb(156 226 255 / 0.38));
+			color: light-dark(#04182b, #f0f8ff);
 			box-shadow:
-				inset 0 1px 0 light-dark(rgb(255 255 255 / 0.82), rgb(255 255 255 / 0.16)),
+				inset 0 1px 0 light-dark(rgb(255 255 255 / 0.78), rgb(255 255 255 / 0.16)),
 				0 6px 20px -10px rgb(0 0 0 / 0.28);
 
 			&:hover:not(:disabled) {
-				background: var(--aero-glass-sheen), light-dark(rgb(255 255 255 / 0.96), rgb(26 52 88 / 0.74));
-				border-color: light-dark(#00528a, #6beeff);
-				color: light-dark(#003861, #ffffff);
+				background: var(--aero-glass-sheen), light-dark(rgb(255 255 255 / 0.88), rgb(26 52 88 / 0.74));
+				border-color: light-dark(#003f70, #6beeff);
+				color: light-dark(#002847, #ffffff);
 				box-shadow:
 					inset 0 1px 0 light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.48)),
 					0 8px 24px -6px light-dark(rgb(0 82 138 / 0.26), rgb(107 238 255 / 0.30));
@@ -945,20 +945,20 @@
 				min-block-size: 44px;
 				padding: 0.45rem 1.05rem;
 				border-radius: var(--radius-pill);
-				background: var(--aero-glass-sheen), light-dark(rgb(238 249 255 / 0.86), rgb(12 26 48 / 0.66));
+				background: var(--aero-glass-sheen), light-dark(rgb(238 249 255 / 0.68), rgb(12 26 48 / 0.66));
 				backdrop-filter: blur(16px);
-				border: 1px solid light-dark(rgb(255 255 255 / 0.78), var(--color-border));
-				box-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.88), rgb(255 255 255 / 0.12));
-				color: light-dark(#062038, #f0f8ff);
+				border: 1px solid light-dark(rgb(255 255 255 / 0.64), var(--color-border));
+				box-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.78), rgb(255 255 255 / 0.12));
+				color: light-dark(#04182b, #f0f8ff);
 				font-weight: 600;
 				font-size: 0.9375rem;
 				text-decoration: none;
 				transition: border-color 0.15s, color 0.15s, background-color 0.15s, box-shadow 0.15s;
 
 				&:hover {
-					border-color: light-dark(#00528a, #6beeff);
-					background: var(--aero-glass-sheen), light-dark(rgb(255 255 255 / 0.96), rgb(26 52 88 / 0.78));
-					color: light-dark(#003861, #ffffff);
+					border-color: light-dark(#003f70, #6beeff);
+					background: var(--aero-glass-sheen), light-dark(rgb(255 255 255 / 0.88), rgb(26 52 88 / 0.78));
+					color: light-dark(#002847, #ffffff);
 					box-shadow: 0 6px 20px -8px light-dark(rgb(0 82 138 / 0.28), rgb(107 238 255 / 0.36));
 				}
 			}
@@ -1111,9 +1111,9 @@
 			cursor: pointer;
 
 			&:hover {
-				background: var(--aero-glass-sheen), light-dark(rgb(0 112 168 / 0.16), rgb(26 52 88 / 0.78));
+				background: var(--aero-glass-sheen), light-dark(rgb(255 255 255 / 0.56), rgb(26 52 88 / 0.78));
 				border-color: var(--color-accent);
-				color: light-dark(#003861, #ffffff);
+				color: light-dark(#002847, #ffffff);
 			}
 
 			a {
@@ -1279,13 +1279,13 @@
 
 		/* Aero Micro-Lab glass showcase for live interactive component examples. */
 		[data-live-example] {
-			--example-surface: light-dark(rgb(220 243 255 / 0.88), rgb(8 22 44 / 0.78));
+			--example-surface: light-dark(rgb(224 245 255 / 0.70), rgb(8 22 44 / 0.78));
 			--example-grid: light-dark(rgb(0 92 145 / 0.08), rgb(107 238 255 / 0.08));
-			--example-edge: light-dark(rgb(10 74 126 / 0.28), var(--color-border-strong));
+			--example-edge: light-dark(rgb(4 44 77 / 0.28), var(--color-border-strong));
 			--example-glow: light-dark(rgb(78 242 255 / 0.22), rgb(107 238 255 / 0.16));
 			--example-trim: var(--gradient-prism);
-			--color-text-muted: light-dark(#1d4261, #b5d4ea);
-			color: light-dark(#062038, #f0f8ff);
+			--color-text-muted: light-dark(#0f2d47, #b5d4ea);
+			color: light-dark(#04182b, #f0f8ff);
 			min-inline-size: 0;
 			margin-block: var(--space-md);
 			padding: clamp(0.875rem, 3vw, 1.5rem);
