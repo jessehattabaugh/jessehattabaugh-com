@@ -1,7 +1,6 @@
 import { html } from '../../shared/html.js';
 import { layout } from '../../shared/templates/layout.js';
 import { paths, routes } from '../../shared/routes.js';
-import { PORTRAIT_DIMENSIONS } from '../branding.js';
 
 function homeFragment() {
 	return html`
@@ -23,12 +22,12 @@ function homeFragment() {
 					<a href="${paths.apps}" class="btn btn--outline">Explore the apps</a>
 				</nav>
 			</div>
-			<figure data-portrait-card>
+			<figure data-hero-art>
 				<img
-					src="${paths.portrait}"
-					alt="Jesse Hattabaugh holding an ice cream cone"
-					width="${PORTRAIT_DIMENSIONS.width}"
-					height="${PORTRAIT_DIMENSIONS.height}"
+					src="${paths.heroArt}"
+					alt="Translucent glass water globe with koi fish and lotus flowers, encircled by an iridescent ring, floating bubbles, and optical discs"
+					width="760"
+					height="760"
 					fetchpriority="high"
 				/>
 				<figcaption>
