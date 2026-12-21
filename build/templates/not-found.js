@@ -9,8 +9,8 @@ export const notFound = () => {
 	return layout({
 		title: '404 Not Found',
 		body: html`
-			<article data-status-page>
-				<p data-eyebrow>Error 404</p>
+			<article data-status-page class="card">
+				<p data-eyebrow class="chip">Error 404</p>
 				<h1>Page not found</h1>
 				<p>Nothing lives at this URL. Either I moved it, broke a link, or you’re guessing paths for fun.</p>
 				<p><a href="${paths.home}" class="btn">Back to home</a></p>

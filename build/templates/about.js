@@ -7,7 +7,7 @@ function aboutFragment() {
 	return html`
 		<article data-about>
 			<div>
-				<p data-eyebrow>Software Engineer</p>
+				<p data-eyebrow class="chip">Software Engineer</p>
 				<h1>About Me</h1>
 				<p>
 					I’m <a href="mailto:me@jessehattabaugh.com">Jesse Hattabaugh</a>, a software engineer.
@@ -27,7 +27,7 @@ function aboutFragment() {
 					faux-3D arcade game still runs.
 				</p>
 				<h2>Elsewhere</h2>
-				<ul data-link-list>
+				<ul data-link-list class="list-plain">
 					<li><a href="mailto:me@jessehattabaugh.com">me@jessehattabaugh.com</a></li>
 					<li><a href="https://github.com/jessehattabaugh" rel="noopener noreferrer">GitHub</a></li>
 					<li><a href="https://x.com/jessehattabaugh" rel="noopener noreferrer">Twitter / X</a></li>
@@ -35,7 +35,7 @@ function aboutFragment() {
 					<li><a href="${paths.colophon}">How I built this site</a></li>
 				</ul>
 			</div>
-			<figure data-portrait-card>
+			<figure data-portrait-card class="card">
 				<img
 					src="${paths.portrait}"
 					alt="Jesse Hattabaugh holding an ice cream cone"
@@ -44,9 +44,9 @@ function aboutFragment() {
 					fetchpriority="high"
 				/>
 				<figcaption>
-					<span>Web standards</span>
-					<span>Accessibility</span>
-					<span>Performance</span>
+					<span class="chip">Web standards</span>
+					<span class="chip">Accessibility</span>
+					<span class="chip">Performance</span>
 				</figcaption>
 			</figure>
 		</article>

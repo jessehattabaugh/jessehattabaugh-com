@@ -6,7 +6,7 @@ function homeFragment() {
 	return html`
 		<section data-hero>
 			<div data-hero-copy>
-				<p data-eyebrow>Jesse Hattabaugh &middot; Software Engineer</p>
+				<p data-eyebrow class="chip">Jesse Hattabaugh &middot; Software Engineer</p>
 				<h1>${routes.home.heading}</h1>
 				<p>
 					I build web apps, browser games, and standalone HTML components&mdash;no frameworks,
@@ -34,25 +34,25 @@ function homeFragment() {
 					/>
 				</picture>
 				<figcaption>
-					<span>0 bundlers</span>
-					<span>4 PWAs</span>
-					<span>1 HTML arcade game</span>
+					<span class="chip">0 bundlers</span>
+					<span class="chip">4 PWAs</span>
+					<span class="chip">1 HTML arcade game</span>
 				</figcaption>
 			</figure>
 		</section>
 		<section aria-labelledby="explore-heading" data-bento>
 			<h2 id="explore-heading">Start somewhere fun</h2>
-			<ul>
+			<ul class="list-plain">
 				<li>
-					<article data-card="wide">
+					<article data-card="wide" class="card card-lift">
 						<div>
-							<p data-eyebrow>Browser Game</p>
+							<p data-eyebrow class="chip">Browser Game</p>
 							<h3><a href="${paths.aetherWing}">Aether Wing</a></h3>
 							<p>
 								A faux-3D arcade shooter written in plain HTML. Fly three sectors with
 								keyboard, touch, gamepad&mdash;or radio buttons with JavaScript off.
 							</p>
-							<span data-card-action aria-hidden="true">Play Aether Wing &rarr;</span>
+							<span data-card-action class="meta" aria-hidden="true">Play Aether Wing &rarr;</span>
 						</div>
 						<div data-card-art>
 							<img
@@ -66,9 +66,9 @@ function homeFragment() {
 					</article>
 				</li>
 				<li>
-					<article data-card="apps">
+					<article data-card="apps" class="card card-lift">
 						<div>
-							<p data-eyebrow>Installable PWAs</p>
+							<p data-eyebrow class="chip">Installable PWAs</p>
 							<h3><a href="${paths.apps}">Apps</a></h3>
 							<p>
 								Private messaging with passkeys, local rainbow alerts, a sit-up-powered
@@ -81,65 +81,65 @@ function homeFragment() {
 							<img src="${paths.crunch}icon.svg" alt="" width="48" height="48" loading="lazy" />
 							<img src="${paths.lightsfinder}icon.svg" alt="" width="48" height="48" loading="lazy" />
 						</div>
-						<span data-card-action aria-hidden="true">Open all four apps &rarr;</span>
+						<span data-card-action class="meta" aria-hidden="true">Open all four apps &rarr;</span>
 					</article>
 				</li>
 				<li>
-					<article data-card="standard">
+					<article data-card="standard" class="card card-lift">
 						<div>
-							<p data-eyebrow>Custom Elements</p>
+							<p data-eyebrow class="chip">Custom Elements</p>
 							<h3><a href="${paths.components}">Components</a></h3>
 							<p>
 								Drop-in Web Standard Custom Elements&mdash;including the odometer in
 								the footer and the kit behind Aether Wing.
 							</p>
 						</div>
-						<span data-card-action aria-hidden="true">Browse components &rarr;</span>
+						<span data-card-action class="meta" aria-hidden="true">Browse components &rarr;</span>
 					</article>
 				</li>
 				<li>
-					<article data-card="standard">
+					<article data-card="standard" class="card card-lift">
 						<div>
-							<p data-eyebrow>Colophon</p>
+							<p data-eyebrow class="chip">Colophon</p>
 							<h3><a href="${paths.colophon}">How this site works</a></h3>
 							<p>
 								How Jessages checks for replies by fetching the same HTML link you
 								click, with zero JSON APIs or build bundlers.
 							</p>
 						</div>
-						<span data-card-action aria-hidden="true">Read the architecture &rarr;</span>
+						<span data-card-action class="meta" aria-hidden="true">Read the architecture &rarr;</span>
 					</article>
 				</li>
 				<li>
-					<article data-card="standard">
+					<article data-card="standard" class="card card-lift">
 						<div>
-							<p data-eyebrow>Background</p>
+							<p data-eyebrow class="chip">Background</p>
 							<h3><a href="${paths.about}">About me</a></h3>
 							<p>
 								What I do for a living, why I obsess over turning JavaScript off, and
 								where to find my code.
 							</p>
 						</div>
-						<span data-card-action aria-hidden="true">Meet Jesse &rarr;</span>
+						<span data-card-action class="meta" aria-hidden="true">Meet Jesse &rarr;</span>
 					</article>
 				</li>
 			</ul>
 		</section>
 		<section aria-labelledby="principles-heading" data-principles>
 			<h2 id="principles-heading">How everything here is built</h2>
-			<ol>
-				<li>
-					<span data-num>01</span>
+			<ol class="list-plain">
+				<li class="card">
+					<span data-num class="chip">01</span>
 					<h3>No-JS baseline</h3>
 					<p>Every form, message thread, map, and even the arcade shooter works with plain HTML before any script loads.</p>
 				</li>
-				<li>
-					<span data-num>02</span>
+				<li class="card">
+					<span data-num class="chip">02</span>
 					<h3>Raw web platform</h3>
 					<p>ES modules, CSS nesting, <code>@layer</code>, View Transitions, and Custom Elements&mdash;shipped to your browser byte-for-byte.</p>
 				</li>
-				<li>
-					<span data-num>03</span>
+				<li class="card">
+					<span data-num class="chip">03</span>
 					<h3>Edge-rendered HTML</h3>
 					<p>Static pages pre-rendered at build time; live apps rendered on Cloudflare Workers and D1 from the exact same templates.</p>
 				</li>

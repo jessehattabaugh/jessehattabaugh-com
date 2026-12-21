@@ -12,7 +12,7 @@ export const colophon = () => {
 		description: 'How I use the same HTML to show you a page of messages and to check for new ones in the background.',
 		body: html`
 			<article data-prose>
-				<p data-eyebrow>Colophon</p>
+				<p data-eyebrow class="chip">Colophon</p>
 				<h1>How this site is built</h1>
 				<p>
 					How do you know if I’ve replied to a message you sent me on
@@ -21,12 +21,12 @@ export const colophon = () => {
 					for you—without writing a JSON API.
 				</p>
 				<dl data-specs aria-label="Site architecture">
-					<div><dt>Runtime</dt><dd>Cloudflare Workers</dd></div>
-					<div><dt>Database</dt><dd>Cloudflare D1</dd></div>
-					<div><dt>Static Pages</dt><dd>Hono SSG</dd></div>
-					<div><dt>Bundler</dt><dd>None</dd></div>
-					<div><dt>Framework</dt><dd>None</dd></div>
-					<div><dt>Templates</dt><dd>Tagged HTML</dd></div>
+					<div class="card"><dt class="meta">Runtime</dt><dd>Cloudflare Workers</dd></div>
+					<div class="card"><dt class="meta">Database</dt><dd>Cloudflare D1</dd></div>
+					<div class="card"><dt class="meta">Static Pages</dt><dd>Hono SSG</dd></div>
+					<div class="card"><dt class="meta">Bundler</dt><dd>None</dd></div>
+					<div class="card"><dt class="meta">Framework</dt><dd>None</dd></div>
+					<div class="card"><dt class="meta">Templates</dt><dd>Tagged HTML</dd></div>
 				</dl>
 				<h2>What do you refresh?</h2>
 				<p>

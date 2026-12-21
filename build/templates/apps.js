@@ -41,13 +41,13 @@ export const apps = () => {
 		description: 'Four installable web apps built on raw web standards: Jessages, Rainbow Hour, Crunch Time, and Lightsfinder.',
 		body: html`
 			<article data-apps>
-				<p data-eyebrow>Installable Web Apps</p>
+				<p data-eyebrow class="chip">Installable Web Apps</p>
 				<h1>Apps</h1>
 				<p>Four small apps built on raw web standards. Use them right in your browser or install them to your home screen.</p>
-				<ul>
+				<ul class="list-plain">
 					${gallery.map((item) => {
 						return html`
-							<li data-app-card="${item.slug}">
+							<li data-app-card="${item.slug}" class="card card-lift">
 								<img src="${item.href}icon.svg" alt="" width="72" height="72" />
 								<h2>${item.name}</h2>
 								<div data-app-actions>
@@ -57,8 +57,8 @@ export const apps = () => {
 									</install>
 								</div>
 								<p>${item.description}</p>
-								<ul aria-label="Web platform features">
-									${item.tags.map((tag) => { return html`<li>${tag}</li>`; })}
+								<ul class="list-plain" aria-label="Web platform features">
+									${item.tags.map((tag) => { return html`<li class="chip">${tag}</li>`; })}
 								</ul>
 							</li>
 						`;

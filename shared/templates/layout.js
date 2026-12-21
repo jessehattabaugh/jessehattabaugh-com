@@ -145,7 +145,7 @@ export const layout = ({
 						<a href="/"${normalizedPath === '/' && html` aria-current="page"`}
 							><img src="${paths.avatar}" alt="" width="36" height="36" />Jesse Hattabaugh</a
 						>
-						<ul>
+						<ul class="list-plain">
 							${navigationRoutes.map((route) => {
 								const current = route === activeNavRoute;
 								return html`<li><a href="${route.path}"${current && html` aria-current="page"`}>${route.navigation ?? ''}</a></li>`;

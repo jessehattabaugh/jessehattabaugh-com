@@ -196,14 +196,14 @@ export function games() {
 	return layout({ head, path: paths.games, title: 'Games',
 		description: 'Original browser games built with Game Kit.',
 		body: html`<article data-games>
-			<p data-eyebrow>Made with Game Kit</p><h1>Games</h1>
+			<p data-eyebrow class="chip">Made with Game Kit</p><h1>Games</h1>
 			<p>Small arcade worlds authored straight in HTML.</p>
-			<section aria-labelledby="aether-card">
+			<section aria-labelledby="aether-card" class="card">
 				<a href="${paths.aetherWing}"><img src="${assets}/cover.png" width="640" height="400" fetchpriority="high" alt="Fly Aether Wing above a perspective grid."></a>
 				<div data-game-meta>
 					<h2 id="aether-card"><a href="${paths.aetherWing}">Aether Wing</a></h2>
 					<p>A forward-scrolling faux-3D arcade shooter. Weave through pine forests, crystal dunes, and a violet citadel—with keyboard, touch, gamepad, or plain HTML radio buttons when JavaScript is off.</p>
-					<ul data-game-tags aria-label="Supported controls"><li>Keyboard</li><li>Touch</li><li>Gamepad</li><li>Zero-JS mode</li></ul>
+					<ul data-game-tags class="list-plain" aria-label="Supported controls"><li class="chip">Keyboard</li><li class="chip">Touch</li><li class="chip">Gamepad</li><li class="chip">Zero-JS mode</li></ul>
 					<p><a href="${paths.gameKit}">Build a game with these components</a></p>
 				</div>
 			</section>
@@ -219,15 +219,15 @@ export function aetherWing() {
 			<h1>Aether Wing</h1>
 			<p>Through the forest. Beyond the dunes. Into the citadel.</p>
 			${worldMarkup()}
-			<details open><summary>How to play</summary>
+			<details open class="card"><summary>How to play</summary>
 				<p>Fly with arrow keys or WASD, hold Space to shoot, and press P or Escape to pause. On touch screens, hold a direction button and Fire together.</p>
 				<p>Plug in a gamepad and press any button to claim player one: left stick or D-pad steers, bottom face button or right trigger shoots (and launches), Start pauses. Unplugging hands control back to keyboard and touch.</p>
 				<p>Dodge enemies and pink shots—each hit costs one shield point with brief recovery, and clearing a sector restores one point. Survive all three sectors to win.</p>
 			</details>
 			<section aria-label="Flight route"><h2>Three sectors</h2>
-				<ol><li><strong>Emerald Reach</strong><br />Pine forests and swaying moth drones.</li>
-				<li><strong>Amber Expanse</strong><br />Rotating crystals and heavier diving scarabs.</li>
-				<li><strong>Violet Citadel</strong><br />A lit runway lined with towers and tracking sentinels.</li></ol>
+				<ol class="list-plain"><li class="card"><strong>Emerald Reach</strong><br />Pine forests and swaying moth drones.</li>
+				<li class="card"><strong>Amber Expanse</strong><br />Rotating crystals and heavier diving scarabs.</li>
+				<li class="card"><strong>Violet Citadel</strong><br />A lit runway lined with towers and tracking sentinels.</li></ol>
 			</section>
 			<p><a href="${paths.gameKit}#world">See the HTML and build your own flight</a></p>
 		</article>` });
