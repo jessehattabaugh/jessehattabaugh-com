@@ -26,8 +26,8 @@ function homeFragment() {
 				<img
 					src="${paths.heroArt}"
 					alt="Translucent glass water globe with koi fish and lotus flowers, encircled by an iridescent ring, floating bubbles, and optical discs"
-					width="760"
-					height="760"
+					width="880"
+					height="542"
 					fetchpriority="high"
 				/>
 				<figcaption>
