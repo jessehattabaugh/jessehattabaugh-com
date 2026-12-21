@@ -121,7 +121,7 @@ function linkPreviewCards(previews) {
 	return html`${previews.map((preview) => {
 		const imgSrc = preview.hasImage ? `${paths.messagesMedia}?preview=${encodeURIComponent(preview.id)}` : '';
 		const hasDims = Boolean(preview.imageWidth && preview.imageHeight);
-		return html`<aside aria-label="Link preview" data-og-card>
+		return html`<aside aria-label="Link preview" data-og-card class="card">
 			<a href="${preview.url}" rel="noopener noreferrer">
 				${imgSrc && html`<img src="${imgSrc}" alt=""${hasDims && html` width="${preview.imageWidth}" height="${preview.imageHeight}"`} loading="lazy" />`}
 				<div>
@@ -145,7 +145,7 @@ function shareControls(post, origin) {
 
 	return html`<message-share><details data-share data-share-title="${post.senderName} on Jessages" data-share-text="${snippet}" data-share-url="${postUrl}">
 		<summary>Share</summary>
-		<ul>
+		<ul class="list-plain">
 			<li><a href="${bskyHref}" rel="noopener noreferrer" aria-label="Bluesky share for ${post.senderName}">Bluesky</a></li>
 			<li><a href="${twitterHref}" rel="noopener noreferrer" aria-label="Twitter / X share for ${post.senderName}">Twitter / X</a></li>
 			<li><a href="${threadsHref}" rel="noopener noreferrer" aria-label="Threads share for ${post.senderName}">Threads</a></li>
@@ -301,7 +301,7 @@ export function messagesFragment(data = {}) {
 
 	const conversationPagination = data.conversationsPagination;
 	const conversationList = data.conversations && html`
-		<nav aria-label="Conversations"><h2>Conversations</h2><ul>
+		<nav aria-label="Conversations"><h2>Conversations</h2><ul class="list-plain">
 			${data.conversations.map((conversation) => { return html`<li><a href="${conversation.href}" data-target="#main" ${conversation.id === data.conversationId && html`aria-current="page"`}>${conversation.display_name}</a></li>`; })}
 		</ul>
 		${(conversationPagination?.prevHref || conversationPagination?.nextHref) && html`
@@ -322,7 +322,7 @@ export function messagesFragment(data = {}) {
 					${data.messagesPagination?.newerHref && html`<a href="${data.messagesPagination.newerHref}" data-target="#main">Newer messages</a>`}
 					${data.messagesPagination?.latestHref && html`<a href="${data.messagesPagination.latestHref}" data-target="#main">Latest messages</a>`}
 				</div>
-				<ol aria-label="Messages">
+				<ol class="list-plain" aria-label="Messages">
 					${(data.messages ?? []).map((message) => {
 		return html`<li data-sent="${String(Boolean(message.sent))}"><article>
 						${message.content && html`<p>${linkify(message.content)}</p>`}
@@ -361,7 +361,7 @@ export function messagesFragment(data = {}) {
 		const label = showingAll ? 'All messages' : 'Public posts';
 		timeline = html`<section aria-label="${showingAll ? 'All messages feed' : 'Public feed'}" data-feed>
 			${data.posts?.length ? html`
-				<ol aria-label="${label}" data-feed-list>
+				<ol class="list-plain" aria-label="${label}" data-feed-list>
 					${data.posts.map((post) => { return html`<li>${postCard(post, { origin, isOwner, returnTo: view === 'public' ? 'public' : 'feed' })}</li>`; })}
 				</ol>` : html`<p>${showingAll ? 'No messages yet.' : 'There’s nothing in the public feed yet.'}</p>`}
 		</section>`;

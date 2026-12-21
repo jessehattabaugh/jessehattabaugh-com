@@ -252,7 +252,7 @@ function locationControls(data) {
 function forecastSection(data) {
 	const { assessment, coords, values = {}, error, openManual = false } = data;
 	if (!coords) {
-		return html`<section aria-label="Rainbow Hour forecast" data-forecast>
+		return html`<section aria-label="Rainbow Hour forecast" data-forecast class="card">
 			<h2>Check your sky</h2>
 			<p>Rainbow Hour checks distant rain opposite the sun, cloud breaks toward the sun, cloud height, your altitude, and Earth’s curve to spot real rainbow chances.</p>
 			${error && html`<p role="alert">${error}</p>`}
@@ -264,7 +264,7 @@ function forecastSection(data) {
 	}
 
 	if (!assessment) {
-		return html`<section aria-labelledby="forecast-heading" data-forecast>
+		return html`<section aria-labelledby="forecast-heading" data-forecast class="card">
 			<h2 id="forecast-heading">Your sky forecast</h2>
 			${error && html`<p id="rainbow-error" role="alert">${error}</p>`}
 			${tuningForm({ ...data, coords })}
@@ -273,7 +273,7 @@ function forecastSection(data) {
 	}
 
 	const calculatedIso = new Date(assessment.calculatedAtMs).toISOString();
-	return html`<section aria-labelledby="forecast-heading" data-forecast>
+	return html`<section aria-labelledby="forecast-heading" data-forecast class="card">
 		<h2 id="forecast-heading">Your sky forecast</h2>
 		${skyArtwork(assessment.state)}
 		<p role="status" data-verdict>${assessment.message}</p>
@@ -305,7 +305,7 @@ function notificationsSection({ coords, assessment, user, vapidPublicKey, maxAng
 	if (!coords || !assessment || !vapidPublicKey) {
 		return html``;
 	}
-	return html`<section aria-labelledby="rainbow-notifications-heading" data-notifications>
+	return html`<section aria-labelledby="rainbow-notifications-heading" data-notifications class="card">
 		<h2 id="rainbow-notifications-heading">Rainbow Hour notifications</h2>
 		${user
 			? html`
@@ -326,19 +326,19 @@ function notificationsSection({ coords, assessment, user, vapidPublicKey, maxAng
 }
 
 function visualGuideSection() {
-	return html`<section aria-labelledby="rainbow-guide-heading" data-rainbow-guide>
+	return html`<section aria-labelledby="rainbow-guide-heading" data-rainbow-guide class="card">
 		<h2 id="rainbow-guide-heading">How Rainbow Spotting Works</h2>
 		<p>Rainbows are picky little light shows! Checking just rain at your feet misses half the magic — and sends alerts on gloomy, overcast days. Here’s how Rainbow Hour gets smarter:</p>
 		<div data-guide-grid>
-			<figure>
+			<figure class="card">
 				<img src="./diagram-sun-rain.svg" alt="Sun shining behind a dry observer through partly cloudy skies toward a rainbow inside a shower up to 20 miles away" width="480" height="260" loading="lazy" />
 				<figcaption><strong>1. Sun behind, rain ahead!</strong> You don’t need to get wet! Rainbows pop up in showers up to ~20 miles away — as long as the sky behind you toward the sun lets golden sunbeams sneak through.</figcaption>
 			</figure>
-			<figure>
+			<figure class="card">
 				<img src="./diagram-earth-curve.svg" alt="Earth's curved horizon dropping low distant rain clouds down so a slightly higher sun angle fits the 42-degree rainbow arc inside them" width="480" height="260" loading="lazy" />
 				<figcaption><strong>2. Earth’s curve &amp; cloud height.</strong> Faraway rain beneath low clouds curves down toward the horizon. A super-low sun aims its 42° rainbow cone over those clouds, while a slightly higher sun tucks the arch right inside the rain!</figcaption>
 			</figure>
-			<figure>
+			<figure class="card">
 				<img src="./diagram-altitude.svg" alt="Comparing a hilltop lookout seeing far over Earth's curve into a distant rainbow versus a shorter view from a valley floor" width="480" height="260" loading="lazy" />
 				<figcaption><strong>3. Higher up = farther view!</strong> Standing on a hill, rooftop, or mountain lookout pushes the horizon back, reveals more distant rain curtains, and even lets you spot rainbows slightly below eye level.</figcaption>
 			</figure>
