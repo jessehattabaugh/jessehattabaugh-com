@@ -32,14 +32,16 @@ export function signInLink({ returnTo = paths.messages, label, explanation = '',
 	return html`<email-sign-in><p><a href="${paths.login}?returnTo=${encodeURIComponent(returnTo)}" ${button && html`data-button`}>${label}</a>${explanation}</p></email-sign-in>`;
 }
 
-/** @param {{ user?: {display_name: string} | null, email?: string, canRegister?: boolean, canUpdateEmail?: boolean, canSetup?: boolean, returnTo?: string }} data */
-export function accountSettings({ user, email = '', canRegister, canUpdateEmail, canSetup, returnTo = paths.messages }) {
+/** @param {{ user?: {display_name: string} | null, email?: string, canRegister?: boolean, canUpdateEmail?: boolean, canSetup?: boolean, setupToken?: string, returnTo?: string }} data */
+export function accountSettings({ user, email = '', canRegister, canUpdateEmail, canSetup, setupToken, returnTo = paths.messages }) {
 	return html`<account-settings>
 				${canSetup && html`
-					<details><summary>Set up the site owner</summary>
+					<details${setupToken !== undefined && html` open`}><summary>Set up the site owner</summary>
 						<form method="post" action="${paths.setup}" aria-label="Set up site owner" data-target="#main">
+							<input type="hidden" name="returnTo" value="${returnTo}" />
 							<label for="setup-token">Owner setup token</label>
-							<input id="setup-token" name="setupToken" type="password" autocomplete="off" enterkeyhint="done" required />
+							<input id="setup-token" name="setupToken" type="password" autocomplete="off" enterkeyhint="done" required
+								${setupToken !== undefined && html`value="${setupToken}" aria-invalid="true" aria-describedby="auth-error"`} />
 							<button type="submit" class="btn">Become site owner</button>
 						</form>
 					</details>`}

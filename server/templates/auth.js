@@ -15,7 +15,7 @@ import { accountSettings } from '../../shared/templates/account.js';
  * @property {string} [token]
  * @property {string} [purpose]
  * @property {string} [returnTo]
- * @property {{name?: string, email?: string, code?: string}} [values]
+ * @property {{name?: string, email?: string, setupToken?: string, code?: string}} [values]
  */
 
 /** @param {AuthData} data */
@@ -42,7 +42,7 @@ function content(data) {
 			<p><a href="${paths.login}?returnTo=${encodeURIComponent(returnTo)}">Request a new sign-in code</a></p>
 		`;
 	}
-	if (screen === 'profile') { return accountSettings({ user: data.user, email: values.email, canSetup: data.canSetup, canRegister: true, canUpdateEmail: true, returnTo }); }
+	if (screen === 'profile') { return accountSettings({ user: data.user, email: values.email, canSetup: data.canSetup, setupToken: values.setupToken, canRegister: true, canUpdateEmail: true, returnTo }); }
 	if (screen === 'verify') {
 		if (!data.token) { return html`<a href="${paths.login}">Request a new sign-in code</a>`; }
 		let instruction = 'Confirm your email address to sign in to my apps in this browser.';
