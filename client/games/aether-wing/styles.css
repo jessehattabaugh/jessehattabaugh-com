@@ -2,9 +2,11 @@
 	[data-games] > section {
 		margin-block: 2rem;
 		padding: clamp(1.25rem, 3vw, 1.75rem);
-		background: var(--color-surface);
+		background: var(--aero-glass-sheen, none), var(--color-surface);
+		backdrop-filter: blur(20px);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-lg);
+		box-shadow: var(--aero-glass-shadow, none);
 		display: grid;
 		gap: 1.5rem;
 		align-items: center;
@@ -63,7 +65,9 @@
 			padding: 1rem 1.25rem;
 			border: 1px solid var(--color-border);
 			border-radius: var(--radius-lg);
-			background: var(--color-surface);
+			background: var(--aero-glass-sheen, none), var(--color-surface);
+			backdrop-filter: blur(20px);
+			box-shadow: var(--aero-glass-shadow, none);
 		}
 		> section ol {
 			list-style: none;
@@ -80,8 +84,10 @@
 				margin: 0;
 				padding: 1rem 1.15rem;
 				border-radius: var(--radius);
-				background: var(--color-surface);
+				background: var(--aero-glass-sheen, none), var(--color-surface);
+				backdrop-filter: blur(20px);
 				border: 1px solid var(--color-border);
+				box-shadow: var(--aero-glass-shadow, none);
 			}
 		}
 	}
@@ -92,9 +98,10 @@
 		margin-block: 1rem;
 		padding: clamp(.5rem, 2vw, 1.2rem);
 		color: #e0eced;
-		background: #131e33;
-		border: 1px solid #425374;
-		border-radius: .8rem;
+		background: #0d1b30;
+		border: 1px solid rgb(148 220 255 / 0.34);
+		border-radius: var(--radius-lg, .8rem);
+		box-shadow: var(--aero-glass-shadow, none);
 
 		[data-world-hud] {
 			display: grid;

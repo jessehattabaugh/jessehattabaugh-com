@@ -104,6 +104,8 @@ export const layout = ({
 				<meta charset="utf-8" />
 				<meta name="viewport" content="width=device-width, initial-scale=1" />
 				<meta name="color-scheme" content="light dark" />
+				${!app && html`<meta name="theme-color" media="(prefers-color-scheme: light)" content="#0f4f9e" />
+				<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#061021" />`}
 				<meta name="text-scale" content="scale" />
 				<title>${app ? title : `${title} — Jesse Hattabaugh`}</title>
 				<meta name="description" content="${description}" />
