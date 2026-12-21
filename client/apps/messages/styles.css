@@ -142,14 +142,41 @@
 
 			#app-options {
 				&:popover-open { display: grid; }
-				gap: .5rem;
-				install, button {
-					justify-self: stretch;
-					justify-content: center;
+				install, button, noscript a {
+					inline-size: 100%;
 					font-size: .875rem;
 				}
-				install { padding: 0; border-radius: var(--radius-pill); }
+				install { padding: 0; }
+				noscript { display: contents; }
+				noscript a { display: flex; }
+				&:popover-open install {
+					inline-size: auto;
+					justify-self: start;
+					font-size: 1rem;
+					&:has([data-install]:not([hidden])) { padding: 0; justify-self: stretch; }
+				}
 				button { padding-inline: .5rem; }
+			}
+
+			site-account [popover] :is(a, button) { display: flex; inline-size: 100%; }
+			site-account [popover] :is(a, button),
+			#app-options:popover-open :is(install, button, noscript a) {
+				align-items: center;
+				justify-content: flex-start;
+				text-align: start;
+				box-shadow: none;
+				transform: none;
+				min-block-size: 44px;
+				padding-inline: .75rem;
+				border: 0;
+				border-radius: var(--radius);
+				background: light-dark(#fff, #16181c);
+				color: var(--color-text);
+				text-decoration: none;
+				font-weight: 600;
+				cursor: pointer;
+				overflow-wrap: anywhere;
+				&:hover { background: var(--color-accent-subtle); }
 			}
 
 			site-account {
@@ -169,23 +196,6 @@
 					color: var(--color-accent-text);
 				}
 				[data-identity], [popovertarget] > svg { display: none; }
-
-				[popover] :is(a, button) {
-					display: flex;
-					align-items: center;
-					inline-size: 100%;
-					min-block-size: 44px;
-					padding-inline: .75rem;
-					border: 0;
-					border-radius: var(--radius);
-					background: transparent;
-					color: inherit;
-					text-decoration: none;
-					font-weight: 600;
-					cursor: pointer;
-					overflow-wrap: anywhere;
-					&:hover { background: var(--color-accent-subtle); }
-				}
 			}
 
 			> nav {
@@ -708,7 +718,23 @@
 				grid-row: 1;
 				align-items: stretch;
 				[popovertarget="app-options"] { display: none; }
-				#app-options:not(:popover-open) { display: contents; }
+				#app-options:not(:popover-open) {
+					display: contents;
+
+					/* Chrome caps native install width at three times its intrinsic size. */
+					install { font-size: 1.25rem; }
+					install, [data-install], noscript a {
+						align-items: center;
+						justify-content: center;
+						min-block-size: 44px;
+						border: 0;
+						border-radius: var(--radius-pill);
+						background: var(--color-compose-bg);
+						color: var(--color-compose-fg);
+						text-decoration: none;
+						&:hover { background: var(--color-compose-hover); }
+					}
+				}
 
 				> nav {
 					align-items: stretch;
