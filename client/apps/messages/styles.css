@@ -142,13 +142,12 @@
 
 			#app-options {
 				&:popover-open { display: grid; }
-				install, button, noscript a {
+				install, button, install > a {
 					inline-size: 100%;
 					font-size: .875rem;
 				}
 				install { padding: 0; }
-				noscript:has(> a) { display: contents; }
-				noscript a { display: flex; }
+				install > a { display: flex; }
 				&:popover-open install {
 					inline-size: auto;
 					justify-self: start;
@@ -160,7 +159,7 @@
 
 			site-account [popover] :is(a, button) { display: flex; inline-size: 100%; }
 			site-account [popover] :is(a, button),
-			#app-options:popover-open :is(install, button, noscript a) {
+			#app-options:popover-open :is(install, button, install > a) {
 				align-items: center;
 				justify-content: flex-start;
 				text-align: start;
@@ -723,7 +722,7 @@
 
 					/* Chrome caps native install width at three times its intrinsic size. */
 					install { font-size: 1.25rem; }
-					install, [data-install], noscript a {
+					install, [data-install], install > a {
 						align-items: center;
 						justify-content: center;
 						min-block-size: 44px;
