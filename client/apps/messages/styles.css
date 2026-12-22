@@ -147,7 +147,7 @@
 					font-size: .875rem;
 				}
 				install { padding: 0; }
-				noscript { display: contents; }
+				noscript:has(> a) { display: contents; }
 				noscript a { display: flex; }
 				&:popover-open install {
 					inline-size: auto;

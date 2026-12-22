@@ -121,12 +121,18 @@ test('installation and post notifications are available from the Jessages toolba
 		} else {
 			const compose = toolbar.getByRole('link', { name: 'New message' });
 			await expect(install).toHaveCSS('width', await compose.evaluate((el) => { return getComputedStyle(el).width; }));
+			await compose.hover();
+			const hoverColor = await compose.evaluate(async (el) => {
+				await Promise.all(el.getAnimations().map((animation) => { return animation.finished; }));
+				return getComputedStyle(el).backgroundColor;
+			});
 			await install.hover();
 			await expect(install).toHaveCSS('color', 'rgb(255, 255, 255)');
-			await expect(install).toHaveCSS('background-color', 'rgb(0, 90, 163)');
+			await expect(install).toHaveCSS('background-color', hoverColor);
 		}
 	}
 	if (javaScriptEnabled) {
+		await expect(toolbar).not.toContainText('<a href="#install">', { useInnerText: true });
 		const enable = toolbar.getByRole('button', { name: 'Enable post notifications' });
 		const instructions = toolbar.getByRole('link', { name: /How to enable push notifications/ });
 		await expect(enable.or(instructions)).toBeInViewport({ timeout: 15000 });
