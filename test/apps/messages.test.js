@@ -111,6 +111,10 @@ test('installation and post notifications are available from the Jessages toolba
 	}
 	// Native install controls do not yet have a Playwright role.
 	const native = await page.evaluate(() => { return 'HTMLInstallElement' in window; });
+	await expect(toolbar).not.toContainText('<a href="#install">', { useInnerText: true });
+	if (native || javaScriptEnabled) {
+		await expect(toolbar.getByRole('link', { name: 'Install app' })).toBeHidden();
+	}
 	const install = native ? toolbar.locator('install') : toolbar.getByRole(javaScriptEnabled ? 'button' : 'link', { name: 'Install app' });
 	if (native || !javaScriptEnabled || await install.isVisible()) {
 		await expect(install).toBeInViewport();
@@ -132,7 +136,6 @@ test('installation and post notifications are available from the Jessages toolba
 		}
 	}
 	if (javaScriptEnabled) {
-		await expect(toolbar).not.toContainText('<a href="#install">', { useInnerText: true });
 		const enable = toolbar.getByRole('button', { name: 'Enable post notifications' });
 		const instructions = toolbar.getByRole('link', { name: /How to enable push notifications/ });
 		await expect(enable.or(instructions)).toBeInViewport({ timeout: 15000 });
