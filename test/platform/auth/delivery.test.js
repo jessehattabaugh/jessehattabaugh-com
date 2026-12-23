@@ -114,8 +114,7 @@ test.describe('real email delivery and verification', () => {
 		await expect(page.getByText(message, { exact: true })).toBeVisible();
 	});
 
-	test('passkey signup requires email verification before sending messages, then signs in directly', async ({ page, context, identities, javaScriptEnabled }) => {
-		test.skip(!javaScriptEnabled, 'WebAuthn requires JavaScript.');
+	test('passkey signup requires email verification before sending messages, then signs in directly', { tag: '@js' }, async ({ page, context, identities }) => {
 		const cdp = await context.newCDPSession(page);
 		await cdp.send('WebAuthn.enable');
 		await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true } });
@@ -149,8 +148,7 @@ test.describe('real email delivery and verification', () => {
 		await expect(page.getByText(message, { exact: true })).toBeVisible();
 	});
 
-	test('an existing email account can later create a passkey and associate it after confirming the email link', async ({ page, context, identities, javaScriptEnabled }) => {
-		test.skip(!javaScriptEnabled, 'WebAuthn requires JavaScript.');
+	test('an existing email account can later create a passkey and associate it after confirming the email link', { tag: '@js' }, async ({ page, context, identities }) => {
 		const cdp = await context.newCDPSession(page);
 		await cdp.send('WebAuthn.enable');
 		await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true } });

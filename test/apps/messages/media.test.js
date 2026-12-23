@@ -36,8 +36,7 @@ test('the owner can publish a video post served with byte-range support', async 
 	expect((await rangeResponse.body()).length).toBe(8);
 });
 
-test('videos larger than 2 MiB return a complete 200 body without Range and bounded 206 slices with Range', async ({ page, request, identities }, testInfo) => {
-	test.skip(testInfo.project.name !== 'Desktop Chrome', 'HTTP media streaming semantics do not depend on viewport or JS.');
+test('videos larger than 2 MiB return a complete 200 body without Range and bounded 206 slices with Range', { tag: '@once' }, async ({ page, request, identities }) => {
 	const owner = await identities.owner();
 	await signIn(page, owner);
 	const marker = `Large video ${randomUUID()}`;
@@ -80,8 +79,7 @@ test('videos larger than 2 MiB return a complete 200 body without Range and boun
 	expect((await tailSlice.body()).toString()).toBe('END-OF-VIDEO-OK!');
 });
 
-test('pasting an image attaches it to the post and removing it clears its description', async ({ page, identities, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'Clipboard attachments require JavaScript.');
+test('pasting an image attaches it to the post and removing it clears its description', { tag: '@js' }, async ({ page, identities }) => {
 	await signIn(page, await identities.owner());
 	await page.getByRole('link', { name: 'New post', exact: true }).click();
 	const content = page.getByLabel('What’s happening?', { exact: true });
@@ -142,8 +140,7 @@ for (const width of [1024, 2400]) {
 	});
 }
 
-test('photos above the Cloudflare input limit are rejected before uploading', async ({ page, identities, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'Client-side pre-upload validation requires JS.');
+test('photos above the Cloudflare input limit are rejected before uploading', { tag: '@js' }, async ({ page, identities }) => {
 	const owner = await identities.owner();
 	await signIn(page, owner);
 	const marker = `Oversized photo ${randomUUID()}`;
@@ -163,8 +160,7 @@ test('photos above the Cloudflare input limit are rejected before uploading', as
 	await expect(page.getByLabel('What’s happening?', { exact: true })).toHaveValue(marker);
 });
 
-test('R2 video posts expose ETag caching and 304 Not Modified responses', async ({ page, request, identities, javaScriptEnabled }, testInfo) => {
-	test.skip(!javaScriptEnabled || testInfo.project.name !== 'Desktop Chrome', 'Progress indicator and R2 ETag checks run on Desktop Chrome with JS.');
+test('R2 video posts expose ETag caching and 304 Not Modified responses', { tag: '@once' }, async ({ page, request, identities }) => {
 	const owner = await identities.owner();
 	await signIn(page, owner);
 	const marker = `R2 ETag video ${randomUUID()}`;
@@ -268,8 +264,7 @@ function buildMp4WithEofMoov(totalBytes, durationSeconds) {
 	return mp4;
 }
 
-test('an overlong video over 10 MiB is rejected with 422 instead of being truncated', async ({ page, identities, javaScriptEnabled, isMobile }) => {
-	test.skip(isMobile, 'Large video duration validation runs on desktop with and without JS.');
+test('an overlong video over 10 MiB is rejected with 422 instead of being truncated', { tag: '@desktop' }, async ({ page, identities, javaScriptEnabled }) => {
 	const owner = await identities.owner();
 	await signIn(page, owner);
 	const marker = `Overlong video ${randomUUID()}`;
@@ -294,8 +289,7 @@ test('an overlong video over 10 MiB is rejected with 422 instead of being trunca
 	await expect(page.getByRole('list', { name: 'All messages', exact: true }).getByText(marker)).toHaveCount(0);
 });
 
-test('post-file multipart failures after >=5 MiB uploads reject cleanly', async ({ page, identities, javaScriptEnabled }, testInfo) => {
-	test.skip(!javaScriptEnabled || testInfo.project.name !== 'Desktop Chrome', 'Raw multipart failure checks run once on Desktop Chrome with JS.');
+test('post-file multipart failures after >=5 MiB uploads reject cleanly', { tag: '@once' }, async ({ page, identities }) => {
 	const owner = await identities.owner();
 	await signIn(page, owner);
 	const { origin } = new URL(page.url());

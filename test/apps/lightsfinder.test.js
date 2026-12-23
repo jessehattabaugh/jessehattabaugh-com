@@ -186,8 +186,7 @@ test('the owner can resolve spam reports; ordinary viewers cannot see moderation
 	await expect(page.getByRole('alert')).toContainText('no longer available');
 });
 
-test('Lightsfinder is installable and offers a truthful offline shell', async ({ page, context, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'Installation/service workers are optional browser capabilities.');
+test('Lightsfinder is installable and offers a truthful offline shell', { tag: '@js' }, async ({ page, context }) => {
 	await page.goto(paths.lightsfinder);
 	await page.evaluate(async () => { await navigator.serviceWorker.ready; });
 	await page.reload();
@@ -223,8 +222,7 @@ test('location is the first discovery action and coordinates are never editable'
 	await expect(page).toHaveURL(/zoom=4/);
 });
 
-test('denied location permission leaves map navigation available and allows retry', async ({ page, context, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'Browser permission is an enhancement.');
+test('denied location permission leaves map navigation available and allows retry', { tag: '@js' }, async ({ page, context }) => {
 	const session = await context.newCDPSession(page);
 	await page.goto(paths.lightsfinder);
 	await session.send('Browser.setPermission', { permission: { name: 'geolocation' }, setting: 'denied', origin: new URL(page.url()).origin });
@@ -236,8 +234,7 @@ test('denied location permission leaves map navigation available and allows retr
 	await expect(page.getByRole('region', { name: 'Lights map' })).toBeVisible();
 });
 
-test('dragging the map searches its new center, wheel zooms, and back restores the area', async ({ page, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'Pointer gestures enhance native map links.');
+test('dragging the map searches its new center, wheel zooms, and back restores the area', { tag: '@js' }, async ({ page }) => {
 	await page.goto(`${paths.lightsfinder}?lat=51.5&lon=0&zoom=12`);
 	const map = page.getByRole('group', { name: 'Street map with holiday light sightings' });
 	await expect(map).toHaveAttribute('data-slippy', 'true');
@@ -256,8 +253,7 @@ test('dragging the map searches its new center, wheel zooms, and back restores t
 	await expect(map).toBeVisible();
 });
 
-test('touch dragging and pinch zoom search the selected area', async ({ page, context, javaScriptEnabled, hasTouch }) => {
-	test.skip(!javaScriptEnabled || !hasTouch, 'Touch gestures run on the mobile JavaScript browser.');
+test('touch dragging and pinch zoom search the selected area', { tag: '@touch' }, async ({ page, context }) => {
 	await page.goto(`${paths.lightsfinder}?lat=51.5&lon=0&zoom=12`);
 	const map = page.getByRole('group', { name: 'Street map with holiday light sightings' });
 	await expect(map).toHaveAttribute('data-slippy', 'true');
@@ -272,8 +268,7 @@ test('touch dragging and pinch zoom search the selected area', async ({ page, co
 	await expect(map).toBeVisible();
 });
 
-test('keyboard navigation pans and zooms the map while keeping focus', async ({ page, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'Keyboard shortcuts enhance native map links.');
+test('keyboard navigation pans and zooms the map while keeping focus', { tag: '@js' }, async ({ page }) => {
 	await page.goto(`${paths.lightsfinder}?lat=51.5&lon=0&zoom=12`);
 	const map = page.getByRole('group', { name: 'Street map with holiday light sightings' });
 	await expect(map).toHaveAttribute('data-slippy', 'true');
@@ -287,8 +282,7 @@ test('keyboard navigation pans and zooms the map while keeping focus', async ({ 
 	await expect(page).toHaveURL(/zoom=13/);
 });
 
-test('locating the browser preserves filters and reveals nearby published decorations on the map', async ({ page, context, identities, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'Browser GPS enhances the same server-side area search.');
+test('locating the browser preserves filters and reveals nearby published decorations on the map', { tag: '@js' }, async ({ page, context, identities }) => {
 	await signIn(page, identities.create());
 	const fixture = sighting(); await publish(page, fixture);
 	const holidayKey = `custom:${fixture.holiday.toLowerCase()}`;

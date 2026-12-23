@@ -2,8 +2,7 @@ import { chromium } from '@playwright/test';
 import { test, expect, signIn } from '../shared/auth.js';
 import { paths, routes } from '../../shared/routes.js';
 
-test('installed Jessages keeps About inside and opens site and app links separately', async ({ baseURL, isMobile, viewport, hasTouch, userAgent, javaScriptEnabled, identities }) => {
-	test.skip(!javaScriptEnabled, 'Standalone link targeting requires JavaScript.');
+test('installed Jessages keeps About inside and opens site and app links separately', { tag: '@js' }, async ({ baseURL, isMobile, viewport, hasTouch, userAgent, identities }) => {
 	// Chrome's PWA commands require a non-incognito profile and the full browser.
 	const context = await chromium.launchPersistentContext('', {
 		channel: 'chromium', headless: true, isMobile, viewport, hasTouch, userAgent,

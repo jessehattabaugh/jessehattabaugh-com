@@ -3,8 +3,7 @@ import { test, expect, signOutOfJessages, openAccount, signIn } from '../../shar
 import { previewDatabase } from '../../shared/database.js';
 import { createEmailVerification } from '../../../server/data/email-verification.js';
 
-test('passkey sign-in without a valid passkey asks for email, then name only for new accounts', async ({ page, context, identities, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'WebAuthn is a browser JavaScript API; email sign-in is covered in all projects.');
+test('passkey sign-in without a valid passkey asks for email, then name only for new accounts', { tag: '@js' }, async ({ page, context, identities }) => {
 	const cdp = await context.newCDPSession(page);
 	await cdp.send('WebAuthn.enable');
 	await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true } });
@@ -30,8 +29,7 @@ test('passkey sign-in without a valid passkey asks for email, then name only for
 	await expect(page.getByRole('button', { name: 'Create passkey', exact: true })).toBeVisible();
 });
 
-test('a pending passkey is unusable until its own email link is confirmed, and an unrelated login does not attach it', async ({ page, context, identities, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'WebAuthn is a browser JavaScript API; email sign-in is covered in all projects.');
+test('a pending passkey is unusable until its own email link is confirmed, and an unrelated login does not attach it', { tag: '@js' }, async ({ page, context, identities }) => {
 	const cdp = await context.newCDPSession(page);
 	await cdp.send('WebAuthn.enable');
 	await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true } });
@@ -94,8 +92,7 @@ test('a pending passkey is unusable until its own email link is confirmed, and a
 	await expect(page.getByRole('button', { name: `Account menu for ${identity.name}`, exact: true })).toBeVisible();
 });
 
-test('passkeys provide an optional alternative to email sign-in', async ({ page, context, identities, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'WebAuthn is a browser JavaScript API; email sign-in is covered in all projects.');
+test('passkeys provide an optional alternative to email sign-in', { tag: '@js' }, async ({ page, context, identities }) => {
 	const cdp = await context.newCDPSession(page);
 	await cdp.send('WebAuthn.enable');
 	await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true } });

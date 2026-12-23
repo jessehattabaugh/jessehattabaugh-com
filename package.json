@@ -28,6 +28,7 @@
 		"deploy:preview": "node build/deploy.js --preview",
 		"dev": "wrangler dev",
 		"test": "node test/run-preview.js",
+		"test:timings": "node test/run-preview.js --workers=1 --retries=0 --reporter=list,./test/timings.js",
 		"secrets:upload": "node build/upload-secrets.js",
 		"lint": "eslint . --max-warnings 0",
 		"types": "wrangler types --include-runtime=false server/worker-configuration.d.ts",
