@@ -245,3 +245,43 @@ test('the input reference emits events from direction, fire, and lifecycle butto
 	await lifecycle.getByRole('button', { name: 'Start', exact: true }).click();
 	await expect(lifecycle.getByRole('status', { name: 'game-input event' })).toContainText('"command":"start"');
 });
+
+test('held fire destroys real enemies and awards score in the documented training world', async ({ page, javaScriptEnabled }) => {
+	test.skip(!javaScriptEnabled, 'Real-time combat requires scripting.');
+	await page.goto(docs);
+	const viewport = page.getByRole('group', { name: 'Training world viewport', exact: true });
+	await expect(page.getByRole('button', { name: 'Launch', exact: true })).toBeEnabled();
+	await page.getByRole('button', { name: 'Launch', exact: true }).click();
+	await viewport.focus();
+	await page.keyboard.down('Space');
+	await expect(page.getByLabel('Score', { exact: true })).not.toHaveText('000000', { timeout: 8000 });
+	await page.keyboard.up('Space');
+	await page.getByRole('button', { name: 'Pause', exact: true }).click();
+	await expect(page.getByLabel('Shield', { exact: true })).toHaveText('3');
+});
+
+test('projectiles and enemy contact drain shield and restart restores the player', async ({ page, javaScriptEnabled }) => {
+	test.skip(!javaScriptEnabled, 'Real-time combat requires scripting.');
+	await page.goto(docs);
+	const viewport = page.getByRole('group', { name: 'Training world viewport', exact: true });
+	await expect(page.getByRole('button', { name: 'Launch', exact: true })).toBeEnabled();
+	// This is an authoring use case. Tune the live HTML definition before launch.
+	await viewport.evaluate((canvas) => {
+		const world = canvas.closest('game-world');
+		world?.querySelector('game-sprite[actor="player"]')?.setAttribute('max-health', '1');
+		world?.addEventListener('game-player-hit', (event) => { canvas.dataset.hitSource = /** @type {CustomEvent<{ source: string }>} */ (event).detail.source; });
+	});
+	await page.getByRole('button', { name: 'Restart flight' }).click();
+	await expect(page.getByRole('status', { name: 'Flight status' })).toContainText('Ship lost', { timeout: 10000 });
+	await expect(page.getByLabel('Shield', { exact: true })).toHaveText('0');
+	await expect(viewport).toHaveAttribute('data-hit-source', 'projectile');
+	await viewport.evaluate((screen) => {
+		const enemy = screen.querySelector('game-sprite[actor="enemy"]:not([data-instance])');
+		enemy?.setAttribute('fire-rate', '0');
+		enemy?.setAttribute('z', '8');
+	});
+	await page.getByRole('button', { name: 'Fly again', exact: true }).click();
+	await expect(page.getByLabel('Shield', { exact: true })).toHaveText('1');
+	await expect(page.getByRole('status', { name: 'Flight status' })).toContainText('Ship lost', { timeout: 10000 });
+	await expect(viewport).toHaveAttribute('data-hit-source', 'enemy');
+});
