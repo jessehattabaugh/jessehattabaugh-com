@@ -1235,6 +1235,29 @@ test('YouTube video links render an inline click-to-play player in posts and con
 		if (javaScriptEnabled) {
 			await threadItem.getByRole('button', { name: /^Play YouTube video/ }).click();
 			await expect(threadItem.locator('youtube-embed iframe')).toHaveAttribute('src', /https:\/\/www\.youtube-nocookie\.com\/embed\/jNQXAC9IVRw\?/);
+			await visitorPage.evaluate(() => {
+				const store = /** @type {Record<string, unknown>} */ (globalThis);
+				store.activeYouTubeFrame = document.querySelector('youtube-embed iframe');
+			});
+
+			const ownerReply = `Reply while watching ${randomUUID()}`;
+			await page.goto('/apps/messages/?view=inbox');
+			await page.getByRole('navigation', { name: 'Conversations' }).getByRole('link', { name: visitor.name, exact: true }).click();
+			const ownerThreadItem = page.getByRole('list', { name: 'Messages', exact: true }).getByRole('listitem').filter({ hasText: replyMarker });
+			await ownerThreadItem.getByRole('button', { name: 'Make public', exact: true }).click();
+			await expect(ownerThreadItem.getByText('Public', { exact: true })).toBeVisible();
+			await page.getByLabel('Message', { exact: true }).fill(ownerReply);
+			await page.getByRole('button', { name: 'Send', exact: true }).click();
+			await expect(page.getByRole('list', { name: 'Messages', exact: true }).getByText(ownerReply, { exact: true })).toBeVisible();
+
+			await expect(visitorPage.getByRole('list', { name: 'Messages', exact: true }).getByText(ownerReply, { exact: true })).toBeVisible({ timeout: 25000 });
+			await expect(threadItem.getByText('Public', { exact: true })).toBeVisible();
+			const framePreserved = await visitorPage.evaluate(() => {
+				const store = /** @type {Record<string, unknown>} */ (globalThis);
+				return store.activeYouTubeFrame instanceof HTMLIFrameElement
+					&& document.querySelector('youtube-embed iframe') === store.activeYouTubeFrame;
+			});
+			expect(framePreserved).toBe(true);
 		} else {
 			await expect(threadItem.getByRole('link', { name: /^Play YouTube video/ })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=jNQXAC9IVRw');
 		}

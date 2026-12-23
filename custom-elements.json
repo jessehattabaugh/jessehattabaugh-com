@@ -360,6 +360,14 @@
 						{
 							"name": "data-poll",
 							"description": "Anchor supplying the fragment URL used to refresh the thread."
+						},
+						{
+							"name": "data-message-id",
+							"description": "Message list item identifier used to preserve active media players across updates."
+						},
+						{
+							"name": "data-message-meta",
+							"description": "Metadata paragraph updated in place while a message player stays mounted."
 						}
 					],
 					"x-listens": [
