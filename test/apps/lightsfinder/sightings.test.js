@@ -1,4 +1,4 @@
-import { test, expect, signIn } from '../../shared/auth.js';
+import { test, expect, authenticate } from '../../shared/auth.js';
 import { paths } from '../../../shared/routes.js';
 import { compose, publish, sighting } from './fixtures.js';
 
@@ -17,7 +17,7 @@ test('all Lightsfinder screens have an accessible heading and controls', async (
 });
 
 test('photo publication survives field validation, preserves its draft, and never repeats on reload', async ({ page, identities }) => {
-	await signIn(page, identities.create());
+	await authenticate(page, identities.create());
 	const fixture = sighting(), form = await compose(page, fixture);
 	// Browser accepts this date, server rejects it because it predates the sighting.
 	await form.getByLabel('Expected last night').fill('2000-01-01');
@@ -43,9 +43,9 @@ test('photo publication survives field validation, preserves its draft, and neve
 
 test('verified accounts can update ratings, qualify for scoped standings, and flag spam', async ({ page, identities }) => {
 	const fixture = sighting();
-	await signIn(page, identities.create());
+	await authenticate(page, identities.create());
 	const detail = await publish(page, fixture);
-	await signIn(page, identities.create());
+	await authenticate(page, identities.create());
 	await page.goto(detail);
 	const rating = page.getByRole('form', { name: `Rate ${fixture.title}` });
 	await rating.getByLabel('Your rating').selectOption('5');
@@ -66,14 +66,14 @@ test('verified accounts can update ratings, qualify for scoped standings, and fl
 	await expect(page.getByRole('list', { name: 'Award standings' }).getByRole('link', { name: fixture.address })).toBeVisible();
 	await expect(page.getByText('No award yet. An address needs at least 3 distinct voters to qualify.')).toBeVisible();
 
-	await signIn(page, identities.create());
+	await authenticate(page, identities.create());
 	await page.goto(detail);
 	const secondRating = page.getByRole('form', { name: `Rate ${fixture.title}` });
 	await secondRating.getByLabel('Your rating').selectOption('5');
 	await secondRating.getByRole('button', { name: 'Save rating' }).click();
 	await expect(page.getByRole('article', { name: fixture.title }).getByText(/★ 4\.5.*2 ratings/)).toBeVisible();
 
-	await signIn(page, identities.create());
+	await authenticate(page, identities.create());
 	await page.goto(detail);
 	const thirdRating = page.getByRole('form', { name: `Rate ${fixture.title}` });
 	await thirdRating.getByLabel('Your rating').selectOption('5');
@@ -93,19 +93,19 @@ test('verified accounts can update ratings, qualify for scoped standings, and fl
 
 test('the owner can resolve spam reports; ordinary viewers cannot see moderation controls', async ({ page, identities }) => {
 	const fixture = sighting();
-	await signIn(page, identities.create());
+	await authenticate(page, identities.create());
 	const detail = await publish(page, fixture);
 	await page.getByRole('form', { name: `Report ${fixture.title}` }).getByLabel('Report reason').selectOption('spam');
 	await page.getByRole('button', { name: 'Send report' }).click();
 	await page.goto(`${paths.lightsfinder}?view=moderation`);
 	await expect(page.getByRole('alert')).toContainText('Only the site owner');
-	await signIn(page, await identities.owner());
+	await authenticate(page, await identities.owner());
 	await page.goto(`${paths.lightsfinder}?view=moderation`);
 	const review = page.getByRole('article', { name: `Review ${fixture.title}`, exact: true });
 	await review.getByLabel(`Decision for ${fixture.title}`).selectOption('hidden');
 	await review.getByRole('button', { name: 'Resolve report' }).click();
 	await expect(page.getByRole('status').filter({ hasText: 'Report resolved' })).toBeVisible();
-	await signIn(page, identities.create());
+	await authenticate(page, identities.create());
 	const response = await page.goto(detail);
 	expect(response?.status()).toBe(404);
 	await expect(page.getByRole('alert')).toContainText('no longer available');

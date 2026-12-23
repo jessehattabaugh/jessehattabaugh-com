@@ -1,4 +1,4 @@
-import { test, expect, signIn } from '../../shared/auth.js';
+import { test, expect, authenticate } from '../../shared/auth.js';
 import { paths } from '../../../shared/routes.js';
 import { publish, sighting } from './fixtures.js';
 
@@ -84,7 +84,7 @@ test('keyboard navigation pans and zooms the map while keeping focus', { tag: '@
 });
 
 test('locating the browser preserves filters and reveals nearby published decorations on the map', { tag: '@js' }, async ({ page, context, identities }) => {
-	await signIn(page, identities.create());
+	await authenticate(page, identities.create());
 	const fixture = sighting(); await publish(page, fixture);
 	const holidayKey = `custom:${fixture.holiday.toLowerCase()}`;
 	const holiday = encodeURIComponent(holidayKey);

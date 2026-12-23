@@ -53,24 +53,30 @@ test('a code signs in the chosen browser and invalidates the link in another bro
 	} finally { await other.close(); }
 });
 
-test('an expired code or a code whose link was confirmed cannot sign in', async ({ page, identities }) => {
+test('an expired code or a code whose link was confirmed cannot sign in', { tag: '@desktop' }, async ({ page, identities }) => {
 	const expired = await pendingSignIn(identities.create());
-	await expireVerification(await previewDatabase(), expired.id);
 	const used = await pendingSignIn(identities.create());
-	await page.goto(used.link);
-	await page.getByRole('button', { name: 'Confirm email' }).click();
+	await expireVerification(await previewDatabase(), expired.id);
+	await page.goto(used.link, { waitUntil: 'domcontentloaded' });
+	const [confirmation] = await Promise.all([
+		page.waitForResponse((response) => { return response.request().method() === 'POST' && new URL(response.url()).pathname === paths.verify; }),
+		page.getByRole('button', { name: 'Confirm email' }).click(),
+	]);
+	expect(confirmation.status()).toBe(303);
+	await expect(page).toHaveURL(paths.rainbow);
 	await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+	await page.goto(`${paths.login}?checkEmail=1`);
 	/** @param {string} code */
 	async function expectRejected(code) {
-		await page.goto(`${paths.login}?checkEmail=1`);
 		await page.getByRole('textbox', { name: 'Email code' }).fill(code);
 		await page.getByRole('button', { name: 'Use code' }).click();
 		await expect(page.getByRole('alert')).toContainText('invalid, expired or already used');
-		await page.goto(paths.rainbow);
-		await expect(page.getByText('Signed out', { exact: true })).toBeVisible();
+		await expect(page.getByRole('textbox', { name: 'Email code' })).toHaveValue(code);
 	}
 	await expectRejected(expired.code);
 	await expectRejected(used.code);
+	await page.goto(paths.rainbow);
+	await expect(page.getByText('Signed out', { exact: true })).toBeVisible();
 });
 
 test('invalid confirmation links offer a fresh sign-in', async ({ page }) => {

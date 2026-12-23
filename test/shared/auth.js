@@ -105,22 +105,31 @@ export async function emailSignIn(page, identity) {
 	await page.waitForLoadState('load');
 }
 
-/** Routine tests seed a real D1 proof and confirm it through the root form.
- * The deployed Worker issues the signed session; no email is sent.
+/** Exchange a real preview proof for the Worker's cookie in this browser context.
+ * Only the auth suite needs to open and submit the confirmation page.
  * @param {import('@playwright/test').Page} page
  * @param {{name: string, email: string}} identity
  */
-export async function signIn(page, identity) {
+export async function authenticate(page, identity) {
 	const db = await previewDatabase();
 	const user = await getOrCreateUserByEmail(db, { displayName: identity.name, email: identity.email });
 	const token = randomUUID();
 	await createEmailVerification(db, { id: token, userId: user.id, email: identity.email, purpose: 'login' });
-	const link = new URL(paths.verify, process.env.PREVIEW_URL);
-	link.searchParams.set('token', token);
-	await page.goto(link.toString());
-	await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
+	const url = new URL(paths.verify, process.env.PREVIEW_URL);
+	const response = await page.request.post(url.href, {
+		headers: { Origin: url.origin },
+		form: { token },
+		maxRedirects: 0,
+	});
+	expect(response.status(), 'Preview sign-in must accept the fresh proof').toBe(303);
+	expect(response.headers().location).toBe(paths.messages);
+}
+
+/** @param {import('@playwright/test').Page} page @param {{name: string, email: string}} identity */
+export async function signIn(page, identity) {
+	await authenticate(page, identity);
+	await page.goto(new URL(paths.messages, process.env.PREVIEW_URL).href, { waitUntil: 'domcontentloaded' });
 	await expect(page.getByRole('button', { name: `Account menu for ${identity.name}`, exact: true })).toBeVisible();
-	await page.waitForLoadState('load');
 }
 
 /** @param {import('@playwright/test').Page} page */
