@@ -496,6 +496,70 @@ export class ComposeDialog extends HTMLElement {
 }
 
 /**
+ * Upgrades a server-rendered YouTube link facade into an inline privacy-enhanced player on click.
+ * @attr {string} data-video-id - 11-character YouTube video identifier.
+ * @attr {string} data-embed-src - Validated `youtube-nocookie.com` embed URL loaded only after interaction.
+ * @attr {string} data-video-title - Accessible title applied to the inserted `<iframe>`.
+ * @markup data-youtube-facade - Fallback link replaced with a native play button on upgrade.
+ */
+export class YouTubeEmbed extends HTMLElement {
+	/** @type {AbortController | null} */
+	#connection = null;
+
+	/** @internal */
+	connectedCallback() {
+		this.#connection?.abort();
+		if (this.hasAttribute('data-active')) { return; }
+		const embedSrc = this.dataset.embedSrc ?? '';
+		if (!embedSrc.startsWith('https://www.youtube-nocookie.com/embed/')) { return; }
+		const { signal } = (this.#connection = new AbortController());
+		let facade = this.querySelector('a[data-youtube-facade], button[data-youtube-facade]');
+		if (facade instanceof HTMLAnchorElement) {
+			const button = document.createElement('button');
+			button.type = 'button';
+			button.setAttribute('data-youtube-facade', '');
+			button.append(...facade.childNodes);
+			facade.replaceWith(button);
+			facade = button;
+		}
+		if (!(facade instanceof HTMLButtonElement)) { return; }
+		facade.addEventListener('click', () => {
+			if (this.hasAttribute('data-active')) { return; }
+			const iframe = document.createElement('iframe');
+			iframe.src = embedSrc;
+			iframe.title = this.dataset.videoTitle || 'YouTube video player';
+			iframe.width = '560';
+			iframe.height = '315';
+			iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+			iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+			iframe.allowFullscreen = true;
+			this.setAttribute('data-active', '');
+			this.replaceChildren(iframe);
+			iframe.focus();
+		}, { signal });
+	}
+
+	/** @internal */
+	disconnectedCallback() {
+		this.#connection?.abort();
+		this.#connection = null;
+	}
+}
+
+/** @param {Element} list */
+function threadSignature(list) {
+	const clone = list.cloneNode(true);
+	if (clone instanceof Element) {
+		for (const embed of clone.querySelectorAll('youtube-embed')) {
+			embed.removeAttribute('data-active');
+			embed.replaceChildren();
+		}
+		return clone.innerHTML;
+	}
+	return list.innerHTML;
+}
+
+/**
  * Polls a conversation thread in the background and updates messages on push notifications.
  * @markup data-poll - Anchor supplying the fragment URL used to refresh the thread.
  * @listens push-change - Adjusts polling cadence when push subscription state changes.
@@ -558,10 +622,10 @@ export class MessageThread extends HTMLElement {
 			const parsed = parseHTML(await response.text());
 			const next = parsed.querySelector('ol[aria-label="Messages"]');
 			const current = this.querySelector('ol[aria-label="Messages"]');
-			if (!next || !current || next.innerHTML === current.innerHTML || this.querySelector('a[data-poll]')?.getAttribute('href') !== link.getAttribute('href')) { return; }
+			if (!next || !current || threadSignature(next) === threadSignature(current) || this.querySelector('a[data-poll]')?.getAttribute('href') !== link.getAttribute('href')) { return; }
 			// Don't disrupt active video playback or trigger full-document view transitions during background polls.
 			const playingVideo = Array.from(current.querySelectorAll('video')).some((video) => { return !video.paused && !video.ended; });
-			if (playingVideo) { return; }
+			if (playingVideo || Boolean(current.querySelector('youtube-embed[data-active]'))) { return; }
 			if (!signal.aborted && this.isConnected) {
 				current.replaceChildren(...next.childNodes);
 			}
@@ -611,4 +675,5 @@ export class MessageThread extends HTMLElement {
 if (!customElements.get('message-share')) { customElements.define('message-share', MessageShare); }
 if (!customElements.get('message-composer')) { customElements.define('message-composer', MessageComposer); }
 if (!customElements.get('compose-dialog')) { customElements.define('compose-dialog', ComposeDialog); }
+if (!customElements.get('youtube-embed')) { customElements.define('youtube-embed', YouTubeEmbed); }
 if (!customElements.get('message-thread')) { customElements.define('message-thread', MessageThread); }

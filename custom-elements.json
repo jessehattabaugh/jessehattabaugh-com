@@ -312,6 +312,45 @@
 				},
 				{
 					"kind": "class",
+					"description": "Upgrades a server-rendered YouTube link facade into an inline privacy-enhanced player on click.",
+					"name": "YouTubeEmbed",
+					"attributes": [
+						{
+							"type": {
+								"text": "string"
+							},
+							"description": "11-character YouTube video identifier.",
+							"name": "data-video-id"
+						},
+						{
+							"type": {
+								"text": "string"
+							},
+							"description": "Validated `youtube-nocookie.com` embed URL loaded only after interaction.",
+							"name": "data-embed-src"
+						},
+						{
+							"type": {
+								"text": "string"
+							},
+							"description": "Accessible title applied to the inserted `<iframe>`.",
+							"name": "data-video-title"
+						}
+					],
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-youtube-facade",
+							"description": "Fallback link replaced with a native play button on upgrade."
+						}
+					],
+					"tagName": "youtube-embed",
+					"customElement": true
+				},
+				{
+					"kind": "class",
 					"description": "Polls a conversation thread in the background and updates messages on push notifications.",
 					"name": "MessageThread",
 					"superclass": {
@@ -360,6 +399,14 @@
 				},
 				{
 					"kind": "js",
+					"name": "YouTubeEmbed",
+					"declaration": {
+						"name": "YouTubeEmbed",
+						"module": "client/apps/messages/app.js"
+					}
+				},
+				{
+					"kind": "js",
 					"name": "MessageThread",
 					"declaration": {
 						"name": "MessageThread",
@@ -387,6 +434,14 @@
 					"name": "compose-dialog",
 					"declaration": {
 						"name": "ComposeDialog",
+						"module": "client/apps/messages/app.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "youtube-embed",
+					"declaration": {
+						"name": "YouTubeEmbed",
 						"module": "client/apps/messages/app.js"
 					}
 				},

@@ -18,6 +18,7 @@ export const CSP_DIRECTIVES = {
 	'style-src': ["'self'", "'unsafe-inline'"],
 	'img-src': ["'self'", 'data:', 'blob:', 'https://tile.openstreetmap.org', 'https://www.gravatar.com/avatar/'],
 	'media-src': ["'self'", 'blob:'],
+	'frame-src': ["'self'", 'https://www.youtube-nocookie.com'],
 	'connect-src': ["'self'", 'https://api.open-meteo.com'],
 	'form-action': ["'self'"],
 };
