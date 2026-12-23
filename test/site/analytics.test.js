@@ -10,13 +10,13 @@ test('branch previews display a blank counter', async ({ page }) => {
 	await expect(footer.getByText('Page views · last 30 days')).toBeVisible();
 });
 
-test('signed-out visitors are sent to sign in to view analytics', async ({ page }) => {
+test('signed-out visitors are sent to sign in to view analytics', { tag: '@once' }, async ({ page }) => {
 	await page.goto(paths.analytics);
 	await expect(page).toHaveURL(/\/login\?returnTo=%2Fadmin%2Fanalytics%2F$/);
 	await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
 });
 
-test('a signed-in visitor cannot open analytics', async ({ page, identities }) => {
+test('a signed-in visitor cannot open analytics', { tag: '@once' }, async ({ page, identities }) => {
 	await signIn(page, identities.create());
 	await expect(page.getByRole('link', { name: 'Visitor analytics' })).toHaveCount(0);
 	const response = await page.goto(paths.analytics);

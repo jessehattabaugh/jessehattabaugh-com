@@ -30,7 +30,7 @@ test('Kits links to a tutorial with HTML and live results', async ({ page }) => 
 	await expect(page.getByRole('table', { name: 'CSS custom properties' })).toContainText('--game-screen-width');
 });
 
-test('the tilemap reference shows rows and columns in their authored order', async ({ page }) => {
+test('the tilemap reference shows rows and columns in their authored order', { tag: '@once' }, async ({ page }) => {
 	await page.goto(gameKitReference('game-tilemap'));
 	await expect(page.getByLabel('Tilemap HTML')).toBeVisible();
 	const tilemap = page.getByRole('img', { name: 'Two rows of wall and floor tiles' });
@@ -96,7 +96,7 @@ const layerModes = [
 test('layer modes respond to controls and keep an authored bitmap fallback', async ({ page, javaScriptEnabled }) => {
 	await page.goto(gameKitReference('game-layer'));
 	if (javaScriptEnabled) {
-		await page.evaluate(() => { return customElements.whenDefined('game-layer'); });
+		await expect(page.locator('game-layer:defined').first()).toBeAttached();
 	}
 	// Each region must be inspected and driven sequentially on the same page.
 	/* eslint-disable no-await-in-loop */
@@ -222,14 +222,14 @@ test('inventory uses native modal focus and close behavior and reflects open cha
 	}
 });
 
-test('the stage reference reports entry into the next sector', { tag: '@js' }, async ({ page }) => {
+test('the stage reference reports entry into the next sector', { tag: '@once' }, async ({ page }) => {
 	await page.goto(gameKitReference('game-stage'));
 	await page.getByRole('button', { name: 'Launch', exact: true }).click();
 	await expect(page.getByRole('status', { name: 'game-stage-change event' })).toContainText('Training dunes', { timeout: 10000 });
 	await expect(page.getByLabel('Sector', { exact: true })).toHaveText('Training dunes');
 });
 
-test('the input reference emits events from direction, fire, and lifecycle buttons', { tag: '@js' }, async ({ page }) => {
+test('the input reference emits events from direction, fire, and lifecycle buttons', { tag: '@once' }, async ({ page }) => {
 	await page.goto(gameKitReference('game-input'));
 	const direction = page.getByRole('region', { name: 'Direction and fire' });
 	await direction.getByRole('button', { name: 'Left', exact: true }).click();
