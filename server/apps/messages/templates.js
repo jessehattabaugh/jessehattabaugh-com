@@ -3,6 +3,7 @@ import { appInstall, layout } from '../../../shared/templates/layout.js';
 import { paths } from '../../../shared/routes.js';
 import { signInLink, siteAccount } from '../../../shared/templates/account.js';
 import { pushSubscription } from '../../../shared/templates/push-subscription.js';
+import { extractYouTubeVideos, parseYouTubeUrl } from './youtube.js';
 
 /**
  * @typedef {object} MediaItem
@@ -112,10 +113,49 @@ function mediaAttachments(media) {
 	})}`;
 }
 
-/** @param {LinkPreviewItem[] | undefined} previews */
-function linkPreviewCards(previews) {
-	if (!previews?.length) { return html``; }
-	return html`${previews.map((preview) => {
+/** @param {string} name Symbol id in `icons.svg`. */
+function icon(name) {
+	return html`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="./icons.svg#${name}" /></svg>`;
+}
+
+/**
+ * Render inline click-to-play YouTube embeds backed by a native fallback link.
+ * @param {import('./youtube.js').YouTubeVideo[]} videos
+ * @param {LinkPreviewItem[] | undefined} previews
+ */
+function youtubeEmbeds(videos, previews) {
+	if (!videos.length) { return html``; }
+	return html`${videos.map((video) => {
+		const preview = previews?.find((item) => { return parseYouTubeUrl(item.url)?.id === video.id; });
+		const title = preview?.title || '';
+		const iframeTitle = title ? `YouTube video: ${title}` : 'YouTube video player';
+		const actionLabel = title ? `Play YouTube video: ${title}` : 'Play YouTube video';
+		const posterSrc = preview?.hasImage ? `${paths.messagesMedia}?preview=${encodeURIComponent(preview.id)}` : '';
+		const imageWidth = preview?.imageWidth;
+		const imageHeight = preview?.imageHeight;
+		const hasDims = Boolean(imageWidth && imageHeight);
+		return html`<figure data-media="youtube">
+			<youtube-embed data-video-id="${video.id}" data-embed-src="${video.embedUrl}" data-video-title="${iframeTitle}">
+				<a href="${video.watchUrl}" rel="noopener noreferrer" data-youtube-facade>
+					${posterSrc && html`<img src="${posterSrc}" alt=""${hasDims && html` width="${imageWidth}" height="${imageHeight}"`} loading="lazy" />`}
+					<span data-youtube-play aria-hidden="true">${icon('play')}</span>
+					<span data-youtube-label>${actionLabel}</span>
+				</a>
+			</youtube-embed>
+			${title && html`<figcaption>${title}${preview?.description ? ` — ${preview.description}` : ''}</figcaption>`}
+		</figure>`;
+	})}`;
+}
+
+/** @param {LinkPreviewItem[] | undefined} previews @param {Set<string>} [excludedYouTubeIds] */
+function linkPreviewCards(previews, excludedYouTubeIds) {
+	const visible = previews?.filter((preview) => {
+		if (!excludedYouTubeIds?.size) { return true; }
+		const youtube = parseYouTubeUrl(preview.url);
+		return !youtube || !excludedYouTubeIds.has(youtube.id);
+	});
+	if (!visible?.length) { return html``; }
+	return html`${visible.map((preview) => {
 		const imgSrc = preview.hasImage ? `${paths.messagesMedia}?preview=${encodeURIComponent(preview.id)}` : '';
 		const hasDims = Boolean(preview.imageWidth && preview.imageHeight);
 		return html`<aside aria-label="Link preview" data-og-card class="card">
@@ -152,11 +192,6 @@ function shareControls(post, origin) {
 	</details></message-share>`;
 }
 
-/** @param {string} name Symbol id in `icons.svg`. */
-function icon(name) {
-	return html`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="./icons.svg#${name}" /></svg>`;
-}
-
 /** @param {string} href @param {string} label @param {boolean} current */
 function tab(href, label, current) {
 	return html`<a href="${href}" data-target="#main"${current && html` aria-current="page"`}>${label}</a>`;
@@ -169,6 +204,8 @@ function postCard(post, { origin, isOwner, single = false, returnTo = 'feed' }) 
 	const displayTime = post.publishedAt ?? post.createdAt;
 	const isPublic = Boolean(post.isPublic);
 	const canReply = isOwner && !post.senderIsOwner && Boolean(post.conversationId);
+	const videos = extractYouTubeVideos(post.content);
+	const excludedYouTubeIds = new Set(videos.map((video) => { return video.id; }));
 	return html`<article data-post="${post.id}">
 		<div data-post-avatar>
 			${post.senderIsOwner
@@ -184,7 +221,8 @@ function postCard(post, { origin, isOwner, single = false, returnTo = 'feed' }) 
 			</header>
 			${post.content && html`<p data-post-body>${linkify(post.content)}</p>`}
 			${mediaAttachments(post.media)}
-			${linkPreviewCards(post.previews)}
+			${youtubeEmbeds(videos, post.previews)}
+			${linkPreviewCards(post.previews, excludedYouTubeIds)}
 			<footer>
 				${isPublic && shareControls(post, origin)}
 				${canReply && html`<a href="${paths.messages}?conversationId=${encodeURIComponent(post.conversationId ?? '')}" data-target="#main" data-action-link aria-label="Reply to ${post.senderName}">${icon('reply')}<span>Reply</span></a>`}
@@ -327,10 +365,13 @@ export function messagesFragment(data = {}) {
 				</div>
 				<ol class="list-plain" aria-label="Messages">
 					${(data.messages ?? []).map((message) => {
+		const videos = extractYouTubeVideos(message.content);
+		const excludedYouTubeIds = new Set(videos.map((video) => { return video.id; }));
 		return html`<li data-sent="${String(Boolean(message.sent))}"><article>
 						${message.content && html`<p>${linkify(message.content)}</p>`}
 						${mediaAttachments(message.media)}
-						${linkPreviewCards(message.previews)}
+						${youtubeEmbeds(videos, message.previews)}
+						${linkPreviewCards(message.previews, excludedYouTubeIds)}
 						<p><strong>${message.senderName}</strong> · <span>${message.verified ? 'Verified' : 'Unverified'}</span>${Boolean(message.isPublic) && html` · <span>Public</span>`} · <time datetime="${message.createdAt}">${formatTimestamp(message.createdAt)}</time></p>
 						${isOwner && !message.sent && html`
 							<form method="post" action="${paths.messagesVisibility}" aria-label="Change message visibility" data-target="#main">

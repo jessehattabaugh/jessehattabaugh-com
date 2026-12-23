@@ -81,7 +81,7 @@
 	}
 
 	message-share, compose-dialog { display: contents; }
-	message-composer, message-thread { display: block; }
+	message-composer, message-thread, youtube-embed { display: block; }
 
 	[data-messages] {
 		display: grid;
@@ -430,6 +430,89 @@
 			}
 		}
 
+		figure[data-media='youtube'] {
+			youtube-embed {
+				position: relative;
+				inline-size: 100%;
+				aspect-ratio: 16 / 9;
+				overflow: hidden;
+				border-radius: 1rem;
+				border: 1px solid var(--color-border);
+				background: var(--color-media-bg);
+
+				> iframe {
+					display: block;
+					inline-size: 100%;
+					block-size: 100%;
+					border: 0;
+				}
+			}
+
+			[data-youtube-facade] {
+				position: relative;
+				display: grid;
+				place-content: center;
+				justify-items: center;
+				gap: var(--space-sm);
+				inline-size: 100%;
+				block-size: 100%;
+				padding: var(--space-md);
+				border: 0;
+				background: var(--color-media-bg);
+				color: #fff;
+				text-decoration: none;
+				cursor: pointer;
+				text-align: center;
+
+				> img {
+					position: absolute;
+					inset: 0;
+					inline-size: 100%;
+					block-size: 100%;
+					max-block-size: none;
+					object-fit: cover;
+					border: 0;
+					border-radius: 0;
+				}
+
+				&:hover [data-youtube-play],
+				&:focus-visible [data-youtube-play] {
+					background: var(--color-accent);
+					color: var(--color-on-accent);
+				}
+
+				&:focus-visible { outline-offset: -3px; }
+			}
+
+			[data-youtube-play] {
+				position: relative;
+				z-index: 1;
+				display: grid;
+				place-items: center;
+				inline-size: 4rem;
+				block-size: 2.75rem;
+				border-radius: .75rem;
+				background: rgb(0 0 0 / .78);
+				color: #fff;
+			}
+
+			[data-youtube-label] {
+				position: relative;
+				z-index: 1;
+				font-weight: 600;
+				font-size: .95rem;
+			}
+
+			[data-youtube-facade]:has(img) [data-youtube-label] {
+				position: absolute;
+				inline-size: 1px;
+				block-size: 1px;
+				overflow: hidden;
+				clip-path: inset(50%);
+				white-space: nowrap;
+			}
+		}
+
 		aside[data-og-card] {
 			border-color: var(--color-border-strong);
 			border-radius: 1rem;
@@ -532,6 +615,8 @@
 				padding: var(--space-md);
 				border-radius: 1.25rem 1.25rem 1.25rem .25rem;
 				background: var(--color-bubble-received);
+
+				&:has(youtube-embed) { inline-size: min(100%, 28rem); }
 
 				&[data-sent='true'] {
 					justify-self: end;
@@ -796,6 +881,8 @@
 		[data-messages] {
 			a[data-compose-trigger],
 			article[data-post] header > [data-badge],
+			figure[data-media='youtube'] youtube-embed,
+			figure[data-media='youtube'] [data-youtube-play],
 			ol[aria-label='Messages'] li {
 				border: 1px solid CanvasText;
 			}

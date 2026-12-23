@@ -10,6 +10,7 @@ test('HEAD returns page headers without a body', async ({ request }, testInfo) =
 	expect(csp).toContain("'inline-speculation-rules'");
 	expect(csp).toContain('blob:');
 	expect(csp).toContain("base-uri 'none'");
+	expect(csp.split(';').find((d) => { return d.trim().startsWith('frame-src'); }) ?? '').toContain('https://www.youtube-nocookie.com');
 	expect(csp.split(';').find((d) => { return d.trim().startsWith('script-src'); }) ?? '').not.toContain("'unsafe-inline'");
 	expect(response.headers()['content-security-policy-report-only']).toContain("require-trusted-types-for 'script'");
 	expect(response.headers()['strict-transport-security']).toContain('max-age=');

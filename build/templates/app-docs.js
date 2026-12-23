@@ -131,10 +131,10 @@ export function messagesDocs() {
 			<p><strong>Who can read it?</strong> Just you and me by default. If I publish a message you sent (and its attachment) under your name, it shows up on the public feed and in <a href="${paths.messagesFeed}">RSS</a>. Everything I post myself is public without signing in.</p>
 		`,
 		baseline: html`
-			<p>Turn JavaScript off and you can still sign in with an email code, send messages, and click “Refresh messages” to check for my reply.</p>
+			<p>Turn JavaScript off and you can still sign in with an email code, send messages, and click “Refresh messages” to check for my reply. YouTube video links show a thumbnail card that opens on YouTube.</p>
 		`,
 		enhancements: html`
-			<p>With JavaScript on, you can paste an image directly into a post or message. You can preview or remove an attachment before sending and follow its upload and compression progress.</p>
+			<p>With JavaScript on, you can paste an image directly into a post or message. You can preview or remove an attachment before sending and follow its upload and compression progress. YouTube video links play inline when you press play, loading YouTube’s privacy-enhanced player (<code>youtube-nocookie.com</code>) only after interaction.</p>
 			<p>The browser also <a href="${paths.colophon}">polls for replies automatically</a>, lets you add a passkey, and supports push notifications.</p>
 			<p>Subscribe to post alerts to hear when I publish, or sign in for reply alerts. Keep in mind a snippet of the message appears in the notification banner.</p>
 		`,
@@ -143,7 +143,7 @@ export function messagesDocs() {
 			<p>Conversations live on the server behind a signed cookie (<code>__Host-msgsession</code>) shared across my apps, and media files are stored in Cloudflare R2.</p>
 			<p>Attach a JPEG, PNG, WebP, or GIF up to 20 MB. For images over 2 MB, the server uses Cloudflare Images to create a WebP up to 2 MB. The server strips location and camera metadata from JPEG, PNG, and WebP images.</p>
 			<p>Attach an MP4, WebM, or MOV up to 90 MB. Videos over 10 MB must be 1 minute or shorter. The server stores these clips temporarily in R2 and uses Cloudflare Media Transformations to compress them to an H.264 MP4 up to 10 MB. If compression fails, try a smaller file.</p>
-			<p>The server fetches link previews for URLs you include. Installing the PWA caches the app shell. Reading and sending still require a connection.</p>
+			<p>The server fetches link previews for URLs you include (and caches YouTube video titles and thumbnails from YouTube’s oEmbed endpoint in R2 so pages do not contact YouTube until you press play). Installing the PWA caches the app shell. Reading and sending still require a connection.</p>
 		`,
 	});
 }

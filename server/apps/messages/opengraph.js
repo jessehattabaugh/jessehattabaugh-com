@@ -1,9 +1,11 @@
 /** SSRF-safe OpenGraph metadata extraction for URLs embedded in Jessages posts. */
 import { cleanRasterImage, MAX_OG_IMAGE_BYTES } from './media.js';
 import { parseSafePublicUrl as validatePublicUrl } from '../../http/url.js';
+import { parseYouTubeUrl } from './youtube.js';
 
 const MAX_URLS_PER_POST = 3;
 const MAX_HTML_BYTES = 65_536;
+const MAX_OEMBED_BYTES = 16_384;
 const MAX_REDIRECTS = 3;
 const FETCH_TIMEOUT_MS = 4000;
 const IMAGE_TIMEOUT_MS = 3000;
@@ -189,12 +191,100 @@ async function safeFetchBounded(startUrl, maxBytes, timeoutMs, accept, { allowed
 }
 
 /**
+ * Download and sanitize a preview thumbnail image, returning empty metadata on failure.
+ * @param {string} imageUrl
+ * @param {Array<string | undefined>} [blockedOrigins]
+ * @returns {Promise<{ imageMime: string | null, imageBlob: Uint8Array | null, imageWidth: number | null, imageHeight: number | null }>}
+ */
+async function fetchPreviewImage(imageUrl, blockedOrigins = []) {
+	if (!imageUrl) {
+		return { imageMime: null, imageBlob: null, imageWidth: null, imageHeight: null };
+	}
+	try {
+		const imageFetch = await safeFetchBounded(
+			imageUrl,
+			MAX_OG_IMAGE_BYTES + 1,
+			IMAGE_TIMEOUT_MS,
+			'image/jpeg, image/png, image/webp, image/gif',
+			{
+				allowedType: (mime) => { return !mime || mime.startsWith('image/'); },
+				rejectOversized: true,
+				blockedOrigins,
+			},
+		);
+		if (imageFetch && imageFetch.bytes.byteLength <= MAX_OG_IMAGE_BYTES) {
+			const cleaned = cleanRasterImage(/** @type {ArrayBuffer} */ (imageFetch.bytes.buffer), MAX_OG_IMAGE_BYTES);
+			if (cleaned) {
+				return {
+					imageMime: cleaned.mime,
+					imageBlob: cleaned.bytes,
+					imageWidth: cleaned.width,
+					imageHeight: cleaned.height,
+				};
+			}
+		}
+	} catch {
+		// Keep text preview if the image fails to fetch or sanitize.
+	}
+	return { imageMime: null, imageBlob: null, imageWidth: null, imageHeight: null };
+}
+
+/**
+ * Fetch YouTube title, channel name, and cached thumbnail via oEmbed instead of consent-walled HTML.
+ * @param {import('./youtube.js').YouTubeVideo} youtube
+ * @param {Array<string | undefined>} [blockedOrigins]
+ * @returns {Promise<OpenGraphPreview | null>}
+ */
+async function fetchYouTubeOEmbed(youtube, blockedOrigins = []) {
+	const endpoint = `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${youtube.id}`)}&format=json`;
+	const fetched = await safeFetchBounded(
+		endpoint,
+		MAX_OEMBED_BYTES,
+		FETCH_TIMEOUT_MS,
+		'application/json',
+		{
+			allowedType: (mime) => { return !mime || mime === 'application/json' || mime === 'text/javascript'; },
+			blockedOrigins,
+		},
+	);
+	if (!fetched) { return null; }
+	let parsed;
+	try {
+		parsed = JSON.parse(new TextDecoder().decode(fetched.bytes));
+	} catch {
+		return null;
+	}
+	if (!parsed || typeof parsed !== 'object') { return null; }
+	const data = /** @type {Record<string, unknown>} */ (parsed);
+	const title = typeof data.title === 'string' ? data.title.trim().slice(0, 200) : '';
+	const authorName = typeof data['author_name'] === 'string' ? data['author_name'].trim().slice(0, 400) : '';
+	const rawThumbnail = typeof data['thumbnail_url'] === 'string' ? data['thumbnail_url'] : '';
+	let thumbnailUrl = '';
+	if (rawThumbnail) {
+		const resolved = parseSafePublicUrl(rawThumbnail, blockedOrigins);
+		if (resolved) { thumbnailUrl = resolved.href; }
+	}
+	const image = await fetchPreviewImage(thumbnailUrl, blockedOrigins);
+	return {
+		url: youtube.watchUrl,
+		title: title || 'YouTube video',
+		description: authorName,
+		siteName: 'YouTube',
+		...image,
+	};
+}
+
+/**
  * @param {string} rawUrl
  * @param {Array<string | undefined>} [blockedOrigins]
  * @returns {Promise<OpenGraphPreview | null>}
  */
 export async function fetchOpenGraph(rawUrl, blockedOrigins = []) {
 	try {
+		const youtube = parseYouTubeUrl(rawUrl);
+		if (youtube) {
+			return await fetchYouTubeOEmbed(youtube, blockedOrigins);
+		}
 		const fetched = await safeFetchBounded(
 			rawUrl,
 			MAX_HTML_BYTES,
@@ -210,45 +300,13 @@ export async function fetchOpenGraph(rawUrl, blockedOrigins = []) {
 		const meta = parseMetadata(markup, fetched.finalUrl, blockedOrigins);
 		if (!meta.title && !meta.description && !meta.imageUrl) { return null; }
 
-		let imageMime = null;
-		let imageBlob = null;
-		let imageWidth = null;
-		let imageHeight = null;
-		if (meta.imageUrl) {
-			try {
-				const imageFetch = await safeFetchBounded(
-					meta.imageUrl,
-					MAX_OG_IMAGE_BYTES + 1,
-					IMAGE_TIMEOUT_MS,
-					'image/jpeg, image/png, image/webp, image/gif',
-					{
-						allowedType: (mime) => { return !mime || mime.startsWith('image/'); },
-						rejectOversized: true,
-						blockedOrigins,
-					},
-				);
-				if (imageFetch && imageFetch.bytes.byteLength <= MAX_OG_IMAGE_BYTES) {
-					const cleaned = cleanRasterImage(/** @type {ArrayBuffer} */ (imageFetch.bytes.buffer), MAX_OG_IMAGE_BYTES);
-					if (cleaned) {
-						imageMime = cleaned.mime;
-						imageBlob = cleaned.bytes;
-						imageWidth = cleaned.width;
-						imageHeight = cleaned.height;
-					}
-				}
-			} catch {
-				// Keep text preview if the OG image fails to fetch or sanitize.
-			}
-		}
+		const image = await fetchPreviewImage(meta.imageUrl, blockedOrigins);
 		return {
 			url: fetched.finalUrl.href,
 			title: meta.title || meta.siteName,
 			description: meta.description,
 			siteName: meta.siteName,
-			imageMime,
-			imageBlob,
-			imageWidth,
-			imageHeight,
+			...image,
 		};
 	} catch {
 		return null;
