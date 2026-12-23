@@ -37,6 +37,6 @@ If pure logic must run in both the Worker and the browser/service worker, place 
 
 ## 5. Verify & test
 
-- Add E2E tests in `test/apps/<slug>.test.js` using `crypto.randomUUID()` fixtures with `afterEach` cleanup, semantic/ARIA selectors, and coverage of core flows with JS on and off.
-- Registered routes with `heading` are automatically included in `test/site/smoke.test.js` and Lighthouse audits, and `sitemap: true` routes in `test/site/sitemap.test.js`.
-- Run `npm run check`, `npm run lint`, and `npm run build`, then `npm run deploy:preview` and `npm test` on a non-`main` branch.
+- Cover the app's unique core flows with JS on and off in `test/apps/<slug>.test.js` or split by responsibility under `test/apps/<slug>/`. Shared behavior belongs in `test/components/` or `test/platform/`.
+- Check public routes in `test/site/` and include a representative core page in `test/lighthouse/core.test.js`.
+- Run the checks and branch preview deployment in [AGENTS.md](../AGENTS.md#testing--verification), then `npm test -- test/apps/<slug>`. For a new app, include `test/site` and `test/lighthouse`.

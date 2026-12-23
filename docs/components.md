@@ -37,5 +37,5 @@ Component constraints:
 
 ## 4. Verify & test
 
-- Add E2E tests in `test/site/` verifying catalog visibility, live examples (JS on and JS off), published package files (`index.js`, `styles.css`, `custom-elements.json`, `README.md`, `LICENSE`), and manifest definitions.
-- Run `npm run check`, `npm run lint`, and `npm run build`, then `npm run deploy:preview` and `npm test` on a non-`main` branch.
+- Cover live examples with JS on and off in `test/components/<slug>.test.js`. Keep catalog visibility, published package files and manifest definitions in `test/components/catalog.test.js`. Consumer apps cover only the integration.
+- Run the checks and branch preview deployment in [AGENTS.md](../AGENTS.md#testing--verification), then `npm test -- test/components/<slug> test/components/catalog`.
