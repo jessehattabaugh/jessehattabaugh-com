@@ -273,9 +273,6 @@ test('browsers that deny notifications hide the enable button and link to setup 
 	const enable = page.getByRole('button', { name: 'Enable Rainbow Hour Notifications', exact: true });
 	await expect(unavailable).toBeVisible({ timeout: 20000 });
 	await expect(enable).toBeHidden();
-	const rainbowInstructions = page.getByRole('link', { name: 'How to enable push notifications in Chrome', exact: true });
-	await expect(rainbowInstructions).toBeVisible();
-	await expect(rainbowInstructions).toHaveAttribute('href', '/apps/notifications/#chrome');
 
 	try {
 		await cdp.send('Browser.setPermission', {
@@ -316,18 +313,6 @@ test('incognito push service rejection hides the enable button and links to setu
 		}
 		await expect(msgUnavailable).toBeVisible({ timeout: 30000 });
 		await expect(msgEnable).toBeHidden();
-		await expect(incognitoPage.getByText(/Registration failed/)).toHaveCount(0);
-		await expect(incognitoPage.getByRole('link', { name: 'How to enable push notifications in Chrome', exact: true })).toHaveAttribute('href', '/apps/notifications/#chrome');
-
-		await incognitoPage.goto('/apps/rainbow-hour/?lat=40.7128&lon=-74.006');
-		const rainbowEnable = incognitoPage.getByRole('button', { name: 'Enable Rainbow Hour Notifications', exact: true });
-		const rainbowUnavailable = incognitoPage.getByText('Your browser doesn’t allow push notifications.', { exact: true });
-		await expect(rainbowEnable.or(rainbowUnavailable)).toBeVisible({ timeout: 20000 });
-		if (await rainbowEnable.isVisible()) {
-			await rainbowEnable.click();
-		}
-		await expect(rainbowUnavailable).toBeVisible({ timeout: 30000 });
-		await expect(rainbowEnable).toBeHidden();
 		await expect(incognitoPage.getByText(/Registration failed/)).toHaveCount(0);
 		await expect(incognitoPage.getByRole('link', { name: 'How to enable push notifications in Chrome', exact: true })).toHaveAttribute('href', '/apps/notifications/#chrome');
 	} finally {

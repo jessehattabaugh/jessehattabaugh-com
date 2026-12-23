@@ -1,3 +1,4 @@
+import { paths, routes } from '../../../shared/routes.js';
 import { randomUUID } from 'node:crypto';
 import { test, expect, signOutOfJessages, openAccount, signIn } from '../../shared/auth.js';
 import { previewDatabase } from '../../shared/database.js';
@@ -93,4 +94,19 @@ test('signed account status follows the visitor between apps and clears on sign-
 	await page.getByRole('navigation', { name: 'Site account', exact: true }).getByRole('button', { name: 'Sign out', exact: true }).click();
 	await page.goto('/apps/lightsfinder/');
 	await expect(page.getByRole('navigation', { name: 'Site account', exact: true }).getByText('Signed out', { exact: true })).toBeVisible();
+});
+
+test('signed-out app and About pages link to home and preserve the account return destination', async ({ page }) => {
+	await page.goto(paths.rainbow);
+	const account = page.getByRole('navigation', { name: 'Site account', exact: true });
+	await expect(page.getByRole('navigation', { name: 'Main', exact: true })).toHaveCount(0);
+	await expect(account.getByText('Signed out', { exact: true })).toBeVisible();
+	await expect(account.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
+	await account.getByRole('link', { name: 'Jesse Hattabaugh home', exact: true }).click();
+	await expect(page.getByRole('heading', { level: 1, name: routes.home.heading, exact: true })).toBeVisible();
+	await page.goto(paths.rainbowDocs);
+	await expect(account.getByRole('link', { name: 'Jesse Hattabaugh home', exact: true })).toBeVisible();
+	await expect(page.getByRole('link', { name: /^Open / })).toHaveAttribute('href', paths.rainbow);
+	await account.getByRole('link', { name: 'Your account' }).click();
+	await expect(page).toHaveURL(`${paths.login}?returnTo=${encodeURIComponent(paths.rainbow)}`);
 });
