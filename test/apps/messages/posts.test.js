@@ -108,7 +108,6 @@ test('visitor messages stay private to everyone except the owner until flagged p
 		// Owner sees every message on All messages, but not on Public yet.
 		const ownerPage = await ownerContext.newPage();
 		await signIn(ownerPage, owner);
-		await ownerPage.goto('/apps/messages/');
 		const ownerFeedItem = ownerPage.getByRole('list', { name: 'All messages', exact: true }).getByRole('listitem').filter({ hasText: message });
 		await expect(ownerFeedItem).toBeVisible();
 		await expect(ownerFeedItem.getByText('Private', { exact: true })).toBeVisible();

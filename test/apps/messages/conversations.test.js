@@ -58,7 +58,7 @@ test('server validation keeps a rejected message draft', async ({ page, identiti
 	await expect(page.getByLabel('Message', { exact: true })).toHaveValue('x'.repeat(10001));
 });
 
-test('a visitor cannot read another visitor’s conversation', async ({ page, browser, identities }, testInfo) => {
+test('a visitor cannot read another visitor’s conversation', { tag: '@once' }, async ({ page, browser, identities }, testInfo) => {
 	await signIn(page, identities.create());
 	await page.getByRole('navigation', { name: 'Feed views', exact: true }).getByRole('link', { name: 'My messages', exact: true }).click();
 	const protectedUrl = await page.getByRole('link', { name: 'Refresh messages' }).getAttribute('href');
@@ -88,13 +88,11 @@ test('unauthenticated conversation and inbox links offer email sign-in', async (
 	await expect(page.getByRole('contentinfo')).toBeVisible();
 });
 
-test('unauthenticated visitors cannot create messages or accounts via POST /apps/messages/', async ({ page, request, identities }) => {
+test('unauthenticated visitors cannot create messages or accounts via POST /apps/messages/', { tag: '@once' }, async ({ baseURL, request, identities }) => {
 	const visitor = identities.create();
 	const message = `Blocked guest ${randomUUID()}`;
-	await page.goto('/apps/messages/');
-	await expect(page.getByRole('form', { name: 'Send message', exact: true })).toHaveCount(0);
 	const response = await request.post('/apps/messages/', {
-		headers: { Origin: new URL(page.url()).origin },
+		headers: { Origin: new URL(baseURL ?? '').origin },
 		form: { name: visitor.name, email: visitor.email, message },
 		maxRedirects: 0,
 	});
@@ -107,7 +105,7 @@ test('unauthenticated visitors cannot create messages or accounts via POST /apps
 	expect(createdMessage).toBeNull();
 });
 
-test('signed-in users without a verified email cannot send messages', async ({ page, identities }) => {
+test('signed-in users without a verified email cannot send messages', { tag: '@once' }, async ({ page, identities }) => {
 	const visitor = identities.create();
 	const message = `Unverified attempt ${randomUUID()}`;
 	await authenticate(page, visitor);

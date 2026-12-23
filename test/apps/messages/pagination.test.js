@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { test, expect, authenticate } from '../../shared/auth.js';
 import { previewDatabase } from '../../shared/database.js';
 
-test('older conversations past the first 100 remain accessible via pagination and direct links', async ({ page, identities }) => {
+test('older conversations past the first 100 remain accessible via pagination and direct links', { tag: '@desktop' }, async ({ page, identities }) => {
 	const owner = await identities.owner();
 	const runId = randomUUID();
 	const total = 101;
@@ -75,7 +75,7 @@ test('older conversations past the first 100 remain accessible via pagination an
 	}
 });
 
-test('both participants can browse messages older than the latest 100', async ({ page, browser, identities }, testInfo) => {
+test('both participants can browse messages older than the latest 100', { tag: '@desktop' }, async ({ page, browser, identities }, testInfo) => {
 	const visitor = identities.create();
 	const owner = await identities.owner();
 	const runId = randomUUID();
