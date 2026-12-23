@@ -1,15 +1,20 @@
 import { test, expect } from '@playwright/test';
 import { daySolarSummary } from '../../../shared/rainbow-hour/solar.js';
 
-test('low-latitude sun splits Rainbow Hour into morning and evening windows excluding midday', async ({ page }) => {
-	await page.goto('/apps/rainbow-hour/?lat=0&lon=0');
+test('zero coordinates give morning and evening windows excluding midday', { tag: '@desktop' }, async ({ page }) => {
+	await page.goto('/apps/rainbow-hour/');
+	await page.getByRole('link', { name: 'Manually input latitude/longitude', exact: true }).click();
+	await page.getByLabel('Latitude', { exact: true }).fill('0');
+	await page.getByLabel('Longitude', { exact: true }).fill('0');
+	await page.getByRole('button', { name: 'Check this location', exact: true }).click();
+	await expect(page.locator('[data-verdict]')).toBeVisible({ timeout: 20000 });
 	const note = page.locator('[data-solar-note]');
 	await expect(note).toBeVisible({ timeout: 20000 });
 	await expect(note).toContainText('midday is excluded and Rainbow Hour splits into morning');
 	await expect(note).toContainText('20°');
 });
 
-test('polar summer above-ceiling days are distinguished from below-horizon days', async ({ page }) => {
+test('polar summer above-ceiling days are distinguished from below-horizon days', { tag: '@once' }, async ({ page }) => {
 	const nowMs = Date.now();
 	const summerLat = [80, -80, 90, -90].find((lat) => {
 		const summary = daySolarSummary(nowMs, lat, 0, { maxAltitudeDeg: 10 });
@@ -40,7 +45,7 @@ test('polar summer above-ceiling days are distinguished from below-horizon days'
 	}
 });
 
-test('elevated viewpoint widens the solar window and surfaces the elevation allowance', async ({ page }) => {
+test('elevated viewpoint widens the solar window and surfaces the elevation allowance', { tag: '@once' }, async ({ page }) => {
 	/** @returns {Promise<number>} */
 	async function windowDurationMs() {
 		const times = page.locator('[data-window] time');
@@ -64,7 +69,7 @@ test('elevated viewpoint widens the solar window and surfaces the elevation allo
 	expect(elevatedDurationMs).toBeGreaterThan(baseDurationMs);
 });
 
-test('all-day polar summer window fetches multi-bearing directional samples cleanly', async ({ page }) => {
+test('all-day polar summer window fetches multi-bearing directional samples cleanly', { tag: '@once' }, async ({ page }) => {
 	const nowMs = Date.now();
 	const polarSummerLat = [80, -80].find((lat) => {
 		return daySolarSummary(nowMs, lat, 0, { maxAltitudeDeg: 42 }).isMergedAllDay;

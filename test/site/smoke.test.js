@@ -6,7 +6,7 @@ import { navigationRoutes, routeCatalog, routes, paths } from '../../shared/rout
 for (const { path, heading, sitemap } of routeCatalog) {
 	if ((!heading && !sitemap) || path === paths.home) { continue; }
 	test(`${path} loads directly with its heading`, { tag: '@once' }, async ({ page }) => {
-		const response = await page.goto(path);
+		const response = await page.goto(path, { waitUntil: 'domcontentloaded' });
 		expect(response?.status()).toBe(200);
 		expect(response?.request().redirectedFrom()).toBeNull();
 		await expect(page.getByRole('heading', { name: heading, level: 1, exact: true })).toBeVisible();

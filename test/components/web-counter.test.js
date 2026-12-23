@@ -9,8 +9,8 @@ test('Web Counter displays its initial count without JavaScript and updates dyna
 	await expect(output).toHaveCSS('font-variant-numeric', 'tabular-nums');
 	if (!javaScriptEnabled) { return; }
 
-	await page.evaluate(() => { return customElements.whenDefined('web-counter'); });
-	const counter = sample.locator('web-counter');
+	const counter = sample.locator('web-counter:defined');
+	await expect(counter).toHaveCount(1);
 	await counter.evaluate((element) => { element.setAttribute('value', '7'); });
 	await expect(output).toHaveText('7');
 	await counter.evaluate((element) => { element.setAttribute('value', '0'); });

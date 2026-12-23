@@ -3,8 +3,7 @@ import { paths } from '../../../shared/routes.js';
 import { compose, publish, sighting } from './fixtures.js';
 
 test('all Lightsfinder screens have an accessible heading and controls', async ({ page }) => {
-	await page.goto(paths.apps);
-	await page.getByRole('link', { name: 'Open Lightsfinder', exact: true }).click();
+	await page.goto(paths.lightsfinder);
 	// Each navigation and assertion must finish before the next screen opens.
 	/* eslint-disable no-await-in-loop */
 	for (const [link, heading] of [['Plan a drive', 'How far do you want to drive?'], ['Season awards', 'Who has the best lights?'], ['Share lights', 'Where did you see the lights?']]) {
@@ -41,7 +40,7 @@ test('photo publication survives field validation, preserves its draft, and neve
 	await expect(page.getByRole('article', { name: fixture.title, exact: true })).toHaveCount(0);
 });
 
-test('verified accounts can update ratings, qualify for scoped standings, and flag spam', async ({ page, identities }) => {
+test('verified accounts can update ratings, qualify for scoped standings, and flag spam', { tag: '@desktop' }, async ({ page, identities }) => {
 	const fixture = sighting();
 	await authenticate(page, identities.create());
 	const detail = await publish(page, fixture);
@@ -91,7 +90,7 @@ test('verified accounts can update ratings, qualify for scoped standings, and fl
 	await expect(page.getByText(/3 distinct voters/)).toBeVisible();
 });
 
-test('the owner can resolve spam reports; ordinary viewers cannot see moderation controls', async ({ page, identities }) => {
+test('the owner can resolve spam reports; ordinary viewers cannot see moderation controls', { tag: '@desktop' }, async ({ page, identities }) => {
 	const fixture = sighting();
 	await authenticate(page, identities.create());
 	const detail = await publish(page, fixture);

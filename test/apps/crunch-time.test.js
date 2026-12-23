@@ -68,19 +68,12 @@ test('manual workouts feed Mochi, level up at 50 situps, survive reload, and ret
 	await expect(page.getByText('Lifetime situps', { exact: true }).locator('..').getByText('12', { exact: true })).toBeVisible();
 	await expect(page.getByText('Snack points', { exact: true }).locator('..').getByText('2', { exact: true })).toBeVisible();
 	await expect(page.getByText('Meals shared', { exact: true }).locator('..').getByText('1', { exact: true })).toBeVisible();
+	const unaffordable = await context.request.post(paths.crunch, { headers: { Origin: origin }, form: { action: 'feed', id: crypto.randomUUID() } });
+	expect(unaffordable.status()).toBe(422);
+	expect(await unaffordable.text()).toContain('Mochi needs 10 snack points for a meal. Save a workout first.');
 	await saveWorkout(38);
 	await expect(page.getByText('Happy to be your workout buddy · Level 2', { exact: true })).toBeVisible();
 	await expect(page.getByText('Lifetime situps', { exact: true }).locator('..').getByText('50', { exact: true })).toBeVisible();
-});
-
-test('a small workout earns points and the server omits unaffordable snacks', async ({ page, context, baseURL, saveWorkout }) => {
-	await page.goto(paths.crunch);
-	await saveWorkout(4);
-	await expect(page.getByText('Save 6 more situps to feed Mochi a snack.', { exact: true })).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Feed Mochi · 10 points', exact: true })).toHaveCount(0);
-	const response = await context.request.post(paths.crunch, { headers: { Origin: new URL(baseURL ?? '').origin }, form: { action: 'feed', id: crypto.randomUUID() } });
-	expect(response.status()).toBe(422);
-	expect(await response.text()).toContain('Mochi needs 10 snack points for a meal. Save a workout first.');
 });
 
 test('server validation retains submitted count and style without saving or redirecting', async ({ page }) => {

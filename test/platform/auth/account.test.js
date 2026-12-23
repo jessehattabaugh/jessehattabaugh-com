@@ -5,7 +5,7 @@ import { previewDatabase } from '../../shared/database.js';
 import { createUser, getUserByEmailAny } from '../../../server/data/accounts.js';
 import { createEmailVerification } from '../../../server/data/email-verification.js';
 
-test('invalid owner setup tokens can be corrected on Your account', async ({ page, identities }) => {
+test('invalid owner setup tokens can be corrected on Your account', { tag: '@desktop' }, async ({ page, identities }) => {
 	await signIn(page, identities.create());
 	await openAccount(page);
 	const setup = page.getByText('Set up the site owner', { exact: true });
@@ -78,7 +78,7 @@ test('shared account controls validate, reject conflicting emails, and retain hi
 	await expect(page.getByText(message, { exact: true })).toBeVisible();
 });
 
-test('signed account status follows the visitor between apps and clears on sign-out', async ({ page, identities }) => {
+test('signed account status follows the visitor between apps and clears on sign-out', { tag: '@desktop' }, async ({ page, identities }) => {
 	const identity = identities.create();
 	await signIn(page, identity);
 	// These navigations share one page and must run in order.

@@ -71,15 +71,6 @@ test('invalid coordinates keep submitted values, reveal manual inputs, and expla
 	await expect(page.getByLabel('Longitude', { exact: true })).toHaveValue('-74.006');
 });
 
-test('zero latitude and longitude are valid coordinates', async ({ page }) => {
-	await page.goto('/apps/rainbow-hour/');
-	await page.getByRole('link', { name: 'Manually input latitude/longitude', exact: true }).click();
-	await page.getByLabel('Latitude', { exact: true }).fill('0');
-	await page.getByLabel('Longitude', { exact: true }).fill('0');
-	await page.getByRole('button', { name: 'Check this location', exact: true }).click();
-	await expect(page.locator('[data-verdict]')).toBeVisible({ timeout: 20000 });
-});
-
 test('Is it Rainbow Hour CTA uses geolocation, hides itself, persists in localStorage, and updates location', { tag: '@js' }, async ({ page, context }) => {
 	await context.grantPermissions(['geolocation']);
 	await context.setGeolocation({ latitude: 40.7128, longitude: -74.006 });
