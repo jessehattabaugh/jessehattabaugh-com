@@ -58,8 +58,24 @@ Guidelines for coding agents working in this repository. Keep code minimal, stan
 
 ## Testing & verification
 
-- **Deployed-preview E2E only:** No unit tests, mocks, or `localhost` test targets. Run `npm run check`, `npm run lint`, and `npm run build` locally, then deploy a non-`main` branch (`npm run deploy:preview`) and run `npm test`.
-- **Test standards:** Create isolated `crypto.randomUUID()` fixtures and clean them up in `afterEach`; query via semantic/ARIA locators (`getByRole`, `getByLabel`, `getByText`); assert only user-visible behavior across all four Playwright projects (Desktop/Mobile Chrome × JS on/off); keep core routes >= 90 across all Lighthouse categories.
+- **Preview only.** Run `npm run check`, `npm run lint` and `npm run build`, then `npm run deploy:preview` on a non-`main` branch. Never target localhost or production. No unit tests or mocks.
+- **Select by source.** Run `npm test -- <path> [more paths]` for the affected areas. Playwright combines file filters. Use `--list` to check the selection first. In PowerShell use `npm.cmd` when forwarding flags.
+
+| Changed files | Example test filters |
+| --- | --- |
+| `client/apps/<slug>/`, `server/apps/<slug>/`, `shared/<slug>/` | `test/apps/<slug>` or a narrower file such as `test/apps/messages/media.test.js` |
+| `client/components/<slug>/`, kit examples | `test/components/<slug>` plus `test/components/catalog` for packaging |
+| Game assets and templates | `test/games/<slug>` |
+| `server/auth/`, accounts, passkeys, email, `client/enhance/auth.js` | `test/platform/auth` |
+| Installation, standalone navigation, push | `test/platform/install`, `test/platform/app-navigation`, `test/platform/push-notifications` respectively |
+| Site pages, shared layout, routes, asset publication | Relevant files under `test/site` |
+| Core page performance, accessibility, best practices and SEO | `test/lighthouse` (minimum 90 in each category) |
+
+- **Choose coverage deliberately.** Add the affected consumer flow for a changed integration. Run the full `npm test` for cross-cutting changes such as shared routing, global CSS, authentication infrastructure or the test runner, and before a release. Keep live email and push delivery opt-in.
+- **One owner per behavior.** Search for an existing scenario before adding one. Extend it when the setup and outcome overlap. Test reusable behavior in its component or platform suite, using a representative page. In each app check only its wiring and unique outcomes. Keep helpers local until multiple suites use them. Split large files by responsibility.
+- **Keep core flows untagged** for desktop and mobile with JS on and off. Use `@js`, `@no-js` or `@touch` for capability-specific flows, `@desktop` for both desktop modes and `@once` for viewport-independent contracts in Desktop Chrome. Reserve runtime skips for conditions unknown at discovery.
+- **Keep runs small.** Use one worker by default. Avoid parallel request bursts, fixed sleeps, repeated sign-ins and large uploads for ordinary fixtures. Use `npm run test:timings -- <path>` to compare expensive changes on the same preview. Explain any added slow scenario and the unique regression it catches.
+- **Isolation and assertions.** Use `crypto.randomUUID()` fixtures and clean up in fixture teardown or `afterEach`, including on failure. Prefer `getByRole`, `getByLabel` and `getByText`. Assert user-visible outcomes or a specific public HTTP contract.
 
 ## Cloudflare docs
 

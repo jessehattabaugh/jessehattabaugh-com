@@ -54,12 +54,21 @@ npm run build
 
 ```sh
 npm run deploy:preview
-npm test
-# Or target a single suite:
+# Select one area or combine related paths.
 npm test -- test/apps/crunch-time.test.js
+npm test -- test/apps/messages/toolbar test/platform/install
+npm test -- test/components/game-kit
+npm test -- test/platform/auth
+npm test -- test/lighthouse
+# Rank individual durations with one worker and no retries.
+npm run test:timings -- test/apps/messages/media
+# Run the complete suite for broad changes.
+npm test
 ```
 
-   `deploy:preview` creates/reuses an isolated `jessehattabaugh-com-preview-<branch>` D1 database (delete it after merging). Stateful E2E suites require `CLOUDFLARE_ACCOUNT_ID` and `E2E_CLOUDFLARE_API_TOKEN` in `.dev.vars`. Real email delivery tests stay disabled unless `E2E_EMAIL_FLOW=1` and `E2E_EMAIL_DOMAIN` are set.
+   Pass `--list` after a filter to preview the selection without contacting the deployment. Use `npm.cmd` in PowerShell to forward flags. Omit filters from `npm run test:timings` to profile the entire suite. It prints the ten slowest cases and writes all measured durations to `test-results/timings.json`. Save a copy before the next run clears the output directory.
+
+   `deploy:preview` creates/reuses an isolated `jessehattabaugh-com-preview-<branch>` D1 database (delete it after merging). Stateful E2E suites require `CLOUDFLARE_ACCOUNT_ID` and `E2E_CLOUDFLARE_API_TOKEN` in `.dev.vars`. Real email delivery requires `E2E_EMAIL_FLOW=1` and a controlled `E2E_EMAIL_DOMAIN`. Live push delivery requires `E2E_PUSH_FLOW=1`.
 
 ## Documentation
 
