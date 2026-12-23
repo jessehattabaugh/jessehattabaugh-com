@@ -367,12 +367,12 @@ export function messagesFragment(data = {}) {
 					${(data.messages ?? []).map((message) => {
 		const videos = extractYouTubeVideos(message.content);
 		const excludedYouTubeIds = new Set(videos.map((video) => { return video.id; }));
-		return html`<li data-sent="${String(Boolean(message.sent))}"><article>
+		return html`<li data-message-id="${message.id}" data-sent="${String(Boolean(message.sent))}"><article>
 						${message.content && html`<p>${linkify(message.content)}</p>`}
 						${mediaAttachments(message.media)}
 						${youtubeEmbeds(videos, message.previews)}
 						${linkPreviewCards(message.previews, excludedYouTubeIds)}
-						<p><strong>${message.senderName}</strong> · <span>${message.verified ? 'Verified' : 'Unverified'}</span>${Boolean(message.isPublic) && html` · <span>Public</span>`} · <time datetime="${message.createdAt}">${formatTimestamp(message.createdAt)}</time></p>
+						<p data-message-meta><strong>${message.senderName}</strong> · <span>${message.verified ? 'Verified' : 'Unverified'}</span>${Boolean(message.isPublic) && html` · <span>Public</span>`} · <time datetime="${message.createdAt}">${formatTimestamp(message.createdAt)}</time></p>
 						${isOwner && !message.sent && html`
 							<form method="post" action="${paths.messagesVisibility}" aria-label="Change message visibility" data-target="#main">
 								<input type="hidden" name="messageId" value="${message.id}" />

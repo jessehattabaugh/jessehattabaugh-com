@@ -559,9 +559,88 @@ function threadSignature(list) {
 	return list.innerHTML;
 }
 
+/** @param {Element} element */
+function hasActiveMedia(element) {
+	if (element.querySelector('youtube-embed[data-active]')) { return true; }
+	return Array.from(element.querySelectorAll('video')).some((video) => {
+		return !video.paused && !video.ended;
+	});
+}
+
+/**
+ * Update metadata and owner moderation controls on a message whose media player must stay mounted.
+ * @param {Element} existing
+ * @param {Element} nextItem
+ */
+function syncActiveMessageMetadata(existing, nextItem) {
+	const existingArticle = existing.querySelector('article');
+	const nextArticle = nextItem.querySelector('article');
+	if (!existingArticle || !nextArticle) { return; }
+	const existingMeta = existingArticle.querySelector('p[data-message-meta]');
+	const nextMeta = nextArticle.querySelector('p[data-message-meta]');
+	if (existingMeta && nextMeta) {
+		existingMeta.replaceWith(nextMeta);
+	}
+	const existingForm = existingArticle.querySelector('form');
+	const nextForm = nextArticle.querySelector('form');
+	if (existingForm && nextForm) {
+		existingForm.replaceWith(nextForm);
+	} else if (existingForm) {
+		existingForm.remove();
+	} else if (nextForm) {
+		existingArticle.append(nextForm);
+	}
+}
+
+/**
+ * Reconcile thread list items by message ID so background refreshes do not reload active embeds or videos.
+ * @param {Element} current
+ * @param {Element} next
+ */
+function reconcileThreadMessages(current, next) {
+	const nextItems = Array.from(next.children);
+	const nextIds = new Set(nextItems.map((item) => { return item.getAttribute('data-message-id'); }).filter(Boolean));
+	/** @type {Map<string, Element>} */
+	const existingById = new Map();
+	for (const item of Array.from(current.children)) {
+		const id = item.getAttribute('data-message-id');
+		if (!id || !nextIds.has(id)) {
+			if (!hasActiveMedia(item)) { item.remove(); }
+			continue;
+		}
+		existingById.set(id, item);
+	}
+	/** @type {Element | null} */
+	let anchor = null;
+	for (const nextItem of nextItems) {
+		const id = nextItem.getAttribute('data-message-id');
+		const existing = id ? existingById.get(id) : undefined;
+		if (existing) {
+			if (threadSignature(existing) !== threadSignature(nextItem)) {
+				if (hasActiveMedia(existing)) {
+					syncActiveMessageMetadata(existing, nextItem);
+				} else {
+					existing.replaceWith(nextItem);
+					anchor = nextItem;
+					continue;
+				}
+			}
+			anchor = existing;
+		} else if (anchor) {
+			anchor.after(nextItem);
+			anchor = nextItem;
+		} else {
+			current.prepend(nextItem);
+			anchor = nextItem;
+		}
+	}
+}
+
 /**
  * Polls a conversation thread in the background and updates messages on push notifications.
  * @markup data-poll - Anchor supplying the fragment URL used to refresh the thread.
+ * @markup data-message-id - Message list item identifier used to preserve active media players across updates.
+ * @markup data-message-meta - Metadata paragraph updated in place while a message player stays mounted.
  * @listens push-change - Adjusts polling cadence when push subscription state changes.
  */
 export class MessageThread extends HTMLElement {
@@ -623,11 +702,8 @@ export class MessageThread extends HTMLElement {
 			const next = parsed.querySelector('ol[aria-label="Messages"]');
 			const current = this.querySelector('ol[aria-label="Messages"]');
 			if (!next || !current || threadSignature(next) === threadSignature(current) || this.querySelector('a[data-poll]')?.getAttribute('href') !== link.getAttribute('href')) { return; }
-			// Don't disrupt active video playback or trigger full-document view transitions during background polls.
-			const playingVideo = Array.from(current.querySelectorAll('video')).some((video) => { return !video.paused && !video.ended; });
-			if (playingVideo || Boolean(current.querySelector('youtube-embed[data-active]'))) { return; }
 			if (!signal.aborted && this.isConnected) {
-				current.replaceChildren(...next.childNodes);
+				reconcileThreadMessages(current, next);
 			}
 		} catch { /* The refresh link remains usable after a network failure. */ }
 		// The polling flag prevents another refresh from acquiring this lock.
