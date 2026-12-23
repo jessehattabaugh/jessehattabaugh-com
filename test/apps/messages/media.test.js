@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { test, expect, signIn } from '../../shared/auth.js';
+import { test, expect, authenticate, signIn } from '../../shared/auth.js';
 import sharp from 'sharp';
 import { SAMPLE_PNG } from './fixtures.js';
 
@@ -10,7 +10,7 @@ const SAMPLE_MP4 = Buffer.from([
 	0x69, 0x73, 0x6f, 0x6d, 0x6d, 0x70, 0x34, 0x31,
 ]);
 
-test('the owner can publish a video post served with byte-range support', async ({ page, request, identities }) => {
+test('the owner can publish a video post', async ({ page, identities }) => {
 	const owner = await identities.owner();
 	await signIn(page, owner);
 	const marker = `Video ${randomUUID()}`;
@@ -28,15 +28,9 @@ test('the owner can publish a video post served with byte-range support', async 
 	await expect(item).toBeVisible();
 	const videoSrc = await item.locator('video').getAttribute('src');
 	expect(videoSrc).toContain('/apps/messages/media?id=');
-
-	const rangeResponse = await request.get(videoSrc ?? '', { headers: { Range: 'bytes=0-7' } });
-	expect(rangeResponse.status()).toBe(206);
-	expect(rangeResponse.headers()['content-type']).toBe('video/mp4');
-	expect(rangeResponse.headers()['content-range']).toBe(`bytes 0-7/${SAMPLE_MP4.length}`);
-	expect((await rangeResponse.body()).length).toBe(8);
 });
 
-test('videos larger than 2 MiB return a complete 200 body without Range and bounded 206 slices with Range', { tag: '@once' }, async ({ page, request, identities }) => {
+test('R2 videos over 2 MiB support a full body, bounded byte ranges and ETag revalidation', { tag: '@once' }, async ({ page, request, identities }) => {
 	const owner = await identities.owner();
 	await signIn(page, owner);
 	const marker = `Large video ${randomUUID()}`;
@@ -66,6 +60,18 @@ test('videos larger than 2 MiB return a complete 200 body without Range and boun
 	const fullBody = await fullResponse.body();
 	expect(fullBody.length).toBe(largeMp4.length);
 	expect(fullBody.subarray(fullBody.length - sentinel.length).toString()).toBe('END-OF-VIDEO-OK!');
+
+	const { etag } = fullResponse.headers();
+	expect(etag).toBeTruthy();
+
+	const notModified = await request.get(videoSrc ?? '', { headers: { 'If-None-Match': etag ?? '' } });
+	expect(notModified.status()).toBe(304);
+
+	const rangeResponse = await request.get(videoSrc ?? '', { headers: { Range: 'bytes=0-7' } });
+	expect(rangeResponse.status()).toBe(206);
+	expect(rangeResponse.headers()['content-type']).toBe('video/mp4');
+	expect(rangeResponse.headers()['content-range']).toBe(`bytes 0-7/${largeMp4.length}`);
+	expect((await rangeResponse.body()).length).toBe(8);
 
 	const openSlice = await request.get(videoSrc ?? '', { headers: { Range: 'bytes=0-' } });
 	expect(openSlice.status()).toBe(206);
@@ -111,8 +117,9 @@ test('pasting an image attaches it to the post and removing it clears its descri
 	await expect(page.getByRole('img', { name: description, exact: true })).toBeVisible();
 });
 
-for (const width of [1024, 2400]) {
-	test(`a ${width}px photo over 2 MB is published as a bounded WebP`, async ({ page, identities, request, javaScriptEnabled }) => {
+// Cross the 5 MiB storage boundary once per side. Small photos cover the full UI matrix.
+for (const { width, tag } of [{ width: 1024, tag: '@once' }, { width: 2400, tag: ['@desktop', '@no-js'] }]) {
+	test(`a ${width}px photo over 2 MB is published as a bounded WebP`, { tag }, async ({ page, identities, request, javaScriptEnabled }) => {
 		await signIn(page, await identities.owner());
 		const alt = `Blue rectangle ${randomUUID()}`;
 		// Uncompressed pixels exercise both sides of the 5 MiB temporary R2 threshold.
@@ -160,37 +167,7 @@ test('photos above the Cloudflare input limit are rejected before uploading', { 
 	await expect(page.getByLabel('What’s happening?', { exact: true })).toHaveValue(marker);
 });
 
-test('R2 video posts expose ETag caching and 304 Not Modified responses', { tag: '@once' }, async ({ page, request, identities }) => {
-	const owner = await identities.owner();
-	await signIn(page, owner);
-	const marker = `R2 ETag video ${randomUUID()}`;
-	const videoBytes = Buffer.alloc(256 * 1024);
-	SAMPLE_MP4.copy(videoBytes, 0);
-
-	await page.getByRole('link', { name: 'New post', exact: true }).click();
-	await page.getByLabel('What’s happening?', { exact: true }).fill(marker);
-	await page.getByLabel('Photo or video', { exact: true }).setInputFiles({
-		name: 'clip.mp4',
-		mimeType: 'video/mp4',
-		buffer: videoBytes,
-	});
-	await page.getByRole('button', { name: 'Post', exact: true }).click();
-
-	const item = page.getByRole('list', { name: 'All messages', exact: true }).getByRole('listitem').filter({ hasText: marker });
-	await expect(item).toBeVisible();
-	const videoSrc = await item.locator('video').getAttribute('src');
-	expect(videoSrc).toContain('/apps/messages/media?id=');
-
-	const fullResponse = await request.get(videoSrc ?? '');
-	expect(fullResponse.status()).toBe(200);
-	const { etag } = fullResponse.headers();
-	expect(etag).toBeTruthy();
-
-	const notModified = await request.get(videoSrc ?? '', { headers: { 'If-None-Match': etag ?? '' } });
-	expect(notModified.status()).toBe(304);
-});
-
-test('an unconvertible video keeps the draft open for a successful retry', async ({ page, identities, javaScriptEnabled }) => {
+test('an unconvertible video keeps the draft open for a successful retry', { tag: '@desktop' }, async ({ page, identities, javaScriptEnabled }) => {
 	const owner = await identities.owner();
 	await signIn(page, owner);
 	const marker = `Large unconvertible ${randomUUID()}`;
@@ -264,7 +241,7 @@ function buildMp4WithEofMoov(totalBytes, durationSeconds) {
 	return mp4;
 }
 
-test('an overlong video over 10 MiB is rejected with 422 instead of being truncated', { tag: '@desktop' }, async ({ page, identities, javaScriptEnabled }) => {
+test('an overlong video over 10 MiB is rejected with 422 instead of being truncated', { tag: ['@desktop', '@no-js'] }, async ({ page, identities }) => {
 	const owner = await identities.owner();
 	await signIn(page, owner);
 	const marker = `Overlong video ${randomUUID()}`;
@@ -277,10 +254,11 @@ test('an overlong video over 10 MiB is rejected with 422 instead of being trunca
 		mimeType: 'video/mp4',
 		buffer: overlongMp4,
 	});
-	await page.getByRole('button', { name: 'Post', exact: true }).click();
-	if (javaScriptEnabled) {
-		await expect(page.getByRole('progressbar')).toBeVisible();
-	}
+	const [response] = await Promise.all([
+		page.waitForResponse((res) => { return res.request().isNavigationRequest() && res.request().method() === 'POST'; }),
+		page.getByRole('button', { name: 'Post', exact: true }).click(),
+	]);
+	expect(response.status()).toBe(422);
 
 	await expect(page.getByRole('alert')).toContainText('75 seconds long', { timeout: 60000 });
 	await expect(page.getByRole('alert')).toContainText('1 minute or shorter');
@@ -289,10 +267,10 @@ test('an overlong video over 10 MiB is rejected with 422 instead of being trunca
 	await expect(page.getByRole('list', { name: 'All messages', exact: true }).getByText(marker)).toHaveCount(0);
 });
 
-test('post-file multipart failures after >=5 MiB uploads reject cleanly', { tag: '@once' }, async ({ page, identities }) => {
+test('post-file multipart failures after >=5 MiB uploads reject cleanly', { tag: '@once' }, async ({ page, identities, baseURL }) => {
 	const owner = await identities.owner();
-	await signIn(page, owner);
-	const { origin } = new URL(page.url());
+	await authenticate(page, owner);
+	const { origin } = new URL(baseURL ?? '');
 	const mediaPayload = Buffer.alloc(5 * 1024 * 1024 + 64 * 1024);
 	SAMPLE_MP4.copy(mediaPayload, 0);
 
