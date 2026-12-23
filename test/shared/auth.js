@@ -127,3 +127,10 @@ export async function signIn(page, identity) {
 	await expect(page.getByRole('button', { name: `Account menu for ${identity.name}`, exact: true })).toBeVisible();
 	await page.waitForLoadState('load');
 }
+
+/** @param {import('@playwright/test').Page} page */
+export async function openAccount(page) {
+	await page.getByRole('button', { name: /^Account menu for / }).click();
+	await page.getByRole('navigation', { name: 'Site account' }).getByRole('link', { name: 'Your account', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'Your account', exact: true })).toBeVisible();
+}

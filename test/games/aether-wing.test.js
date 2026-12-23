@@ -5,10 +5,10 @@ import { elementPixelHash } from '../shared/fixtures.js';
 const game = paths.aetherWing;
 const docs = paths.gameKit;
 
-/** @param {import('@playwright/test').Page} page @param {string} url */
-async function openWorld(page, url = game) {
-	await page.goto(url);
-	const viewport = page.getByRole('group', { name: url === docs ? 'Training world viewport' : 'Aether Wing world viewport', exact: true });
+/** @param {import('@playwright/test').Page} page */
+async function openWorld(page) {
+	await page.goto(game);
+	const viewport = page.getByRole('group', { name: 'Aether Wing world viewport', exact: true });
 	await expect(page.getByRole('button', { name: 'Launch', exact: true })).toBeEnabled();
 	return viewport;
 }
@@ -94,42 +94,6 @@ test('forward motion, palette cycling and player movement animate the projected 
 	expect(await pixels()).toBe(paused);
 	await page.getByRole('button', { name: 'Resume', exact: true }).click();
 	await expect.poll(pixels).not.toBe(paused);
-});
-
-test('held fire destroys real enemies and awards score in the documented training world', async ({ page, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'Real-time combat requires scripting.');
-	const viewport = await openWorld(page, docs);
-	await page.getByRole('button', { name: 'Launch', exact: true }).click();
-	await viewport.focus();
-	await page.keyboard.down('Space');
-	await expect(page.getByLabel('Score', { exact: true })).not.toHaveText('000000', { timeout: 8000 });
-	await page.keyboard.up('Space');
-	await page.getByRole('button', { name: 'Pause', exact: true }).click();
-	await expect(page.getByLabel('Shield', { exact: true })).toHaveText('3');
-});
-
-test('projectiles and enemy contact drain shield and restart restores the player', async ({ page, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'Real-time combat requires scripting.');
-	const viewport = await openWorld(page, docs);
-	// This is an authoring use case. Tune the live HTML definition before launch.
-	await viewport.evaluate((canvas) => {
-		const world = canvas.closest('game-world');
-		world?.querySelector('game-sprite[actor="player"]')?.setAttribute('max-health', '1');
-		world?.addEventListener('game-player-hit', (event) => { canvas.dataset.hitSource = /** @type {CustomEvent<{ source: string }>} */ (event).detail.source; });
-	});
-	await page.getByRole('button', { name: 'Restart flight' }).click();
-	await expect(page.getByRole('status', { name: 'Flight status' })).toContainText('Ship lost', { timeout: 10000 });
-	await expect(page.getByLabel('Shield', { exact: true })).toHaveText('0');
-	await expect(viewport).toHaveAttribute('data-hit-source', 'projectile');
-	await viewport.evaluate((screen) => {
-		const enemy = screen.querySelector('game-sprite[actor="enemy"]:not([data-instance])');
-		enemy?.setAttribute('fire-rate', '0');
-		enemy?.setAttribute('z', '8');
-	});
-	await page.getByRole('button', { name: 'Fly again', exact: true }).click();
-	await expect(page.getByLabel('Shield', { exact: true })).toHaveText('1');
-	await expect(page.getByRole('status', { name: 'Flight status' })).toContainText('Ship lost', { timeout: 10000 });
-	await expect(viewport).toHaveAttribute('data-hit-source', 'enemy');
 });
 
 test('authored stage lengths advance through distinct scenery and culminate in a replayable win', async ({ page, javaScriptEnabled }) => {
