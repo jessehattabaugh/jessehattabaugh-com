@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { test, expect, signIn } from '../../shared/auth.js';
+import { test, expect, authenticate, signIn } from '../../shared/auth.js';
 import { previewDatabase } from '../../shared/database.js';
 import { SAMPLE_PNG } from './fixtures.js';
 
@@ -65,7 +65,7 @@ test('a visitor cannot read another visitor’s conversation', async ({ page, br
 	const context = await browser.newContext({ ...testInfo.project.use });
 	try {
 		const other = await context.newPage();
-		await signIn(other, identities.create());
+		await authenticate(other, identities.create());
 		const response = await other.goto(new URL(protectedUrl ?? '', page.url()).toString());
 		expect(response?.status()).toBe(404);
 		await expect(other.getByRole('alert')).toContainText('Conversation not found');
@@ -110,7 +110,7 @@ test('unauthenticated visitors cannot create messages or accounts via POST /apps
 test('signed-in users without a verified email cannot send messages', async ({ page, identities }) => {
 	const visitor = identities.create();
 	const message = `Unverified attempt ${randomUUID()}`;
-	await signIn(page, visitor);
+	await authenticate(page, visitor);
 	const db = await previewDatabase();
 	await db.prepare('UPDATE users SET email_verified = 0 WHERE email = ?').bind(visitor.email).run();
 	await page.goto('/apps/messages/');

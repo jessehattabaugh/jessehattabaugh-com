@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect, signOutOfJessages, openAccount, signIn } from '../../shared/auth.js';
 import { previewDatabase } from '../../shared/database.js';
+import { createUser } from '../../../server/data/accounts.js';
 import { createEmailVerification } from '../../../server/data/email-verification.js';
 
 test('passkey sign-in without a valid passkey asks for email, then name only for new accounts', { tag: '@js' }, async ({ page, context, identities }) => {
@@ -18,8 +19,7 @@ test('passkey sign-in without a valid passkey asks for email, then name only for
 	await expect(page.getByRole('button', { name: 'Create passkey', exact: true })).toBeVisible();
 
 	const existing = identities.create();
-	await signIn(page, existing);
-	await signOutOfJessages(page);
+	await createUser(await previewDatabase(), { id: randomUUID(), displayName: existing.name, email: existing.email });
 	await page.goto('/login');
 	await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
 	await expect(page.getByText(/No valid passkey was found/)).toBeVisible();

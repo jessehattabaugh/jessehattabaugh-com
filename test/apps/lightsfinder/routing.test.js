@@ -1,9 +1,9 @@
-import { test, expect, signIn } from '../../shared/auth.js';
+import { test, expect, authenticate } from '../../shared/auth.js';
 import { paths } from '../../../shared/routes.js';
 import { publish, sighting } from './fixtures.js';
 
 test('a road-based circuit respects its budget, or explicitly reports service unavailability', async ({ page, identities }) => {
-	await signIn(page, identities.create());
+	await authenticate(page, identities.create());
 	const fixture = sighting();
 	await publish(page, fixture);
 	await page.getByRole('link', { name: 'Plan a drive', exact: true }).click();

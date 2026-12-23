@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test as base, expect, signOutOfJessages, signIn } from '../shared/auth.js';
+import { test as base, expect, authenticate, signOutOfJessages, signIn } from '../shared/auth.js';
 import { previewDatabase } from '../shared/database.js';
 import { deleteRainbowSubscription } from '../../server/apps/rainbow-hour/data.js';
 import { deleteFeedPushSubscription } from '../../server/apps/messages/data.js';
@@ -187,7 +187,7 @@ test('rainbow alerts require sign-in and a location, and unsubscribe cleanly', {
 	await expect(signInPrompt).toBeVisible({ timeout: 20000 });
 	await expect(signInPrompt).toHaveAttribute('href', /\/login\?returnTo=/);
 
-	await signIn(page, identities.create());
+	await authenticate(page, identities.create());
 	await page.goto('/apps/rainbow-hour/');
 	const enable = page.getByRole('button', { name: 'Enable Rainbow Hour Notifications', exact: true });
 	await expect(enable).toBeVisible({ timeout: 20000 });
@@ -267,7 +267,7 @@ test('browsers that deny notifications hide the enable button and link to setup 
 	await expect(page.getByRole('heading', { name: 'Enable Push Notifications', level: 1, exact: true })).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Chrome', level: 2, exact: true })).toBeVisible();
 
-	await signIn(page, identities.create());
+	await authenticate(page, identities.create());
 	await page.goto('/apps/rainbow-hour/?lat=40.7128&lon=-74.006');
 	const unavailable = page.getByText('Your browser doesn’t allow push notifications.', { exact: true });
 	const enable = page.getByRole('button', { name: 'Enable Rainbow Hour Notifications', exact: true });
@@ -303,7 +303,6 @@ test('incognito push service rejection hides the enable button and links to setu
 		const incognitoPage = await incognito.newPage();
 		await signIn(incognitoPage, identities.create());
 
-		await incognitoPage.goto('/apps/messages/');
 		await openNotificationControls(incognitoPage);
 		const msgEnable = incognitoPage.getByRole('button', { name: 'Enable message notifications', exact: true });
 		const msgUnavailable = incognitoPage.getByText('Your browser doesn’t allow push notifications.', { exact: true });

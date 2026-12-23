@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { test, expect, signIn } from '../../shared/auth.js';
+import { test, expect, authenticate } from '../../shared/auth.js';
 import { previewDatabase } from '../../shared/database.js';
 
 test('older conversations past the first 100 remain accessible via pagination and direct links', async ({ page, identities }) => {
@@ -46,7 +46,7 @@ test('older conversations past the first 100 remain accessible via pagination an
 
 	try {
 		await db.batch(statements);
-		await signIn(page, owner);
+		await authenticate(page, owner);
 		await page.goto('/apps/messages/?view=inbox');
 
 		const nav = page.getByRole('navigation', { name: 'Conversations', exact: true });
@@ -117,7 +117,7 @@ test('both participants can browse messages older than the latest 100', async ({
 	}
 	await db.batch(statements);
 
-	await signIn(page, visitor);
+	await authenticate(page, visitor);
 	await page.goto('/apps/messages/?view=inbox');
 	const visitorList = page.getByRole('list', { name: 'Messages', exact: true });
 	await expect(visitorList.getByText(newestMessage, { exact: true })).toBeVisible();
@@ -142,7 +142,7 @@ test('both participants can browse messages older than the latest 100', async ({
 	const ownerContext = await browser.newContext({ ...testInfo.project.use });
 	try {
 		const ownerPage = await ownerContext.newPage();
-		await signIn(ownerPage, owner);
+		await authenticate(ownerPage, owner);
 		await ownerPage.goto(`/apps/messages/?conversationId=${encodeURIComponent(conversationId)}`);
 		const ownerList = ownerPage.getByRole('list', { name: 'Messages', exact: true });
 		await expect(ownerList.getByText(newestMessage, { exact: true })).toBeVisible();
