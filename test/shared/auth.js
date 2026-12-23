@@ -2,7 +2,7 @@ import { test as base, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { previewDatabase } from './database.js';
 import { pendingVerification, deleteFixtureUser } from './fixtures.js';
-import { createUser, getUserByEmailAny, markEmailVerified } from '../../server/data/accounts.js';
+import { createUser, getOrCreateUserByEmail, markEmailVerified } from '../../server/data/accounts.js';
 import { createEmailVerification } from '../../server/data/email-verification.js';
 import { paths } from '../../shared/routes.js';
 
@@ -112,12 +112,7 @@ export async function emailSignIn(page, identity) {
  */
 export async function signIn(page, identity) {
 	const db = await previewDatabase();
-	let user = await getUserByEmailAny(db, identity.email);
-	if (!user) {
-		await createUser(db, { id: randomUUID(), displayName: identity.name, email: identity.email });
-		user = await getUserByEmailAny(db, identity.email);
-	}
-	if (!user) { throw new Error('Fixture account missing'); }
+	const user = await getOrCreateUserByEmail(db, { displayName: identity.name, email: identity.email });
 	const token = randomUUID();
 	await createEmailVerification(db, { id: token, userId: user.id, email: identity.email, purpose: 'login' });
 	const link = new URL(paths.verify, process.env.PREVIEW_URL);
