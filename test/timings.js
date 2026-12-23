@@ -30,9 +30,14 @@ export default class Timings {
 		const path = join(this.output, 'timings.json');
 		if (this.output) { mkdirSync(this.output, { recursive: true }); }
 		writeFileSync(path, JSON.stringify(this.rows, null, '\t'));
-		console.log(`\nSlowest tests (all ${this.rows.length} results in ${path})`);
-		for (const row of this.rows.slice(0, 10)) {
-			console.log(`${row.ms}ms [${row.status}] ${row.test} (${row.slowestStep} ${row.stepMs}ms)`);
+		console.log(`\nAll ${this.rows.length} timings in ${path}`);
+		for (const passed of [true, false]) {
+			const group = this.rows.filter((row) => { return (row.status === 'passed') === passed; });
+			if (!group.length) { continue; }
+			console.log(passed ? 'Slowest passing tests' : 'Slowest failures, timeouts and interruptions');
+			for (const row of group.slice(0, 10)) {
+				console.log(`${row.ms}ms [${row.status}] ${row.test} (${row.slowestStep} ${row.stepMs}ms)`);
+			}
 		}
 	}
 }

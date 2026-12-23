@@ -66,7 +66,7 @@ npm run test:timings -- test/apps/messages/media
 npm test
 ```
 
-   Pass `--list` after a filter to preview the selection without contacting the deployment. Use `npm.cmd` in PowerShell to forward flags. Omit filters from `npm run test:timings` to profile the entire suite. It prints the ten slowest cases and writes all measured durations to `test-results/timings.json`. Save a copy before the next run clears the output directory.
+   Pass `--list` after a filter to preview the selection without contacting the deployment. Use `npm.cmd` in PowerShell to forward flags. Omit filters from `npm run test:timings` to profile the entire suite. It lists up to ten slow passes and ten slow unsuccessful cases separately. It writes all measured durations and the slowest step in each case to `test-results/timings.json`. Save a copy before the next run clears the output directory.
 
    `deploy:preview` creates/reuses an isolated `jessehattabaugh-com-preview-<branch>` D1 database (delete it after merging). Stateful E2E suites require `CLOUDFLARE_ACCOUNT_ID` and `E2E_CLOUDFLARE_API_TOKEN` in `.dev.vars`. Real email delivery requires `E2E_EMAIL_FLOW=1` and a controlled `E2E_EMAIL_DOMAIN`. Live push delivery requires `E2E_PUSH_FLOW=1`.
 
