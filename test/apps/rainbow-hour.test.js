@@ -81,8 +81,7 @@ test('zero latitude and longitude are valid coordinates', async ({ page }) => {
 	await expect(page.locator('[data-verdict]')).toBeVisible({ timeout: 20000 });
 });
 
-test('Is it Rainbow Hour CTA uses geolocation, hides itself, persists in localStorage, and updates location', async ({ page, context, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'Geolocation and localStorage require browser JavaScript.');
+test('Is it Rainbow Hour CTA uses geolocation, hides itself, persists in localStorage, and updates location', { tag: '@js' }, async ({ page, context }) => {
 	await context.grantPermissions(['geolocation']);
 	await context.setGeolocation({ latitude: 40.7128, longitude: -74.006 });
 	await page.goto('/apps/rainbow-hour/');
@@ -113,8 +112,7 @@ test('Is it Rainbow Hour CTA uses geolocation, hides itself, persists in localSt
 	await expect(page.locator('[data-coords]')).toContainText('35.6762°, 139.6503°', { timeout: 20000 });
 });
 
-test('geolocation denial reveals the manual coordinate form', async ({ page, context, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'Geolocation is a browser JavaScript API; manual coordinates are covered in all projects.');
+test('geolocation denial reveals the manual coordinate form', { tag: '@js' }, async ({ page, context }) => {
 	await context.clearPermissions();
 	await page.goto('/apps/rainbow-hour/');
 	await page.getByRole('button', { name: 'Is it Rainbow Hour?', exact: true }).click();
@@ -123,8 +121,7 @@ test('geolocation denial reveals the manual coordinate form', async ({ page, con
 	await expect(page.getByLabel('Latitude', { exact: true })).toBeEditable();
 });
 
-test('enhanced requests fall back to native navigation when offline', async ({ page, context, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'Exercises fetch fallback; native forms are covered in all projects.');
+test('enhanced requests fall back to native navigation when offline', { tag: '@js' }, async ({ page, context }) => {
 	await page.goto('/apps/rainbow-hour/');
 	await page.getByRole('link', { name: 'Manually input latitude/longitude', exact: true }).click();
 	await page.getByLabel('Latitude', { exact: true }).fill('0');

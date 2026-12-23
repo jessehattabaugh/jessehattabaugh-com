@@ -15,8 +15,7 @@ const assets = [
 	['client/games/aether-wing/tilemaps.json', '/games/aether-wing/tilemaps.json'],
 ];
 
-test('public browser assets preserve the authored files byte-for-byte', async ({ request }, testInfo) => {
-	test.skip(testInfo.project.name !== 'Desktop Chrome', 'Static asset publication does not depend on viewport or JavaScript.');
+test('public browser assets preserve the authored files byte-for-byte', { tag: '@once' }, async ({ request }) => {
 	await Promise.all(assets.map(async ([source, path]) => {
 		const expected = await readFile(new URL(`../../${source}`, import.meta.url), 'utf8');
 		const response = await request.get(path);

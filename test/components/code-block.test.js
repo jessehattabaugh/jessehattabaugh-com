@@ -24,8 +24,7 @@ test('the catalog links to Code Block and its examples have visible syntax color
 	await expectHighlightedCode(examples.getByLabel('Shell source'));
 });
 
-test('dynamically created code blocks highlight, recolor on language change, and fall back to plain text', async ({ page, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'Dynamic custom element highlighting requires JavaScript.');
+test('dynamically created code blocks highlight, recolor on language change, and fall back to plain text', { tag: '@js' }, async ({ page }) => {
 	await page.goto(paths.codeBlock);
 	await page.evaluate(async () => {
 		// @ts-expect-error -- runtime browser import resolved from deployed origin

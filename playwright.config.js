@@ -3,11 +3,11 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
 	testDir: './test',
-	fullyParallel: true,
-	workers: 2,
+	// Bound simultaneous preview traffic, including when whole directories are selected.
+	workers: 1,
 	forbidOnly: !!process.env.CI,
 	retries: process.env.CI ? 2 : 0,
-	reporter: [['html', { open: 'never' }]],
+	reporter: process.argv.includes('--list') ? 'list' : [['html', { open: 'never' }]],
 	globalSetup: './test/global-setup.js',
 	use: {
 		baseURL: process.env.PREVIEW_URL,
@@ -16,12 +16,12 @@ export default defineConfig({
 	projects: [
 		{
 			name: 'Desktop Chrome',
-			grepInvert: /@lighthouse/,
+			grepInvert: /@(lighthouse|no-js|touch)\b/,
 			use: { ...devices['Desktop Chrome'] },
 		},
 		{
 			name: 'Desktop Chrome (no JS)',
-			grepInvert: /@lighthouse/,
+			grepInvert: /@(lighthouse|once|js|touch)\b/,
 			use: {
 				...devices['Desktop Chrome'],
 				javaScriptEnabled: false,
@@ -29,12 +29,12 @@ export default defineConfig({
 		},
 		{
 			name: 'Mobile Chrome',
-			grepInvert: /@lighthouse/,
+			grepInvert: /@(lighthouse|once|no-js|desktop)\b/,
 			use: { ...devices['Pixel 5'] },
 		},
 		{
 			name: 'Mobile Chrome (no JS)',
-			grepInvert: /@lighthouse/,
+			grepInvert: /@(lighthouse|once|js|desktop|touch)\b/,
 			use: {
 				...devices['Pixel 5'],
 				javaScriptEnabled: false,
@@ -43,8 +43,6 @@ export default defineConfig({
 		{
 			name: 'Lighthouse',
 			grep: /@lighthouse/,
-			dependencies: ['Desktop Chrome', 'Desktop Chrome (no JS)', 'Mobile Chrome', 'Mobile Chrome (no JS)'],
-			fullyParallel: false,
 			use: { ...devices['Desktop Chrome'] },
 		},
 	],

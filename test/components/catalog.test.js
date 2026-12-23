@@ -13,11 +13,7 @@ test('catalog showcases components, links to documentation, and exposes catalog 
 	expect(body.components.map((/** @type {{ tag: string }} */ entry) => { return entry.tag; })).toEqual(['code-block', 'web-counter']);
 });
 
-test('catalog exposes the site-wide IDE manifest with resolvable registrations', async ({
-	page,
-	request,
-}, testInfo) => {
-	test.skip(testInfo.project.name !== 'Desktop Chrome', 'Manifest verification does not depend on browser viewport or JS.');
+test('catalog exposes the site-wide IDE manifest with resolvable registrations', { tag: '@once' }, async ({ page, request }) => {
 	await page.goto(paths.components);
 	const manifestLink = page.getByRole('link', { name: 'site-wide Custom Elements Manifest' });
 	await expect(manifestLink).toBeVisible();
@@ -63,8 +59,7 @@ test('catalog exposes the site-wide IDE manifest with resolvable registrations',
 	);
 });
 
-test('published components and kits ship their manifests, modules, stylesheets, and metadata', async ({ request }, testInfo) => {
-	test.skip(testInfo.project.name !== 'Desktop Chrome', 'Artifact availability checks do not depend on browser viewport or JS.');
+test('published components and kits ship their manifests, modules, stylesheets, and metadata', { tag: '@once' }, async ({ request }) => {
 	const catalogResponse = await request.get('/components/catalog.json');
 	expect(catalogResponse.ok()).toBe(true);
 	const catalog = await catalogResponse.json();

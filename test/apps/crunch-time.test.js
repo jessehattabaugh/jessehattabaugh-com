@@ -106,8 +106,7 @@ test('workout records belong to the device and another device cannot view them',
 	} finally { await other.close(); }
 });
 
-test('calibration is required before automatic workouts, with manual logging still available', async ({ page, javaScriptEnabled, saveWorkout }) => {
-	test.skip(!javaScriptEnabled, 'Motion controls are optional JavaScript capabilities.');
+test('calibration is required before automatic workouts, with manual logging still available', { tag: '@js' }, async ({ page, saveWorkout }) => {
 	await page.goto(paths.crunch);
 	await page.getByRole('button', { name: 'Start workout', exact: true }).click();
 	await expect(page.getByText('Teach Mochi 3 example situps first.', { exact: true })).toBeVisible();
@@ -115,8 +114,7 @@ test('calibration is required before automatic workouts, with manual logging sti
 	await expect(page.getByText('3 situps', { exact: true })).toBeVisible();
 });
 
-test('calibration can be paused, resumed, and finished without blocking manual logging', async ({ page, context, javaScriptEnabled, saveWorkout }) => {
-	test.skip(!javaScriptEnabled, 'Motion controls use optional JavaScript APIs.');
+test('calibration can be paused, resumed, and finished without blocking manual logging', { tag: '@js' }, async ({ page, context, saveWorkout }) => {
 	await context.grantPermissions(['accelerometer', 'gyroscope']);
 	await page.goto(paths.crunch);
 	await page.getByRole('button', { name: 'Teach Mochi my situp', exact: true }).click();
@@ -129,8 +127,7 @@ test('calibration can be paused, resumed, and finished without blocking manual l
 	await expect(page.getByText('2 situps', { exact: true })).toBeVisible();
 });
 
-test('an unfinished manual count is recovered after reload before saving', async ({ page, javaScriptEnabled, saveWorkout }) => {
-	test.skip(!javaScriptEnabled, 'Draft recovery uses optional device storage.');
+test('an unfinished manual count is recovered after reload before saving', { tag: '@js' }, async ({ page, saveWorkout }) => {
 	await page.goto(paths.crunch);
 	await page.getByLabel('Situps completed', { exact: true }).fill('9');
 	await page.reload();
@@ -154,8 +151,7 @@ test('privacy instructions remain available without device capabilities', async 
 // These cannot be certified by desktop Chromium or device viewport emulation.
 
 
-test('cookie-less submissions retain the workout count and explain how to recover', async ({ request, baseURL }, testInfo) => {
-	test.skip(testInfo.project.name !== 'Desktop Chrome', 'Direct HTTP checks do not depend on browser viewport or JS.');
+test('cookie-less submissions retain the workout count and explain how to recover', { tag: '@once' }, async ({ request, baseURL }) => {
 	const response = await request.post(paths.crunch, { headers: { Origin: new URL(baseURL ?? '').origin }, form: { action: 'workout', id: crypto.randomUUID(), reps: '6', style: 'standard' } });
 	expect(response.status()).toBe(422);
 	const body = await response.text();
@@ -163,8 +159,7 @@ test('cookie-less submissions retain the workout count and explain how to recove
 	expect(body).toContain('value="6"');
 });
 
-test('installation assets are available and offline navigation explains connectivity needs', async ({ page, context, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'Service workers require JavaScript.');
+test('installation assets are available and offline navigation explains connectivity needs', { tag: '@js' }, async ({ page, context }) => {
 	await page.goto(paths.crunch);
 	await page.evaluate(async () => { await navigator.serviceWorker.ready; });
 	await page.reload();
@@ -179,8 +174,7 @@ test('installation assets are available and offline navigation explains connecti
 });
 
 
-test('blocked or missing motion data explains manual logging and still accepts a workout', async ({ page, javaScriptEnabled, saveWorkout }) => {
-	test.skip(!javaScriptEnabled, 'Motion permission is an optional JavaScript capability.');
+test('blocked or missing motion data explains manual logging and still accepts a workout', { tag: '@js' }, async ({ page, saveWorkout }) => {
 	// Unlike the control test, this fresh context has no sensor permission grant.
 	await page.goto(paths.crunch);
 	await page.getByRole('button', { name: 'Teach Mochi my situp', exact: true }).click();

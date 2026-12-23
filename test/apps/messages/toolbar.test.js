@@ -129,8 +129,7 @@ async function expectContrastingIcon(icon, expected) {
 	}, { message: `Icon renders with ${expected} contrasting pixels` }).toBe(true);
 }
 
-test('the app follows the visitor’s light and dark color scheme preference', async ({ page }, testInfo) => {
-	test.skip(testInfo.project.name !== 'Desktop Chrome', 'Color scheme preference does not depend on viewport or JS.');
+test('the app follows the visitor’s light and dark color scheme preference', { tag: '@once' }, async ({ page }) => {
 	const nav = page.getByRole('navigation', { name: 'Jessages links', exact: true });
 	const homeIcon = nav.getByRole('link', { name: 'Home', exact: true }).locator('svg');
 	const rssIcon = nav.getByRole('link', { name: 'RSS feed', exact: true }).locator('svg');

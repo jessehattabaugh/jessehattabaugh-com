@@ -1,8 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { paths } from '../../shared/routes.js';
 
-test('HEAD returns page headers without a body', async ({ request }, testInfo) => {
-	test.skip(testInfo.project.name !== 'Desktop Chrome', 'HTTP contract checks do not depend on browser viewport or JS.');
+test('HEAD returns page headers without a body', { tag: '@once' }, async ({ request }) => {
 	const response = await request.head(paths.messages);
 	expect(response.status()).toBe(200);
 	expect(response.headers()['content-type']).toContain('text/html');
@@ -23,8 +22,7 @@ test('HEAD returns page headers without a body', async ({ request }, testInfo) =
 	expect(crunch.headers()['permissions-policy']).toBe('camera=(), microphone=(self), geolocation=(self)');
 });
 
-test('app root redirects retain query parameters', async ({ request }, testInfo) => {
-	test.skip(testInfo.project.name !== 'Desktop Chrome', 'HTTP contract checks do not depend on browser viewport or JS.');
+test('app root redirects retain query parameters', { tag: '@once' }, async ({ request }) => {
 	const response = await request.get(`${paths.rainbow.slice(0, -1)}?lat=47&lon=-122`, { maxRedirects: 0 });
 	expect(response.status()).toBe(308);
 	const destination = new URL(response.headers().location);
@@ -32,16 +30,14 @@ test('app root redirects retain query parameters', async ({ request }, testInfo)
 	expect(destination.search).toBe('?lat=47&lon=-122');
 });
 
-test('unsupported methods return the allowed methods without performing an action', async ({ request }, testInfo) => {
-	test.skip(testInfo.project.name !== 'Desktop Chrome', 'HTTP contract checks do not depend on browser viewport or JS.');
+test('unsupported methods return the allowed methods without performing an action', { tag: '@once' }, async ({ request }) => {
 	const response = await request.get(paths.logout, { maxRedirects: 0 });
 	expect(response.status()).toBe(405);
 	expect(response.headers().allow).toBe('POST');
 	expect(response.headers()['content-type']).toContain('text/html');
 });
 
-test('cross-origin or unverified form submissions are rejected before a mutation', async ({ request }, testInfo) => {
-	test.skip(testInfo.project.name !== 'Desktop Chrome', 'HTTP contract checks do not depend on browser viewport or JS.');
+test('cross-origin or unverified form submissions are rejected before a mutation', { tag: '@once' }, async ({ request }) => {
 	const crossOrigin = await request.post(paths.messages, {
 		headers: { Origin: 'https://example.org', 'Sec-Fetch-Site': 'cross-site' },
 		form: { message: 'This request must not reach persistence.' }, maxRedirects: 0,
@@ -61,8 +57,7 @@ test('cross-origin or unverified form submissions are rejected before a mutation
 	expect(badReferer.status()).toBe(403);
 });
 
-test('oversized form submissions are rejected with 413 and unauthenticated mutations redirect to login', async ({ request, baseURL }, testInfo) => {
-	test.skip(testInfo.project.name !== 'Desktop Chrome', 'HTTP contract checks do not depend on browser viewport or JS.');
+test('oversized form submissions are rejected with 413 and unauthenticated mutations redirect to login', { tag: '@once' }, async ({ request, baseURL }) => {
 	const { origin } = new URL(baseURL ?? '');
 	const unauth = await request.post(paths.messages, {
 		headers: { Origin: origin },
@@ -79,8 +74,7 @@ test('oversized form submissions are rejected with 413 and unauthenticated mutat
 	expect(oversized.headers()['content-type']).toContain('text/html');
 });
 
-test('logout clears cookies, storage, and cache via Clear-Site-Data', async ({ request, baseURL }, testInfo) => {
-	test.skip(testInfo.project.name !== 'Desktop Chrome', 'HTTP contract checks do not depend on browser viewport or JS.');
+test('logout clears cookies, storage, and cache via Clear-Site-Data', { tag: '@once' }, async ({ request, baseURL }) => {
 	const { origin } = new URL(baseURL ?? '');
 	const response = await request.post(paths.logout, {
 		headers: { Origin: origin },

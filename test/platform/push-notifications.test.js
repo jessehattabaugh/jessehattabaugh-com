@@ -57,10 +57,9 @@ async function openNotificationControls(page) {
 	}
 }
 
-test.skip(({ javaScriptEnabled }) => { return !javaScriptEnabled; }, 'Web Push is a browser JavaScript API.');
 test.skip(process.env.E2E_PUSH_FLOW !== '1', 'Opt in with E2E_PUSH_FLOW=1; this suite exercises persistent Chromium profiles and live push-service delivery.');
 
-test('sending a verified message notifies the admin once', async ({ page, context, browser, identities }, testInfo) => {
+test('sending a verified message notifies the admin once', { tag: '@js' }, async ({ page, context, browser, identities }, testInfo) => {
 	test.setTimeout(120000);
 	const owner = await identities.owner();
 	const visitor = identities.create();
@@ -97,7 +96,7 @@ test('sending a verified message notifies the admin once', async ({ page, contex
 	}
 });
 
-test('a long Unicode reply delivers a notification preview and preserves the full message', async ({ page, context, browser, identities }, testInfo) => {
+test('a long Unicode reply delivers a notification preview and preserves the full message', { tag: '@js' }, async ({ page, context, browser, identities }, testInfo) => {
 	test.setTimeout(120000);
 	const visitor = identities.create();
 	const owner = await identities.owner();
@@ -138,7 +137,7 @@ test('a long Unicode reply delivers a notification preview and preserves the ful
 	}
 });
 
-test('message notifications can be enabled, disabled, and enabled again', async ({ page, context, identities }) => {
+test('message notifications can be enabled, disabled, and enabled again', { tag: '@js' }, async ({ page, context, identities }) => {
 	test.setTimeout(150000);
 	await context.grantPermissions(['notifications']);
 	await signIn(page, identities.create());
@@ -175,7 +174,7 @@ test('message notifications can be enabled, disabled, and enabled again', async 
 	}
 });
 
-test('rainbow alerts require sign-in and a location, and unsubscribe cleanly', async ({ page, context, identities }) => {
+test('rainbow alerts require sign-in and a location, and unsubscribe cleanly', { tag: '@js' }, async ({ page, context, identities }) => {
 	test.setTimeout(120000);
 	await context.grantPermissions(['notifications']);
 	await page.goto('/apps/rainbow-hour/');
@@ -212,7 +211,7 @@ test('rainbow alerts require sign-in and a location, and unsubscribe cleanly', a
 	}
 });
 
-test('publishing an owner post pushes a notification to anonymous Jessages subscribers', async ({ page, context, browser, identities }, testInfo) => {
+test('publishing an owner post pushes a notification to anonymous Jessages subscribers', { tag: '@js' }, async ({ page, context, browser, identities }, testInfo) => {
 	test.setTimeout(120000);
 	const owner = await identities.owner();
 	const marker = `Broadcast ${randomUUID()}`;
@@ -248,7 +247,7 @@ test('publishing an owner post pushes a notification to anonymous Jessages subsc
 	}
 });
 
-test('browsers that deny notifications hide the enable button and link to setup instructions', async ({ page, context, identities, baseURL }) => {
+test('browsers that deny notifications hide the enable button and link to setup instructions', { tag: '@js' }, async ({ page, context, identities, baseURL }) => {
 	test.setTimeout(120000);
 	const cdp = await context.newCDPSession(page);
 	await cdp.send('Browser.setPermission', {
@@ -300,7 +299,7 @@ test('browsers that deny notifications hide the enable button and link to setup 
 	}
 });
 
-test('incognito push service rejection hides the enable button and links to setup instructions', async ({ browser, identities }, testInfo) => {
+test('incognito push service rejection hides the enable button and links to setup instructions', { tag: '@js' }, async ({ browser, identities }, testInfo) => {
 	test.setTimeout(120000);
 	const incognito = await browser.newContext({ ...testInfo.project.use, permissions: ['notifications'] });
 	try {

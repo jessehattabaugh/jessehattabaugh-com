@@ -224,16 +224,14 @@ test('inventory uses native modal focus and close behavior and reflects open cha
 	}
 });
 
-test('the stage reference reports entry into the next sector', async ({ page, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'Stage events are emitted by the running world.');
+test('the stage reference reports entry into the next sector', { tag: '@js' }, async ({ page }) => {
 	await page.goto(gameKitReference('game-stage'));
 	await page.getByRole('button', { name: 'Launch', exact: true }).click();
 	await expect(page.getByRole('status', { name: 'game-stage-change event' })).toContainText('Training dunes', { timeout: 10000 });
 	await expect(page.getByLabel('Sector', { exact: true })).toHaveText('Training dunes');
 });
 
-test('the input reference emits events from direction, fire, and lifecycle buttons', async ({ page, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'Input events require JavaScript.');
+test('the input reference emits events from direction, fire, and lifecycle buttons', { tag: '@js' }, async ({ page }) => {
 	await page.goto(gameKitReference('game-input'));
 	const direction = page.getByRole('region', { name: 'Direction and fire' });
 	await direction.getByRole('button', { name: 'Left', exact: true }).click();
@@ -246,8 +244,7 @@ test('the input reference emits events from direction, fire, and lifecycle butto
 	await expect(lifecycle.getByRole('status', { name: 'game-input event' })).toContainText('"command":"start"');
 });
 
-test('held fire destroys real enemies and awards score in the documented training world', async ({ page, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'Real-time combat requires scripting.');
+test('held fire destroys real enemies and awards score in the documented training world', { tag: '@js' }, async ({ page }) => {
 	await page.goto(docs);
 	const viewport = page.getByRole('group', { name: 'Training world viewport', exact: true });
 	await expect(page.getByRole('button', { name: 'Launch', exact: true })).toBeEnabled();
@@ -260,8 +257,7 @@ test('held fire destroys real enemies and awards score in the documented trainin
 	await expect(page.getByLabel('Shield', { exact: true })).toHaveText('3');
 });
 
-test('projectiles and enemy contact drain shield and restart restores the player', async ({ page, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'Real-time combat requires scripting.');
+test('projectiles and enemy contact drain shield and restart restores the player', { tag: '@js' }, async ({ page }) => {
 	await page.goto(docs);
 	const viewport = page.getByRole('group', { name: 'Training world viewport', exact: true });
 	await expect(page.getByRole('button', { name: 'Launch', exact: true })).toBeEnabled();

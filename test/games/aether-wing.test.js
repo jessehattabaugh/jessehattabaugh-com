@@ -32,8 +32,7 @@ test('the games showcase and component documentation link to Aether Wing', async
 	await expect(page).toHaveURL(new RegExp(game));
 });
 
-test('CSS projection, steering, targeting and sector completion work without scripting', async ({ page, javaScriptEnabled }) => {
-	test.skip(javaScriptEnabled, 'Exercises native HTML controls and CSS animation.');
+test('CSS projection, steering, targeting and sector completion work without scripting', { tag: '@no-js' }, async ({ page }) => {
 	await page.goto(game);
 	const viewport = page.getByRole('group', { name: 'Aether Wing world viewport' });
 	await expect(viewport).toBeVisible();
@@ -71,8 +70,7 @@ test('CSS projection, steering, targeting and sector completion work without scr
 	expect(await page.getByRole('main').evaluate(() => { return document.documentElement.scrollWidth <= innerWidth; })).toBe(true);
 });
 
-test('forward motion, palette cycling and player movement animate the projected world', async ({ page, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'Real-time simulation requires scripting.');
+test('forward motion, palette cycling and player movement animate the projected world', { tag: '@js' }, async ({ page }) => {
 	const viewport = await openWorld(page);
 	const pixels = () => { return elementPixelHash(viewport, { animations: 'allow' }); };
 	const initial = await pixels();
@@ -96,8 +94,7 @@ test('forward motion, palette cycling and player movement animate the projected 
 	await expect.poll(pixels).not.toBe(paused);
 });
 
-test('authored stage lengths advance through distinct scenery and culminate in a replayable win', async ({ page, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'Real-time stage progression requires scripting.');
+test('authored stage lengths advance through distinct scenery and culminate in a replayable win', { tag: '@js' }, async ({ page }) => {
 	const viewport = await openWorld(page);
 	await viewport.evaluate((canvas) => {
 		const world = canvas.closest('game-world');
@@ -118,8 +115,7 @@ test('authored stage lengths advance through distinct scenery and culminate in a
 	await expect(page.getByLabel('Score', { exact: true })).toHaveText('000000');
 });
 
-test('Space activates focused lifecycle buttons', async ({ page, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'Exercises the lifecycle controls in the enhanced game.');
+test('Space activates focused lifecycle buttons', { tag: '@js' }, async ({ page }) => {
 	const viewport = await openWorld(page);
 	const launch = page.getByRole('button', { name: 'Launch', exact: true });
 	const pause = page.getByRole('button', { name: 'Pause', exact: true });
@@ -150,8 +146,7 @@ test('Space activates focused lifecycle buttons', async ({ page, javaScriptEnabl
 	await expect.poll(percent).toBeLessThan(beforeRestart);
 });
 
-test('native direction and fire buttons support touch and keyboard activation', async ({ page, javaScriptEnabled }) => {
-	test.skip(!javaScriptEnabled, 'Real-time controls require scripting.');
+test('native direction and fire buttons support touch and keyboard activation', { tag: '@js' }, async ({ page }) => {
 	const viewport = await openWorld(page);
 	const initial = await playerBounds(viewport);
 	await page.getByRole('button', { name: 'Launch', exact: true }).click();
