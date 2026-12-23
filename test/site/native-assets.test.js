@@ -16,10 +16,13 @@ const assets = [
 ];
 
 test('public browser assets preserve the authored files byte-for-byte', { tag: '@once' }, async ({ request }) => {
-	await Promise.all(assets.map(async ([source, path]) => {
+	for (const [source, path] of assets) {
+		// Keep the preview requests sequential even on a single worker.
+		/* eslint-disable no-await-in-loop */
 		const expected = await readFile(new URL(`../../${source}`, import.meta.url), 'utf8');
 		const response = await request.get(path);
 		expect(response.status(), path).toBe(200);
 		expect(await response.text(), path).toBe(expected);
-	}));
+		/* eslint-enable no-await-in-loop */
+	}
 });
