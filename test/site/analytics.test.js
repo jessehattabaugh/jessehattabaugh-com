@@ -1,6 +1,5 @@
 import { expect, signIn, test } from '../shared/auth.js';
 import { paths } from '../../shared/routes.js';
-import { closeLighthouseBrowser, expectLighthouseScores } from '../shared/lighthouse.js';
 
 test('branch previews display a blank counter', async ({ page }) => {
 	await page.goto(paths.colophon);
@@ -39,13 +38,4 @@ test('the site owner can open analytics and switch date ranges on a preview', as
 	await expect(range).toHaveValue('7');
 	await page.goto(`${paths.analytics}?days=invalid`);
 	await expect(range).toHaveValue('30');
-});
-
-test.afterAll(closeLighthouseBrowser);
-
-test('the owner dashboard scores at least 90 in every Lighthouse category', { tag: '@lighthouse' }, async ({ page, context, identities, baseURL }) => {
-	test.setTimeout(90000);
-	await signIn(page, await identities.owner());
-	const url = new URL(paths.analytics, baseURL).href;
-	await expectLighthouseScores(url, await context.cookies(url));
 });

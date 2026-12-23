@@ -1,0 +1,80 @@
+import { test, expect } from '@playwright/test';
+import { daySolarSummary } from '../../../shared/rainbow-hour/solar.js';
+
+test('low-latitude sun splits Rainbow Hour into morning and evening windows excluding midday', async ({ page }) => {
+	await page.goto('/apps/rainbow-hour/?lat=0&lon=0');
+	const note = page.locator('[data-solar-note]');
+	await expect(note).toBeVisible({ timeout: 20000 });
+	await expect(note).toContainText('midday is excluded and Rainbow Hour splits into morning');
+	await expect(note).toContainText('20°');
+});
+
+test('polar summer above-ceiling days are distinguished from below-horizon days', async ({ page }) => {
+	const nowMs = Date.now();
+	const summerLat = [80, -80, 90, -90].find((lat) => {
+		const summary = daySolarSummary(nowMs, lat, 0, { maxAltitudeDeg: 10 });
+		return summary.windows.length === 0 && summary.troughAltitudeDeg >= 10;
+	});
+	const winterLat = [80, -80].find((lat) => {
+		const summary = daySolarSummary(nowMs, lat, 0, { maxAltitudeDeg: 10 });
+		return summary.windows.length === 0 && summary.peakAltitudeDeg <= 2;
+	});
+	test.skip(summerLat === undefined && winterLat === undefined, 'Polar midnight-sun / polar-night test requires a non-equinox date.');
+
+	if (summerLat !== undefined) {
+		await page.goto(`/apps/rainbow-hour/?lat=${summerLat}&lon=0&maxAngle=10`);
+		const note = page.locator('[data-solar-note]');
+		await expect(note).toBeVisible({ timeout: 20000 });
+		await expect(note).toContainText('above your 10° maximum all day');
+		await expect(note).toContainText('Increase the maximum sun angle');
+		await expect(note).not.toContainText('below the 2° horizon threshold');
+
+		await page.getByLabel('Maximum sun angle (°)', { exact: true }).fill('42');
+		await page.getByRole('button', { name: 'Apply settings', exact: true }).click();
+		await expect(page.locator('[data-window]')).toBeVisible({ timeout: 20000 });
+	}
+
+	if (winterLat !== undefined) {
+		await page.goto(`/apps/rainbow-hour/?lat=${winterLat}&lon=0&maxAngle=10`);
+		await expect(page.locator('[data-solar-note]')).toContainText('stays below the 2° horizon threshold', { timeout: 20000 });
+	}
+});
+
+test('elevated viewpoint widens the solar window and surfaces the elevation allowance', async ({ page }) => {
+	/** @returns {Promise<number>} */
+	async function windowDurationMs() {
+		const times = page.locator('[data-window] time');
+		await expect(times).toHaveCount(2, { timeout: 20000 });
+		const startIso = await times.nth(0).getAttribute('datetime');
+		const endIso = await times.nth(1).getAttribute('datetime');
+		return Date.parse(endIso ?? '') - Date.parse(startIso ?? '');
+	}
+
+	await page.goto('/apps/rainbow-hour/?lat=40.7128&lon=-74.006&maxAngle=20&alt=0');
+	const baseNote = page.locator('[data-solar-note]');
+	await expect(baseNote).toBeVisible({ timeout: 20000 });
+	await expect(baseNote).not.toContainText('from your elevation');
+	const baseDurationMs = await windowDurationMs();
+
+	await page.goto('/apps/rainbow-hour/?lat=40.7128&lon=-74.006&maxAngle=20&alt=1000');
+	const elevatedNote = page.locator('[data-solar-note]');
+	await expect(elevatedNote).toBeVisible({ timeout: 20000 });
+	await expect(elevatedNote).toContainText(/plus ~(0\.9|1\.0)° from your elevation/);
+	const elevatedDurationMs = await windowDurationMs();
+	expect(elevatedDurationMs).toBeGreaterThan(baseDurationMs);
+});
+
+test('all-day polar summer window fetches multi-bearing directional samples cleanly', async ({ page }) => {
+	const nowMs = Date.now();
+	const polarSummerLat = [80, -80].find((lat) => {
+		return daySolarSummary(nowMs, lat, 0, { maxAltitudeDeg: 42 }).isMergedAllDay;
+	});
+	test.skip(polarSummerLat === undefined, 'All-day polar summer test requires a non-equinox date.');
+
+	await page.goto(`/apps/rainbow-hour/?lat=${polarSummerLat}&lon=0&maxAngle=42`);
+	await expect(page.locator('[data-verdict]')).toBeVisible({ timeout: 20000 });
+	await expect(page.locator('[data-solar-note]')).toContainText('merge into one all-day window');
+	if ((await page.locator('[role="alert"]').count()) === 0) {
+		await expect(page.locator('[data-sky-checks]')).toBeVisible();
+	}
+});
