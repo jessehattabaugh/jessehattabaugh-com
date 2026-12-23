@@ -6,11 +6,17 @@ test('apps gallery highlights web features and opens each app directly', async (
 	const main = page.getByRole('main');
 	const names = ['Jessages', 'Rainbow Hour', 'Crunch Time', 'Lightsfinder'];
 	await expect(main.getByRole('heading', { level: 2 })).toHaveText(names);
+	const destinations = [paths.messages, paths.rainbow, paths.crunch, paths.lightsfinder];
 	const features = ['Passkeys (WebAuthn)', 'Web Storage', 'DeviceMotion', 'Web Share'];
 	await Promise.all(names.map(async (name, index) => {
 		const link = main.getByRole('link', { name: `Open ${name}`, exact: true });
 		await expect(link).toBeVisible();
+		await expect(link).toHaveAttribute('href', destinations[index]);
 		const row = main.getByRole('listitem').filter({ has: page.getByRole('link', { name: `Open ${name}`, exact: true }) });
+		const install = row.locator('install');
+		await expect(install).toHaveAttribute('aria-label', `Install ${name}`);
+		await expect(install).toHaveAttribute('installurl', destinations[index]);
+		await expect(install.locator('a')).toHaveAttribute('href', `${destinations[index]}#install`);
 		await expect(row.getByText(features[index], { exact: true })).toBeVisible();
 	}));
 	await main.getByRole('link', { name: 'Open Jessages', exact: true }).click({ position: { x: 24, y: 48 } });

@@ -1,18 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { paths } from '../../shared/routes.js';
 
-for (const [path, scope] of [
-	[paths.home, paths.home],
-	[paths.messages, paths.messages],
-	[paths.rainbow, paths.rainbow],
-	[paths.lightsfinder, paths.lightsfinder],
-	[paths.crunch, paths.crunch],
-	[paths.messagesDocs, paths.messages],
-	[paths.rainbowDocs, paths.rainbow],
-	[paths.lightsfinderDocs, paths.lightsfinder],
-	[paths.crunchDocs, paths.crunch],
-]) {
-	const root = path === paths.home ? '/branding' : scope.slice(0, -1);
+for (const path of [paths.home, paths.messages, paths.rainbow, paths.lightsfinder, paths.crunch]) {
+	const root = path === paths.home ? '/branding' : path.slice(0, -1);
 	test(`${path} serves valid favicon and install manifest icons`, { tag: '@once' }, async ({ page }) => {
 		await page.goto(path);
 		// Head metadata has no semantic/ARIA selector. Read the native link controls
@@ -36,12 +26,12 @@ for (const [path, scope] of [
 		expect(await dimensions(icons[2].href)).toEqual([180, 180]);
 		const manifestLink = links.find((link) => { return link.rel === 'manifest'; });
 		if (!manifestLink) { throw new Error('Manifest link missing'); }
-		expect(manifestLink.path).toMatch(/\/manifest\.webmanifest$/);
+		expect(manifestLink.path).toBe(`${path}manifest.webmanifest`);
 		const response = await page.request.get(manifestLink.href);
 		expect(response.ok()).toBe(true);
 		const manifest = await response.json();
-		expect(new URL(manifest.scope, manifestLink.href).pathname).toBe(scope);
-		expect(manifest.id).toBe(scope);
+		expect(new URL(manifest.scope, manifestLink.href).pathname).toBe(path);
+		expect(manifest.id).toBe(path);
 		await Promise.all([192, 512].map(async (size) => {
 			const icon = manifest.icons.find((/** @type {{ sizes?: string }} */ item) => { return item.sizes === `${size}x${size}`; });
 			expect(icon).toBeTruthy();

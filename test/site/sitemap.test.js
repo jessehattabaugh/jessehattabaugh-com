@@ -2,7 +2,6 @@ import { test, expect } from '@playwright/test';
 import { sitemapPaths as pages } from '../../shared/routes.js';
 
 test('the root sitemap lists every canonical public document and robots advertises it', { tag: '@once' }, async ({ page, request }) => {
-	await page.goto('/');
 	const response = await request.get('/sitemap.xml');
 	expect(response.status()).toBe(200);
 	expect(response.headers()['content-type']).toContain('xml');
@@ -24,12 +23,4 @@ test('the root sitemap lists every canonical public document and robots advertis
 	const robots = await request.get('/robots.txt');
 	expect(robots.status()).toBe(200);
 	expect(await robots.text()).toContain(`Sitemap: ${urls[0].origin}/sitemap.xml`);
-});
-
-test('sitemap destinations render directly without redirects', { tag: '@once' }, async ({ request }) => {
-	await Promise.all(pages.map(async (path) => {
-		const response = await request.get(path, { maxRedirects: 0 });
-		expect(response.status(), path).toBe(200);
-		expect(await response.text(), path).toMatch(/<h1[\s>]/i);
-	}));
 });

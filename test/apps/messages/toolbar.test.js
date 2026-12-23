@@ -78,7 +78,11 @@ test('the Jessages toolbar keeps the account menu available at every width', asy
 	await expect(handle).toBeHidden();
 	await expect(avatar).toBeInViewport();
 	await signOutOfJessages(page);
-	await expect(toolbar.getByRole('button', { name: /signed-out visitor/ })).toBeVisible();
+	await toolbar.getByRole('button', { name: /signed-out visitor/ }).click();
+	await expect(toolbar.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
+	await expect(signOut).toHaveCount(0);
+	await home.click();
+	await expect(page).toHaveURL('/');
 });
 
 test('the compose button sits in the left toolbar on wide screens, floats bottom-right on phones, and opens a modal', async ({ page, isMobile }) => {
