@@ -2,16 +2,16 @@ import { test as base, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { previewDatabase } from './database.js';
 import { pendingVerification, deleteFixtureUser } from './fixtures.js';
-import { createUser, getOrCreateUserByEmail, markEmailVerified } from '../../server/data/accounts.js';
-import { createEmailVerification } from '../../server/data/email-verification.js';
+import { createUser, markEmailVerified } from '../../server/data/accounts.js';
 import { paths } from '../../shared/routes.js';
 
-/** @typedef {{ create(): { name: string, email: string }, owner(): Promise<{ name: string, email: string }> }} IdentityFactory */
+/** @typedef {{ create(): { name: string, email: string }, deliverable(): { name: string, email: string }, owner(): Promise<{ name: string, email: string }> }} IdentityFactory */
 
 /**
- * Routine tests seed account/proof records in isolated preview D1. Only the
- * opt-in email suite sends through the real binding; it reads tokens from D1
- * and validates binding acceptance and confirmation, not inbox deliverability.
+ * Routine tests create accounts and proofs through the Worker (outbound email is
+ * skipped for `.invalid` recipients on previews) and read tokens from preview D1.
+ * Direct DB writes are limited to teardown, expiry, per-test owner setup, and
+ * hashed-code tests. Only the opt-in email suite sends through the real binding.
  * @type {import('@playwright/test').TestType<import('@playwright/test').PlaywrightTestArgs & import('@playwright/test').PlaywrightTestOptions & { identities: IdentityFactory }, import('@playwright/test').PlaywrightWorkerArgs & import('@playwright/test').PlaywrightWorkerOptions>}
  */
 export const test = /** @type {any} */ (base).extend({
@@ -20,16 +20,21 @@ export const test = /** @type {any} */ (base).extend({
 	identities: async ({}, /** @type {(value: IdentityFactory) => Promise<void>} */ use) => {
 		/** @type {string[]} */
 		const emails = [];
-		const domain = process.env.E2E_EMAIL_DOMAIN || 'example.invalid';
-		if (process.env.E2E_EMAIL_FLOW === '1' && !process.env.E2E_EMAIL_DOMAIN) { throw new Error('Email delivery tests require E2E_EMAIL_DOMAIN set to a controlled catch-all mailbox domain.'); }
 		try { await use({
 			create() {
-				const email = `e2e-${randomUUID()}@${domain}`;
+				const email = `e2e-${randomUUID()}@example.invalid`;
+				emails.push(email);
+				return { name: `Visitor ${randomUUID()}`, email };
+			},
+			deliverable() {
+				if (process.env.E2E_EMAIL_FLOW !== '1') { throw new Error('Real email delivery requires E2E_EMAIL_FLOW=1.'); }
+				if (!process.env.E2E_EMAIL_DOMAIN) { throw new Error('Email delivery tests require E2E_EMAIL_DOMAIN set to a controlled catch-all mailbox domain.'); }
+				const email = `e2e-${randomUUID()}@${process.env.E2E_EMAIL_DOMAIN}`;
 				emails.push(email);
 				return { name: `Visitor ${randomUUID()}`, email };
 			},
 			async owner() {
-				const email = `e2e-${randomUUID()}@${domain}`;
+				const email = `e2e-${randomUUID()}@example.invalid`;
 				emails.push(email);
 				const identity = { name: `Owner ${randomUUID()}`, email };
 				const db = await previewDatabase();
@@ -58,13 +63,13 @@ export async function signOutOfJessages(page) {
 	await page.getByRole('button', { name: 'Sign out', exact: true }).click();
 }
 
-/** @param {import('@playwright/test').Page} page @param {string} email */
-export async function confirmationLink(page, email) {
+/** @param {import('@playwright/test').Page} page @param {string} email @param {string} [purpose] */
+export async function confirmationLink(page, email, purpose) {
 	const db = await previewDatabase();
 	/** @type {{ id: string } | null | undefined} */
 	let token;
 	await expect.poll(async () => {
-		token = await pendingVerification(db, email);
+		token = await pendingVerification(db, email, purpose);
 		return !!token;
 	}, { timeout: 15000 }).toBe(true);
 	if (!token) { throw new Error('Expected verification token'); }
@@ -111,14 +116,23 @@ export async function emailSignIn(page, identity) {
  * @param {{name: string, email: string}} identity
  */
 export async function authenticate(page, identity) {
+	if (process.env.E2E_EMAIL_FLOW !== '1' && !identity.email.toLowerCase().endsWith('.invalid')) {
+		throw new Error('Routine preview sign-in must use a .invalid recipient unless E2E_EMAIL_FLOW=1.');
+	}
+	const loginUrl = new URL(paths.login, process.env.PREVIEW_URL);
+	const loginResponse = await page.request.post(loginUrl.href, {
+		headers: { Origin: loginUrl.origin },
+		form: { email: identity.email, name: identity.name },
+		maxRedirects: 0,
+	});
+	expect(loginResponse.status(), 'Preview sign-in must issue a verification proof').toBe(303);
 	const db = await previewDatabase();
-	const user = await getOrCreateUserByEmail(db, { displayName: identity.name, email: identity.email });
-	const token = randomUUID();
-	await createEmailVerification(db, { id: token, userId: user.id, email: identity.email, purpose: 'login' });
-	const url = new URL(paths.verify, process.env.PREVIEW_URL);
-	const response = await page.request.post(url.href, {
-		headers: { Origin: url.origin },
-		form: { token },
+	const pending = await pendingVerification(db, identity.email, 'login');
+	if (!pending) { throw new Error('Expected verification token after preview sign-in'); }
+	const verifyUrl = new URL(paths.verify, process.env.PREVIEW_URL);
+	const response = await page.request.post(verifyUrl.href, {
+		headers: { Origin: verifyUrl.origin },
+		form: { token: pending.id },
 		maxRedirects: 0,
 	});
 	expect(response.status(), 'Preview sign-in must accept the fresh proof').toBe(303);

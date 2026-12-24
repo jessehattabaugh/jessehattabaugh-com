@@ -1,4 +1,4 @@
-import { getUserById } from '../data/accounts.js';
+import { getUserById, normalizeEmail } from '../data/accounts.js';
 import { createEmailVerification, deleteEmailVerification } from '../data/email-verification.js';
 import { getSessionUser } from './session.js';
 import { createEmailCode, emailCodeToken } from './email-code.js';
@@ -42,8 +42,9 @@ export function validEmail(email) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ema
  * @param {{ userId: string, email: string, purpose: 'login' | 'profile' | 'passkey-link', returnTo?: string, passkey?: { id: string, publicKey: string, counter: number, transports: string[], backedUp: boolean } }} data
  */
 export async function emailVerification(env, request, data) {
-	if (!env.EMAIL) { throw new ServiceError('EMAIL_BINDING_MISSING'); }
-	if (!env.EMAIL_FROM) { throw new ServiceError('EMAIL_SENDER_MISSING'); }
+	const skipDelivery = Boolean(env.PREVIEW_BRANCH && normalizeEmail(data.email).endsWith('.invalid'));
+	if (!skipDelivery && !env.EMAIL) { throw new ServiceError('EMAIL_BINDING_MISSING'); }
+	if (!skipDelivery && !env.EMAIL_FROM) { throw new ServiceError('EMAIL_SENDER_MISSING'); }
 	if (!env.SESSION_SECRET) { throw new ServiceError('SESSION_SECRET_MISSING'); }
 	const code = createEmailCode();
 	const token = await emailCodeToken(code);
@@ -55,6 +56,9 @@ export async function emailVerification(env, request, data) {
 		id: token, userId: data.userId, email: data.email, purpose: data.purpose,
 		payload: JSON.stringify(payload),
 	});
+	if (skipDelivery) { return; }
+	if (!env.EMAIL) { throw new ServiceError('EMAIL_BINDING_MISSING'); }
+	if (!env.EMAIL_FROM) { throw new ServiceError('EMAIL_SENDER_MISSING'); }
 	const link = new URL(paths.verify, request.url);
 	link.searchParams.set('token', token);
 	const action = {

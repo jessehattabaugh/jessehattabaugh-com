@@ -8,7 +8,7 @@ test.describe('real email delivery and verification', () => {
 	test.skip(process.env.E2E_EMAIL_FLOW !== '1', 'Opt in with E2E_EMAIL_FLOW=1 and a controlled E2E_EMAIL_DOMAIN; this suite sends real email.');
 
 	test('root email sign-in returns to the app that requested authentication', async ({ page, identities }) => {
-		const visitor = identities.create();
+		const visitor = identities.deliverable();
 		await page.goto(paths.rainbow);
 		await page.getByRole('navigation', { name: 'Site account' }).getByRole('link', { name: 'Sign in', exact: true }).click();
 		await expect(page.getByRole('navigation', { name: 'Main', exact: true })).toBeVisible();
@@ -27,7 +27,7 @@ test.describe('real email delivery and verification', () => {
 	});
 
 	test('a visitor verifies their email, sends messages, and signs out', async ({ page, identities }) => {
-		const identity = identities.create();
+		const identity = identities.deliverable();
 		await page.goto(paths.login);
 		await page.getByLabel('Email', { exact: true }).fill(identity.email);
 		await page.getByRole('button', { name: 'Email me a sign-in code', exact: true }).click();
@@ -57,7 +57,7 @@ test.describe('real email delivery and verification', () => {
 	});
 
 	test('email sign-in recovers the same conversation on another browser', async ({ page, browser, identities }, testInfo) => {
-		const identity = identities.create();
+		const identity = identities.deliverable();
 		await emailSignIn(page, identity);
 		const message = `Cross-device message ${randomUUID()}`;
 		await page.getByRole('link', { name: 'New message', exact: true }).click();
@@ -74,7 +74,7 @@ test.describe('real email delivery and verification', () => {
 	});
 
 	test('an expired confirmation link cannot sign in', async ({ page, identities }) => {
-		const identity = identities.create();
+		const identity = identities.deliverable();
 		await page.goto(paths.login);
 		await page.getByLabel('Email', { exact: true }).fill(identity.email);
 		await page.getByRole('button', { name: 'Email me a sign-in code', exact: true }).click();
@@ -95,7 +95,7 @@ test.describe('real email delivery and verification', () => {
 
 	test('a confirmed recovery email keeps message history on the same account', async ({ page, identities }) => {
 		const identity = identities.create();
-		const recovery = identities.create();
+		const recovery = identities.deliverable();
 		await signIn(page, identity);
 		const message = `History retained ${randomUUID()}`;
 		await page.getByRole('link', { name: 'New message', exact: true }).click();
@@ -119,7 +119,7 @@ test.describe('real email delivery and verification', () => {
 		const cdp = await context.newCDPSession(page);
 		await cdp.send('WebAuthn.enable');
 		await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true } });
-		const identity = identities.create();
+		const identity = identities.deliverable();
 		await page.goto(paths.login);
 		await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
 		await expect(page.getByText(/No valid passkey was found/)).toBeVisible();
@@ -153,7 +153,7 @@ test.describe('real email delivery and verification', () => {
 		const cdp = await context.newCDPSession(page);
 		await cdp.send('WebAuthn.enable');
 		await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true } });
-		const identity = identities.create();
+		const identity = identities.deliverable();
 		await emailSignIn(page, identity);
 		await signOutOfJessages(page);
 		await page.goto(paths.login);

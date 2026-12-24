@@ -3,10 +3,15 @@
 import { createHash } from 'node:crypto';
 import { expect } from '@playwright/test';
 
-/** @param {D1Database} db @param {string} email @returns {Promise<{ id: string } | null>} */
-export function pendingVerification(db, email) {
+/** @param {D1Database} db @param {string} email @param {string} [purpose] @returns {Promise<{ id: string } | null>} */
+export function pendingVerification(db, email, purpose) {
+	const normalized = email.trim().toLowerCase();
+	if (purpose) {
+		return db.prepare('SELECT id FROM email_verifications WHERE email = ? AND purpose = ? AND consumed_at IS NULL AND expires_at > ? ORDER BY created_at DESC, rowid DESC LIMIT 1')
+			.bind(normalized, purpose, Date.now()).first();
+	}
 	return db.prepare('SELECT id FROM email_verifications WHERE email = ? AND consumed_at IS NULL AND expires_at > ? ORDER BY created_at DESC, rowid DESC LIMIT 1')
-		.bind(email, Date.now()).first();
+		.bind(normalized, Date.now()).first();
 }
 
 /** @param {D1Database} db @param {string} token */
