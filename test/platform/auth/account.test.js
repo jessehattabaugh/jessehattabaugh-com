@@ -92,8 +92,33 @@ test('signed account status follows the visitor between apps and clears on sign-
 	await expect(page.getByRole('navigation', { name: 'Site account', exact: true }).getByText('Signed out', { exact: true })).toBeVisible();
 });
 
+/** @param {import('@playwright/test').Page} page */
+async function expectBottomLeftAccount(page) {
+	await expect(page.locator('body > header')).toHaveCount(0);
+	const account = page.getByRole('navigation', { name: 'Site account', exact: true });
+	await expect(account).toBeVisible();
+	const viewport = page.viewportSize();
+	if (!viewport) { throw new Error('Expected viewport size'); }
+	const box = await account.boundingBox();
+	if (!box) { throw new Error('Expected site-account bounding box'); }
+	expect(box.x).toBeLessThanOrEqual(40);
+	expect(box.y + box.height).toBeGreaterThanOrEqual(viewport.height - 40);
+	const install = page.locator('footer app-install > :is(install, [data-install]):not([hidden])').first();
+	if (await install.isVisible()) {
+		const installBox = await install.boundingBox();
+		if (installBox) {
+			expect(box.x + box.width).toBeLessThanOrEqual(installBox.x);
+		}
+	}
+}
+
 test('signed-out app and About pages link to home and preserve the account return destination', async ({ page }) => {
-	await page.goto(paths.rainbow);
+	await [paths.lightsfinder, paths.crunch, paths.rainbow].reduce((chain, appPath) => {
+		return chain.then(async () => {
+			await page.goto(appPath);
+			await expectBottomLeftAccount(page);
+		});
+	}, Promise.resolve());
 	const account = page.getByRole('navigation', { name: 'Site account', exact: true });
 	await expect(page.getByRole('navigation', { name: 'Main', exact: true })).toHaveCount(0);
 	await expect(account.getByText('Signed out', { exact: true })).toBeVisible();
@@ -101,6 +126,7 @@ test('signed-out app and About pages link to home and preserve the account retur
 	await account.getByRole('link', { name: 'Jesse Hattabaugh home', exact: true }).click();
 	await expect(page.getByRole('heading', { level: 1, name: routes.home.heading, exact: true })).toBeVisible();
 	await page.goto(paths.rainbowDocs);
+	await expectBottomLeftAccount(page);
 	await expect(account.getByRole('link', { name: 'Jesse Hattabaugh home', exact: true })).toBeVisible();
 	await expect(page.getByRole('link', { name: /^Open / })).toHaveAttribute('href', paths.rainbow);
 	await account.getByRole('link', { name: 'Your account' }).click();
