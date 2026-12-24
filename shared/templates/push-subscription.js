@@ -9,8 +9,8 @@ import { paths } from '../routes.js';
 export function pushSubscription({ action, returnTo, vapidPublicKey, label, icon = html`` }) {
 	return html`<push-subscription>
 		<form method="post" action="${action}" data-return="${returnTo}" data-push data-key="${vapidPublicKey}" data-no-enhance hidden>
-			<button type="submit" class="btn btn--outline" aria-pressed="false">${icon}<span data-label>${label}</span></button>
+			<button type="submit" aria-pressed="false">${icon}<span data-label>${label}</span></button>
 		</form>
-		<a href="${paths.notifications}" class="btn btn--outline" data-push-instructions hidden>${icon}<span data-label>${label}</span></a>
+		<a href="${paths.notifications}" data-push-instructions hidden>${icon}<span data-label>${label}</span></a>
 	</push-subscription>`;
 }

@@ -1,0 +1,55 @@
+/* Self-contained styling for <push-subscription> toggle buttons and setup fallback links. */
+@layer push-subscription {
+	push-subscription { display: block; }
+
+	push-subscription :is(form, [data-push-instructions])[hidden] {
+		display: none;
+	}
+
+	push-subscription form { margin: 0; }
+
+	push-subscription :is(form > button, [data-push-instructions]) {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: var(--space-xs, .25rem);
+		min-block-size: 44px;
+		padding: .625rem 1.35rem;
+		font-family: var(--push-subscription-font, var(--font-sans, system-ui, sans-serif));
+		font-weight: 600;
+		text-decoration: none;
+		background: transparent;
+		color: var(--push-subscription-text, var(--color-text, CanvasText));
+		border: 2px solid var(--push-subscription-border, var(--color-border-strong, currentColor));
+		border-radius: var(--push-subscription-radius, var(--radius-pill, 999px));
+		cursor: pointer;
+		transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s;
+
+		&:hover:not(:disabled) {
+			border-color: var(--push-subscription-accent, var(--color-accent, LinkText));
+			background: var(--push-subscription-accent-soft, var(--color-accent-soft, color-mix(in oklab, currentColor 10%, transparent)));
+			color: var(--push-subscription-accent, var(--color-accent, LinkText));
+		}
+
+		&:disabled {
+			opacity: 0.5;
+			cursor: not-allowed;
+		}
+
+		&[aria-pressed='true'] {
+			color: var(--push-subscription-accent, var(--color-accent, LinkText));
+		}
+	}
+
+	@media (forced-colors: active) {
+		push-subscription :is(form > button, [data-push-instructions]) {
+			border-color: ButtonText;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		push-subscription :is(form > button, [data-push-instructions]) {
+			transition: none;
+		}
+	}
+}

@@ -2357,6 +2357,155 @@
 		},
 		{
 			"kind": "javascript-module",
+			"path": "client/components/push-subscription/index.js",
+			"declarations": [
+				{
+					"kind": "class",
+					"description": "Enhances a server-rendered push toggle form with PushManager subscription sync and submission.",
+					"name": "PushSubscriptionControl",
+					"cssProperties": [
+						{
+							"description": "Text color for the button and fallback link.",
+							"name": "--push-subscription-text"
+						},
+						{
+							"description": "Border color for the button and fallback link.",
+							"name": "--push-subscription-border"
+						},
+						{
+							"description": "Hover border, hover text, and active (`aria-pressed=\"true\"`) color.",
+							"name": "--push-subscription-accent"
+						},
+						{
+							"description": "Hover background color for the button and fallback link.",
+							"name": "--push-subscription-accent-soft"
+						},
+						{
+							"description": "Corner radius for the button and fallback link.",
+							"name": "--push-subscription-radius"
+						},
+						{
+							"description": "Font family for the button and fallback link.",
+							"name": "--push-subscription-font"
+						}
+					],
+					"members": [
+						{
+							"kind": "method",
+							"name": "syncFields",
+							"parameters": [
+								{
+									"name": "fields",
+									"type": {
+										"text": "Record<string, string>"
+									}
+								},
+								{
+									"name": "signal",
+									"optional": true,
+									"type": {
+										"text": "AbortSignal"
+									}
+								}
+							],
+							"description": "Sync extra server-side fields (such as updated coordinates) for an existing active push subscription.",
+							"return": {
+								"type": {
+									"text": "Promise<boolean>"
+								}
+							}
+						}
+					],
+					"events": [
+						{
+							"name": "push-change",
+							"type": {
+								"text": "CustomEvent<{ subscribed: boolean }>"
+							},
+							"description": "Bubbles and is composed. Emitted whenever the reflected subscription state is updated."
+						},
+						{
+							"name": "push-before-subscribe",
+							"type": {
+								"text": "CustomEvent<{ fields: Record<string, string>, tasks: Array<Promise<unknown>>, error: string }>"
+							},
+							"description": "Bubbles, composed, and cancelable. Dispatched before requesting permission and subscribing so an app can validate inputs, attach extra form fields, or schedule async prep tasks."
+						},
+						{
+							"name": "push-unsubscribe",
+							"type": {
+								"text": "CustomEvent<{ tasks: Array<Promise<unknown>> }>"
+							},
+							"description": "Bubbles and is composed. Dispatched after unsubscribing from PushManager so an app can clean up local state."
+						}
+					],
+					"attributes": [
+						{
+							"type": {
+								"text": "string"
+							},
+							"description": "Optional URL of the module service worker to register for PushManager. Falls back to `script[data-service-worker]`, then an existing registration.",
+							"name": "service-worker"
+						},
+						{
+							"type": {
+								"text": "string"
+							},
+							"description": "Optional service worker registration scope paired with `service-worker`.",
+							"name": "scope",
+							"default": "./"
+						}
+					],
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-key",
+							"description": "Base64url-encoded VAPID application server public key on the child form."
+						},
+						{
+							"name": "data-return",
+							"description": "Expected redirect pathname after a successful subscribe or unsubscribe POST."
+						},
+						{
+							"name": "data-browser-status",
+							"description": "Status region updated with subscription progress and error messages."
+						},
+						{
+							"name": "data-push-instructions",
+							"description": "Fallback link shown (or navigated to on denial) when push notifications are disabled in a supported browser, with href tailored to the detected browser."
+						},
+						{
+							"name": "data-label",
+							"description": "Optional child element whose text is updated instead of replacing the button or link's full contents."
+						}
+					],
+					"tagName": "push-subscription",
+					"customElement": true
+				}
+			],
+			"exports": [
+				{
+					"kind": "js",
+					"name": "PushSubscriptionControl",
+					"declaration": {
+						"name": "PushSubscriptionControl",
+						"module": "client/components/push-subscription/index.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "push-subscription",
+					"declaration": {
+						"name": "PushSubscriptionControl",
+						"module": "client/components/push-subscription/index.js"
+					}
+				}
+			]
+		},
+		{
+			"kind": "javascript-module",
 			"path": "client/components/web-counter/index.js",
 			"declarations": [
 				{
@@ -2577,112 +2726,6 @@
 					"declaration": {
 						"name": "EmailSignIn",
 						"module": "client/enhance/auth.js"
-					}
-				}
-			]
-		},
-		{
-			"kind": "javascript-module",
-			"path": "client/enhance/push.js",
-			"declarations": [
-				{
-					"kind": "class",
-					"description": "Enhances a server-rendered push toggle form with PushManager subscription sync and submission.",
-					"name": "PushSubscriptionControl",
-					"members": [
-						{
-							"kind": "method",
-							"name": "syncFields",
-							"parameters": [
-								{
-									"name": "fields",
-									"type": {
-										"text": "Record<string, string>"
-									}
-								},
-								{
-									"name": "signal",
-									"optional": true,
-									"type": {
-										"text": "AbortSignal"
-									}
-								}
-							],
-							"description": "Sync extra server-side fields (such as updated coordinates) for an existing active push subscription.",
-							"return": {
-								"type": {
-									"text": "Promise<boolean>"
-								}
-							}
-						}
-					],
-					"events": [
-						{
-							"name": "push-change",
-							"type": {
-								"text": "CustomEvent<{ subscribed: boolean }>"
-							},
-							"description": "Bubbles and is composed. Emitted whenever the reflected subscription state is updated."
-						},
-						{
-							"name": "push-before-subscribe",
-							"type": {
-								"text": "CustomEvent<{ fields: Record<string, string>, tasks: Array<Promise<unknown>>, error: string }>"
-							},
-							"description": "Bubbles, composed, and cancelable. Dispatched before requesting permission and subscribing so an app can validate inputs, attach extra form fields, or schedule async prep tasks."
-						},
-						{
-							"name": "push-unsubscribe",
-							"type": {
-								"text": "CustomEvent<{ tasks: Array<Promise<unknown>> }>"
-							},
-							"description": "Bubbles and is composed. Dispatched after unsubscribing from PushManager so an app can clean up local state."
-						}
-					],
-					"superclass": {
-						"name": "HTMLElement"
-					},
-					"x-markup": [
-						{
-							"name": "data-key",
-							"description": "Base64url-encoded VAPID application server public key on the child form."
-						},
-						{
-							"name": "data-return",
-							"description": "Expected redirect pathname after a successful subscribe or unsubscribe POST."
-						},
-						{
-							"name": "data-browser-status",
-							"description": "Status region updated with subscription progress and error messages."
-						},
-						{
-							"name": "data-push-instructions",
-							"description": "Fallback link shown (or navigated to on denial) when push notifications are disabled in a supported browser, with href tailored to the detected browser."
-						},
-						{
-							"name": "data-label",
-							"description": "Optional child element whose text is updated instead of replacing the button or link's full contents."
-						}
-					],
-					"tagName": "push-subscription",
-					"customElement": true
-				}
-			],
-			"exports": [
-				{
-					"kind": "js",
-					"name": "PushSubscriptionControl",
-					"declaration": {
-						"name": "PushSubscriptionControl",
-						"module": "client/enhance/push.js"
-					}
-				},
-				{
-					"kind": "custom-element-definition",
-					"name": "push-subscription",
-					"declaration": {
-						"name": "PushSubscriptionControl",
-						"module": "client/enhance/push.js"
 					}
 				}
 			]

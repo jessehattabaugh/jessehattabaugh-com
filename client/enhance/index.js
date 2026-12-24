@@ -14,7 +14,7 @@ function upgradeElements() {
 		import('./auth.js').catch((error) => { console.error('Account enhancement unavailable', error); });
 	}
 	if (!customElements.get('push-subscription') && document.querySelector('push-subscription')) {
-		import('./push.js').catch((error) => { console.error('Push notification enhancement unavailable', error); });
+		import('../components/push-subscription/index.js').catch((error) => { console.error('Push notification enhancement unavailable', error); });
 	}
 	// Server-rendered examples already have their syntax colors.
 	if (!customElements.get('code-block') && document.querySelector('code-block:not([data-highlighted])')) {

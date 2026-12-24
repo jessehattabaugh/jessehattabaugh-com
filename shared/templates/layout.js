@@ -100,7 +100,8 @@ export const layout = ({
 				<meta name="description" content="${description}" />
 				<link rel="stylesheet" href="/styles/base.css" />
 				<link rel="stylesheet" href="${paths.webCounter}styles.css" />
-				${app && html`<link rel="stylesheet" href="${paths.appInstall}styles.css" />`}
+				${app && html`<link rel="stylesheet" href="${paths.appInstall}styles.css" />
+				<link rel="stylesheet" href="${paths.pushSubscription}styles.css" />`}
 				<link rel="stylesheet" href="${app ? '/styles/app.css' : '/styles/main.css'}" />
 				${!app && html`<link rel="preload" as="font" type="font/woff2" href="${paths.fontDisplay}" crossorigin />
 				<link rel="preload" as="font" type="font/woff2" href="${paths.fontSans}" crossorigin />`}

@@ -1,6 +1,7 @@
 import appInstallManifest from '../client/components/app-install/custom-elements.json' with { type: 'json' };
 import codeBlockManifest from '../client/components/code-block/custom-elements.json' with { type: 'json' };
 import gameKitPackage from '../client/components/game-kit/package.json' with { type: 'json' };
+import pushSubscriptionManifest from '../client/components/push-subscription/custom-elements.json' with { type: 'json' };
 import webCounterManifest from '../client/components/web-counter/custom-elements.json' with { type: 'json' };
 import { paths } from '../shared/routes.js';
 import { declarationFor } from './shared/cem-docs.js';
@@ -9,6 +10,7 @@ import { declarationFor } from './shared/cem-docs.js';
 export const componentDeclarations = new Map([
 	['app-install', declarationFor(appInstallManifest, 'app-install')],
 	['code-block', declarationFor(codeBlockManifest, 'code-block')],
+	['push-subscription', declarationFor(pushSubscriptionManifest, 'push-subscription')],
 	['web-counter', declarationFor(webCounterManifest, 'web-counter')],
 ]);
 
@@ -31,6 +33,15 @@ export const componentCatalog = [{
 	manifest: `${paths.codeBlock}custom-elements.json`,
 	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/code-block',
 	description: 'Syntax-highlighted HTML, CSS, JavaScript, and shell blocks that color-render on the server and re-highlight live.',
+}, {
+	tag: 'push-subscription',
+	name: 'Push Subscription',
+	path: paths.pushSubscription,
+	module: `${paths.pushSubscription}index.js`,
+	stylesheet: `${paths.pushSubscription}styles.css`,
+	manifest: `${paths.pushSubscription}custom-elements.json`,
+	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/push-subscription',
+	description: 'Progressive Web Push opt-in wrapping a server-backed form, PushManager sync, and a browser-tailored fallback link.',
 }, {
 	tag: 'web-counter',
 	name: 'Web Counter',

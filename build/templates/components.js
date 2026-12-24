@@ -2,13 +2,14 @@ import { appInstall } from '../../shared/templates/app-install.js';
 import { codeBlockHead, codeExample } from '../../shared/templates/code-example.js';
 import { html } from '../../shared/html.js';
 import { layout } from '../../shared/templates/layout.js';
+import { pushSubscription } from '../../shared/templates/push-subscription.js';
 import { webCounter } from '../../shared/templates/web-counter.js';
 import { paths } from '../../shared/routes.js';
 import { componentCatalog, componentDeclarations, kitCatalog } from '../component-catalog.js';
 import { apiTable } from '../shared/cem-docs.js';
 import { breadcrumb } from '../shared/breadcrumb.js';
 
-const componentsHead = html`${codeBlockHead}<link rel="stylesheet" href="${paths.appInstall}styles.css" />`;
+const componentsHead = html`${codeBlockHead}<link rel="stylesheet" href="${paths.appInstall}styles.css" /><link rel="stylesheet" href="${paths.pushSubscription}styles.css" />`;
 
 /** @param {string} label @param {string} language @param {string} source */
 function code(label, language, source) {
@@ -22,6 +23,9 @@ const showcases = new Map([
 		return html`<app-install><button type="button" data-install hidden>Install app</button><a href="${paths.install}" data-install-instructions>Install app</a></app-install>`;
 	}],
 	['code-block', () => { return code('Sample markup', 'HTML', '<button type="button">Save</button>'); }],
+	['push-subscription', () => {
+		return pushSubscription({ action: paths.messagePush, returnTo: paths.components, vapidPublicKey: 'demo', label: 'Enable notifications' });
+	}],
 	['web-counter', () => { return html`${webCounter(1234)}`; }],
 ]);
 
@@ -141,6 +145,44 @@ export function appInstallPage() {
 				${apiTable('CSS custom properties', api.cssProperties, 'app-install')}
 			</section>`}
 			<p><a href="${paths.appInstall}index.js">ES module</a> &middot; <a href="${paths.appInstall}styles.css">Stylesheet</a> &middot; <a href="${paths.appInstall}custom-elements.json">Custom Elements Manifest</a> &middot; <a href="${paths.appInstall}README.md">Component README</a> &middot; <a href="${paths.appInstall}LICENSE">MIT License</a></p>
+		</article>` });
+}
+
+export function pushSubscriptionPage() {
+	const api = componentDeclarations.get('push-subscription');
+	return layout({ head: componentsHead, title: 'Push Subscription', path: paths.pushSubscription,
+		description: 'Add Web Push notification opt-in with a server-backed form, PushManager sync, and a browser-tailored fallback link.',
+		body: html`<article data-components>
+			${breadcrumb([{ label: 'All components', href: paths.components }, { label: 'Push Subscription', href: paths.pushSubscription }])}
+			<h1>Push Subscription</h1>
+			<p>${api?.description ?? 'Enhances a server-rendered push toggle form with PushManager subscription sync and submission.'}</p>
+			<section aria-labelledby="sample-push">
+				<h2 id="sample-push">Sample control</h2>
+				<div data-live-example>${pushSubscription({ action: paths.messagePush, returnTo: paths.pushSubscription, vapidPublicKey: 'demo', label: 'Enable notifications' })}</div>
+				<p>Both controls stay hidden without JavaScript. On pages without a registered push-capable service worker (like this documentation page), JavaScript reveals the fallback link tailored to your browser’s notification settings guide.</p>
+			</section>
+			<section aria-labelledby="push-subscription-usage">
+				<h2 id="push-subscription-usage">Usage</h2>
+				${code('Push Subscription HTML', 'HTML', `<link rel="stylesheet" href="./styles.css">
+<script type="module" src="./index.js"></script>
+
+<push-subscription service-worker="./sw.js" scope="./">
+	<form method="post" action="/push" data-return="/" data-push data-key="YOUR_VAPID_PUBLIC_KEY" hidden>
+		<button type="submit" aria-pressed="false"><span data-label>Enable notifications</span></button>
+	</form>
+	<a href="/apps/notifications/" data-push-instructions hidden><span data-label>Enable notifications</span></a>
+</push-subscription>`)}
+				<p>Keep <code>styles.css</code> next to <code>index.js</code> so styling, disabled states, forced-colors outlines, and reduced-motion fallbacks stay packaged with the element. Pass <code>service-worker</code> and optional <code>scope</code> attributes on the element, or let it reuse a page’s <code>script[data-service-worker]</code> tag or existing registration.</p>
+				<p>When push notifications are blocked or denied in a supported browser, the element shows <code>[data-push-instructions]</code> with a browser anchor (such as <code>#chrome</code> or <code>#ios</code>) and navigates there directly if the user clicks Enable after permission is denied.</p>
+			</section>
+			${api && html`<section aria-labelledby="push-subscription-api">
+				<h2 id="push-subscription-api">API</h2>
+				${apiTable('Attributes', api.attributes, 'push-subscription')}
+				${apiTable('Events', api.events, 'push-subscription')}
+				${apiTable('Light-DOM hooks', api['x-markup'], 'push-subscription')}
+				${apiTable('CSS custom properties', api.cssProperties, 'push-subscription')}
+			</section>`}
+			<p><a href="${paths.pushSubscription}index.js">ES module</a> &middot; <a href="${paths.pushSubscription}styles.css">Stylesheet</a> &middot; <a href="${paths.pushSubscription}custom-elements.json">Custom Elements Manifest</a> &middot; <a href="${paths.pushSubscription}README.md">Component README</a> &middot; <a href="${paths.pushSubscription}LICENSE">MIT License</a></p>
 		</article>` });
 }
 

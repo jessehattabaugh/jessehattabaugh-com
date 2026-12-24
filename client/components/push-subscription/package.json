@@ -1,0 +1,24 @@
+{
+	"name": "@jessehattabaugh/push-subscription",
+	"version": "1.0.0",
+	"type": "module",
+	"license": "MIT",
+	"dependencies": {},
+	"customElements": "./custom-elements.json",
+	"exports": {
+		".": "./index.js",
+		"./styles.css": "./styles.css",
+		"./custom-elements.json": "./custom-elements.json"
+	},
+	"sideEffects": [
+		"./index.js",
+		"./styles.css"
+	],
+	"files": [
+		"index.js",
+		"styles.css",
+		"custom-elements.json",
+		"README.md",
+		"LICENSE"
+	]
+}

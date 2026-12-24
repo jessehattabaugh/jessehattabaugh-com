@@ -181,6 +181,12 @@ export const routes = {
 		heading: 'Game Kit',
 		sitemap: true,
 	},
+	pushSubscription: {
+		path: '/components/push-subscription/',
+		template: ['build/templates/components.js', 'pushSubscriptionPage'],
+		heading: 'Push Subscription',
+		sitemap: true,
+	},
 	webCounter: {
 		path: '/components/web-counter/',
 		template: ['build/templates/components.js', 'webCounterPage'],
