@@ -12,6 +12,8 @@ export default defineConfig({
 	use: {
 		baseURL: process.env.PREVIEW_URL,
 		trace: 'on-first-retry',
+		// Avoid HTTP/3 (QUIC) stalls and duplicate POST retries against *.workers.dev previews.
+		launchOptions: { args: ['--disable-quic'] },
 	},
 	projects: [
 		{

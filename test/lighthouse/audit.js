@@ -25,7 +25,7 @@ function freePort() {
 function ensureBrowser() {
 	sharedBrowser ??= (async () => {
 		const port = await freePort();
-		const browser = await chromium.launch({ args: [`--remote-debugging-port=${port}`] });
+		const browser = await chromium.launch({ args: [`--remote-debugging-port=${port}`, '--disable-quic'] });
 		return { browser, port };
 	})();
 	return sharedBrowser;

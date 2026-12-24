@@ -31,6 +31,7 @@ const test = /** @type {typeof base} */ (/** @type {any} */ (base).extend({
 			isMobile,
 			hasTouch,
 			permissions: ['notifications'],
+			args: ['--disable-quic'],
 		});
 		try {
 			await use(context);
