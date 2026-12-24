@@ -1,3 +1,4 @@
+import appInstallManifest from '../client/components/app-install/custom-elements.json' with { type: 'json' };
 import codeBlockManifest from '../client/components/code-block/custom-elements.json' with { type: 'json' };
 import gameKitPackage from '../client/components/game-kit/package.json' with { type: 'json' };
 import webCounterManifest from '../client/components/web-counter/custom-elements.json' with { type: 'json' };
@@ -6,12 +7,22 @@ import { declarationFor } from './shared/cem-docs.js';
 
 /** @type {Map<string, import('./shared/cem-docs.js').ManifestDeclaration>} */
 export const componentDeclarations = new Map([
+	['app-install', declarationFor(appInstallManifest, 'app-install')],
 	['code-block', declarationFor(codeBlockManifest, 'code-block')],
 	['web-counter', declarationFor(webCounterManifest, 'web-counter')],
 ]);
 
 /** Catalog metadata. Add a component here, its page/route, and its browser tests. */
 export const componentCatalog = [{
+	tag: 'app-install',
+	name: 'App Install',
+	path: paths.appInstall,
+	module: `${paths.appInstall}index.js`,
+	stylesheet: `${paths.appInstall}styles.css`,
+	manifest: `${paths.appInstall}custom-elements.json`,
+	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/app-install',
+	description: 'Progressive web app installation using native <install>, beforeinstallprompt, navigator.install(), and a browser-tailored fallback link.',
+}, {
 	tag: 'code-block',
 	name: 'Code Block',
 	path: paths.codeBlock,

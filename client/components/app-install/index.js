@@ -1,5 +1,4 @@
-/** Progressive PWA installation: native <install> with beforeinstallprompt fallback. */
-import { detectBrowser } from './browser.js';
+/** Progressive PWA installation: native `<install>`, `beforeinstallprompt`, `navigator.install()`, and fallback link. */
 
 /** @typedef {Event & { prompt(): Promise<void>, userChoice: Promise<{ outcome: string }> }} InstallEvent */
 /** @typedef {Navigator & { standalone?: boolean }} StandaloneNavigator */
@@ -12,6 +11,45 @@ const standaloneQueries = [
 const hasNativeInstall = 'HTMLInstallElement' in window;
 const hasWebInstall = typeof /** @type {Navigator & { install?: () => Promise<void> }} */ (navigator).install === 'function';
 
+/** @type {Promise<string | null> | null} */
+let cachedBrowserId = null;
+
+/** Detect the current browser anchor for tailoring setup instruction links.
+ * @returns {Promise<string | null>} */
+function detectBrowserId() {
+	if (!cachedBrowserId) {
+		cachedBrowserId = (async () => {
+			try {
+				const nav = /** @type {Navigator & { brave?: { isBrave?: () => Promise<boolean> } }} */ (navigator);
+				if (await nav.brave?.isBrave?.()) {
+					return 'brave';
+				}
+			} catch {
+				// Ignore non-standard Brave detection failures.
+			}
+			const { userAgent, maxTouchPoints } = navigator;
+			if (/iPad|iPhone|iPod/.test(userAgent) || (maxTouchPoints > 1 && /Macintosh/.test(userAgent))) {
+				return 'ios';
+			}
+			if (/Edg\//.test(userAgent)) {
+				return 'edge';
+			}
+			if (/Firefox\//.test(userAgent)) {
+				return 'firefox';
+			}
+			if (/Chrome\/|CriOS\//.test(userAgent) && !/OPR\/|Vivaldi\/|SamsungBrowser\//.test(userAgent)) {
+				return 'chrome';
+			}
+			if (/Safari\//.test(userAgent) && !/Chrome\/|Chromium\//.test(userAgent)) {
+				return 'safari';
+			}
+			return null;
+		})();
+	}
+	return cachedBrowserId;
+}
+
+/** Return true when the page is already running as an installed standalone app. */
 export function isStandalone() {
 	return Boolean(/** @type {StandaloneNavigator} */ (navigator).standalone) ||
 		standaloneQueries.some((query) => { return query.matches; });
@@ -46,9 +84,14 @@ window.addEventListener('appinstalled', () => {
 });
 
 /**
- * Reveals and drives an app install control using native `<install>`, `beforeinstallprompt`, or `navigator.install()`.
+ * Reveals and drives an app install control using native `<install>`, `beforeinstallprompt`, `navigator.install()`, or a fallback instructions link.
  * @markup data-install - Button activated when `beforeinstallprompt` or `navigator.install()` is available.
- * @markup data-install-instructions - Fallback link to `/apps/install/` whose fragment is tailored to the detected browser when no programmatic install trigger is available.
+ * @markup data-install-instructions - Fallback link to installation instructions whose fragment is tailored to the detected browser when no programmatic install trigger is available.
+ * @cssprop --app-install-surface - Background color for the install control before hover.
+ * @cssprop --app-install-accent - Border, text, and hover background accent color for the install control.
+ * @cssprop --app-install-on-accent - Text color on hover when the accent background is applied.
+ * @cssprop --app-install-radius - Corner radius for the install control.
+ * @cssprop --app-install-font - Font family for the install control.
  */
 export class AppInstall extends HTMLElement {
 	/** @type {AbortController | null} */
@@ -81,9 +124,9 @@ export class AppInstall extends HTMLElement {
 	async #tailorInstructions(signal) {
 		const link = this.querySelector('[data-install-instructions]');
 		if (!(link instanceof HTMLAnchorElement) || !this.#instructionsHref) { return; }
-		const browser = await detectBrowser();
+		const browserId = await detectBrowserId();
 		if (signal.aborted || !this.isConnected) { return; }
-		link.href = browser ? `${this.#instructionsHref}#${browser.id}` : this.#instructionsHref;
+		link.href = browserId ? `${this.#instructionsHref}#${browserId}` : this.#instructionsHref;
 	}
 
 	#update = () => {

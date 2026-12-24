@@ -4,7 +4,7 @@ import { swapFragment } from './fragments.js';
 /** Load custom-element definitions only when matching markup is in the document. */
 function upgradeElements() {
 	if (!customElements.get('app-install') && document.querySelector('app-install')) {
-		import('./install.js').catch((error) => { console.error('Install enhancement unavailable', error); });
+		import('../components/app-install/index.js').catch((error) => { console.error('Install enhancement unavailable', error); });
 	}
 	if (!customElements.get('web-counter') && document.querySelector('web-counter')) {
 		import('../components/web-counter/index.js').catch((error) => { console.error('Web Counter unavailable', error); });
@@ -32,7 +32,7 @@ function activatedLink(event) {
 // Load before `load` settles so early beforeinstallprompt events are never missed.
 const { appScope } = document.body.dataset;
 if (appScope) {
-	const app = await import('./install.js').catch((error) => { console.error('Install enhancement unavailable', error); });
+	const app = await import('../components/app-install/index.js').catch((error) => { console.error('Install enhancement unavailable', error); });
 	// Let the browser dispatch the original link to another installed app or tab.
 	// This must precede fragment handling and work without View Transitions.
 	document.addEventListener('click', (event) => {
