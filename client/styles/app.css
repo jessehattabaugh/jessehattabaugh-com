@@ -60,7 +60,7 @@
 		}
 	}
 	@media (display-mode: standalone), (display-mode: minimal-ui), (display-mode: window-controls-overlay) {
-		app-install > install { display: none; }
+		app-install { display: none; }
 	}
 	push-subscription [data-push-unavailable] {
 		p {

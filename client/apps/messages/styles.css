@@ -96,6 +96,7 @@
 			z-index: 30;
 			display: flex;
 			align-items: center;
+			padding-inline: var(--space-xs);
 			background: var(--color-bg);
 			border-block-start: 1px solid var(--color-border);
 
@@ -136,30 +137,81 @@
 				form { margin: 0; }
 			}
 
-			[popovertarget="app-options"]:not(:has(+ div :is(install, form, [data-push-unavailable]):not([hidden]))) {
-				display: none;
-			}
+			/* Install and notification controls follow the same responsive shape as nav links. */
+			[data-toolbar-items] {
+				display: flex;
+				flex: 1;
+				align-items: center;
+				justify-content: safe center;
+				gap: clamp(.125rem, 1.5vw, .75rem);
+				overflow-x: auto;
 
-			#app-options {
-				&:popover-open { display: grid; }
-				install, button, install > a {
-					inline-size: 100%;
-					font-size: .875rem;
+				> nav {
+					display: flex;
+					align-items: center;
+					gap: inherit;
+					flex: none;
 				}
-				install { padding: 0; }
-				install > a { display: flex; }
-				&:popover-open install {
-					inline-size: auto;
-					justify-self: start;
-					font-size: 1rem;
-					&:has([data-install]:not([hidden])) { padding: 0; justify-self: stretch; }
+
+				push-subscription,
+				push-subscription > form,
+				[data-push-unavailable],
+				[data-push-unavailable] > p:last-child {
+					display: contents;
 				}
-				button { padding-inline: .5rem; }
+
+				[data-push-unavailable] > p:first-child {
+					position: absolute;
+					inset-block-start: 0;
+					inset-inline-start: 0;
+					inline-size: 1px;
+					block-size: 1px;
+					overflow: hidden;
+					clip-path: inset(50%);
+					white-space: nowrap;
+				}
+
+				:is(nav a, [data-install-instructions], [data-install], push-subscription form > button, [data-push-unavailable] a) {
+					display: inline-flex;
+					align-items: center;
+					justify-content: center;
+					gap: var(--space-sm);
+					min-inline-size: 3rem;
+					min-block-size: 3.25rem;
+					padding: var(--space-xs) var(--space-sm);
+					border: 0;
+					border-radius: var(--radius-pill);
+					background: transparent;
+					color: var(--color-text);
+					font: inherit;
+					font-weight: 400;
+					line-height: 1.25;
+					text-align: start;
+					text-decoration: none;
+					box-shadow: none;
+					transform: none;
+					cursor: pointer;
+					transition: background-color 0.15s, color 0.15s;
+
+					> svg { flex: none; }
+					&:hover:not(:disabled) {
+						background: var(--color-surface-elevated);
+						color: var(--color-text);
+						transform: none;
+						box-shadow: none;
+					}
+					&:focus-visible { outline-offset: -2px; }
+					&[aria-current='page'],
+					&[aria-pressed='true'] {
+						color: var(--color-accent);
+						font-weight: 700;
+						&:hover:not(:disabled) { color: var(--color-accent); }
+					}
+				}
 			}
 
 			site-account [popover] :is(a, button) { display: flex; inline-size: 100%; }
-			site-account [popover] :is(a, button),
-			#app-options:popover-open :is(install, button, install > a) {
+			site-account [popover] :is(a, button) {
 				align-items: center;
 				justify-content: flex-start;
 				text-align: start;
@@ -180,6 +232,7 @@
 
 			site-account {
 				order: -1;
+				flex: none;
 				font-size: .9375rem;
 				line-height: 1.3;
 
@@ -195,29 +248,6 @@
 					color: var(--color-accent-text);
 				}
 				[data-identity], [popovertarget] > svg { display: none; }
-			}
-
-			> nav {
-				display: flex;
-				flex: 1;
-				justify-content: space-around;
-				overflow-x: auto;
-
-				a {
-					display: inline-flex;
-					align-items: center;
-					justify-content: center;
-					gap: var(--space-sm);
-					min-block-size: 3.25rem;
-					min-inline-size: 3rem;
-					padding-inline: var(--space-sm);
-					color: var(--color-text);
-					text-decoration: none;
-					border-radius: var(--radius-pill);
-
-					&:hover { background: var(--color-surface-elevated); }
-					&[aria-current='page'] { color: var(--color-accent); font-weight: 700; }
-				}
 			}
 
 			a[data-compose-trigger] {
@@ -243,7 +273,7 @@
 				&:hover { background: var(--color-compose-hover); color: var(--color-compose-fg); }
 			}
 
-			> nav a > span,
+			[data-toolbar-items] :is(a, button) > span,
 			a[data-compose-trigger] > span {
 				position: absolute;
 				inline-size: 1px;
@@ -762,11 +792,17 @@
 					&:hover { background: var(--color-surface-elevated); }
 				}
 
-				> nav {
+				[data-toolbar-items] {
 					flex: none;
 					flex-direction: column;
 					align-items: center;
+					gap: 0;
 					overflow: visible;
+
+					> nav {
+						flex-direction: column;
+						align-items: inherit;
+					}
 				}
 
 				a[data-compose-trigger] {
@@ -797,29 +833,10 @@
 	/* ── Wide: right sidebar, still icon-only toolbar ── */
 	@media (min-width: 68rem) {
 		[data-messages] {
-			grid-template-columns: 14.5rem minmax(0, 38rem) minmax(16rem, 20rem);
+			grid-template-columns: 4.75rem minmax(0, 38rem) minmax(16rem, 20rem);
 
 			[data-toolbar] {
 				grid-row: 1;
-				align-items: stretch;
-				[popovertarget="app-options"] { display: none; }
-				#app-options:not(:popover-open) {
-					display: contents;
-
-					/* Chrome caps native install width at three times its intrinsic size. */
-					install { font-size: 1.25rem; }
-					install, [data-install], install > a {
-						align-items: center;
-						justify-content: center;
-						min-block-size: 44px;
-						border: 0;
-						border-radius: var(--radius-pill);
-						background: var(--color-compose-bg);
-						color: var(--color-compose-fg);
-						text-decoration: none;
-						&:hover { background: var(--color-compose-hover); }
-					}
-				}
 			}
 
 			[data-sidebar] {
@@ -839,12 +856,16 @@
 			grid-template-columns: 16.25rem minmax(0, 38rem) minmax(16rem, 20rem);
 
 			[data-toolbar] {
-				> nav {
+				align-items: stretch;
+
+				[data-toolbar-items] {
 					align-items: stretch;
 
-					a {
+					:is(nav a, [data-install-instructions], [data-install], push-subscription form > button, [data-push-unavailable] a) {
+						inline-size: 100%;
 						justify-content: flex-start;
 						padding-inline: var(--space-md);
+
 						> span { font-size: 1.1rem; }
 					}
 				}
@@ -855,12 +876,14 @@
 					padding-block: .65rem;
 				}
 
-				> nav a > span,
+				[data-toolbar-items] :is(a, button) > span,
 				a[data-compose-trigger] > span {
 					position: static;
 					inline-size: auto;
 					block-size: auto;
+					overflow: visible;
 					clip-path: none;
+					white-space: normal;
 				}
 			}
 
@@ -891,6 +914,7 @@
 			ol[aria-label='Messages'] li {
 				border: 1px solid CanvasText;
 			}
+			[data-toolbar-items] button[aria-pressed='true'] { outline: 1px solid Highlight; }
 			[data-feed-header] > nav a {
 				border-block-end-color: transparent;
 				&[aria-current='page'] { border-block-end-color: Highlight; }

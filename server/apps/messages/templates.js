@@ -1,5 +1,5 @@
 import { html } from '../../../shared/html.js';
-import { appInstall, layout } from '../../../shared/templates/layout.js';
+import { layout } from '../../../shared/templates/layout.js';
 import { paths } from '../../../shared/routes.js';
 import { signInLink, siteAccount } from '../../../shared/templates/account.js';
 import { pushSubscription } from '../../../shared/templates/push-subscription.js';
@@ -302,7 +302,7 @@ function composer(data, { modal = false } = {}) {
 }
 
 /** @param {MessagesData} data */
-function toolbarControls({ user, avatar, vapidPublicKey }) {
+function toolbarAccount({ user, avatar }) {
 	const handle = user?.email?.split('@')[0];
 	const trigger = html`
 		<span data-avatar>${avatar ? html`<img src="${avatar}" alt="" width="40" height="40" referrerpolicy="no-referrer" />` : icon('account')}</span>
@@ -311,18 +311,7 @@ function toolbarControls({ user, avatar, vapidPublicKey }) {
 			${handle && html`<span>@${handle}</span>`}
 		</span>
 		${icon('more')}`;
-	return html`
-		<button type="button" popovertarget="app-options" aria-label="Installation and notifications">${icon('bell')}</button>
-		<div id="app-options" popover>
-			${appInstall()}
-			${vapidPublicKey && pushSubscription({
-				action: paths.messagePush,
-				returnTo: paths.messages,
-				vapidPublicKey,
-				label: user ? 'Enable message notifications' : 'Enable post notifications',
-			})}
-		</div>
-		${siteAccount({ user: user ?? null, trigger })}`;
+	return html`${siteAccount({ user: user ?? null, trigger })}`;
 }
 
 /** @param {MessagesData} data */
@@ -442,15 +431,28 @@ export function messagesFragment(data = {}) {
 		<article data-messages>
 			<aside data-toolbar aria-label="Jessages toolbar">
 				<a href="${paths.messages}" data-target="#main" data-brand aria-label="Jessages home"><img src="./icon.svg" alt="" width="32" height="32" /></a>
-				<nav aria-label="Jessages links">
-					<a href="${paths.messages}" data-target="#main"${!data.selectedPost && view !== 'inbox' && html` aria-current="page"`}>${icon('home')}<span>Home</span></a>
-					${user && html`<a href="${inboxHref}" data-target="#main"${view === 'inbox' && html` aria-current="page"`}>${icon('messages')}<span>Inbox</span></a>`}
-					<a href="${paths.messagesFeed}">${icon('rss')}<span>RSS feed</span></a>
-					<a href="${paths.messagesDocs}">${icon('info')}<span>About Jessages</span></a>
-					${isOwner && html`<a href="${paths.analytics}">${icon('analytics')}<span>Visitor analytics</span></a>`}
-				</nav>
+				<div data-toolbar-items>
+					<nav aria-label="Jessages links">
+						<a href="${paths.messages}" data-target="#main"${!data.selectedPost && view !== 'inbox' && html` aria-current="page"`}>${icon('home')}<span>Home</span></a>
+						${user && html`<a href="${inboxHref}" data-target="#main"${view === 'inbox' && html` aria-current="page"`}>${icon('messages')}<span>Inbox</span></a>`}
+						<a href="${paths.messagesFeed}">${icon('rss')}<span>RSS feed</span></a>
+						<a href="${paths.messagesDocs}">${icon('info')}<span>About Jessages</span></a>
+						${isOwner && html`<a href="${paths.analytics}">${icon('analytics')}<span>Visitor analytics</span></a>`}
+					</nav>
+					<app-install>
+						<a href="#install" data-install-instructions>${icon('install')}<span>Install app</span></a>
+						<button type="button" data-install hidden>${icon('install')}<span>Install app</span></button>
+					</app-install>
+					${data.vapidPublicKey && pushSubscription({
+						action: paths.messagePush,
+						returnTo: paths.messages,
+						vapidPublicKey: data.vapidPublicKey,
+						label: user ? 'Enable message notifications' : 'Enable post notifications',
+						icon: icon('bell'),
+					})}
+				</div>
 				<a href="${composeHref}" data-compose-trigger>${icon('compose')}<span>${isOwner ? 'New post' : 'New message'}</span></a>
-				${toolbarControls(data)}
+				${toolbarAccount(data)}
 			</aside>
 			<div data-timeline>
 				<header data-feed-header>

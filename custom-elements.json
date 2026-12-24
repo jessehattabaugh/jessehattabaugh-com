@@ -2512,7 +2512,7 @@
 				},
 				{
 					"kind": "class",
-					"description": "Reveals and drives an app install control using native `<install>` or `beforeinstallprompt`.",
+					"description": "Reveals and drives an app install control using native `<install>`, `beforeinstallprompt`, or `navigator.install()`.",
 					"name": "AppInstall",
 					"superclass": {
 						"name": "HTMLElement"
@@ -2520,7 +2520,11 @@
 					"x-markup": [
 						{
 							"name": "data-install",
-							"description": "Fallback button activated when `beforeinstallprompt` fires without native `<install>`."
+							"description": "Button activated when `beforeinstallprompt` or `navigator.install()` is available."
+						},
+						{
+							"name": "data-install-instructions",
+							"description": "Fallback link to `#install` shown when no programmatic install trigger is available."
 						}
 					],
 					"tagName": "app-install",
@@ -2635,6 +2639,10 @@
 						{
 							"name": "data-push-instructions",
 							"description": "Anchor inside the fallback container whose href and text are tailored to the detected browser."
+						},
+						{
+							"name": "data-label",
+							"description": "Optional child element whose text is updated instead of replacing the button or link's full contents."
 						}
 					],
 					"tagName": "push-subscription",

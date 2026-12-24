@@ -59,6 +59,7 @@ function detectBrowser() {
  * @markup data-browser-status - Status region updated with subscription progress and error messages.
  * @markup data-push-unavailable - Fallback container revealed when the browser cannot subscribe to push notifications.
  * @markup data-push-instructions - Anchor inside the fallback container whose href and text are tailored to the detected browser.
+ * @markup data-label - Optional child element whose text is updated instead of replacing the button or link's full contents.
  * @fires {CustomEvent<{ fields: Record<string, string>, tasks: Array<Promise<unknown>>, error: string }>} push-before-subscribe - Bubbles, composed, and cancelable. Dispatched before requesting permission and subscribing so an app can validate inputs, attach extra form fields, or schedule async prep tasks.
  * @fires {CustomEvent<{ tasks: Array<Promise<unknown>> }>} push-unsubscribe - Bubbles and is composed. Dispatched after unsubscribing from PushManager so an app can clean up local state.
  * @fires {CustomEvent<{ subscribed: boolean }>} push-change - Bubbles and is composed. Emitted whenever the reflected subscription state is updated.
@@ -84,7 +85,7 @@ export class PushSubscriptionControl extends HTMLElement {
 		if (!(form instanceof HTMLFormElement) || !(button instanceof HTMLButtonElement)) {
 			return;
 		}
-		this.#enableLabel ??= button.textContent ?? 'Enable notifications';
+		this.#enableLabel ??= (button.querySelector('[data-label]') ?? button).textContent?.trim() ?? 'Enable notifications';
 		this.#instructionsHref ??= this.#instructionsLink()?.getAttribute('href') ?? null;
 		this.#syncController?.abort();
 		this.#syncController = null;
@@ -153,7 +154,8 @@ export class PushSubscriptionControl extends HTMLElement {
 		const link = this.#instructionsLink();
 		if (link && this.#instructionsHref) {
 			link.href = browser ? `${this.#instructionsHref}#${browser.id}` : this.#instructionsHref;
-			link.textContent = browser
+			const label = link.querySelector('[data-label]') ?? link;
+			label.textContent = browser
 				? `How to enable push notifications in ${browser.name}`
 				: 'How to enable push notifications in your browser';
 		}
@@ -212,7 +214,8 @@ export class PushSubscriptionControl extends HTMLElement {
 	/** @param {HTMLButtonElement} button @param {boolean} enabled */
 	#reflect(button, enabled) {
 		button.setAttribute('aria-pressed', String(enabled));
-		button.textContent = enabled ? 'Disable notifications' : (this.#enableLabel ?? 'Enable notifications');
+		const label = button.querySelector('[data-label]') ?? button;
+		label.textContent = enabled ? 'Disable notifications' : (this.#enableLabel ?? 'Enable notifications');
 		this.dispatchEvent(new CustomEvent('push-change', {
 			bubbles: true,
 			composed: true,
