@@ -38,3 +38,100 @@ test('app install button stays hidden unless the browser can install it and trig
 	await expect(page.locator('html')).toHaveAttribute('data-install-prompted', 'true');
 	await expect(installButton).toBeHidden();
 });
+
+/** @param {import('@playwright/test').Locator} control */
+async function expectBottomRightAndReadableHover(control) {
+	await expect(control).toBeVisible();
+	const viewport = control.page().viewportSize();
+	if (!viewport) { throw new Error('Expected viewport size'); }
+	const box = await control.boundingBox();
+	if (!box) { throw new Error('Expected install control bounding box'); }
+	expect(box.x + box.width).toBeGreaterThanOrEqual(viewport.width - 40);
+	expect(box.y + box.height).toBeGreaterThanOrEqual(viewport.height - 40);
+	await control.hover();
+	const colors = await control.evaluate(async (el) => {
+		await Promise.allSettled(el.getAnimations().map((animation) => { return animation.finished; }));
+		const style = getComputedStyle(el);
+		return { color: style.color, backgroundColor: style.backgroundColor };
+	});
+	expect(colors.color).not.toBe(colors.backgroundColor);
+}
+
+/**
+ * @param {import('@playwright/test').Page} page
+ * @param {string} appPath
+ * @param {'light' | 'dark'} colorScheme
+ */
+async function checkNativeCornerInstall(page, appPath, colorScheme) {
+	await page.emulateMedia({ colorScheme });
+	await page.goto(appPath);
+	const corner = page.getByRole('contentinfo').locator('install');
+	await expectBottomRightAndReadableHover(corner);
+	await expect.poll(async () => {
+		return corner.evaluate((el) => {
+			const installEl = /** @type {HTMLElement & { isValid?: boolean, invalidReason?: string }} */ (el);
+			return { isValid: installEl.isValid, invalidReason: installEl.invalidReason };
+		});
+	}).toEqual({ isValid: true, invalidReason: '' });
+}
+
+/**
+ * @param {import('@playwright/test').Page} fallbackPage
+ * @param {string} appPath
+ */
+async function checkFallbackCornerInstall(fallbackPage, appPath) {
+	await fallbackPage.goto(appPath);
+	await fallbackPage.evaluate(() => {
+		const event = new Event('beforeinstallprompt', { cancelable: true });
+		Object.assign(event, {
+			prompt: () => { return Promise.resolve(); },
+			userChoice: Promise.resolve({ outcome: 'dismissed' }),
+		});
+		window.dispatchEvent(event);
+	});
+	const footerButton = fallbackPage.getByRole('contentinfo').getByRole('button', { name: 'Install app', exact: true });
+	await expectBottomRightAndReadableHover(footerButton);
+	if (appPath === paths.messages) {
+		const toolbarButton = fallbackPage.getByRole('complementary', { name: 'Jessages toolbar' }).getByRole('button', { name: 'Install app', exact: true });
+		await expect(toolbarButton).toBeVisible();
+		await toolbarButton.hover();
+		const toolbarColors = await toolbarButton.evaluate(async (el) => {
+			await Promise.allSettled(el.getAnimations().map((animation) => { return animation.finished; }));
+			const style = getComputedStyle(el);
+			return { color: style.color, backgroundColor: style.backgroundColor };
+		});
+		expect(toolbarColors.color).not.toBe(toolbarColors.backgroundColor);
+	}
+}
+
+test('all apps show a valid bottom-right install button with readable hover text', { tag: '@once' }, async ({ page, browser }, testInfo) => {
+	const appPaths = [paths.crunch, paths.rainbow, paths.lightsfinder, paths.messages];
+	const hasNative = await page.evaluate(() => { return 'HTMLInstallElement' in window; });
+
+	if (hasNative) {
+		/** @type {Array<{ appPath: string, colorScheme: 'light' | 'dark' }>} */
+		const nativeCases = [
+			{ appPath: paths.crunch, colorScheme: 'light' },
+			{ appPath: paths.rainbow, colorScheme: 'light' },
+			{ appPath: paths.lightsfinder, colorScheme: 'dark' },
+			{ appPath: paths.messages, colorScheme: 'light' },
+			{ appPath: paths.messages, colorScheme: 'dark' },
+		];
+		await nativeCases.reduce((chain, { appPath, colorScheme }) => {
+			return chain.then(() => { return checkNativeCornerInstall(page, appPath, colorScheme); });
+		}, Promise.resolve());
+	}
+
+	const fallbackContext = await browser.newContext({ ...testInfo.project.use });
+	try {
+		const fallbackPage = await fallbackContext.newPage();
+		await fallbackPage.addInitScript(() => {
+			delete /** @type {Window & { HTMLInstallElement?: unknown }} */ (window).HTMLInstallElement;
+		});
+		await appPaths.reduce((chain, appPath) => {
+			return chain.then(() => { return checkFallbackCornerInstall(fallbackPage, appPath); });
+		}, Promise.resolve());
+	} finally {
+		await fallbackContext.close();
+	}
+});

@@ -21,35 +21,38 @@
 		align-items: center;
 		min-block-size: 44px;
 	}
-	app-install > install {
+	html:has(body[data-app] > footer app-install > :is(install, [data-install]):not([hidden])) {
+		scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+	}
+	body > footer:has(app-install > :is(install, [data-install]):not([hidden])) {
+		padding-block-end: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+	}
+	body > footer app-install > :is(install, [data-install]) {
+		position: fixed;
+		inset-inline-end: max(1rem, env(safe-area-inset-right, 0px));
+		inset-block-end: max(1rem, env(safe-area-inset-bottom, 0px));
+		z-index: 30;
 		display: inline-flex;
 		align-items: center;
+		min-block-size: 44px;
+		padding: .5rem 1rem;
 		font-family: var(--font-sans);
 		font-size: .875rem;
 		font-weight: 600;
 		line-height: 1.25;
+		background-color: var(--color-surface);
+		color: var(--color-accent);
+		border: 2px solid var(--color-accent);
 		border-radius: var(--radius);
+		box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
+		cursor: pointer;
 		transition: background-color 0.15s, color 0.15s, border-color 0.15s;
-		&:not(:has(> [data-install]:not([hidden]))) {
-			min-block-size: 44px;
-			padding: .5rem 1rem;
-			background-color: var(--color-surface);
-			color: var(--color-accent);
-			border: 2px solid var(--color-accent);
-			cursor: pointer;
-			&:hover {
-				background-color: var(--color-accent);
-				color: var(--color-on-accent);
-			}
-		}
-		> [data-install] {
-			min-block-size: 44px;
-			padding: .5rem 1rem;
-			font-size: .875rem;
-			background-color: var(--color-surface);
-		}
-		> [data-install]:hover {
+		&:hover:not(:disabled) {
 			background-color: var(--color-accent);
+			border-color: var(--color-accent);
+			color: var(--color-on-accent);
+			box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
+			transform: none;
 		}
 	}
 	@media (display-mode: standalone), (display-mode: minimal-ui), (display-mode: window-controls-overlay) {
@@ -132,8 +135,14 @@
 		}
 	}
 
+	@media (forced-colors: active) {
+		body > footer app-install > :is(install, [data-install]) {
+			border-color: ButtonText;
+		}
+	}
+
 	@media (prefers-reduced-motion: reduce) {
-		app-install > install {
+		body > footer app-install > :is(install, [data-install]) {
 			transition: none;
 		}
 	}

@@ -74,19 +74,13 @@ export class AppInstall extends HTMLElement {
 	#update = () => {
 		const standalone = installed || isStandalone();
 		const element = this.querySelector('install');
-		if (element instanceof HTMLElement) {
-			const button = element.querySelector('[data-install]');
-			if (hasNativeInstall) {
-				element.hidden = standalone;
-				if (button instanceof HTMLButtonElement) { button.hidden = true; }
-			} else {
-				const canInstall = !standalone && (hasWebInstall || Boolean(installationRequest));
-				element.hidden = !canInstall;
-				if (button instanceof HTMLButtonElement) { button.hidden = !canInstall; }
-			}
+		const button = this.querySelector('[data-install]');
+		if (element instanceof HTMLElement && hasNativeInstall) {
+			element.hidden = standalone;
+			if (button instanceof HTMLButtonElement) { button.hidden = true; }
 			return;
 		}
-		const button = this.querySelector('[data-install]');
+		if (element instanceof HTMLElement) { element.hidden = true; }
 		const canInstall = !standalone && (hasWebInstall || Boolean(installationRequest));
 		if (button instanceof HTMLButtonElement) { button.hidden = !canInstall; }
 	};

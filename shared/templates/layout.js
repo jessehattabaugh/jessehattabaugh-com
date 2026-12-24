@@ -51,7 +51,7 @@ const speculationRules = new Raw(
 );
 
 export function appInstall() {
-	return html`<app-install><install hidden><button type="button" class="btn btn--outline" data-install hidden>Install app</button></install></app-install>`;
+	return html`<app-install><install hidden></install><button type="button" class="btn btn--outline" data-install hidden>Install app</button></app-install>`;
 }
 
 /**
@@ -65,7 +65,7 @@ export function appInstall() {
  * @param {Raw} [opts.scripts]
  * @param {string} [opts.app] App identity; omitting it selects the site layout.
  * @param {string} [opts.appScope] Canonical app root when rendering a nested app page.
- * @param {boolean} [opts.sidebarControls] The app renders account and install controls in its own sidebar.
+ * @param {boolean} [opts.sidebarControls] The app renders account controls in its own sidebar.
  * @param {{ display_name: string } | null} [opts.user]
  * @returns {Raw}
  */
@@ -128,7 +128,6 @@ export const layout = ({
 				<a class="skip-link" href="#main">Skip to content</a>
 				${app && !sidebarControls && html`<header>
 					${siteAccount({ user, returnTo: appScope })}
-					${appInstall()}
 				</header>`}
 				${!app && html`<header>
 					<nav aria-label="Main">
@@ -145,7 +144,7 @@ export const layout = ({
 				</header>`}
 				<main id="main">${body}</main>
 				<footer>
-					${app ? html`${webCounter()}` : html`<div>
+					${app ? html`${webCounter()}${appInstall()}` : html`<div>
 						<p>
 							&copy; Jesse Hattabaugh &middot;
 							<a href="${paths.colophon}">How this site is built</a>
