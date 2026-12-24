@@ -1,6 +1,4 @@
 /** Browser push is optional; its server affordance is a real form. */
-import { base64urlToBytes } from './base64url.js';
-import { registerAppWorker } from './worker.js';
 
 const PUSH_UNAVAILABLE_ERRORS = new Set([
 	'AbortError',
@@ -13,6 +11,40 @@ const PUSH_UNAVAILABLE_ERRORS = new Set([
 /** @param {unknown} error */
 function isPushUnavailableError(error) {
 	return error instanceof DOMException && PUSH_UNAVAILABLE_ERRORS.has(error.name);
+}
+
+/** @param {string} b64url */
+function base64urlToBytes(b64url) {
+	const padded = b64url.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(b64url.length / 4) * 4, '=');
+	return Uint8Array.from(atob(padded), (character) => {
+		return character.charCodeAt(0);
+	});
+}
+
+/** @type {Map<string, Promise<ServiceWorkerRegistration | null>>} */
+const workerRegistrations = new Map();
+
+/** @param {HTMLElement} element @returns {Promise<ServiceWorkerRegistration | null>} */
+function resolveWorker(element) {
+	if (!('serviceWorker' in navigator)) {
+		return Promise.resolve(null);
+	}
+	const script = document.querySelector('script[data-service-worker]');
+	const workerUrl = element.getAttribute('service-worker') ?? script?.getAttribute('data-service-worker');
+	const scope = element.getAttribute('scope') ?? script?.getAttribute('data-scope') ?? './';
+	if (!workerUrl) {
+		return navigator.serviceWorker.getRegistration().then((reg) => { return reg ?? null; }).catch(() => { return null; });
+	}
+	const key = `${workerUrl}\0${scope}`;
+	let pending = workerRegistrations.get(key);
+	if (!pending) {
+		pending = navigator.serviceWorker.register(workerUrl, { scope, type: 'module' }).catch(() => {
+			workerRegistrations.delete(key);
+			return null;
+		});
+		workerRegistrations.set(key, pending);
+	}
+	return pending;
 }
 
 /** @type {Promise<{ id: string, name: string } | null> | null} */
@@ -54,6 +86,8 @@ function detectBrowser() {
 
 /**
  * Enhances a server-rendered push toggle form with PushManager subscription sync and submission.
+ * @attr {string} service-worker - Optional URL of the module service worker to register for PushManager. Falls back to `script[data-service-worker]`, then an existing registration.
+ * @attr {string} [scope=./] - Optional service worker registration scope paired with `service-worker`.
  * @markup data-key - Base64url-encoded VAPID application server public key on the child form.
  * @markup data-return - Expected redirect pathname after a successful subscribe or unsubscribe POST.
  * @markup data-browser-status - Status region updated with subscription progress and error messages.
@@ -62,6 +96,12 @@ function detectBrowser() {
  * @fires {CustomEvent<{ fields: Record<string, string>, tasks: Array<Promise<unknown>>, error: string }>} push-before-subscribe - Bubbles, composed, and cancelable. Dispatched before requesting permission and subscribing so an app can validate inputs, attach extra form fields, or schedule async prep tasks.
  * @fires {CustomEvent<{ tasks: Array<Promise<unknown>> }>} push-unsubscribe - Bubbles and is composed. Dispatched after unsubscribing from PushManager so an app can clean up local state.
  * @fires {CustomEvent<{ subscribed: boolean }>} push-change - Bubbles and is composed. Emitted whenever the reflected subscription state is updated.
+ * @cssprop --push-subscription-text - Text color for the button and fallback link.
+ * @cssprop --push-subscription-border - Border color for the button and fallback link.
+ * @cssprop --push-subscription-accent - Hover border, hover text, and active (`aria-pressed="true"`) color.
+ * @cssprop --push-subscription-accent-soft - Hover background color for the button and fallback link.
+ * @cssprop --push-subscription-radius - Corner radius for the button and fallback link.
+ * @cssprop --push-subscription-font - Font family for the button and fallback link.
  */
 export class PushSubscriptionControl extends HTMLElement {
 	/** @type {AbortController | null} */
@@ -234,7 +274,7 @@ export class PushSubscriptionControl extends HTMLElement {
 		this.#syncController = syncController;
 		const syncSignal = AbortSignal.any([signal, syncController.signal]);
 		try {
-			const reg = await registerAppWorker();
+			const reg = await resolveWorker(this);
 			if (syncSignal.aborted || this.#submitting || !this.isConnected) { return; }
 			if (!reg || !('pushManager' in reg)) {
 				await this.#showUnavailable(form, instructions, syncSignal);
@@ -307,7 +347,7 @@ export class PushSubscriptionControl extends HTMLElement {
 		/** @type {NotificationPermission} */
 		let observedPermission = Notification.permission;
 		try {
-			const reg = await registerAppWorker();
+			const reg = await resolveWorker(this);
 			if (signal.aborted || !this.isConnected) { return; }
 			if (!reg || !('pushManager' in reg)) {
 				if (status) { status.textContent = ''; }
@@ -455,7 +495,7 @@ export class PushSubscriptionControl extends HTMLElement {
 	async syncFields(fields, signal) {
 		const form = this.querySelector('form[data-push]');
 		if (!(form instanceof HTMLFormElement)) { return false; }
-		const reg = await registerAppWorker();
+		const reg = await resolveWorker(this);
 		const subscription = await reg?.pushManager.getSubscription();
 		if (!subscription || signal?.aborted || !this.isConnected) { return false; }
 		const body = new FormData(form);

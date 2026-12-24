@@ -1,5 +1,5 @@
 /* Site stylesheet: Frutiger Aero / glassmorphic theme and layout layers after base.css. */
-@layer reset, web-counter, base, layout, code-block, game-kit, app-install, components;
+@layer reset, web-counter, base, layout, code-block, game-kit, app-install, push-subscription, components;
 
 @font-face {
 	font-family: 'Plus Jakarta Sans';

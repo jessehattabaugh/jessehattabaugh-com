@@ -14,6 +14,7 @@ test('catalog showcases components and links to documentation', async ({ page })
 	await page.goto(paths.components);
 	await expect(page.getByRole('region', { name: 'app-install', exact: true })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'code-block', exact: true })).toBeVisible();
+	await expect(page.getByRole('region', { name: 'push-subscription', exact: true })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'web-counter', exact: true })).toBeVisible();
 	await page.getByRole('region', { name: 'web-counter', exact: true }).getByRole('link', { name: 'Documentation and examples for Web Counter' }).click();
 	await expect(page.getByRole('heading', { name: 'Web Counter', level: 1 })).toBeVisible();
@@ -45,6 +46,7 @@ test('catalog exposes the site-wide IDE manifest with resolvable registrations',
 			'code-block',
 			'email-sign-in',
 			'game-world',
+			'push-subscription',
 			'site-account',
 			'web-counter',
 		]),
@@ -62,11 +64,12 @@ test('published components and kits ship their manifests, modules, stylesheets, 
 	const catalogResponse = await request.get('/components/catalog.json');
 	expect(catalogResponse.ok()).toBe(true);
 	const catalog = await catalogResponse.json();
-	expect(catalog.components.map((/** @type {{ tag: string }} */ entry) => { return entry.tag; })).toEqual(['app-install', 'code-block', 'web-counter']);
+	expect(catalog.components.map((/** @type {{ tag: string }} */ entry) => { return entry.tag; })).toEqual(['app-install', 'code-block', 'push-subscription', 'web-counter']);
 
 	await Promise.all([
 		['app-install', paths.appInstall],
 		['code-block', paths.codeBlock],
+		['push-subscription', paths.pushSubscription],
 		['web-counter', paths.webCounter],
 	].map(async ([tag, basePath]) => {
 		const entry = catalog.components.find((/** @type {{ tag: string }} */ item) => { return item.tag === tag; });
