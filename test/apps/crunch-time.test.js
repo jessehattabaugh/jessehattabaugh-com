@@ -76,7 +76,7 @@ test('manual workouts feed Mochi, level up at 50 situps, survive reload, and ret
 	await expect(page.getByText('Lifetime situps', { exact: true }).locator('..').getByText('50', { exact: true })).toBeVisible();
 });
 
-test('server validation retains submitted count and style without saving or redirecting', async ({ page }) => {
+test('server validation retains submitted count and style without saving or redirecting', { tag: '@desktop' }, async ({ page }) => {
 	await page.goto(paths.crunch);
 	await page.getByLabel('Workout style', { exact: true }).selectOption({ label: 'Situps with a twist' });
 	const reps = page.getByLabel('Situps completed', { exact: true });
@@ -88,7 +88,7 @@ test('server validation retains submitted count and style without saving or redi
 	await expect(page.getByLabel('Workout style', { exact: true })).toHaveValue('twist');
 });
 
-test('workout records belong to the device and another device cannot view them', async ({ page, browser, baseURL, saveWorkout }) => {
+test('workout records belong to the device and another device cannot view them', { tag: '@desktop' }, async ({ page, browser, baseURL, saveWorkout }) => {
 	await page.goto(paths.crunch);
 	await saveWorkout(7);
 	const other = await browser.newContext({ baseURL, javaScriptEnabled: false });

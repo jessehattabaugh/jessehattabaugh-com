@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { test, expect, signIn } from '../../shared/auth.js';
 import { SAMPLE_PNG } from './fixtures.js';
 
-test('the owner publishes a post with a photo, OpenGraph link preview, share links, and RSS entry', async ({ page, browser, request, identities, javaScriptEnabled }, testInfo) => {
+test('the owner publishes a post with a photo, OpenGraph link preview, share links, and RSS entry', { tag: '@desktop' }, async ({ page, browser, request, identities, javaScriptEnabled }, testInfo) => {
 	const owner = await identities.owner();
 	await signIn(page, owner);
 	const marker = `Microblog ${randomUUID()}`;
@@ -71,7 +71,7 @@ test('the owner publishes a post with a photo, OpenGraph link preview, share lin
 	expect(rssXml).toContain('<enclosure ');
 });
 
-test('visitor messages stay private to everyone except the owner until flagged public', async ({ page, browser, request, identities }, testInfo) => {
+test('visitor messages stay private to everyone except the owner until flagged public', { tag: '@desktop' }, async ({ page, browser, request, identities }, testInfo) => {
 	const visitor = identities.create();
 	const owner = await identities.owner();
 	const message = `Visitor note ${randomUUID()}`;

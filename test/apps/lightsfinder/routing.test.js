@@ -2,7 +2,7 @@ import { test, expect, authenticate } from '../../shared/auth.js';
 import { paths } from '../../../shared/routes.js';
 import { publish, sighting } from './fixtures.js';
 
-test('a road-based circuit respects its budget, or explicitly reports service unavailability', async ({ page, identities }) => {
+test('a road-based circuit respects its budget, or explicitly reports service unavailability', { tag: '@desktop' }, async ({ page, identities }) => {
 	await authenticate(page, identities.create());
 	const fixture = sighting();
 	await publish(page, fixture);

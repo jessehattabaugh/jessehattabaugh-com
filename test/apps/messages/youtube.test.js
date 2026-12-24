@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect, signIn } from '../../shared/auth.js';
 
-test('YouTube video links render an inline click-to-play player in posts and conversations', async ({ page, browser, identities, javaScriptEnabled }, testInfo) => {
+test('YouTube video links render an inline click-to-play player in posts and conversations', { tag: '@desktop' }, async ({ page, browser, identities, javaScriptEnabled }, testInfo) => {
 	const owner = await identities.owner();
 	const visitor = identities.create();
 	const postMarker = `YouTube post ${randomUUID()}`;

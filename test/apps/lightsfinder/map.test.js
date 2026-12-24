@@ -35,7 +35,7 @@ test('denied location permission leaves map navigation available and allows retr
 	await expect(page.getByRole('region', { name: 'Lights map' })).toBeVisible();
 });
 
-test('dragging the map searches its new center, wheel zooms, and back restores the area', { tag: '@js' }, async ({ page }) => {
+test('dragging the map searches its new center, wheel zooms, and back restores the area', { tag: '@once' }, async ({ page }) => {
 	await page.goto(`${paths.lightsfinder}?lat=51.5&lon=0&zoom=12`);
 	const map = page.getByRole('group', { name: 'Street map with holiday light sightings' });
 	await expect(map).toHaveAttribute('data-slippy', 'true');
@@ -69,7 +69,7 @@ test('touch dragging and pinch zoom search the selected area', { tag: '@touch' }
 	await expect(map).toBeVisible();
 });
 
-test('keyboard navigation pans and zooms the map while keeping focus', { tag: '@js' }, async ({ page }) => {
+test('keyboard navigation pans and zooms the map while keeping focus', { tag: '@once' }, async ({ page }) => {
 	await page.goto(`${paths.lightsfinder}?lat=51.5&lon=0&zoom=12`);
 	const map = page.getByRole('group', { name: 'Street map with holiday light sightings' });
 	await expect(map).toHaveAttribute('data-slippy', 'true');
