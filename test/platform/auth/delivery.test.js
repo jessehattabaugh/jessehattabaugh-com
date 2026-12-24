@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { test, expect, signOutOfJessages, signIn, emailSignIn, confirmationLink } from '../../shared/auth.js';
+import { test, expect, signOutOfJessages, signIn, emailSignIn, confirmationLink, openAccount } from '../../shared/auth.js';
 import { previewDatabase } from '../../shared/database.js';
 import { expireVerification } from '../../shared/fixtures.js';
 import { paths } from '../../../shared/routes.js';
@@ -102,6 +102,7 @@ test.describe('real email delivery and verification', () => {
 		await page.getByLabel('Message', { exact: true }).fill(message);
 		await page.getByRole('button', { name: 'Send', exact: true }).click();
 		await expect(page.getByText(message, { exact: true })).toBeVisible();
+		await openAccount(page);
 		await page.getByText('Recovery email', { exact: true }).first().click();
 		await page.getByRole('textbox', { name: 'Recovery email', exact: true }).fill(recovery.email);
 		await page.getByRole('button', { name: 'Confirm recovery email', exact: true }).click();
