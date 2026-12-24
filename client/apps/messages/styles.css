@@ -349,6 +349,8 @@
 				align-items: center;
 				justify-content: flex-end;
 				gap: var(--space-sm);
+				padding-block-start: var(--space-md);
+				border-block-start: 1px solid var(--color-border);
 				color: var(--color-text-muted);
 
 				web-counter {
@@ -772,9 +774,10 @@
 		body[data-app='messages']:has([data-messages]) > main { padding-block: 0; }
 
 		[data-messages] {
-			grid-template-columns: 4.75rem minmax(0, 38rem);
+			--footer-height: 5rem;
+			grid-template-columns: 6rem minmax(0, 38rem);
 			justify-content: center;
-			gap: 0 1.25rem;
+			gap: 0;
 			padding-inline: var(--space-md);
 			padding-block-end: 0;
 			align-items: start;
@@ -789,9 +792,13 @@
 				flex-direction: column;
 				align-items: center;
 				gap: .35rem;
-				padding-block: 1rem;
+				padding: 1rem 0 0;
 				background: transparent;
 				border: 0;
+
+				> :not(site-account) {
+					margin-inline-end: 1.25rem;
+				}
 
 				[data-brand] {
 					display: grid;
@@ -825,12 +832,22 @@
 				}
 
 				> * { flex-shrink: 0; }
-				site-account { order: 0; }
+				site-account {
+					order: 0;
+					align-self: stretch;
+					display: flex;
+					align-items: center;
+					justify-content: center;
+					block-size: var(--footer-height);
+					padding-inline-end: 1.25rem;
+					background: var(--color-bg);
+					border-block-start: 1px solid var(--color-border);
+				}
 			}
 
 			[data-timeline] {
 				border-inline: 1px solid var(--color-border);
-				min-block-size: 70dvh;
+				min-block-size: calc(100dvh - var(--footer-height));
 			}
 
 			[data-sidebar] {
@@ -843,25 +860,20 @@
 	/* ── Medium: keep counter and install inline with account when sidebar moves below the feed ── */
 	@media (min-width: 48rem) and (width < 68rem) {
 		html:has([data-messages]) {
-			scroll-padding-bottom: 6rem;
+			scroll-padding-bottom: 5rem;
 		}
 		[data-messages] {
-			padding-block-end: 6rem;
-
-			[data-timeline] {
-				min-block-size: calc(100dvh - 6rem);
-			}
+			padding-block-end: var(--footer-height);
 
 			[data-sidebar] > footer {
 				position: fixed;
 				inset-block-end: 0;
 				inset-inline-start: max(calc(50% - 16rem), calc(var(--space-md) + 6rem));
 				inline-size: min(38rem, calc(100% - var(--space-md) * 2 - 6rem));
+				block-size: var(--footer-height);
 				z-index: 20;
-				min-block-size: 3rem;
-				padding: 1rem var(--space-md);
+				padding: 0 var(--space-md);
 				background: var(--color-bg);
-				border-inline: 1px solid var(--color-border);
 				border-block-start: 1px solid var(--color-border);
 			}
 		}
@@ -869,11 +881,33 @@
 
 	/* ── Wide: right sidebar, still icon-only toolbar ── */
 	@media (min-width: 68rem) {
+		html:has([data-messages]) {
+			scroll-padding-bottom: 6rem;
+		}
 		[data-messages] {
-			grid-template-columns: 4.75rem minmax(0, 38rem) minmax(16rem, 20rem);
+			grid-template-columns: 6rem minmax(0, 38rem) minmax(17.25rem, 21.25rem);
 
 			[data-toolbar] {
 				grid-row: 1;
+			}
+
+			[data-timeline] {
+				display: flex;
+				flex-direction: column;
+				min-block-size: 100dvh;
+
+				&::after {
+					content: '';
+					position: sticky;
+					inset-block-end: 0;
+					z-index: 15;
+					flex-shrink: 0;
+					block-size: var(--footer-height);
+					margin-block-start: auto;
+					margin-inline: -1px;
+					background: var(--color-bg);
+					border-block-start: 1px solid var(--color-border);
+				}
 			}
 
 			[data-sidebar] {
@@ -886,11 +920,18 @@
 				display: flex;
 				flex-direction: column;
 				gap: var(--space-md);
-				padding: 1rem 0;
+				padding: 1rem 0 0;
+
+				> section {
+					margin-inline-start: 1.25rem;
+				}
 
 				> footer {
 					margin-block-start: auto;
-					min-block-size: 3rem;
+					block-size: var(--footer-height);
+					padding: 0 0 0 1.25rem;
+					background: var(--color-bg);
+					border-block-start: 1px solid var(--color-border);
 				}
 			}
 		}
@@ -899,7 +940,8 @@
 	/* ── Widest: labelled toolbar ── */
 	@media (min-width: 78.75rem) {
 		[data-messages] {
-			grid-template-columns: 16.25rem minmax(0, 38rem) minmax(16rem, 20rem);
+			--footer-height: 5.75rem;
+			grid-template-columns: 17.5rem minmax(0, 38rem) minmax(17.25rem, 21.25rem);
 
 			[data-toolbar] {
 				align-items: stretch;
@@ -917,7 +959,7 @@
 				}
 
 				a[data-compose-trigger] {
-					inline-size: 100%;
+					inline-size: auto;
 					padding-inline: 1.25rem;
 					padding-block: .65rem;
 				}
@@ -931,10 +973,10 @@
 					clip-path: none;
 					white-space: normal;
 				}
-			}
 
-			[data-sidebar] > footer {
-				min-block-size: 3.75rem;
+				site-account {
+					justify-content: flex-start;
+				}
 			}
 
 			[data-toolbar] site-account [popovertarget] {
