@@ -156,7 +156,7 @@
 					display: contents;
 				}
 
-				:is(nav a, [data-install], push-subscription :is(form > button, [data-push-instructions])) {
+				:is(nav a, [data-install], [data-install-instructions], push-subscription :is(form > button, [data-push-instructions])) {
 					display: inline-flex;
 					align-items: center;
 					justify-content: center;
@@ -907,7 +907,7 @@
 				[data-toolbar-items] {
 					align-items: stretch;
 
-					:is(nav a, [data-install], push-subscription :is(form > button, [data-push-instructions])) {
+					:is(nav a, [data-install], [data-install-instructions], push-subscription :is(form > button, [data-push-instructions])) {
 						inline-size: 100%;
 						justify-content: flex-start;
 						padding-inline: var(--space-md);

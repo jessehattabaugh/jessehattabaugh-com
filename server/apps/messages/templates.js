@@ -442,6 +442,7 @@ export function messagesFragment(data = {}) {
 					</nav>
 					<app-install>
 						<button type="button" data-install hidden>${icon('install')}<span>Install app</span></button>
+						<a href="${paths.install}" data-install-instructions>${icon('install')}<span>Install app</span></a>
 					</app-install>
 					${data.vapidPublicKey && pushSubscription({
 						action: paths.messagePush,

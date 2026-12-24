@@ -51,7 +51,7 @@ const speculationRules = new Raw(
 );
 
 export function appInstall() {
-	return html`<app-install><install hidden></install><button type="button" class="btn btn--outline" data-install hidden>Install app</button></app-install>`;
+	return html`<app-install><install><a href="${paths.install}" data-install-instructions>Install app</a></install><button type="button" class="btn btn--outline" data-install hidden>Install app</button></app-install>`;
 }
 
 /**

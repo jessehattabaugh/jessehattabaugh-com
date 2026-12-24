@@ -131,6 +131,12 @@ export const routes = {
 		heading: 'Enable Push Notifications',
 		sitemap: true,
 	},
+	install: {
+		path: '/apps/install/',
+		template: ['build/templates/install.js', 'installHelp'],
+		heading: 'Install Web Apps',
+		sitemap: true,
+	},
 
 	// Games.
 	games: {
