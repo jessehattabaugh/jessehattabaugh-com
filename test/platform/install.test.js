@@ -88,22 +88,34 @@ async function expectMessagesSidebarInline(page, installControl) {
 	const cta = page.getByRole('region', { name: 'Message Jesse', exact: true });
 	const feed = page.getByRole('region', { name: 'Public feed', exact: true });
 	const account = page.locator('site-account');
-	const counter = sidebar.locator('footer web-counter');
+	const footer = sidebar.locator('footer');
+	const timeline = page.locator('[data-timeline]');
+	const counter = footer.locator('web-counter');
 	await expect(cta).toBeVisible();
 	await expect(counter).toBeVisible();
 	await expect(installControl).toBeVisible();
+	await expect(footer).toHaveCSS('border-top-width', '1px');
+	await expect(footer).toHaveCSS('border-top-style', 'solid');
+	await expect(account).toHaveCSS('border-top-width', '1px');
+	await expect(account).toHaveCSS('border-top-style', 'solid');
+	await expect(timeline).toHaveCSS('border-left-width', '1px');
+	await expect(timeline).toHaveCSS('border-right-width', '1px');
 	const toolbarBox = await toolbar.boundingBox();
 	const sidebarBox = await sidebar.boundingBox();
 	const ctaBox = await cta.boundingBox();
 	const feedBox = await feed.boundingBox();
 	const accountBox = await account.boundingBox();
+	const footerBox = await footer.boundingBox();
+	const timelineBox = await timeline.boundingBox();
 	const counterBox = await counter.boundingBox();
 	const installBox = await installControl.boundingBox();
-	if (!toolbarBox || !sidebarBox || !ctaBox || !feedBox || !accountBox || !counterBox || !installBox) {
-		throw new Error('Expected toolbar, sidebar, CTA, feed, account, counter, and install bounding boxes');
+	if (!toolbarBox || !sidebarBox || !ctaBox || !feedBox || !accountBox || !footerBox || !timelineBox || !counterBox || !installBox) {
+		throw new Error('Expected toolbar, sidebar, CTA, feed, account, footer, timeline, counter, and install bounding boxes');
 	}
 	expect(ctaBox.x).toBeGreaterThanOrEqual(toolbarBox.x + toolbarBox.width - 1);
 	expect(ctaBox.y + ctaBox.height).toBeLessThanOrEqual(feedBox.y + 1);
+	expect(Math.abs(accountBox.y - footerBox.y)).toBeLessThanOrEqual(1);
+	expect(timelineBox.y + timelineBox.height).toBeGreaterThanOrEqual(footerBox.y - 1);
 	const accountCenterY = accountBox.y + accountBox.height / 2;
 	for (const box of [counterBox, installBox]) {
 		expect(box.x).toBeGreaterThanOrEqual(sidebarBox.x - 1);
