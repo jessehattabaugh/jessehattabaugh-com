@@ -3,7 +3,7 @@ import { registerPrecacheLifecycle, staleWhileRevalidate, offlineNavigate } from
 
 const sw = /** @type {ServiceWorkerGlobalScope} */ (/** @type {unknown} */ (self));
 const CACHE_PREFIX = 'crunch-time-public-';
-const CACHE = `${CACHE_PREFIX}v8`;
+const CACHE = `${CACHE_PREFIX}v9`;
 const OFFLINE = new URL('./offline.html', sw.registration.scope).href;
 const ASSETS = [
 	OFFLINE,

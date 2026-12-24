@@ -2629,12 +2629,8 @@
 							"description": "Status region updated with subscription progress and error messages."
 						},
 						{
-							"name": "data-push-unavailable",
-							"description": "Fallback container revealed when the browser cannot subscribe to push notifications."
-						},
-						{
 							"name": "data-push-instructions",
-							"description": "Anchor inside the fallback container whose href and text are tailored to the detected browser."
+							"description": "Fallback link shown (or navigated to on denial) when push notifications are disabled in a supported browser, with href tailored to the detected browser."
 						},
 						{
 							"name": "data-label",

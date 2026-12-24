@@ -205,7 +205,7 @@ test('publishing an owner post pushes a notification to anonymous Jessages subsc
 	const marker = `Broadcast ${randomUUID()}`;
 	await context.grantPermissions(['notifications']);
 	await page.goto('/apps/messages/');
-	const enable = page.getByRole('button', { name: 'Enable post notifications', exact: true });
+	const enable = page.getByRole('button', { name: 'Enable notifications', exact: true });
 	await expect(enable).toBeVisible();
 	const ownerContext = await browser.newContext({ ...testInfo.project.use });
 	try {
@@ -244,10 +244,9 @@ test('browsers that deny notifications hide the enable button and link to setup 
 	});
 
 	await page.goto('/apps/messages/');
-	await expect(page.getByText('Your browser doesn’t allow push notifications.', { exact: true })).toBeVisible({ timeout: 20000 });
-	await expect(page.getByRole('button', { name: 'Enable post notifications', exact: true })).toBeHidden();
-	const instructions = page.getByRole('link', { name: 'How to enable push notifications in Chrome', exact: true });
-	await expect(instructions).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Enable notifications', exact: true })).toBeHidden();
+	const instructions = page.getByRole('link', { name: 'Enable notifications', exact: true });
+	await expect(instructions).toBeVisible({ timeout: 20000 });
 	await expect(instructions).toHaveAttribute('href', '/apps/notifications/#chrome');
 	await instructions.click();
 	await expect(page.getByRole('heading', { name: 'Enable Push Notifications', level: 1, exact: true })).toBeVisible();
@@ -255,9 +254,10 @@ test('browsers that deny notifications hide the enable button and link to setup 
 
 	await authenticate(page, identities.create());
 	await page.goto('/apps/rainbow-hour/?lat=40.7128&lon=-74.006');
-	const unavailable = page.getByText('Your browser doesn’t allow push notifications.', { exact: true });
+	const rainbowInstructions = page.getByRole('link', { name: 'Enable Rainbow Hour Notifications', exact: true });
 	const enable = page.getByRole('button', { name: 'Enable Rainbow Hour Notifications', exact: true });
-	await expect(unavailable).toBeVisible({ timeout: 20000 });
+	await expect(rainbowInstructions).toBeVisible({ timeout: 20000 });
+	await expect(rainbowInstructions).toHaveAttribute('href', '/apps/notifications/#chrome');
 	await expect(enable).toBeHidden();
 
 	try {
@@ -266,7 +266,7 @@ test('browsers that deny notifications hide the enable button and link to setup 
 			permission: { name: 'notifications' },
 			setting: 'granted',
 		});
-		await expect(unavailable).toBeHidden({ timeout: 20000 });
+		await expect(rainbowInstructions).toBeHidden({ timeout: 20000 });
 		await expect(enable).toBeVisible();
 		await expect(enable).toBeEnabled();
 		await enable.click();
@@ -290,15 +290,17 @@ test('incognito push service rejection hides the enable button and links to setu
 		await signIn(incognitoPage, identities.create());
 
 		const msgEnable = incognitoPage.getByRole('button', { name: 'Enable message notifications', exact: true });
-		const msgUnavailable = incognitoPage.getByText('Your browser doesn’t allow push notifications.', { exact: true });
-		await expect(msgEnable.or(msgUnavailable)).toBeVisible({ timeout: 20000 });
-		if (await msgEnable.isVisible()) {
+		const msgLink = incognitoPage.getByRole('link', { name: 'Enable message notifications', exact: true });
+		await expect(msgEnable.or(msgLink)).toBeVisible({ timeout: 20000 });
+		if (await msgLink.isVisible()) {
+			await expect(msgLink).toHaveAttribute('href', '/apps/notifications/#chrome');
+			await msgLink.click();
+		} else {
 			await msgEnable.click();
 		}
-		await expect(msgUnavailable).toBeVisible({ timeout: 30000 });
-		await expect(msgEnable).toBeHidden();
+		await expect(incognitoPage).toHaveURL(/\/apps\/notifications\/#chrome$/, { timeout: 30000 });
+		await expect(incognitoPage.getByRole('heading', { name: 'Enable Push Notifications', level: 1, exact: true })).toBeVisible();
 		await expect(incognitoPage.getByText(/Registration failed/)).toHaveCount(0);
-		await expect(incognitoPage.getByRole('link', { name: 'How to enable push notifications in Chrome', exact: true })).toHaveAttribute('href', '/apps/notifications/#chrome');
 	} finally {
 		await incognito.close();
 	}

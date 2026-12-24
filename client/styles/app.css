@@ -14,7 +14,6 @@
 		flex-wrap: wrap;
 		gap: .75rem;
 	}
-	push-subscription [data-push-unavailable] a,
 	body > header nav[aria-label='Site account'] :is(a, button),
 	[data-app-doc] > p a {
 		display: inline-flex;
@@ -62,18 +61,6 @@
 	}
 	@media (display-mode: standalone), (display-mode: minimal-ui), (display-mode: window-controls-overlay) {
 		app-install { display: none; }
-	}
-	push-subscription [data-push-unavailable] {
-		p {
-			margin: 0;
-			color: var(--color-text-muted);
-			font-size: .9375rem;
-			line-height: 1.5;
-		}
-		a {
-			font-weight: 600;
-			text-underline-offset: 3px;
-		}
 	}
 	body > header nav[aria-label='Site account'] {
 		display: flex;

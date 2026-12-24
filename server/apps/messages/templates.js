@@ -447,7 +447,7 @@ export function messagesFragment(data = {}) {
 						action: paths.messagePush,
 						returnTo: paths.messages,
 						vapidPublicKey: data.vapidPublicKey,
-						label: user ? 'Enable message notifications' : 'Enable post notifications',
+						label: user ? 'Enable message notifications' : 'Enable notifications',
 						icon: icon('bell'),
 					})}
 				</div>
