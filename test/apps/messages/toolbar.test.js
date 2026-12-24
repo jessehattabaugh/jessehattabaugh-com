@@ -2,71 +2,84 @@ import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 import { test, expect, signOutOfJessages, signIn } from '../../shared/auth.js';
 
+/** @param {import('@playwright/test').Page} page */
+async function dispatchInstallPrompt(page) {
+	await page.evaluate(() => {
+		const event = new Event('beforeinstallprompt', { cancelable: true });
+		Object.assign(event, {
+			prompt: () => {
+				document.documentElement.dataset.installPrompted = 'true';
+				return Promise.resolve();
+			},
+			userChoice: Promise.resolve({ outcome: 'accepted' }),
+		});
+		window.dispatchEvent(event);
+	});
+}
+
 test('installation and post notifications are available from the Jessages toolbar', async ({ page, isMobile, javaScriptEnabled }) => {
 	await page.goto('/apps/messages/');
 	const toolbar = page.getByRole('complementary', { name: 'Jessages toolbar' });
-	await expect(toolbar).not.toContainText('<a href="#install">', { useInnerText: true });
+	await expect(page.locator('#install')).toHaveCount(0);
+	await expect(toolbar.getByRole('link', { name: 'Install app' })).toHaveCount(0);
 	const rss = toolbar.getByRole('navigation', { name: 'Jessages links' }).getByRole('link', { name: 'RSS feed', exact: true });
 	const compose = toolbar.getByRole('link', { name: 'New message', exact: true });
 	const installButton = toolbar.getByRole('button', { name: 'Install app', exact: true });
-	const installLink = toolbar.getByRole('link', { name: 'Install app', exact: true });
-	const install = installButton.or(installLink);
-	await expect(install).toBeInViewport();
-	await expect(install.locator('svg')).toBeVisible();
-	await expect(install).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+	if (!javaScriptEnabled) {
+		await expect(installButton).toBeHidden();
+		return;
+	}
+
+	const enable = toolbar.getByRole('button', { name: 'Enable post notifications', exact: true });
+	const instructions = toolbar.getByRole('link', { name: /How to enable push notifications/ });
+	const push = enable.or(instructions);
+	await expect(push).toBeInViewport({ timeout: 15000 });
+
+	const hasWebInstall = await page.evaluate(() => { return typeof /** @type {Navigator & { install?: unknown }} */ (navigator).install === 'function'; });
+	if (!hasWebInstall) {
+		await expect(installButton).toBeHidden();
+		await dispatchInstallPrompt(page);
+	}
+	await expect(installButton).toBeInViewport();
+
+	// Measure after async toolbar controls appear so layout shifts cannot cancel the hover transition.
 	const rssWidth = await rss.evaluate((el) => { return getComputedStyle(el).width; });
-	await expect(install).toHaveCSS('width', rssWidth);
 	await rss.hover();
 	const hoverColor = await rss.evaluate(async (el) => {
 		await Promise.all(el.getAnimations().map((animation) => { return animation.finished; }));
 		return getComputedStyle(el).backgroundColor;
 	});
-	await install.hover();
-	await expect(install).toHaveCSS('background-color', hoverColor);
-	await expect(install).toHaveCSS('transform', 'none');
+
+	await expect(push.locator('svg')).toBeVisible();
+	await expect(push).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+	await expect(push).toHaveCSS('width', rssWidth);
+	await push.hover();
+	await expect(push).toHaveCSS('background-color', hoverColor);
+	await expect(push).toHaveCSS('transform', 'none');
 	if (!isMobile) {
-		const installBox = await install.boundingBox();
+		const pushBox = await push.boundingBox();
+		const composeBox = await compose.boundingBox();
+		if (!pushBox || !composeBox) { throw new Error('Expected push and compose bounding boxes'); }
+		expect(pushBox.y).toBeLessThan(composeBox.y);
+	}
+
+	await expect(installButton.locator('svg')).toBeVisible();
+	await expect(installButton).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+	await expect(installButton).toHaveCSS('width', rssWidth);
+	await installButton.hover();
+	await expect(installButton).toHaveCSS('background-color', hoverColor);
+	await expect(installButton).toHaveCSS('transform', 'none');
+	if (!isMobile) {
+		const installBox = await installButton.boundingBox();
 		const composeBox = await compose.boundingBox();
 		if (!installBox || !composeBox) { throw new Error('Expected install and compose bounding boxes'); }
 		expect(installBox.y).toBeLessThan(composeBox.y);
 	}
-
-	if (javaScriptEnabled) {
-		const enable = toolbar.getByRole('button', { name: 'Enable post notifications', exact: true });
-		const instructions = toolbar.getByRole('link', { name: /How to enable push notifications/ });
-		const push = enable.or(instructions);
-		await expect(push).toBeInViewport({ timeout: 15000 });
-		await expect(push.locator('svg')).toBeVisible();
-		await expect(push).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-		await expect(push).toHaveCSS('width', rssWidth);
-		await push.hover();
-		await expect(push).toHaveCSS('background-color', hoverColor);
-		await expect(push).toHaveCSS('transform', 'none');
-		if (!isMobile) {
-			const pushBox = await push.boundingBox();
-			const composeBox = await compose.boundingBox();
-			if (!pushBox || !composeBox) { throw new Error('Expected push and compose bounding boxes'); }
-			expect(pushBox.y).toBeLessThan(composeBox.y);
-		}
-		if (await installLink.isVisible()) {
-			await page.evaluate(() => {
-				const event = new Event('beforeinstallprompt', { cancelable: true });
-				Object.assign(event, {
-					prompt: () => {
-						document.documentElement.dataset.installPrompted = 'true';
-						return Promise.resolve();
-					},
-					userChoice: Promise.resolve({ outcome: 'accepted' }),
-				});
-				window.dispatchEvent(event);
-			});
-			await expect(installButton).toBeVisible();
-			await expect(installLink).toBeHidden();
-			await installButton.click();
-			await expect(page.locator('html')).toHaveAttribute('data-install-prompted', 'true');
-			await expect(installButton).toBeHidden();
-			await expect(installLink).toBeHidden();
-		}
+	if (!hasWebInstall) {
+		await installButton.click();
+		await expect(page.locator('html')).toHaveAttribute('data-install-prompted', 'true');
+		await expect(installButton).toBeHidden();
+		await expect(page.locator('#install')).toHaveCount(0);
 	}
 });
 
@@ -144,12 +157,15 @@ test('the Jessages toolbar links are icon-only until wide enough for their label
 	const compose = toolbar.getByRole('link', { name: 'New message', exact: true });
 	const rssLabel = rss.locator('span');
 	const composeLabel = compose.locator('span');
-	const install = toolbar.getByRole('button', { name: 'Install app', exact: true }).or(toolbar.getByRole('link', { name: 'Install app', exact: true }));
+	const install = toolbar.getByRole('button', { name: 'Install app', exact: true });
 	const installLabel = install.locator('span');
 	const push = toolbar.getByRole('button', { name: 'Enable post notifications', exact: true }).or(toolbar.getByRole('link', { name: /How to enable push notifications/ }));
 	const pushLabel = push.locator('[data-label]');
-	await expect(install).toBeVisible();
 	await expect(push).toBeVisible({ timeout: 15000 });
+	if (!(await install.isVisible())) {
+		await dispatchInstallPrompt(page);
+	}
+	await expect(install).toBeVisible();
 
 	/** @param {import('@playwright/test').Locator} label @param {boolean} labelled */
 	async function expectLabel(label, labelled) {
@@ -228,11 +244,16 @@ test('the app follows the visitor’s light and dark color scheme preference', {
 	const toolbar = page.getByRole('complementary', { name: 'Jessages toolbar' });
 	const homeIcon = nav.getByRole('link', { name: 'Home', exact: true }).locator('svg');
 	const rssIcon = nav.getByRole('link', { name: 'RSS feed', exact: true }).locator('svg');
-	const installIcon = toolbar.getByRole('button', { name: 'Install app', exact: true }).or(toolbar.getByRole('link', { name: 'Install app', exact: true })).locator('svg');
+	const install = toolbar.getByRole('button', { name: 'Install app', exact: true });
+	const installIcon = install.locator('svg');
 
 	await page.emulateMedia({ colorScheme: 'dark' });
 	await page.goto('/apps/messages/');
 	await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+	if (!(await install.isVisible())) {
+		await dispatchInstallPrompt(page);
+	}
+	await expect(install).toBeVisible();
 	await expectContrastingIcon(homeIcon, 'bright');
 	await expectContrastingIcon(rssIcon, 'bright');
 	await expectContrastingIcon(installIcon, 'bright');

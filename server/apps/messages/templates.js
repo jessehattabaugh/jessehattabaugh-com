@@ -440,7 +440,6 @@ export function messagesFragment(data = {}) {
 						${isOwner && html`<a href="${paths.analytics}">${icon('analytics')}<span>Visitor analytics</span></a>`}
 					</nav>
 					<app-install>
-						<a href="#install" data-install-instructions>${icon('install')}<span>Install app</span></a>
 						<button type="button" data-install hidden>${icon('install')}<span>Install app</span></button>
 					</app-install>
 					${data.vapidPublicKey && pushSubscription({

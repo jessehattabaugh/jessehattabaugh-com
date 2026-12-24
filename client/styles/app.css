@@ -14,7 +14,6 @@
 		flex-wrap: wrap;
 		gap: .75rem;
 	}
-	#install a,
 	push-subscription [data-push-unavailable] a,
 	body > header nav[aria-label='Site account'] :is(a, button),
 	[data-app-doc] > p a {
@@ -22,12 +21,6 @@
 		align-items: center;
 		min-block-size: 44px;
 	}
-	#install {
-		flex-basis: 100%;
-		margin: 0;
-		&:not(:target) { display: none; }
-	}
-	app-install { display: contents; }
 	app-install > install {
 		display: inline-flex;
 		align-items: center;

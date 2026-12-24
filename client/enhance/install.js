@@ -30,7 +30,11 @@ function notify() {
 
 window.addEventListener('beforeinstallprompt', (event) => {
 	const needsPrompt = Array.from(listeners.values()).some((instance) => {
-		return !hasNativeInstall || !instance.querySelector('install');
+		const native = instance.querySelector('install');
+		if (native instanceof HTMLElement) {
+			return !native.hasAttribute('manifest') && !hasNativeInstall;
+		}
+		return true;
 	});
 	if (!needsPrompt) { return; }
 	event.preventDefault();
@@ -47,7 +51,6 @@ window.addEventListener('appinstalled', () => {
 /**
  * Reveals and drives an app install control using native `<install>`, `beforeinstallprompt`, or `navigator.install()`.
  * @markup data-install - Button activated when `beforeinstallprompt` or `navigator.install()` is available.
- * @markup data-install-instructions - Fallback link to `#install` shown when no programmatic install trigger is available.
  */
 export class AppInstall extends HTMLElement {
 	/** @type {AbortController | null} */
@@ -76,24 +79,20 @@ export class AppInstall extends HTMLElement {
 		const standalone = installed || isStandalone();
 		const element = this.querySelector('install');
 		if (element instanceof HTMLElement) {
-			const instructions = element.querySelector('a');
-			if (instructions) { instructions.hidden = true; }
 			const button = element.querySelector('[data-install]');
 			if (hasNativeInstall) {
-				element.hidden = standalone;
+				element.hidden = !element.hasAttribute('manifest') && standalone;
 				if (button instanceof HTMLButtonElement) { button.hidden = true; }
 			} else {
-				const canInstall = !standalone && Boolean(installationRequest);
+				const canInstall = !element.hasAttribute('manifest') && !standalone && (hasWebInstall || Boolean(installationRequest));
 				element.hidden = !canInstall;
 				if (button instanceof HTMLButtonElement) { button.hidden = !canInstall; }
 			}
 			return;
 		}
 		const button = this.querySelector('[data-install]');
-		const instructions = this.querySelector('[data-install-instructions]');
 		const canInstall = !standalone && (hasWebInstall || Boolean(installationRequest));
 		if (button instanceof HTMLButtonElement) { button.hidden = !canInstall; }
-		if (instructions instanceof HTMLElement) { instructions.hidden = standalone || canInstall; }
 	};
 
 	/** @param {MouseEvent} event */

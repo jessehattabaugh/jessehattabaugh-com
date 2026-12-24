@@ -2521,10 +2521,6 @@
 						{
 							"name": "data-install",
 							"description": "Button activated when `beforeinstallprompt` or `navigator.install()` is available."
-						},
-						{
-							"name": "data-install-instructions",
-							"description": "Fallback link to `#install` shown when no programmatic install trigger is available."
 						}
 					],
 					"tagName": "app-install",

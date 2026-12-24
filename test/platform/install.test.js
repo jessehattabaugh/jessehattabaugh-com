@@ -1,29 +1,34 @@
 import { test, expect } from '@playwright/test';
 import { paths } from '../../shared/routes.js';
 
-test('gallery installation offers instructions when native install is unavailable', async ({ page }) => {
+test('gallery shows native install controls only when supported and app pages omit install instructions', async ({ page, javaScriptEnabled }) => {
 	await page.goto(paths.apps);
-	const link = page.getByRole('link', { name: 'Install Crunch Time', exact: true });
-	if (!await link.isVisible()) {
-		// Playwright does not map native <install> elements to buttons.
-		await expect(page.getByLabel('Install Crunch Time', { exact: true }).filter({ visible: true })).toHaveCount(1);
-		return;
+	const hasNative = await page.evaluate(() => { return 'HTMLInstallElement' in window; });
+	// Playwright does not map native <install> elements to buttons.
+	const nativeInstall = page.getByLabel('Install Crunch Time', { exact: true });
+	await expect(page.getByRole('link', { name: 'Install Crunch Time', exact: true })).toHaveCount(0);
+	if (javaScriptEnabled && hasNative) {
+		await expect(nativeInstall.filter({ visible: true })).toHaveCount(1);
+	} else {
+		await expect(nativeInstall).toBeHidden();
 	}
-	await link.click();
+	await page.getByRole('link', { name: 'Open Crunch Time', exact: true }).click();
 	await expect(page.getByRole('heading', { level: 1, name: 'Crunch Time', exact: true })).toBeVisible();
-	const instructions = page.getByText(/Use the Install app button/);
-	await expect(instructions).toBeVisible();
-	await page.getByRole('link', { name: 'Continue to app' }).click();
-	await expect(instructions).toBeHidden();
+	await expect(page.locator('#install')).toHaveCount(0);
 });
 
 test('app install button stays hidden unless the browser can install it and triggers the prompt on click', async ({ page, javaScriptEnabled }) => {
 	await page.goto(paths.crunch);
+	await expect(page.locator('#install')).toHaveCount(0);
 	const installButton = page.getByRole('button', { name: 'Install app', exact: true });
-	await expect(installButton).toBeHidden();
-	if (!javaScriptEnabled) { return; }
+	if (!javaScriptEnabled) {
+		await expect(installButton).toBeHidden();
+		return;
+	}
 	const hasNative = await page.evaluate(() => { return 'HTMLInstallElement' in window; });
-	if (hasNative) { return; }
+	const hasWebInstall = await page.evaluate(() => { return typeof /** @type {Navigator & { install?: unknown }} */ (navigator).install === 'function'; });
+	if (hasNative || hasWebInstall) { return; }
+	await expect(installButton).toBeHidden();
 	await page.evaluate(() => {
 		const event = new Event('beforeinstallprompt', { cancelable: true });
 		Object.assign(event, {

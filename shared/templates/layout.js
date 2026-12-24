@@ -51,15 +51,7 @@ const speculationRules = new Raw(
 );
 
 export function appInstall() {
-	return html`<app-install><install><a href="#install">Install app</a><button type="button" class="btn btn--outline" data-install hidden>Install app</button></install></app-install>`;
-}
-
-function installInstructions() {
-	return html`<p id="install" tabindex="-1">
-		Use the Install app button if available, or look for Install in your browser’s menu.
-		On iPhone or iPad, open this page in Safari and choose Share, then Add to Home Screen.
-		<a href="#main">Continue to app</a>
-	</p>`;
+	return html`<app-install><install hidden><button type="button" class="btn btn--outline" data-install hidden>Install app</button></install></app-install>`;
 }
 
 /**
@@ -134,11 +126,9 @@ export const layout = ({
 			</head>
 			<body data-app="${app ?? ''}"${appScope && html` data-app-scope="${appScope}"`}>
 				<a class="skip-link" href="#main">Skip to content</a>
-				${sidebarControls && installInstructions()}
 				${app && !sidebarControls && html`<header>
 					${siteAccount({ user, returnTo: appScope })}
 					${appInstall()}
-					${installInstructions()}
 				</header>`}
 				${!app && html`<header>
 					<nav aria-label="Main">

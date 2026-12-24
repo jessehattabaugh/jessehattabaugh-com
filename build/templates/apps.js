@@ -52,9 +52,9 @@ export const apps = () => {
 								<h2>${item.name}</h2>
 								<div data-app-actions>
 									<a href="${item.href}" aria-label="Open ${item.name}">Open</a>
-									<install manifest="${item.href}manifest.webmanifest" installurl="${item.href}" aria-label="Install ${item.name}">
-										<a href="${item.href}#install" aria-label="Install ${item.name}">Install</a>
-									</install>
+									<app-install>
+										<install manifest="${item.href}manifest.webmanifest" aria-label="Install ${item.name}" hidden></install>
+									</app-install>
 								</div>
 								<p>${item.description}</p>
 								<ul class="list-plain" aria-label="Web platform features">

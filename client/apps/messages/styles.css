@@ -64,8 +64,6 @@
 
 @layer app {
 	body[data-app='messages'] {
-		> #install { margin: var(--space-md) auto; padding-inline: var(--space-md); }
-
 		> header {
 			inline-size: 100%;
 			max-inline-size: 76rem;
@@ -171,7 +169,7 @@
 					white-space: nowrap;
 				}
 
-				:is(nav a, [data-install-instructions], [data-install], push-subscription form > button, [data-push-unavailable] a) {
+				:is(nav a, [data-install], push-subscription form > button, [data-push-unavailable] a) {
 					display: inline-flex;
 					align-items: center;
 					justify-content: center;
@@ -861,7 +859,7 @@
 				[data-toolbar-items] {
 					align-items: stretch;
 
-					:is(nav a, [data-install-instructions], [data-install], push-subscription form > button, [data-push-unavailable] a) {
+					:is(nav a, [data-install], push-subscription form > button, [data-push-unavailable] a) {
 						inline-size: 100%;
 						justify-content: flex-start;
 						padding-inline: var(--space-md);
