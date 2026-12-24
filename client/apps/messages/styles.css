@@ -288,6 +288,15 @@
 			> section, > nav, > p { margin-inline: var(--space-md); }
 
 			> [role='status'], > [role='alert'] { margin-block: var(--space-sm); }
+			> section[aria-label='Message Jesse'] {
+				margin-block: var(--space-md);
+				padding: var(--space-md);
+				border-radius: 1rem;
+				background: var(--color-surface-elevated);
+
+				h2 { margin-block: 0 var(--space-sm); font-size: 1.1rem; }
+				p { margin-block: 0; }
+			}
 			h2 { margin-block-start: var(--space-md); font-size: 1.1rem; }
 		}
 
@@ -840,6 +849,33 @@
 			[data-sidebar] {
 				grid-column: 2;
 				padding-inline: 0;
+			}
+		}
+	}
+
+	/* ── Medium: keep counter and install inline with account when sidebar moves below the feed ── */
+	@media (min-width: 48rem) and (width < 68rem) {
+		html:has([data-messages]) {
+			scroll-padding-bottom: 6rem;
+		}
+		[data-messages] {
+			padding-block-end: 6rem;
+
+			[data-timeline] {
+				min-block-size: calc(100dvh - 6rem);
+			}
+
+			[data-sidebar] > footer {
+				position: fixed;
+				inset-block-end: 0;
+				inset-inline-start: max(calc(50% - 16rem), calc(var(--space-md) + 6rem));
+				inline-size: min(38rem, calc(100% - var(--space-md) * 2 - 6rem));
+				z-index: 20;
+				min-block-size: 3rem;
+				padding: 1rem var(--space-md);
+				background: var(--color-bg);
+				border-inline: 1px solid var(--color-border);
+				border-block-start: 1px solid var(--color-border);
 			}
 		}
 	}
