@@ -44,6 +44,7 @@
 	},
 	"private": true,
 	"exports": {
+		"./components/app-install": "./client/components/app-install/index.js",
 		"./components/web-counter": "./client/components/web-counter/index.js",
 		"./components/game-kit": "./client/components/game-kit/index.js",
 		"./components/game-kit/world-data": "./client/components/game-kit/world-data.js",

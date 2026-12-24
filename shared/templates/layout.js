@@ -1,5 +1,6 @@
 import { html, Raw } from '../html.js';
 import { siteAccount } from './account.js';
+import { appInstall } from './app-install.js';
 import { paths, navigationRoutes } from '../routes.js';
 import { webCounter } from './web-counter.js';
 
@@ -50,10 +51,6 @@ const speculationRules = new Raw(
 	}),
 );
 
-export function appInstall() {
-	return html`<app-install><install><a href="${paths.install}" data-install-instructions>Install app</a></install><button type="button" class="btn btn--outline" data-install hidden>Install app</button></app-install>`;
-}
-
 /**
  * @param {object} opts
  * @param {string} opts.title
@@ -103,6 +100,7 @@ export const layout = ({
 				<meta name="description" content="${description}" />
 				<link rel="stylesheet" href="/styles/base.css" />
 				<link rel="stylesheet" href="${paths.webCounter}styles.css" />
+				${app && html`<link rel="stylesheet" href="${paths.appInstall}styles.css" />`}
 				<link rel="stylesheet" href="${app ? '/styles/app.css' : '/styles/main.css'}" />
 				${!app && html`<link rel="preload" as="font" type="font/woff2" href="${paths.fontDisplay}" crossorigin />
 				<link rel="preload" as="font" type="font/woff2" href="${paths.fontSans}" crossorigin />`}

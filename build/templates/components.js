@@ -1,3 +1,4 @@
+import { appInstall } from '../../shared/templates/app-install.js';
 import { codeBlockHead, codeExample } from '../../shared/templates/code-example.js';
 import { html } from '../../shared/html.js';
 import { layout } from '../../shared/templates/layout.js';
@@ -7,6 +8,8 @@ import { componentCatalog, componentDeclarations, kitCatalog } from '../componen
 import { apiTable } from '../shared/cem-docs.js';
 import { breadcrumb } from '../shared/breadcrumb.js';
 
+const componentsHead = html`${codeBlockHead}<link rel="stylesheet" href="${paths.appInstall}styles.css" />`;
+
 /** @param {string} label @param {string} language @param {string} source */
 function code(label, language, source) {
 	return codeExample({ caption: `${label} · ${language}`, label, language: language.toLowerCase(), source });
@@ -15,13 +18,16 @@ function code(label, language, source) {
 /** Component-specific showcases; add a renderer alongside each new catalog entry.
  * @type {Map<string, () => import('../../shared/html.js').Raw>} */
 const showcases = new Map([
+	['app-install', () => {
+		return html`<app-install><button type="button" data-install hidden>Install app</button><a href="${paths.install}" data-install-instructions>Install app</a></app-install>`;
+	}],
 	['code-block', () => { return code('Sample markup', 'HTML', '<button type="button">Save</button>'); }],
 	['web-counter', () => { return html`${webCounter(1234)}`; }],
 ]);
 
 export function components() {
 	return layout({
-		head: codeBlockHead,
+		head: componentsHead,
 		title: 'Components',
 		path: paths.components,
 		description:
@@ -99,6 +105,43 @@ npx cem analyze --globs "vendor/web-counter/**/*.js"`,
 			</section>
 		</article>`,
 	});
+}
+
+export function appInstallPage() {
+	const api = componentDeclarations.get('app-install');
+	return layout({ head: componentsHead, title: 'App Install', path: paths.appInstall,
+		description: 'Add progressive web app installation with native <install>, beforeinstallprompt, navigator.install(), and a fallback instructions link.',
+		body: html`<article data-components>
+			${breadcrumb([{ label: 'All components', href: paths.components }, { label: 'App Install', href: paths.appInstall }])}
+			<h1>App Install</h1>
+			<p>${api?.description ?? 'Reveals and drives an app install control using native <install>, beforeinstallprompt, navigator.install(), or a fallback instructions link.'}</p>
+			<section aria-labelledby="app-install-button-example">
+				<h2 id="app-install-button-example">Prompt button with instructions fallback</h2>
+				<div data-live-example><app-install><button type="button" data-install hidden>Install app</button><a href="${paths.install}" data-install-instructions>Install app</a></app-install></div>
+			</section>
+			<section aria-labelledby="app-install-native-example">
+				<h2 id="app-install-native-example">Native install element with fallback</h2>
+				<div data-live-example>${appInstall()}</div>
+			</section>
+			<section aria-labelledby="app-install-usage">
+				<h2 id="app-install-usage">Usage</h2>
+				${code('App Install HTML', 'HTML', `<link rel="stylesheet" href="./styles.css">
+<script type="module" src="./index.js"></script>
+
+<app-install>
+	<install><a href="/apps/install/" data-install-instructions>Install app</a></install>
+	<button type="button" data-install hidden>Install app</button>
+</app-install>`)}
+				<p>Keep <code>styles.css</code> next to <code>index.js</code> so styling, standalone hiding, forced-colors outlines, and reduced-motion fallbacks stay packaged with the element. Without JavaScript, supporting browsers show the native <code>&lt;install&gt;</code> button and all other browsers show the fallback link.</p>
+				<p>When JavaScript loads, the element appends a detected browser anchor (such as <code>#chrome</code> or <code>#ios</code>) to <code>[data-install-instructions]</code>, hides itself in standalone display modes, and swaps between the fallback link and <code>[data-install]</code> whenever <code>beforeinstallprompt</code> or <code>navigator.install()</code> is available.</p>
+			</section>
+			${api && html`<section aria-labelledby="app-install-api">
+				<h2 id="app-install-api">API</h2>
+				${apiTable('Light-DOM hooks', api['x-markup'], 'app-install')}
+				${apiTable('CSS custom properties', api.cssProperties, 'app-install')}
+			</section>`}
+			<p><a href="${paths.appInstall}index.js">ES module</a> &middot; <a href="${paths.appInstall}styles.css">Stylesheet</a> &middot; <a href="${paths.appInstall}custom-elements.json">Custom Elements Manifest</a> &middot; <a href="${paths.appInstall}README.md">Component README</a> &middot; <a href="${paths.appInstall}LICENSE">MIT License</a></p>
+		</article>` });
 }
 
 export function webCounterPage() {

@@ -1,5 +1,5 @@
 /* Shared app chrome loaded after base.css. Each app supplies its palette and content styling. */
-@layer reset, web-counter, base, shell, theme, app;
+@layer reset, web-counter, base, app-install, shell, theme, app;
 
 @layer shell {
 	body > footer {
@@ -28,39 +28,6 @@
 	body > footer:has(app-install > :is(install, [data-install]):not([hidden])) site-account {
 		max-inline-size: calc(100vw - 13rem);
 	}
-	footer app-install > :is(install, [data-install]) {
-		display: inline-flex;
-		align-items: center;
-		min-block-size: 44px;
-		padding: .5rem 1rem;
-		font-family: var(--font-sans);
-		font-size: .875rem;
-		font-weight: 600;
-		line-height: 1.25;
-		background-color: var(--color-surface);
-		color: var(--color-accent);
-		border: 2px solid var(--color-accent);
-		border-radius: var(--radius);
-		cursor: pointer;
-		transition: background-color 0.15s, color 0.15s, border-color 0.15s;
-		&:hover:not(:disabled) {
-			background-color: var(--color-accent);
-			border-color: var(--color-accent);
-			color: var(--color-on-accent);
-			box-shadow: none;
-			transform: none;
-		}
-	}
-	footer app-install > install > [data-install-instructions] {
-		display: inline-flex;
-		align-items: center;
-		min-block-size: 44px;
-		margin: -.5rem -1rem;
-		padding: .5rem 1rem;
-		color: inherit;
-		text-decoration: none;
-		border-radius: inherit;
-	}
 	body > footer app-install > :is(install, [data-install]) {
 		position: fixed;
 		inset-inline-end: max(1rem, env(safe-area-inset-right, 0px));
@@ -70,9 +37,6 @@
 		&:hover:not(:disabled) {
 			box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
 		}
-	}
-	@media (display-mode: standalone), (display-mode: minimal-ui), (display-mode: window-controls-overlay) {
-		app-install { display: none; }
 	}
 	body > footer nav[aria-label='Site account'] {
 		display: flex;
@@ -136,18 +100,6 @@
 		> section, > p {
 			margin-block-start: var(--space-lg);
 			border-block-start: 1px solid var(--color-border);
-		}
-	}
-
-	@media (forced-colors: active) {
-		footer app-install > :is(install, [data-install]) {
-			border-color: ButtonText;
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		footer app-install > :is(install, [data-install]) {
-			transition: none;
 		}
 	}
 }

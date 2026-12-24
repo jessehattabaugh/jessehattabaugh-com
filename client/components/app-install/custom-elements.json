@@ -1,0 +1,85 @@
+{
+	"schemaVersion": "1.0.0",
+	"readme": "README.md",
+	"modules": [
+		{
+			"kind": "javascript-module",
+			"path": "index.js",
+			"declarations": [
+				{
+					"kind": "function",
+					"name": "isStandalone",
+					"description": "Return true when the page is already running as an installed standalone app."
+				},
+				{
+					"kind": "class",
+					"description": "Reveals and drives an app install control using native `<install>`, `beforeinstallprompt`, `navigator.install()`, or a fallback instructions link.",
+					"name": "AppInstall",
+					"cssProperties": [
+						{
+							"description": "Background color for the install control before hover.",
+							"name": "--app-install-surface"
+						},
+						{
+							"description": "Border, text, and hover background accent color for the install control.",
+							"name": "--app-install-accent"
+						},
+						{
+							"description": "Text color on hover when the accent background is applied.",
+							"name": "--app-install-on-accent"
+						},
+						{
+							"description": "Corner radius for the install control.",
+							"name": "--app-install-radius"
+						},
+						{
+							"description": "Font family for the install control.",
+							"name": "--app-install-font"
+						}
+					],
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-install",
+							"description": "Button activated when `beforeinstallprompt` or `navigator.install()` is available."
+						},
+						{
+							"name": "data-install-instructions",
+							"description": "Fallback link to installation instructions whose fragment is tailored to the detected browser when no programmatic install trigger is available."
+						}
+					],
+					"tagName": "app-install",
+					"customElement": true
+				}
+			],
+			"exports": [
+				{
+					"kind": "js",
+					"name": "isStandalone",
+					"declaration": {
+						"name": "isStandalone",
+						"module": "index.js"
+					}
+				},
+				{
+					"kind": "js",
+					"name": "AppInstall",
+					"declaration": {
+						"name": "AppInstall",
+						"module": "index.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "app-install",
+					"declaration": {
+						"name": "AppInstall",
+						"module": "index.js"
+					}
+				}
+			]
+		}
+	]
+}

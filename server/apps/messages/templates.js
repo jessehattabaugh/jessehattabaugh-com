@@ -1,5 +1,6 @@
 import { html } from '../../../shared/html.js';
-import { appInstall, layout } from '../../../shared/templates/layout.js';
+import { layout } from '../../../shared/templates/layout.js';
+import { appInstall } from '../../../shared/templates/app-install.js';
 import { webCounter } from '../../../shared/templates/web-counter.js';
 import { paths } from '../../../shared/routes.js';
 import { signInLink, siteAccount } from '../../../shared/templates/account.js';

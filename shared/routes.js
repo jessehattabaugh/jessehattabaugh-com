@@ -163,6 +163,12 @@ export const routes = {
 		navigation: 'Components',
 		navigationOrder: 5,
 	},
+	appInstall: {
+		path: '/components/app-install/',
+		template: ['build/templates/components.js', 'appInstallPage'],
+		heading: 'App Install',
+		sitemap: true,
+	},
 	codeBlock: {
 		path: '/components/code-block/',
 		template: ['build/templates/components.js', 'codeBlockPage'],
