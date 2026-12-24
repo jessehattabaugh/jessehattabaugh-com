@@ -63,24 +63,33 @@ async function expectBottomRightAndReadableHover(control) {
 }
 
 /**
- * Verify Jessages's page counter and install control sit in the right sidebar, horizontally inline with `site-account`.
+ * Verify Jessages's guest prompt sits at the top of the center feed, and its page counter and install control align horizontally with `site-account`.
  * @param {import('@playwright/test').Page} page
  * @param {import('@playwright/test').Locator} installControl
  */
 async function expectMessagesSidebarInline(page, installControl) {
 	await expect(page.locator('body > footer')).toHaveCount(0);
+	const toolbar = page.getByRole('complementary', { name: 'Jessages toolbar', exact: true });
 	const sidebar = page.getByRole('complementary', { name: 'More', exact: true });
+	const cta = page.getByRole('region', { name: 'Message Jesse', exact: true });
+	const feed = page.getByRole('region', { name: 'Public feed', exact: true });
 	const account = page.locator('site-account');
 	const counter = sidebar.locator('footer web-counter');
+	await expect(cta).toBeVisible();
 	await expect(counter).toBeVisible();
 	await expect(installControl).toBeVisible();
+	const toolbarBox = await toolbar.boundingBox();
 	const sidebarBox = await sidebar.boundingBox();
+	const ctaBox = await cta.boundingBox();
+	const feedBox = await feed.boundingBox();
 	const accountBox = await account.boundingBox();
 	const counterBox = await counter.boundingBox();
 	const installBox = await installControl.boundingBox();
-	if (!sidebarBox || !accountBox || !counterBox || !installBox) {
-		throw new Error('Expected sidebar, account, counter, and install bounding boxes');
+	if (!toolbarBox || !sidebarBox || !ctaBox || !feedBox || !accountBox || !counterBox || !installBox) {
+		throw new Error('Expected toolbar, sidebar, CTA, feed, account, counter, and install bounding boxes');
 	}
+	expect(ctaBox.x).toBeGreaterThanOrEqual(toolbarBox.x + toolbarBox.width - 1);
+	expect(ctaBox.y + ctaBox.height).toBeLessThanOrEqual(feedBox.y + 1);
 	const accountCenterY = accountBox.y + accountBox.height / 2;
 	for (const box of [counterBox, installBox]) {
 		expect(box.x).toBeGreaterThanOrEqual(sidebarBox.x - 1);
@@ -108,6 +117,20 @@ async function checkNativeCornerInstall(page, appPath, colorScheme) {
 				return { isValid: installEl.isValid, invalidReason: installEl.invalidReason };
 			});
 		}).toEqual({ isValid: true, invalidReason: '' });
+		if (colorScheme === 'light') {
+			await page.setViewportSize({ width: 900, height: 800 });
+			try {
+				await expectMessagesSidebarInline(page, corner);
+				await expect.poll(async () => {
+					return corner.evaluate((el) => {
+						const installEl = /** @type {HTMLElement & { isValid?: boolean, invalidReason?: string }} */ (el);
+						return { isValid: installEl.isValid, invalidReason: installEl.invalidReason };
+					});
+				}).toEqual({ isValid: true, invalidReason: '' });
+			} finally {
+				await page.setViewportSize({ width: 1280, height: 720 });
+			}
+		}
 		return;
 	}
 	const corner = page.getByRole('contentinfo').locator('install');

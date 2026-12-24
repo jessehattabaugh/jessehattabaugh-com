@@ -466,12 +466,12 @@ export function messagesFragment(data = {}) {
 				${error && !data.openCompose && html`<p id="messages-error" role="alert">${error}</p>`}
 				${notice && html`<p role="status">${notice}</p>`}
 				${emailUnverified && unverifiedNotice}
-				${timeline}
-			</div>
-			<aside data-sidebar aria-label="More">
 				${!user && html`<section aria-label="Message Jesse"><h2>Want to write to me?</h2>
 					${signInLink({ label: 'Sign in to your conversation', explanation: ', then choose “New message”. You’ll find my replies under “My messages”.' })}
 				</section>`}
+				${timeline}
+			</div>
+			<aside data-sidebar aria-label="More">
 				${isOwner && view !== 'inbox' && !data.selectedPost && conversationList && html`<section aria-label="Inbox">${conversationList}</section>`}
 				<footer>
 					${webCounter()}
