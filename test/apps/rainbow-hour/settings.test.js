@@ -55,7 +55,7 @@ test('maximum sun angle and radar tuning settings can be customized and persist 
 	}
 });
 
-test('invalid maximum sun angle returns 422, preserves the submitted value, and keeps saved preferences intact', async ({ page, javaScriptEnabled }) => {
+test('invalid maximum sun angle returns 422, preserves the submitted value, and keeps saved preferences intact', { tag: '@desktop' }, async ({ page, javaScriptEnabled }) => {
 	if (javaScriptEnabled) {
 		await page.goto('/apps/rainbow-hour/?lat=40.7128&lon=-74.006&maxAngle=42');
 		await expect(page.getByLabel('Maximum sun angle (°)', { exact: true })).toHaveValue('42', { timeout: 20000 });
@@ -78,7 +78,7 @@ test('invalid maximum sun angle returns 422, preserves the submitted value, and 
 	}
 });
 
-test('invalid tuning parameters return 422, preserve submitted values, and hide notifications', async ({ page }) => {
+test('invalid tuning parameters return 422, preserve submitted values, and hide notifications', { tag: '@once' }, async ({ page }) => {
 	/** @param {string} param @param {string} label @param {string} value @param {string} text */
 	async function assertInvalidParam(param, label, value, text) {
 		const response = await page.goto(`/apps/rainbow-hour/?lat=40.7128&lon=-74.006&${param}`);

@@ -1,7 +1,7 @@
 import { test, expect, signOutOfJessages, openAccount, signIn, confirmationLink } from '../../shared/auth.js';
 import { paths } from '../../../shared/routes.js';
 
-test('passkey sign-in without a valid passkey asks for email, then name only for new accounts', { tag: '@js' }, async ({ page, context, request, baseURL, identities }) => {
+test('passkey sign-in without a valid passkey asks for email, then name only for new accounts', { tag: '@once' }, async ({ page, context, request, baseURL, identities }) => {
 	const cdp = await context.newCDPSession(page);
 	await cdp.send('WebAuthn.enable');
 	await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true } });
@@ -32,7 +32,7 @@ test('passkey sign-in without a valid passkey asks for email, then name only for
 	await expect(page.getByRole('button', { name: 'Create passkey', exact: true })).toBeVisible();
 });
 
-test('a pending passkey is unusable until its own email link is confirmed, and an unrelated login does not attach it', { tag: '@js' }, async ({ page, context, identities }) => {
+test('a pending passkey is unusable until its own email link is confirmed, and an unrelated login does not attach it', { tag: '@once' }, async ({ page, context, identities }) => {
 	const cdp = await context.newCDPSession(page);
 	await cdp.send('WebAuthn.enable');
 	await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true } });

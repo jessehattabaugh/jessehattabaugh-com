@@ -10,7 +10,7 @@ const SAMPLE_MP4 = Buffer.from([
 	0x69, 0x73, 0x6f, 0x6d, 0x6d, 0x70, 0x34, 0x31,
 ]);
 
-test('the owner can publish a video post', async ({ page, identities }) => {
+test('the owner can publish a video post', { tag: '@desktop' }, async ({ page, identities }) => {
 	const owner = await identities.owner();
 	await signIn(page, owner);
 	const marker = `Video ${randomUUID()}`;
@@ -85,7 +85,7 @@ test('R2 videos over 2 MiB support a full body, bounded byte ranges and ETag rev
 	expect((await tailSlice.body()).toString()).toBe('END-OF-VIDEO-OK!');
 });
 
-test('pasting an image attaches it to the post and removing it clears its description', { tag: '@js' }, async ({ page, identities }) => {
+test('pasting an image attaches it to the post and removing it clears its description', { tag: '@once' }, async ({ page, identities }) => {
 	await signIn(page, await identities.owner());
 	await page.getByRole('link', { name: 'New post', exact: true }).click();
 	const content = page.getByLabel('What’s happening?', { exact: true });
@@ -147,7 +147,7 @@ for (const { width, tag } of [{ width: 1024, tag: '@once' }, { width: 2400, tag:
 	});
 }
 
-test('photos above the Cloudflare input limit are rejected before uploading', { tag: '@js' }, async ({ page, identities }) => {
+test('photos above the Cloudflare input limit are rejected before uploading', { tag: '@once' }, async ({ page, identities }) => {
 	const owner = await identities.owner();
 	await signIn(page, owner);
 	const marker = `Oversized photo ${randomUUID()}`;
@@ -167,7 +167,7 @@ test('photos above the Cloudflare input limit are rejected before uploading', { 
 	await expect(page.getByLabel('What’s happening?', { exact: true })).toHaveValue(marker);
 });
 
-test('an unconvertible video keeps the draft open for a successful retry', { tag: '@desktop' }, async ({ page, identities, javaScriptEnabled }) => {
+test('an unconvertible video keeps the draft open for a successful retry', { tag: '@once' }, async ({ page, identities }) => {
 	const owner = await identities.owner();
 	await signIn(page, owner);
 	const marker = `Large unconvertible ${randomUUID()}`;
@@ -182,7 +182,7 @@ test('an unconvertible video keeps the draft open for a successful retry', { tag
 	const close = dialog.getByRole('link', { name: 'Close composer' });
 	const progress = dialog.getByRole('progressbar');
 	await content.fill(marker);
-	if (javaScriptEnabled) { await expect(dialog.getByLabel('Alt text')).toBeHidden(); }
+	await expect(dialog.getByLabel('Alt text')).toBeHidden();
 	await media.setInputFiles({
 		name: 'too-large-invalid.mp4',
 		mimeType: 'video/mp4',
@@ -190,14 +190,12 @@ test('an unconvertible video keeps the draft open for a successful retry', { tag
 	});
 	await dialog.getByLabel('Alt text').fill('A short clip');
 	await post.click();
-	if (javaScriptEnabled) {
-		await expect(progress).toBeInViewport();
-		await expect(progress).toHaveAccessibleName(/Uploading video|Converting video/);
-		await expect(post).toBeDisabled();
-		await expect(media).toBeDisabled();
-		await expect(close).toBeDisabled();
-		await page.keyboard.press('Escape');
-	}
+	await expect(progress).toBeInViewport();
+	await expect(progress).toHaveAccessibleName(/Uploading video|Converting video/);
+	await expect(post).toBeDisabled();
+	await expect(media).toBeDisabled();
+	await expect(close).toBeDisabled();
+	await page.keyboard.press('Escape');
 
 	await expect(dialog.getByRole('alert')).toContainText(/Could not convert this video|still over 10 MB/, { timeout: 60000 });
 	await expect(progress).toBeHidden();
@@ -206,7 +204,7 @@ test('an unconvertible video keeps the draft open for a successful retry', { tag
 	await expect(media).toBeEnabled();
 	await expect(content).toHaveValue(marker);
 	await expect(dialog.getByLabel('Alt text')).toHaveValue('A short clip');
-	if (javaScriptEnabled) { await expect(media).toHaveValue(/too-large-invalid\.mp4$/); }
+	await expect(media).toHaveValue(/too-large-invalid\.mp4$/);
 
 	await media.setInputFiles({ name: 'clip.mp4', mimeType: 'video/mp4', buffer: SAMPLE_MP4 });
 	await post.click();

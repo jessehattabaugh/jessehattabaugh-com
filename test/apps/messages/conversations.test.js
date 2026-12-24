@@ -46,7 +46,7 @@ test('an owner selects a conversation and replies; the visitor attaches a photo 
 	} finally { await context.close(); }
 });
 
-test('server validation keeps a rejected message draft', async ({ page, identities }) => {
+test('server validation keeps a rejected message draft', { tag: '@desktop' }, async ({ page, identities }) => {
 	await signIn(page, identities.create());
 	await page.getByRole('link', { name: 'New message', exact: true }).click();
 	await page.getByLabel('Message', { exact: true }).fill(`Draft ${randomUUID()}`);

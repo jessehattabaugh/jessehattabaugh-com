@@ -24,7 +24,7 @@ test('a signed-in visitor cannot open analytics', { tag: '@once' }, async ({ pag
 	await expect(page.getByText('Only the site owner can view visitor analytics.')).toBeVisible();
 });
 
-test('the site owner can open analytics and switch date ranges on a preview', async ({ page, identities }) => {
+test('the site owner can open analytics and switch date ranges on a preview', { tag: '@desktop' }, async ({ page, identities }) => {
 	await signIn(page, await identities.owner());
 	await page.getByRole('link', { name: 'Visitor analytics' }).click();
 	await expect(page.getByRole('heading', { name: 'Visitor analytics', level: 1 })).toBeVisible();

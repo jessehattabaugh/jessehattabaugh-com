@@ -40,7 +40,7 @@ test('the tilemap reference shows rows and columns in their authored order', { t
 	})).toBe(true);
 });
 
-test('sprite priority controls which image is painted at an overlap', async ({ page, javaScriptEnabled }) => {
+test('sprite priority controls which image is painted at an overlap', { tag: '@desktop' }, async ({ page, javaScriptEnabled }) => {
 	await page.goto(gameKitReference('game-sprite'));
 	const moth = page.getByRole('img', { name: 'Priority moth' });
 	const screen = page.getByRole('group', { name: 'Sprite drawing order' });
@@ -60,7 +60,7 @@ test('sprite priority controls which image is painted at an overlap', async ({ p
 	await expect.poll(topSprite).toBe('Mirrored pine');
 });
 
-test('sprite position is visible at rest and the slider enlarges the bitmap from its top-left', async ({ page, javaScriptEnabled }) => {
+test('sprite position is visible at rest and the slider enlarges the bitmap from its top-left', { tag: '@desktop' }, async ({ page, javaScriptEnabled }) => {
 	await page.goto(gameKitReference('game-sprite'));
 	const sprite = page.getByRole('img', { name: 'Emerald Reach pine' });
 	await expect(sprite).toBeVisible();
@@ -93,7 +93,7 @@ const layerModes = [
 	['Perspective road', [['Road bend', '90'], ['Road travel', '20']]],
 ];
 
-test('layer modes respond to controls and keep an authored bitmap fallback', async ({ page, javaScriptEnabled }) => {
+test('layer modes respond to controls and keep an authored bitmap fallback', { tag: '@desktop' }, async ({ page, javaScriptEnabled }) => {
 	await page.goto(gameKitReference('game-layer'));
 	if (javaScriptEnabled) {
 		await expect(page.locator('game-layer:defined').first()).toBeAttached();
@@ -122,7 +122,7 @@ test('layer modes respond to controls and keep an authored bitmap fallback', asy
 	/* eslint-enable no-await-in-loop */
 });
 
-test('camera motion moves both parallax layers at the authored ratio', async ({ page, javaScriptEnabled }) => {
+test('camera motion moves both parallax layers at the authored ratio', { tag: '@desktop' }, async ({ page, javaScriptEnabled }) => {
 	await page.goto(gameKitReference('game-layer'));
 	const ridge = page.getByRole('img', { name: 'Emerald Reach mountains', exact: true });
 	const trees = page.getByRole('img', { name: 'Emerald Reach forest', exact: true });
@@ -149,7 +149,7 @@ test('camera motion moves both parallax layers at the authored ratio', async ({ 
 	await expect.poll(() => { return offset(trees); }).toBeCloseTo(-40);
 });
 
-test('fragment scenes support Back, deep links, and invalid destinations', async ({ page, javaScriptEnabled }) => {
+test('fragment scenes support Back, deep links, and invalid destinations', { tag: '@desktop' }, async ({ page, javaScriptEnabled }) => {
 	const flow = gameKitReference('game-flow');
 	await page.goto(flow);
 	const region = page.getByRole('region', { name: 'Scene switching' });
@@ -178,7 +178,7 @@ test('fragment scenes support Back, deep links, and invalid destinations', async
 	}
 });
 
-test('menu links navigate natively, and enhanced menus bubble cancelable actions and handle local keys', async ({ page, javaScriptEnabled }) => {
+test('menu links navigate natively, and enhanced menus bubble cancelable actions and handle local keys', { tag: '@desktop' }, async ({ page, javaScriptEnabled }) => {
 	await page.goto(gameKitReference('game-menu'));
 	const menu = page.getByRole('navigation', { name: 'Radio channels' });
 	await menu.getByRole('link', { name: 'Weather' }).click();
@@ -198,7 +198,7 @@ test('menu links navigate natively, and enhanced menus bubble cancelable actions
 	await expect(page).toHaveURL(/#demo-signal$/);
 });
 
-test('inventory uses native modal focus and close behavior and reflects open changes', async ({ page, javaScriptEnabled }) => {
+test('inventory uses native modal focus and close behavior and reflects open changes', { tag: '@desktop' }, async ({ page, javaScriptEnabled }) => {
 	await page.goto(gameKitReference('game-modal'));
 	const opener = page.getByRole('button', { name: 'Open inventory' });
 	const dialog = page.getByRole('dialog', { name: 'Inventory' });
@@ -242,7 +242,7 @@ test('the input reference emits events from direction, fire, and lifecycle butto
 	await expect(lifecycle.getByRole('status', { name: 'game-input event' })).toContainText('"command":"start"');
 });
 
-test('held fire destroys real enemies and awards score in the documented training world', { tag: '@js' }, async ({ page }) => {
+test('held fire destroys real enemies and awards score in the documented training world', { tag: '@once' }, async ({ page }) => {
 	await page.goto(docs);
 	const viewport = page.getByRole('group', { name: 'Training world viewport', exact: true });
 	await expect(page.getByRole('button', { name: 'Launch', exact: true })).toBeEnabled();
@@ -255,7 +255,7 @@ test('held fire destroys real enemies and awards score in the documented trainin
 	await expect(page.getByLabel('Shield', { exact: true })).toHaveText('3');
 });
 
-test('projectiles and enemy contact drain shield and restart restores the player', { tag: '@js' }, async ({ page }) => {
+test('projectiles and enemy contact drain shield and restart restores the player', { tag: '@once' }, async ({ page }) => {
 	await page.goto(docs);
 	const viewport = page.getByRole('group', { name: 'Training world viewport', exact: true });
 	await expect(page.getByRole('button', { name: 'Launch', exact: true })).toBeEnabled();
