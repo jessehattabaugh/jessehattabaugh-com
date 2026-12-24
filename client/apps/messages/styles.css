@@ -757,6 +757,14 @@
 		form { margin: 0; padding: var(--space-md); }
 	}
 
+	@media (width < 48rem) {
+		body[data-app='messages']:has(a[data-compose-trigger]) > footer app-install > :is(install, [data-install]) {
+			inset-inline-end: 1.25rem;
+			inset-block-end: 9rem;
+			z-index: 40;
+		}
+	}
+
 	/* ── Tablet and up: left vertical toolbar ── */
 	@media (min-width: 48rem) {
 		[data-messages] {

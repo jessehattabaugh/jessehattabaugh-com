@@ -74,6 +74,14 @@ test('installation and post notifications are available from the Jessages toolba
 		const composeBox = await compose.boundingBox();
 		if (!installBox || !composeBox) { throw new Error('Expected install and compose bounding boxes'); }
 		expect(installBox.y).toBeLessThan(composeBox.y);
+	} else {
+		const cornerInstall = page.getByRole('contentinfo').locator('install, [data-install]').filter({ visible: true }).first();
+		if (await cornerInstall.isVisible()) {
+			const cornerBox = await cornerInstall.boundingBox();
+			const composeBox = await compose.boundingBox();
+			if (!cornerBox || !composeBox) { throw new Error('Expected corner install and compose bounding boxes'); }
+			expect(cornerBox.y + cornerBox.height).toBeLessThanOrEqual(composeBox.y);
+		}
 	}
 	if (!hasWebInstall) {
 		await installButton.click();
