@@ -243,7 +243,8 @@
 				&:hover { background: var(--color-compose-hover); color: var(--color-compose-fg); }
 			}
 
-			:is(> nav a, a[data-compose-trigger]) > span {
+			> nav a > span,
+			a[data-compose-trigger] > span {
 				position: absolute;
 				inline-size: 1px;
 				block-size: 1px;
@@ -793,7 +794,7 @@
 		}
 	}
 
-	/* ── Wide: labelled toolbar, right sidebar ── */
+	/* ── Wide: right sidebar, still icon-only toolbar ── */
 	@media (min-width: 68rem) {
 		[data-messages] {
 			grid-template-columns: 14.5rem minmax(0, 38rem) minmax(16rem, 20rem);
@@ -819,7 +820,25 @@
 						&:hover { background: var(--color-compose-hover); }
 					}
 				}
+			}
 
+			[data-sidebar] {
+				grid-column: 3;
+				grid-row: 1;
+				position: sticky;
+				inset-block-start: .75rem;
+				align-self: start;
+				padding-block-start: .75rem;
+			}
+		}
+	}
+
+	/* ── Widest: labelled toolbar ── */
+	@media (min-width: 78.75rem) {
+		[data-messages] {
+			grid-template-columns: 16.25rem minmax(0, 38rem) minmax(16rem, 20rem);
+
+			[data-toolbar] {
 				> nav {
 					align-items: stretch;
 
@@ -836,28 +855,14 @@
 					padding-block: .65rem;
 				}
 
-				:is(> nav a, a[data-compose-trigger]) > span {
+				> nav a > span,
+				a[data-compose-trigger] > span {
 					position: static;
 					inline-size: auto;
 					block-size: auto;
 					clip-path: none;
 				}
 			}
-
-			[data-sidebar] {
-				grid-column: 3;
-				grid-row: 1;
-				position: sticky;
-				inset-block-start: .75rem;
-				align-self: start;
-				padding-block-start: .75rem;
-			}
-		}
-	}
-
-	@media (min-width: 78.75rem) {
-		[data-messages] {
-			grid-template-columns: 16.25rem minmax(0, 38rem) minmax(16rem, 20rem);
 
 			[data-toolbar] site-account [popovertarget] {
 				inline-size: 100%;

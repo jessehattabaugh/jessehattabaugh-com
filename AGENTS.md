@@ -22,7 +22,7 @@ Guidelines for coding agents working in this repository. Keep code minimal, stan
 - **Atomic commits:** Each commit MUST represent a single, discrete concern (e.g., separate refactoring, bug fixes, and new features into distinct commits) so reviewers can inspect changes one commit at a time.
   - Include the tests (or test updates) required to verify the change in the same commit.
 - **Descriptive messages:** Write commit messages and PR descriptions that explain **what** changed and **why**, not **how** the code implements it.
-- **Pull requests:** Once all relevant tests pass and the commit history is clean, open a pull request for review.
+- **Pull requests:** Once you have made changes always commit them. Once all relevant tests pass and the commit history is clean, open a pull request for review.
 - **Fix failures in place (no "fixup" noise):** If a test fails, amend the commit that introduced the issue rather than adding a new "fix test" commit:
   - For the latest commit: `git commit --amend --no-edit`
   - For an earlier commit: `git commit --fixup <sha>` followed by `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash main`

@@ -109,6 +109,46 @@ test('the compose button sits in the left toolbar on wide screens, floats bottom
 	await expect(dialog).toBeHidden();
 });
 
+test('the Jessages toolbar links are icon-only until wide enough for their labels', { tag: '@once' }, async ({ page }) => {
+	await page.goto('/apps/messages/');
+	const toolbar = page.getByRole('complementary', { name: 'Jessages toolbar' });
+	const rss = toolbar.getByRole('navigation', { name: 'Jessages links' }).getByRole('link', { name: 'RSS feed', exact: true });
+	const compose = toolbar.getByRole('link', { name: 'New message', exact: true });
+	const rssLabel = rss.locator('span');
+	const composeLabel = compose.locator('span');
+
+	/** @param {import('@playwright/test').Locator} label @param {boolean} labelled */
+	async function expectLabel(label, labelled) {
+		if (labelled) {
+			await expect(label).toBeVisible();
+			await expect.poll(async () => { return (await label.boundingBox())?.width ?? 0; }).toBeGreaterThan(20);
+		} else {
+			await expect.poll(async () => {
+				const box = await label.boundingBox();
+				return Math.max(box?.width ?? 0, box?.height ?? 0);
+			}).toBeLessThanOrEqual(1);
+		}
+	}
+
+	/** @param {number} width */
+	async function expectIconOnly(width) {
+		await page.setViewportSize({ width, height: 800 });
+		await expectLabel(rssLabel, false);
+		await expectLabel(composeLabel, false);
+		await expect(rss.locator('svg')).toBeVisible();
+		await expect(compose.locator('svg')).toBeVisible();
+	}
+
+	await expectIconOnly(375);
+	await expectIconOnly(768);
+	await expectIconOnly(1088);
+	await expectIconOnly(1259);
+
+	await page.setViewportSize({ width: 1260, height: 800 });
+	await expectLabel(rssLabel, true);
+	await expectLabel(composeLabel, true);
+});
+
 /**
  * Verify an icon `<svg>` renders with contrasting pixels in the expected brightness range.
  * @param {import('@playwright/test').Locator} icon
