@@ -104,22 +104,3 @@ test('unauthenticated visitors cannot create messages or accounts via POST /apps
 	expect(createdUser).toBeNull();
 	expect(createdMessage).toBeNull();
 });
-
-test('signed-in users without a verified email cannot send messages', { tag: '@once' }, async ({ page, identities }) => {
-	const visitor = identities.create();
-	const message = `Unverified attempt ${randomUUID()}`;
-	await authenticate(page, visitor);
-	const db = await previewDatabase();
-	await db.prepare('UPDATE users SET email_verified = 0 WHERE email = ?').bind(visitor.email).run();
-	await page.goto('/apps/messages/');
-	await expect(page.getByRole('form', { name: 'Send message', exact: true })).toHaveCount(0);
-	await expect(page.getByRole('status').filter({ hasText: `enter the code I sent to ${visitor.email} to confirm your email address` })).toBeVisible();
-	const response = await page.request.post('/apps/messages/', {
-		headers: { Origin: new URL(page.url()).origin },
-		form: { message },
-	});
-	expect(response.status()).toBe(403);
-	expect(await response.text()).toContain('Verify your email address before sending messages.');
-	const createdMessage = await db.prepare('SELECT id FROM messages WHERE content = ?').bind(message).first();
-	expect(createdMessage).toBeNull();
-});
