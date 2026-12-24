@@ -1,9 +1,6 @@
 import { paths, routes } from '../../../shared/routes.js';
 import { randomUUID } from 'node:crypto';
-import { test, expect, signOutOfJessages, openAccount, signIn } from '../../shared/auth.js';
-import { previewDatabase } from '../../shared/database.js';
-import { createUser, getUserByEmailAny } from '../../../server/data/accounts.js';
-import { createEmailVerification } from '../../../server/data/email-verification.js';
+import { test, expect, signOutOfJessages, openAccount, signIn, confirmationLink } from '../../shared/auth.js';
 
 test('invalid owner setup tokens can be corrected on Your account', { tag: '@desktop' }, async ({ page, identities }) => {
 	await signIn(page, identities.create());
@@ -30,12 +27,17 @@ test('invalid owner setup tokens can be corrected on Your account', { tag: '@des
 	await submitInvalidToken();
 });
 
-test('shared account controls validate, reject conflicting emails, and retain history across recovery email updates', async ({ page, identities }) => {
+test('shared account controls validate, reject conflicting emails, and retain history across recovery email updates', async ({ page, request, baseURL, identities }) => {
 	const identity = identities.create();
 	const existingOther = identities.create();
 	const recovery = identities.create();
-	const db = await previewDatabase();
-	await createUser(db, { id: randomUUID(), displayName: existingOther.name, email: existingOther.email });
+	const loginUrl = new URL(paths.login, baseURL);
+	const seedOther = await request.post(loginUrl.href, {
+		headers: { Origin: loginUrl.origin },
+		form: { email: existingOther.email, name: existingOther.name },
+		maxRedirects: 0,
+	});
+	expect(seedOther.status()).toBe(303);
 
 	await signIn(page, identity);
 	const message = `History retained ${randomUUID()}`;
@@ -60,17 +62,11 @@ test('shared account controls validate, reject conflicting emails, and retain hi
 	await page.getByRole('button', { name: 'Confirm recovery email', exact: true }).click();
 	await expect(page.getByRole('alert')).toContainText('That email belongs to another account.');
 
-	const user = await getUserByEmailAny(db, identity.email);
-	if (!user) { throw new Error('Expected signed-in user'); }
-	const token = randomUUID();
-	await createEmailVerification(db, {
-		id: token,
-		userId: user.id,
-		email: recovery.email,
-		purpose: 'profile',
-		payload: JSON.stringify({ returnTo: '/apps/messages/' }),
-	});
-	await page.goto(`/verify?token=${token}`);
+	await page.getByText('Recovery email', { exact: true }).first().click();
+	await input.fill(recovery.email);
+	await page.getByRole('button', { name: 'Confirm recovery email', exact: true }).click();
+	await expect(page.getByRole('status').filter({ hasText: 'Check your email to confirm your request.' })).toBeVisible();
+	await page.goto(await confirmationLink(page, recovery.email, 'profile'));
 	await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
 	await signOutOfJessages(page);
 	await signIn(page, { ...identity, email: recovery.email });
