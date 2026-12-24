@@ -50,13 +50,13 @@ export const apps = () => {
 							<li data-app-card="${item.slug}" class="card card-lift">
 								<img src="${item.href}icon.svg" alt="" width="72" height="72" />
 								<h2>${item.name}</h2>
-								<div data-app-actions>
-									<a href="${item.href}" aria-label="Open ${item.name}">Open</a>
-								</div>
 								<p>${item.description}</p>
 								<ul class="list-plain" aria-label="Web platform features">
 									${item.tags.map((tag) => { return html`<li class="chip">${tag}</li>`; })}
 								</ul>
+								<div data-app-actions>
+									<a href="${item.href}" aria-label="Open ${item.name}">Open</a>
+								</div>
 							</li>
 						`;
 					})}
