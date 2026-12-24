@@ -1,5 +1,6 @@
 import { html } from '../../../shared/html.js';
-import { layout } from '../../../shared/templates/layout.js';
+import { appInstall, layout } from '../../../shared/templates/layout.js';
+import { webCounter } from '../../../shared/templates/web-counter.js';
 import { paths } from '../../../shared/routes.js';
 import { signInLink, siteAccount } from '../../../shared/templates/account.js';
 import { pushSubscription } from '../../../shared/templates/push-subscription.js';
@@ -467,12 +468,16 @@ export function messagesFragment(data = {}) {
 				${emailUnverified && unverifiedNotice}
 				${timeline}
 			</div>
-			${(!user || (isOwner && view !== 'inbox' && !data.selectedPost && conversationList)) && html`<aside data-sidebar aria-label="More">
+			<aside data-sidebar aria-label="More">
 				${!user && html`<section aria-label="Message Jesse"><h2>Want to write to me?</h2>
 					${signInLink({ label: 'Sign in to your conversation', explanation: ', then choose “New message”. You’ll find my replies under “My messages”.' })}
 				</section>`}
-				${isOwner && html`<section aria-label="Inbox">${conversationList}</section>`}
-			</aside>`}
+				${isOwner && view !== 'inbox' && !data.selectedPost && conversationList && html`<section aria-label="Inbox">${conversationList}</section>`}
+				<footer>
+					${webCounter()}
+					${appInstall()}
+				</footer>
+			</aside>
 			<compose-dialog><dialog id="compose-dialog" closedby="any" data-compose-dialog aria-labelledby="compose-dialog-title"${data.openCompose && html` open`}>
 				<header>
 					<h2 id="compose-dialog-title">${isOwner ? 'New post' : 'New message'}</h2>

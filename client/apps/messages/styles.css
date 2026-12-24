@@ -346,6 +346,20 @@
 				h2 { margin-block: 0 var(--space-sm); font-size: 1.1rem; }
 				a { overflow-wrap: anywhere; }
 			}
+
+			> footer {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				justify-content: flex-end;
+				gap: var(--space-sm);
+				color: var(--color-text-muted);
+
+				web-counter {
+					margin-block: 0;
+					justify-content: flex-end;
+				}
+			}
 		}
 
 		/* ── Feed ── */
@@ -757,16 +771,10 @@
 		form { margin: 0; padding: var(--space-md); }
 	}
 
-	@media (width < 48rem) {
-		body[data-app='messages']:has(a[data-compose-trigger]) > footer app-install > :is(install, [data-install]) {
-			inset-inline-end: 1.25rem;
-			inset-block-end: 9rem;
-			z-index: 40;
-		}
-	}
-
 	/* ── Tablet and up: left vertical toolbar ── */
 	@media (min-width: 48rem) {
+		body[data-app='messages']:has([data-messages]) > main { padding-block: 0; }
+
 		[data-messages] {
 			grid-template-columns: 4.75rem minmax(0, 38rem);
 			justify-content: center;
@@ -849,9 +857,18 @@
 				grid-column: 3;
 				grid-row: 1;
 				position: sticky;
-				inset-block-start: .75rem;
-				align-self: start;
-				padding-block-start: .75rem;
+				inset: 0 auto auto;
+				block-size: 100dvh;
+				overflow-y: auto;
+				display: flex;
+				flex-direction: column;
+				gap: var(--space-md);
+				padding: 1rem 0;
+
+				> footer {
+					margin-block-start: auto;
+					min-block-size: 3rem;
+				}
 			}
 		}
 	}
@@ -891,6 +908,10 @@
 					clip-path: none;
 					white-space: normal;
 				}
+			}
+
+			[data-sidebar] > footer {
+				min-block-size: 3.75rem;
 			}
 
 			[data-toolbar] site-account [popovertarget] {
