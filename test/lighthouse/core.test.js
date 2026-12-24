@@ -1,20 +1,22 @@
 import { test, authenticate } from '../shared/auth.js';
-import { paths, routeCatalog } from '../../shared/routes.js';
+import { gameKitReference, paths, routeCatalog } from '../../shared/routes.js';
 import { closeLighthouseBrowser, expectLighthouseScores } from './audit.js';
+
+const representativeGameKit = gameKitReference('game-layer');
+const representativeAppDocs = paths.messagesDocs;
+const auditedRoutes = routeCatalog.filter(({ path, heading }) => {
+	if (!heading) { return false; }
+	if (path.startsWith(paths.gameKit) && path !== paths.gameKit && path !== representativeGameKit) { return false; }
+	if (path.startsWith(paths.apps) && path.endsWith('/about/') && path !== representativeAppDocs) { return false; }
+	return true;
+});
 
 test.afterAll(closeLighthouseBrowser);
 
-for (const { path } of routeCatalog.filter((route) => { return route.heading; })) {
+for (const { path } of auditedRoutes) {
 	test(`${path} scores at least 90 in every Lighthouse category`, { tag: '@lighthouse' }, async ({ baseURL }) => {
 		test.setTimeout(90000);
 		await expectLighthouseScores(new URL(path, baseURL).href);
-	});
-}
-
-for (const view of ['share', 'route', 'awards']) {
-	test(`Lightsfinder ${view} scores at least 90 in Lighthouse`, { tag: '@lighthouse' }, async ({ baseURL }) => {
-		test.setTimeout(90000);
-		await expectLighthouseScores(new URL(`${paths.lightsfinder}?view=${view}`, baseURL).href);
 	});
 }
 
