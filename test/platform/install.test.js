@@ -40,6 +40,17 @@ test('app install button stays hidden unless the browser can install it and trig
 });
 
 /** @param {import('@playwright/test').Locator} control */
+async function expectReadableHover(control) {
+	await control.hover();
+	const colors = await control.evaluate(async (el) => {
+		await Promise.allSettled(el.getAnimations().map((animation) => { return animation.finished; }));
+		const style = getComputedStyle(el);
+		return { color: style.color, backgroundColor: style.backgroundColor };
+	});
+	expect(colors.color).not.toBe(colors.backgroundColor);
+}
+
+/** @param {import('@playwright/test').Locator} control */
 async function expectBottomRightAndReadableHover(control) {
 	await expect(control).toBeVisible();
 	const viewport = control.page().viewportSize();
@@ -48,13 +59,36 @@ async function expectBottomRightAndReadableHover(control) {
 	if (!box) { throw new Error('Expected install control bounding box'); }
 	expect(box.x + box.width).toBeGreaterThanOrEqual(viewport.width - 40);
 	expect(box.y + box.height).toBeGreaterThanOrEqual(viewport.height - 40);
-	await control.hover();
-	const colors = await control.evaluate(async (el) => {
-		await Promise.allSettled(el.getAnimations().map((animation) => { return animation.finished; }));
-		const style = getComputedStyle(el);
-		return { color: style.color, backgroundColor: style.backgroundColor };
-	});
-	expect(colors.color).not.toBe(colors.backgroundColor);
+	await expectReadableHover(control);
+}
+
+/**
+ * Verify Jessages's page counter and install control sit in the right sidebar, horizontally inline with `site-account`.
+ * @param {import('@playwright/test').Page} page
+ * @param {import('@playwright/test').Locator} installControl
+ */
+async function expectMessagesSidebarInline(page, installControl) {
+	await expect(page.locator('body > footer')).toHaveCount(0);
+	const sidebar = page.getByRole('complementary', { name: 'More', exact: true });
+	const account = page.locator('site-account');
+	const counter = sidebar.locator('footer web-counter');
+	await expect(counter).toBeVisible();
+	await expect(installControl).toBeVisible();
+	const sidebarBox = await sidebar.boundingBox();
+	const accountBox = await account.boundingBox();
+	const counterBox = await counter.boundingBox();
+	const installBox = await installControl.boundingBox();
+	if (!sidebarBox || !accountBox || !counterBox || !installBox) {
+		throw new Error('Expected sidebar, account, counter, and install bounding boxes');
+	}
+	const accountCenterY = accountBox.y + accountBox.height / 2;
+	for (const box of [counterBox, installBox]) {
+		expect(box.x).toBeGreaterThanOrEqual(sidebarBox.x - 1);
+		expect(box.x + box.width).toBeLessThanOrEqual(sidebarBox.x + sidebarBox.width + 1);
+		expect(Math.abs(box.y + box.height / 2 - accountCenterY)).toBeLessThanOrEqual(20);
+		expect(box.y + box.height).toBeLessThanOrEqual(accountBox.y + accountBox.height + 10);
+	}
+	await expectReadableHover(installControl);
 }
 
 /**
@@ -65,6 +99,17 @@ async function expectBottomRightAndReadableHover(control) {
 async function checkNativeCornerInstall(page, appPath, colorScheme) {
 	await page.emulateMedia({ colorScheme });
 	await page.goto(appPath);
+	if (appPath === paths.messages) {
+		const corner = page.getByRole('complementary', { name: 'More', exact: true }).locator('footer install');
+		await expectMessagesSidebarInline(page, corner);
+		await expect.poll(async () => {
+			return corner.evaluate((el) => {
+				const installEl = /** @type {HTMLElement & { isValid?: boolean, invalidReason?: string }} */ (el);
+				return { isValid: installEl.isValid, invalidReason: installEl.invalidReason };
+			});
+		}).toEqual({ isValid: true, invalidReason: '' });
+		return;
+	}
 	const corner = page.getByRole('contentinfo').locator('install');
 	await expectBottomRightAndReadableHover(corner);
 	await expect.poll(async () => {
@@ -89,19 +134,16 @@ async function checkFallbackCornerInstall(fallbackPage, appPath) {
 		});
 		window.dispatchEvent(event);
 	});
-	const footerButton = fallbackPage.getByRole('contentinfo').getByRole('button', { name: 'Install app', exact: true });
-	await expectBottomRightAndReadableHover(footerButton);
 	if (appPath === paths.messages) {
+		const sidebarButton = fallbackPage.getByRole('complementary', { name: 'More', exact: true }).getByRole('button', { name: 'Install app', exact: true });
+		await expectMessagesSidebarInline(fallbackPage, sidebarButton);
 		const toolbarButton = fallbackPage.getByRole('complementary', { name: 'Jessages toolbar' }).getByRole('button', { name: 'Install app', exact: true });
 		await expect(toolbarButton).toBeVisible();
-		await toolbarButton.hover();
-		const toolbarColors = await toolbarButton.evaluate(async (el) => {
-			await Promise.allSettled(el.getAnimations().map((animation) => { return animation.finished; }));
-			const style = getComputedStyle(el);
-			return { color: style.color, backgroundColor: style.backgroundColor };
-		});
-		expect(toolbarColors.color).not.toBe(toolbarColors.backgroundColor);
+		await expectReadableHover(toolbarButton);
+		return;
 	}
+	const footerButton = fallbackPage.getByRole('contentinfo').getByRole('button', { name: 'Install app', exact: true });
+	await expectBottomRightAndReadableHover(footerButton);
 }
 
 test('all apps show a valid bottom-right install button with readable hover text', { tag: '@once' }, async ({ page, browser }, testInfo) => {

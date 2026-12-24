@@ -43,19 +43,24 @@ async function publicCount(origin, pathname, env, ctx) {
  * @param {URL} [url]
  */
 export function addAnalytics(request, response, env, ctx, url) {
-	if (!analyticsConfigured(env) || request.method !== 'GET' || request.headers.get('X-Fragment') === 'true'
+	if (!analyticsConfigured(env) || request.method !== 'GET'
 		|| response.status !== 200 || !response.headers.get('Content-Type')?.startsWith('text/html') || !response.body) { return response; }
 
 	const requestUrl = url ?? new URL(request.url);
 	const origin = env.SITE_ORIGIN ? new URL(env.SITE_ORIGIN) : null;
 	if (!origin || (requestUrl.origin !== origin.origin && requestUrl.origin !== `${origin.protocol}//www.${origin.host}`)) { return response; }
 
-	const transformed = new HTMLRewriter().on('body > footer web-counter', {
+	const counterHandler = {
+		/** @param {Element} element */
 		async element(element) {
 			const count = await publicCount(origin, requestUrl.pathname, env, ctx);
 			if (count !== null) { element.replace(render(webCounter(count, element.getAttribute('leading-zeros'))), { html: true }); }
 		},
-	}).transform(response);
+	};
+	const transformed = new HTMLRewriter()
+		.on('body > footer web-counter', counterHandler)
+		.on('aside[data-sidebar] > footer web-counter', counterHandler)
+		.transform(response);
 	// Validators for the source asset do not describe the decorated document.
 	transformed.headers.delete('ETag');
 	transformed.headers.delete('Last-Modified');

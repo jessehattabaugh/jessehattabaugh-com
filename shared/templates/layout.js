@@ -65,7 +65,7 @@ export function appInstall() {
  * @param {Raw} [opts.scripts]
  * @param {string} [opts.app] App identity; omitting it selects the site layout.
  * @param {string} [opts.appScope] Canonical app root when rendering a nested app page.
- * @param {boolean} [opts.sidebarControls] The app renders account controls in its own sidebar.
+ * @param {boolean} [opts.sidebarControls] The app renders account, counter, and install controls in its own sidebars.
  * @param {{ display_name: string } | null} [opts.user]
  * @returns {Raw}
  */
@@ -143,7 +143,7 @@ export const layout = ({
 					</nav>
 				</header>`}
 				<main id="main">${body}</main>
-				<footer>
+				${!sidebarControls && html`<footer>
 					${app ? html`${webCounter()}${appInstall()}` : html`<div>
 						<p>
 							&copy; Jesse Hattabaugh &middot;
@@ -151,7 +151,7 @@ export const layout = ({
 						</p>
 						${webCounter()}
 					</div>`}
-				</footer>
+				</footer>`}
 				<script type="module" src="/enhance/index.js"></script>
 				${scripts}
 			</body>
