@@ -111,6 +111,7 @@ export const layout = ({
 				<link rel="apple-touch-icon" href="${iconRoot}apple-touch-icon.png" sizes="180x180" />
 				${path && html`<link rel="manifest" href="${appScope || paths.home}manifest.webmanifest" />`}
 				${viewTransitions ? html`<link rel="expect" href="#main" blocking="render" />` : html``}
+				${app === 'messages' ? html`<script async blocking="render" src="/enhance/view-transition.js"></script>` : html``}
 				${head}
 				<style>
 					/* Chromium can leave transition snapshots intercepting native controls
@@ -148,6 +149,11 @@ export const layout = ({
 						${webCounter()}
 					</div>`}
 				</footer>`}
+				${!app && html`<aside aria-label="Jessages" data-jessages-launcher>
+					<a href="${paths.messages}" aria-label="Open Jessages" title="Jessages">
+						<img src="${paths.messages}icon.svg" alt="" width="56" height="56" />
+					</a>
+				</aside>`}
 				<script type="module" src="/enhance/index.js"></script>
 				${scripts}
 			</body>

@@ -1362,7 +1362,8 @@
 		.btn--outline,
 		.card,
 		nav[aria-label='Main'] ul,
-		[data-apps] [data-app-actions] > a {
+		[data-apps] [data-app-actions] > a,
+		[data-jessages-launcher] a {
 			border: 1px solid ButtonText;
 		}
 	}
@@ -1372,10 +1373,58 @@
 		[data-apps] [data-app-actions] > a,
 		[data-about] [data-link-list] a,
 		nav[aria-label='Main'] a,
-		nav[aria-label='Main'] > a:first-child img {
+		nav[aria-label='Main'] > a:first-child img,
+		[data-jessages-launcher] a {
 			transition: none;
 		}
-		.card-lift:is(:hover, :focus-within) { transform: none; }
+		.card-lift:is(:hover, :focus-within),
+		[data-jessages-launcher] a:is(:hover, :focus-visible) { transform: none; }
+	}
+}
+
+html:has([data-jessages-launcher]) {
+	scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+body:has(> [data-jessages-launcher]) > footer {
+	padding-block-end: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+[data-jessages-launcher] {
+	position: fixed;
+	inset-inline-end: max(1.25rem, env(safe-area-inset-right, 0px));
+	inset-block-end: max(1.25rem, env(safe-area-inset-bottom, 0px));
+	z-index: 40;
+
+	@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+		view-transition-name: jessages-launcher;
+	}
+
+	a {
+		display: block;
+		inline-size: 3.5rem;
+		block-size: 3.5rem;
+		border-radius: 22%;
+		box-shadow: 0 8px 24px rgb(0 0 0 / 0.28), 0 2px 6px rgb(0 0 0 / 0.16);
+		transition: box-shadow 0.18s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+
+		&:focus-visible {
+			outline-offset: 4px;
+		}
+
+		@media (prefers-reduced-motion: no-preference) {
+			&:is(:hover, :focus-visible) {
+				transform: translateY(-2px) scale(1.06);
+				box-shadow: 0 12px 28px rgb(0 0 0 / 0.32), 0 4px 10px rgb(0 0 0 / 0.18);
+			}
+		}
+	}
+
+	img {
+		display: block;
+		inline-size: 100%;
+		block-size: 100%;
+		border-radius: inherit;
 	}
 }
 

@@ -72,8 +72,6 @@ export const routes = {
 		methods: ['GET', 'POST'],
 		heading: 'Jessages',
 		sitemap: true,
-		navigation: 'Contact',
-		navigationOrder: 4,
 	},
 	setup: { path: '/apps/messages/setup', handler: 'auth', methods: ['POST'] },
 	messagePush: { path: '/apps/messages/push', handler: 'messages', methods: ['POST'] },
@@ -161,7 +159,7 @@ export const routes = {
 		heading: 'Components',
 		sitemap: true,
 		navigation: 'Components',
-		navigationOrder: 5,
+		navigationOrder: 4,
 	},
 	appInstall: {
 		path: '/components/app-install/',

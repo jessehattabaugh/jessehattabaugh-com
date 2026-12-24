@@ -48,6 +48,28 @@ if (appScope) {
 }
 upgradeElements();
 document.addEventListener('fragment-loaded', upgradeElements);
+
+let launchingJessages = false;
+document.addEventListener('click', (event) => {
+	const link = activatedLink(event);
+	if (!link?.closest('[data-jessages-launcher]')) { return; }
+	launchingJessages = true;
+	try {
+		sessionStorage.setItem('jessages-launch', String(Date.now()));
+	} catch {
+		// Ignore storage access errors in restricted browsing contexts.
+	}
+});
+window.addEventListener('pageswap', (event) => {
+	const swap = /** @type {Event & { viewTransition?: { types?: { add(type: string): void } } | null }} */ (event);
+	if (launchingJessages && swap.viewTransition) {
+		swap.viewTransition.types?.add('jessages-launch');
+	}
+});
+window.addEventListener('pageshow', () => {
+	launchingJessages = false;
+});
+
 if ('startViewTransition' in document && 'fetch' in window && 'FormData' in window) {
 	/** @param {HTMLFormElement | HTMLAnchorElement} control @param {FormData} [body] */
 	async function follow(control, body) {
