@@ -30,8 +30,8 @@ test('installation and post notifications are available from the Jessages toolba
 		return;
 	}
 
-	const enable = toolbar.getByRole('button', { name: 'Enable post notifications', exact: true });
-	const instructions = toolbar.getByRole('link', { name: /How to enable push notifications/ });
+	const enable = toolbar.getByRole('button', { name: 'Enable notifications', exact: true });
+	const instructions = toolbar.getByRole('link', { name: 'Enable notifications', exact: true });
 	const push = enable.or(instructions);
 	await expect(push).toBeInViewport({ timeout: 15000 });
 
@@ -75,11 +75,18 @@ test('installation and post notifications are available from the Jessages toolba
 		if (!installBox || !composeBox) { throw new Error('Expected install and compose bounding boxes'); }
 		expect(installBox.y).toBeLessThan(composeBox.y);
 	}
+	if (await instructions.isVisible()) {
+		await expect(instructions).toHaveAttribute('href', /\/apps\/notifications\/#chrome$/);
+	}
 	if (!hasWebInstall) {
 		await installButton.click();
 		await expect(page.locator('html')).toHaveAttribute('data-install-prompted', 'true');
 		await expect(installButton).toBeHidden();
 		await expect(page.locator('#install')).toHaveCount(0);
+	}
+	if (await instructions.isVisible()) {
+		await instructions.click();
+		await expect(page.getByRole('heading', { name: 'Enable Push Notifications', level: 1, exact: true })).toBeVisible();
 	}
 });
 
@@ -159,7 +166,7 @@ test('the Jessages toolbar links are icon-only until wide enough for their label
 	const composeLabel = compose.locator('span');
 	const install = toolbar.getByRole('button', { name: 'Install app', exact: true });
 	const installLabel = install.locator('span');
-	const push = toolbar.getByRole('button', { name: 'Enable post notifications', exact: true }).or(toolbar.getByRole('link', { name: /How to enable push notifications/ }));
+	const push = toolbar.getByRole('button', { name: 'Enable notifications', exact: true }).or(toolbar.getByRole('link', { name: 'Enable notifications', exact: true }));
 	const pushLabel = push.locator('[data-label]');
 	await expect(push).toBeVisible({ timeout: 15000 });
 	if (!(await install.isVisible())) {
