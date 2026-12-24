@@ -1129,17 +1129,12 @@
 			margin-block: 0.25rem;
 		}
 
-		/* Keep the whole card clickable outside the separate install control. */
+		/* Make the whole card clickable through the Open link. */
 		[data-app-actions] > a::after {
 			content: '';
 			position: absolute;
 			inset: 0;
 			border-radius: inherit;
-		}
-
-		install {
-			position: relative;
-			z-index: 1;
 		}
 
 		img {
@@ -1156,8 +1151,7 @@
 			color: var(--color-text);
 		}
 
-		[data-app-actions] > a,
-		install {
+		[data-app-actions] > a {
 			display: inline-flex;
 			align-items: center;
 			justify-content: center;
@@ -1171,9 +1165,6 @@
 			letter-spacing: 0.09em;
 			text-decoration: none;
 			transition: background-color 0.15s, color 0.15s, border-color 0.15s, box-shadow 0.15s;
-		}
-
-		[data-app-actions] > a {
 			background: var(--card-accent, var(--color-accent));
 			color: var(--color-on-accent);
 			border: 1px solid light-dark(color-mix(in oklab, var(--aero-ink-dark) 18%, transparent), rgb(255 255 255 / 0.45));
@@ -1183,19 +1174,6 @@
 				box-shadow:
 					inset 0 1px 0 rgb(255 255 255 / 0.8),
 					0 6px 18px color-mix(in oklab, var(--card-accent, var(--color-accent)) 45%, transparent);
-			}
-		}
-
-		install {
-			background: var(--aero-glass-sheen), var(--color-surface-subtle);
-			color: var(--color-text);
-			border: 1px solid var(--color-border-strong);
-			cursor: pointer;
-
-			&:hover {
-				background: var(--aero-glass-sheen), light-dark(rgb(255 255 255 / 0.56), color-mix(in oklab, var(--aero-cyan) 18%, var(--aero-glass)));
-				border-color: var(--color-accent);
-				color: var(--color-accent-hover);
 			}
 		}
 
@@ -1390,7 +1368,6 @@
 	@media (prefers-reduced-motion: reduce) {
 		.card-lift,
 		[data-apps] [data-app-actions] > a,
-		[data-apps] install,
 		[data-about] [data-link-list] a,
 		nav[aria-label='Main'] a,
 		nav[aria-label='Main'] > a:first-child img {

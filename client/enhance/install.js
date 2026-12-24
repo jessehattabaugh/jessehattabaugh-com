@@ -30,11 +30,7 @@ function notify() {
 
 window.addEventListener('beforeinstallprompt', (event) => {
 	const needsPrompt = Array.from(listeners.values()).some((instance) => {
-		const native = instance.querySelector('install');
-		if (native instanceof HTMLElement) {
-			return !native.hasAttribute('manifest') && !hasNativeInstall;
-		}
-		return true;
+		return !hasNativeInstall || !instance.querySelector('install');
 	});
 	if (!needsPrompt) { return; }
 	event.preventDefault();
@@ -81,10 +77,10 @@ export class AppInstall extends HTMLElement {
 		if (element instanceof HTMLElement) {
 			const button = element.querySelector('[data-install]');
 			if (hasNativeInstall) {
-				element.hidden = !element.hasAttribute('manifest') && standalone;
+				element.hidden = standalone;
 				if (button instanceof HTMLButtonElement) { button.hidden = true; }
 			} else {
-				const canInstall = !element.hasAttribute('manifest') && !standalone && (hasWebInstall || Boolean(installationRequest));
+				const canInstall = !standalone && (hasWebInstall || Boolean(installationRequest));
 				element.hidden = !canInstall;
 				if (button instanceof HTMLButtonElement) { button.hidden = !canInstall; }
 			}

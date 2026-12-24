@@ -1,17 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { paths } from '../../shared/routes.js';
 
-test('gallery shows native install controls only when supported and app pages omit install instructions', async ({ page, javaScriptEnabled }) => {
+test('apps gallery omits install controls and lets each app present its own without instructions', async ({ page }) => {
 	await page.goto(paths.apps);
-	const hasNative = await page.evaluate(() => { return 'HTMLInstallElement' in window; });
-	// Playwright does not map native <install> elements to buttons.
-	const nativeInstall = page.getByLabel('Install Crunch Time', { exact: true });
-	await expect(page.getByRole('link', { name: 'Install Crunch Time', exact: true })).toHaveCount(0);
-	if (javaScriptEnabled && hasNative) {
-		await expect(nativeInstall.filter({ visible: true })).toHaveCount(1);
-	} else {
-		await expect(nativeInstall).toBeHidden();
-	}
+	await expect(page.locator('install')).toHaveCount(0);
+	await expect(page.getByRole('link', { name: /Install/ })).toHaveCount(0);
 	await page.getByRole('link', { name: 'Open Crunch Time', exact: true }).click();
 	await expect(page.getByRole('heading', { level: 1, name: 'Crunch Time', exact: true })).toBeVisible();
 	await expect(page.locator('#install')).toHaveCount(0);

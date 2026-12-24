@@ -13,10 +13,7 @@ test('apps gallery highlights web features and opens each app directly', async (
 		await expect(link).toBeVisible();
 		await expect(link).toHaveAttribute('href', destinations[index]);
 		const row = main.getByRole('listitem').filter({ has: page.getByRole('link', { name: `Open ${name}`, exact: true }) });
-		const install = row.locator('install');
-		await expect(install).toHaveAttribute('aria-label', `Install ${name}`);
-		await expect(install).toHaveAttribute('manifest', `${destinations[index]}manifest.webmanifest`);
-		await expect(install.locator('a')).toHaveCount(0);
+		await expect(row.locator('install')).toHaveCount(0);
 		await expect(row.getByText(features[index], { exact: true })).toBeVisible();
 	}));
 	await main.getByRole('link', { name: 'Open Jessages', exact: true }).click({ position: { x: 24, y: 48 } });
