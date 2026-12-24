@@ -159,13 +159,16 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 		view = 'public';
 	}
 
+	const rawPageSize = env.PREVIEW_BRANCH ? Number.parseInt(url.searchParams.get('pageSize') ?? '', 10) : Number.NaN;
+	const pageSize = Number.isInteger(rawPageSize) && rawPageSize >= 1 && rawPageSize < CONVERSATIONS_PAGE_SIZE ? rawPageSize : CONVERSATIONS_PAGE_SIZE;
+	const customPageSize = pageSize !== CONVERSATIONS_PAGE_SIZE ? String(pageSize) : null;
 	const rawConversationsPage = Number.parseInt(url.searchParams.get('conversationsPage') ?? '1', 10);
 	const conversationsPage = Number.isInteger(rawConversationsPage) && rawConversationsPage > 1 ? rawConversationsPage : 1;
 	const requestedConversationId = extra.conversationId ?? url.searchParams.get('conversationId') ?? undefined;
 	const shouldLoadPosts = view !== 'inbox';
 	const userConversationPromise = user && !user.is_owner ? getUserConversation(env.DB, user.id) : Promise.resolve(null);
 	const allConversationsPromise = user?.is_owner
-		? getAllConversations(env.DB, CONVERSATIONS_PAGE_SIZE, (conversationsPage - 1) * CONVERSATIONS_PAGE_SIZE)
+		? getAllConversations(env.DB, pageSize, (conversationsPage - 1) * pageSize)
 		: Promise.resolve(null);
 	const selectedConversationPromise = user?.is_owner && requestedConversationId
 		? getVisitorConversation(env.DB, requestedConversationId)
@@ -204,11 +207,13 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 				if (conversationId) { params.set('conversationId', conversationId); }
 				else if (view !== 'feed') { params.set('view', view); }
 				if (targetPage > 1) { params.set('conversationsPage', String(targetPage)); }
+				if (customPageSize) { params.set('pageSize', customPageSize); }
 				return params.size ? `${paths.messages}?${params}` : paths.messages;
 			};
 			data.conversations = allConversations.items.map((conversation) => {
 				const params = new URLSearchParams({ conversationId: conversation.id });
 				if (conversationsPage > 1) { params.set('conversationsPage', String(conversationsPage)); }
+				if (customPageSize) { params.set('pageSize', customPageSize); }
 				return {
 					id: conversation.id,
 					'display_name': conversation.display_name,
@@ -232,13 +237,14 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 			if (view === 'inbox') {
 				const before = url.searchParams.get('before') || undefined;
 				const after = !before ? (url.searchParams.get('after') || undefined) : undefined;
-				const thread = await getMessages(env.DB, conversationId, { limit: 100, before, after });
+				const thread = await getMessages(env.DB, conversationId, { limit: pageSize, before, after });
 				data.messages = thread.items.map((message) => {
 					return { ...message, sent: message.sender_user_id === user.id };
 				});
 				const threadHref = (/** @type {{ before?: string, after?: string }} */ cursor = {}) => {
 					const params = new URLSearchParams({ conversationId });
 					if (user.is_owner && conversationsPage > 1) { params.set('conversationsPage', String(conversationsPage)); }
+					if (customPageSize) { params.set('pageSize', customPageSize); }
 					if (cursor.before) { params.set('before', cursor.before); }
 					if (cursor.after) { params.set('after', cursor.after); }
 					return `${paths.messages}?${params}`;
