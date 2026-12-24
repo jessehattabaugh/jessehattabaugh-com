@@ -2521,6 +2521,10 @@
 						{
 							"name": "data-install",
 							"description": "Button activated when `beforeinstallprompt` or `navigator.install()` is available."
+						},
+						{
+							"name": "data-install-instructions",
+							"description": "Fallback link to `/apps/install/` whose fragment is tailored to the detected browser when no programmatic install trigger is available."
 						}
 					],
 					"tagName": "app-install",

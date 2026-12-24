@@ -16,27 +16,41 @@ test('app install button stays hidden unless the browser can install it and trig
 	const installButton = page.getByRole('button', { name: 'Install app', exact: true });
 	if (!javaScriptEnabled) {
 		await expect(installButton).toBeHidden();
+		await expect(page.locator('footer install')).toBeVisible();
+		const fallbackLink = page.locator('footer install > a[data-install-instructions]');
+		await expect(fallbackLink).toHaveAttribute('href', paths.install);
+		await expect(fallbackLink).toHaveText('Install app');
 		return;
 	}
 	const hasNative = await page.evaluate(() => { return 'HTMLInstallElement' in window; });
 	const hasWebInstall = await page.evaluate(() => { return typeof /** @type {Navigator & { install?: unknown }} */ (navigator).install === 'function'; });
-	if (hasNative || hasWebInstall) { return; }
-	await expect(installButton).toBeHidden();
-	await page.evaluate(() => {
-		const event = new Event('beforeinstallprompt', { cancelable: true });
-		Object.assign(event, {
-			prompt: () => {
-				document.documentElement.dataset.installPrompted = 'true';
-				return Promise.resolve();
-			},
-			userChoice: Promise.resolve({ outcome: 'accepted' }),
+	if (!hasNative && !hasWebInstall) {
+		await expect(installButton).toBeHidden();
+		await page.evaluate(() => {
+			const event = new Event('beforeinstallprompt', { cancelable: true });
+			Object.assign(event, {
+				prompt: () => {
+					document.documentElement.dataset.installPrompted = 'true';
+					return Promise.resolve();
+				},
+				userChoice: Promise.resolve({ outcome: 'accepted' }),
+			});
+			window.dispatchEvent(event);
 		});
-		window.dispatchEvent(event);
-	});
-	await expect(installButton).toBeVisible();
-	await installButton.click();
-	await expect(page.locator('html')).toHaveAttribute('data-install-prompted', 'true');
-	await expect(installButton).toBeHidden();
+		await expect(installButton).toBeVisible();
+		await installButton.click();
+		await expect(page.locator('html')).toHaveAttribute('data-install-prompted', 'true');
+		await expect(installButton).toBeHidden();
+	}
+	if (!hasWebInstall) {
+		await page.goto(paths.messages);
+		const installLink = page.getByRole('complementary', { name: 'Jessages toolbar' }).getByRole('link', { name: 'Install app', exact: true });
+		await expect(installLink).toBeVisible();
+		await expect(installLink).toHaveAttribute('href', `${paths.install}#chrome`);
+		await installLink.click();
+		await expect(page.getByRole('heading', { name: 'Install Web Apps', level: 1, exact: true })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Chrome', level: 2, exact: true })).toBeVisible();
+	}
 });
 
 /** @param {import('@playwright/test').Locator} control */
@@ -158,6 +172,7 @@ async function checkFallbackCornerInstall(fallbackPage, appPath) {
 		window.dispatchEvent(event);
 	});
 	if (appPath === paths.messages) {
+		await expect(fallbackPage.locator('footer install')).toBeHidden();
 		const sidebarButton = fallbackPage.getByRole('complementary', { name: 'More', exact: true }).getByRole('button', { name: 'Install app', exact: true });
 		await expectMessagesSidebarInline(fallbackPage, sidebarButton);
 		const toolbarButton = fallbackPage.getByRole('complementary', { name: 'Jessages toolbar' }).getByRole('button', { name: 'Install app', exact: true });
@@ -165,6 +180,7 @@ async function checkFallbackCornerInstall(fallbackPage, appPath) {
 		await expectReadableHover(toolbarButton);
 		return;
 	}
+	await expect(fallbackPage.locator('footer install')).toBeHidden();
 	const footerButton = fallbackPage.getByRole('contentinfo').getByRole('button', { name: 'Install app', exact: true });
 	await expectBottomRightAndReadableHover(footerButton);
 }

@@ -21,12 +21,16 @@ test('installation and post notifications are available from the Jessages toolba
 	await page.goto('/apps/messages/');
 	const toolbar = page.getByRole('complementary', { name: 'Jessages toolbar' });
 	await expect(page.locator('#install')).toHaveCount(0);
-	await expect(toolbar.getByRole('link', { name: 'Install app' })).toHaveCount(0);
 	const rss = toolbar.getByRole('navigation', { name: 'Jessages links' }).getByRole('link', { name: 'RSS feed', exact: true });
 	const compose = toolbar.getByRole('link', { name: 'New message', exact: true });
 	const installButton = toolbar.getByRole('button', { name: 'Install app', exact: true });
+	const installLink = toolbar.getByRole('link', { name: 'Install app', exact: true });
 	if (!javaScriptEnabled) {
 		await expect(installButton).toBeHidden();
+		await expect(installLink).toBeVisible();
+		await expect(installLink).toHaveAttribute('href', '/apps/install/');
+		await installLink.click();
+		await expect(page.getByRole('heading', { name: 'Install Web Apps', level: 1, exact: true })).toBeVisible();
 		return;
 	}
 
@@ -38,7 +42,10 @@ test('installation and post notifications are available from the Jessages toolba
 	const hasWebInstall = await page.evaluate(() => { return typeof /** @type {Navigator & { install?: unknown }} */ (navigator).install === 'function'; });
 	if (!hasWebInstall) {
 		await expect(installButton).toBeHidden();
+		await expect(installLink).toBeVisible();
+		await expect(installLink).toHaveAttribute('href', /\/apps\/install\/#chrome$/);
 		await dispatchInstallPrompt(page);
+		await expect(installLink).toBeHidden();
 	}
 	await expect(installButton).toBeInViewport();
 
@@ -82,6 +89,7 @@ test('installation and post notifications are available from the Jessages toolba
 		await installButton.click();
 		await expect(page.locator('html')).toHaveAttribute('data-install-prompted', 'true');
 		await expect(installButton).toBeHidden();
+		await expect(installLink).toBeHidden();
 		await expect(page.locator('#install')).toHaveCount(0);
 	}
 	if (await instructions.isVisible()) {
@@ -164,14 +172,11 @@ test('the Jessages toolbar links are icon-only until wide enough for their label
 	const compose = toolbar.getByRole('link', { name: 'New message', exact: true });
 	const rssLabel = rss.locator('span');
 	const composeLabel = compose.locator('span');
-	const install = toolbar.getByRole('button', { name: 'Install app', exact: true });
+	const install = toolbar.getByRole('button', { name: 'Install app', exact: true }).or(toolbar.getByRole('link', { name: 'Install app', exact: true }));
 	const installLabel = install.locator('span');
 	const push = toolbar.getByRole('button', { name: 'Enable notifications', exact: true }).or(toolbar.getByRole('link', { name: 'Enable notifications', exact: true }));
 	const pushLabel = push.locator('[data-label]');
 	await expect(push).toBeVisible({ timeout: 15000 });
-	if (!(await install.isVisible())) {
-		await dispatchInstallPrompt(page);
-	}
 	await expect(install).toBeVisible();
 
 	/** @param {import('@playwright/test').Locator} label @param {boolean} labelled */
@@ -251,15 +256,12 @@ test('the app follows the visitor’s light and dark color scheme preference', {
 	const toolbar = page.getByRole('complementary', { name: 'Jessages toolbar' });
 	const homeIcon = nav.getByRole('link', { name: 'Home', exact: true }).locator('svg');
 	const rssIcon = nav.getByRole('link', { name: 'RSS feed', exact: true }).locator('svg');
-	const install = toolbar.getByRole('button', { name: 'Install app', exact: true });
+	const install = toolbar.getByRole('button', { name: 'Install app', exact: true }).or(toolbar.getByRole('link', { name: 'Install app', exact: true }));
 	const installIcon = install.locator('svg');
 
 	await page.emulateMedia({ colorScheme: 'dark' });
 	await page.goto('/apps/messages/');
 	await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
-	if (!(await install.isVisible())) {
-		await dispatchInstallPrompt(page);
-	}
 	await expect(install).toBeVisible();
 	await expectContrastingIcon(homeIcon, 'bright');
 	await expectContrastingIcon(rssIcon, 'bright');
