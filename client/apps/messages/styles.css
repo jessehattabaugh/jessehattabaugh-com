@@ -1023,3 +1023,60 @@
 		}
 	}
 }
+
+@media (prefers-reduced-motion: no-preference) {
+	:active-view-transition-type(jessages-launch) {
+		&::view-transition-group(root) {
+			animation-duration: 0.42s;
+			animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+		}
+		&::view-transition-old(root) {
+			z-index: 1;
+			animation: 0.35s cubic-bezier(0.22, 1, 0.36, 1) both jessages-launch-bg;
+		}
+		&::view-transition-new(root) {
+			z-index: 2;
+			transform-origin: calc(100% - 2.75rem) calc(100% - 2.75rem);
+			animation: 0.42s cubic-bezier(0.22, 1, 0.36, 1) both jessages-launch-in;
+		}
+		&::view-transition-group(jessages-launcher) {
+			z-index: 3;
+		}
+		&::view-transition-old(jessages-launcher) {
+			animation: 0.22s ease-out both jessages-launch-icon;
+		}
+	}
+}
+
+@keyframes jessages-launch-bg {
+	from {
+		transform: scale(1);
+		opacity: 1;
+	}
+	to {
+		transform: scale(0.97);
+		opacity: 0.45;
+	}
+}
+
+@keyframes jessages-launch-in {
+	from {
+		transform: scale(0.08);
+		clip-path: inset(0 round 4rem);
+	}
+	to {
+		transform: scale(1);
+		clip-path: inset(0 round 0);
+	}
+}
+
+@keyframes jessages-launch-icon {
+	from {
+		transform: scale(1);
+		opacity: 1;
+	}
+	to {
+		transform: scale(1.8);
+		opacity: 0;
+	}
+}
