@@ -6,6 +6,7 @@ test('installed Jessages keeps About inside and opens site and app links separat
 	// Chrome's PWA commands require a non-incognito profile and the full browser.
 	const context = await chromium.launchPersistentContext('', {
 		channel: 'chromium', headless: true, isMobile, viewport, hasTouch, userAgent,
+		args: ['--disable-quic'],
 	});
 	try {
 		const [browserTab] = context.pages();
