@@ -1197,16 +1197,6 @@
 				border-color: var(--color-accent);
 				color: var(--color-accent-hover);
 			}
-
-			a {
-				color: inherit;
-				text-decoration: none;
-				&::after {
-					content: '';
-					position: absolute;
-					inset: 0;
-				}
-			}
 		}
 
 		li p,
