@@ -27,11 +27,17 @@ for (const path of [paths.home, paths.messages, paths.rainbow, paths.lightsfinde
 		if (path === paths.home) {
 			const svgResponse = await page.request.get(icons[1].href);
 			expect(svgResponse.ok()).toBe(true);
-			expect(await svgResponse.text()).toContain('id="globe"');
-			await expect(page.getByRole('navigation', { name: 'Main', exact: true }).locator('a img').first()).toHaveAttribute('src', paths.siteIcon);
+			const svgText = await svgResponse.text();
+			expect(svgText).toContain('id="globe"');
+			expect(svgText).not.toContain('<clipPath');
+			const headerIcon = page.getByRole('navigation', { name: 'Main', exact: true }).locator('a img').first();
+			await expect(headerIcon).toHaveAttribute('src', paths.siteIcon);
+			await expect(headerIcon).toHaveCSS('border-radius', '0px');
 		}
 		if (path === paths.crunch) {
-			await expect(page.getByRole('link', { name: 'Jesse Hattabaugh home', exact: true }).locator('img')).toHaveAttribute('src', paths.siteIcon);
+			const footerIcon = page.getByRole('link', { name: 'Jesse Hattabaugh home', exact: true }).locator('img');
+			await expect(footerIcon).toHaveAttribute('src', paths.siteIcon);
+			await expect(footerIcon).toHaveCSS('border-radius', '0px');
 		}
 		const manifestLink = links.find((link) => { return link.rel === 'manifest'; });
 		if (!manifestLink) { throw new Error('Manifest link missing'); }

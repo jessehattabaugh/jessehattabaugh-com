@@ -54,7 +54,6 @@
 		box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
 		p { overflow-wrap: anywhere; min-inline-size: 0; }
 		a:first-child { flex-shrink: 0; }
-		img { border-radius: 50%; }
 		a, button { font-weight: 600; text-underline-offset: 3px; }
 		form { margin: 0; }
 		button {
