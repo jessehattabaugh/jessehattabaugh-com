@@ -16,13 +16,14 @@ test('the owner can publish a video post', { tag: '@desktop' }, async ({ page, i
 	const marker = `Video ${randomUUID()}`;
 
 	await page.getByRole('link', { name: 'New post', exact: true }).click();
-	await page.getByLabel('What’s happening?', { exact: true }).fill(marker);
-	await page.getByLabel('Photo or video', { exact: true }).setInputFiles({
+	const dialog = page.getByRole('dialog', { name: 'New post', exact: true });
+	await dialog.getByLabel('What’s happening?', { exact: true }).fill(marker);
+	await dialog.getByLabel('Photo or video', { exact: true }).setInputFiles({
 		name: 'clip.mp4',
 		mimeType: 'video/mp4',
 		buffer: SAMPLE_MP4,
 	});
-	await page.getByRole('button', { name: 'Post', exact: true }).click();
+	await dialog.getByRole('button', { name: 'Post', exact: true }).click();
 
 	const item = page.getByRole('list', { name: 'All messages', exact: true }).getByRole('listitem').filter({ hasText: marker });
 	await expect(item).toBeVisible();
@@ -40,13 +41,14 @@ test('R2 videos over 2 MiB support a full body, bounded byte ranges and ETag rev
 	sentinel.copy(largeMp4, largeMp4.length - sentinel.length);
 
 	await page.getByRole('link', { name: 'New post', exact: true }).click();
-	await page.getByLabel('What’s happening?', { exact: true }).fill(marker);
-	await page.getByLabel('Photo or video', { exact: true }).setInputFiles({
+	const dialog = page.getByRole('dialog', { name: 'New post', exact: true });
+	await dialog.getByLabel('What’s happening?', { exact: true }).fill(marker);
+	await dialog.getByLabel('Photo or video', { exact: true }).setInputFiles({
 		name: 'large.mp4',
 		mimeType: 'video/mp4',
 		buffer: largeMp4,
 	});
-	await page.getByRole('button', { name: 'Post', exact: true }).click();
+	await dialog.getByRole('button', { name: 'Post', exact: true }).click();
 
 	const item = page.getByRole('list', { name: 'All messages', exact: true }).getByRole('listitem').filter({ hasText: marker });
 	await expect(item).toBeVisible();
@@ -88,9 +90,10 @@ test('R2 videos over 2 MiB support a full body, bounded byte ranges and ETag rev
 test('pasting an image attaches it to the post and removing it clears its description', { tag: '@once' }, async ({ page, identities }) => {
 	await signIn(page, await identities.owner());
 	await page.getByRole('link', { name: 'New post', exact: true }).click();
-	const content = page.getByLabel('What’s happening?', { exact: true });
-	const alt = page.getByLabel('Alt text', { exact: true });
-	const preview = page.getByRole('img', { name: 'Selected media preview' });
+	const dialog = page.getByRole('dialog', { name: 'New post', exact: true });
+	const content = dialog.getByLabel('What’s happening?', { exact: true });
+	const alt = dialog.getByLabel('Alt text', { exact: true });
+	const preview = dialog.getByRole('img', { name: 'Selected media preview' });
 	await expect(alt).toBeHidden();
 	const marker = `Paste ${randomUUID()}`;
 	await content.fill(marker);
@@ -105,7 +108,7 @@ test('pasting an image attaches it to the post and removing it clears its descri
 	await paste();
 	await expect(preview).toBeVisible();
 	await alt.fill('Old description');
-	await page.getByRole('button', { name: 'Remove attachment' }).click();
+	await dialog.getByRole('button', { name: 'Remove attachment' }).click();
 	await expect(preview).toBeHidden();
 	await expect(alt).toBeHidden();
 	await paste();
@@ -113,7 +116,7 @@ test('pasting an image attaches it to the post and removing it clears its descri
 	await expect(content).toHaveValue(marker);
 	const description = `Pasted photo ${randomUUID()}`;
 	await alt.fill(description);
-	await page.getByRole('button', { name: 'Post', exact: true }).click();
+	await dialog.getByRole('button', { name: 'Post', exact: true }).click();
 	await expect(page.getByRole('img', { name: description, exact: true })).toBeVisible();
 });
 
@@ -127,12 +130,13 @@ for (const { width, tag } of [{ width: 1024, tag: '@once' }, { width: 2400, tag:
 			.png({ compressionLevel: 0 }).toBuffer();
 		expect(buffer.length).toBeGreaterThan(2 * 1024 * 1024);
 		await page.getByRole('link', { name: 'New post', exact: true }).click();
-		await page.getByLabel('Photo or video', { exact: true }).setInputFiles({ name: 'blue.png', mimeType: 'image/png', buffer });
+		const dialog = page.getByRole('dialog', { name: 'New post', exact: true });
+		await dialog.getByLabel('Photo or video', { exact: true }).setInputFiles({ name: 'blue.png', mimeType: 'image/png', buffer });
 		if (javaScriptEnabled) {
-			await expect(page.getByRole('status').filter({ hasText: 'will be compressed' })).toBeVisible();
+			await expect(dialog.getByRole('status').filter({ hasText: 'will be compressed' })).toBeVisible();
 		}
-		await page.getByLabel('Alt text', { exact: true }).fill(alt);
-		await page.getByRole('button', { name: 'Post', exact: true }).click();
+		await dialog.getByLabel('Alt text', { exact: true }).fill(alt);
+		await dialog.getByRole('button', { name: 'Post', exact: true }).click();
 		const photo = page.getByRole('img', { name: alt, exact: true });
 		await expect(photo).toBeVisible({ timeout: 30000 });
 		const response = await request.get(await photo.getAttribute('src') ?? '');
@@ -155,16 +159,17 @@ test('photos above the Cloudflare input limit are rejected before uploading', { 
 	SAMPLE_PNG.copy(oversizedPng, 0);
 
 	await page.getByRole('link', { name: 'New post', exact: true }).click();
-	await page.getByLabel('What’s happening?', { exact: true }).fill(marker);
-	await page.getByLabel('Photo or video', { exact: true }).setInputFiles({
+	const dialog = page.getByRole('dialog', { name: 'New post', exact: true });
+	await dialog.getByLabel('What’s happening?', { exact: true }).fill(marker);
+	await dialog.getByLabel('Photo or video', { exact: true }).setInputFiles({
 		name: 'too-big.png',
 		mimeType: 'image/png',
 		buffer: oversizedPng,
 	});
-	await expect(page.getByRole('alert')).toContainText('up to 20 MB');
-	await page.getByRole('button', { name: 'Post', exact: true }).click();
-	await expect(page.getByRole('dialog', { name: 'New post', exact: true })).toBeVisible();
-	await expect(page.getByLabel('What’s happening?', { exact: true })).toHaveValue(marker);
+	await expect(dialog.getByRole('alert')).toContainText('up to 20 MB');
+	await dialog.getByRole('button', { name: 'Post', exact: true }).click();
+	await expect(dialog).toBeVisible();
+	await expect(dialog.getByLabel('What’s happening?', { exact: true })).toHaveValue(marker);
 });
 
 test('an unconvertible video keeps the draft open for a successful retry', { tag: '@once' }, async ({ page, identities }) => {
@@ -246,22 +251,23 @@ test('an overlong video over 10 MiB is rejected with 422 instead of being trunca
 	const overlongMp4 = buildMp4WithEofMoov(10 * 1024 * 1024 + 512 * 1024, 75);
 
 	await page.getByRole('link', { name: 'New post', exact: true }).click();
-	await page.getByLabel('What’s happening?', { exact: true }).fill(marker);
-	await page.getByLabel('Photo or video', { exact: true }).setInputFiles({
+	const dialog = page.getByRole('dialog', { name: 'New post', exact: true });
+	await dialog.getByLabel('What’s happening?', { exact: true }).fill(marker);
+	await dialog.getByLabel('Photo or video', { exact: true }).setInputFiles({
 		name: 'too-long.mp4',
 		mimeType: 'video/mp4',
 		buffer: overlongMp4,
 	});
 	const [response] = await Promise.all([
 		page.waitForResponse((res) => { return res.request().isNavigationRequest() && res.request().method() === 'POST'; }),
-		page.getByRole('button', { name: 'Post', exact: true }).click(),
+		dialog.getByRole('button', { name: 'Post', exact: true }).click(),
 	]);
 	expect(response.status()).toBe(422);
 
-	await expect(page.getByRole('alert')).toContainText('75 seconds long', { timeout: 60000 });
-	await expect(page.getByRole('alert')).toContainText('1 minute or shorter');
-	await expect(page.getByRole('dialog', { name: 'New post', exact: true })).toBeVisible();
-	await expect(page.getByLabel('What’s happening?', { exact: true })).toHaveValue(marker);
+	await expect(dialog.getByRole('alert')).toContainText('75 seconds long', { timeout: 60000 });
+	await expect(dialog.getByRole('alert')).toContainText('1 minute or shorter');
+	await expect(dialog).toBeVisible();
+	await expect(dialog.getByLabel('What’s happening?', { exact: true })).toHaveValue(marker);
 	await expect(page.getByRole('list', { name: 'All messages', exact: true }).getByText(marker)).toHaveCount(0);
 });
 

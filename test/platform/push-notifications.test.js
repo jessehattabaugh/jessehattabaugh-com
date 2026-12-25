@@ -74,8 +74,9 @@ test('sending a verified message notifies the admin once', { tag: '@js' }, async
 		const visitorPage = await visitorContext.newPage();
 		await signIn(visitorPage, visitor);
 		await visitorPage.getByRole('link', { name: 'New message', exact: true }).click();
-		await visitorPage.getByLabel('Message', { exact: true }).fill(message);
-		await visitorPage.getByRole('button', { name: 'Send', exact: true }).click();
+		const visitorDialog = visitorPage.getByRole('dialog', { name: 'New message', exact: true });
+		await visitorDialog.getByLabel('Send a message to Jesse', { exact: true }).fill(message);
+		await visitorDialog.getByRole('button', { name: 'Send to Jesse', exact: true }).click();
 		await expect(visitorPage.getByText(message, { exact: true })).toBeVisible();
 		await expect.poll(notifications, { timeout: 30000 }).toEqual([expect.stringContaining(message)]);
 		expect(await notifications()).toHaveLength(1);
@@ -214,8 +215,9 @@ test('publishing an owner post pushes a notification to anonymous Jessages subsc
 		const ownerPage = await ownerContext.newPage();
 		await signIn(ownerPage, owner);
 		await ownerPage.getByRole('link', { name: 'New post', exact: true }).click();
-		await ownerPage.getByLabel('What’s happening?', { exact: true }).fill(marker);
-		await ownerPage.getByRole('button', { name: 'Post', exact: true }).click();
+		const ownerDialog = ownerPage.getByRole('dialog', { name: 'New post', exact: true });
+		await ownerDialog.getByLabel('What’s happening?', { exact: true }).fill(marker);
+		await ownerDialog.getByRole('button', { name: 'Post', exact: true }).click();
 		await expect.poll(() => { return page.evaluate(async (prefix) => {
 			const registration = await navigator.serviceWorker.getRegistration();
 			const notifications = await registration?.getNotifications() ?? [];

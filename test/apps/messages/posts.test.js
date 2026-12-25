@@ -10,17 +10,18 @@ test('the owner publishes a post with a photo, OpenGraph link preview, share lin
 	const altText = `Alt ${randomUUID()}`;
 
 	await page.getByRole('link', { name: 'New post', exact: true }).click();
-	await page.getByLabel('What’s happening?', { exact: true }).fill(postText);
-	await page.getByLabel('Photo or video', { exact: true }).setInputFiles({
+	const dialog = page.getByRole('dialog', { name: 'New post', exact: true });
+	await dialog.getByLabel('What’s happening?', { exact: true }).fill(postText);
+	await dialog.getByLabel('Photo or video', { exact: true }).setInputFiles({
 		name: 'photo.png',
 		mimeType: 'image/png',
 		buffer: SAMPLE_PNG,
 	});
 	if (javaScriptEnabled) {
-		await expect(page.getByRole('img', { name: 'Selected media preview', exact: true })).toBeVisible();
+		await expect(dialog.getByRole('img', { name: 'Selected media preview', exact: true })).toBeVisible();
 	}
-	await page.getByLabel('Alt text', { exact: true }).fill(altText);
-	await page.getByRole('button', { name: 'Post', exact: true }).click();
+	await dialog.getByLabel('Alt text', { exact: true }).fill(altText);
+	await dialog.getByRole('button', { name: 'Post', exact: true }).click();
 
 	const feed = page.getByRole('list', { name: 'All messages', exact: true });
 	const item = feed.getByRole('listitem').filter({ hasText: marker });
@@ -78,14 +79,15 @@ test('visitor messages stay private to everyone except the owner until flagged p
 
 	await signIn(page, visitor);
 	await page.getByRole('link', { name: 'New message', exact: true }).click();
-	await expect(page.getByRole('form', { name: 'Send message' })).toContainText('I can publish your message and any attachment under your name');
-	await page.getByLabel('Message', { exact: true }).fill(message);
-	await page.getByLabel('Photo or video (optional)', { exact: true }).setInputFiles({
+	const dialog = page.getByRole('dialog', { name: 'New message', exact: true });
+	await expect(dialog.getByRole('form', { name: 'Send message' })).toContainText('I can publish your message and any attachment under your name');
+	await dialog.getByLabel('Send a message to Jesse', { exact: true }).fill(message);
+	await dialog.getByLabel('Photo or video (optional)', { exact: true }).setInputFiles({
 		name: 'private.png',
 		mimeType: 'image/png',
 		buffer: SAMPLE_PNG,
 	});
-	await page.getByRole('button', { name: 'Send', exact: true }).click();
+	await dialog.getByRole('button', { name: 'Send to Jesse', exact: true }).click();
 	const visitorItem = page.getByRole('list', { name: 'Messages', exact: true }).getByRole('listitem').filter({ hasText: message });
 	await expect(visitorItem).toBeVisible();
 	const mediaSrc = await visitorItem.locator('img').getAttribute('src');
