@@ -8,7 +8,7 @@ export function imageVariants(apps) {
 	return [
 		{ path: 'branding/avatar-96.png', size: 96, source: 'avatar' },
 		...['branding', ...apps.map((app) => { return `apps/${app}`; })].flatMap((root) => {
-			const source = root === 'branding' ? 'avatar' : root.slice(5);
+			const source = root === 'branding' ? 'site' : root.slice(5);
 			return [32, 180, 192, 512].map((size) => {
 				return { path: `${root}/${size === 180 ? 'apple-touch-icon' : `icon-${size}`}.png`, size,
 					source: root === 'branding' && size === 32 ? 'icon' : source };

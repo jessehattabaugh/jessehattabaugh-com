@@ -13,15 +13,16 @@ for (const { path, heading, sitemap } of routeCatalog) {
 	});
 }
 
-test('home shows the main navigation, portrait and app links', async ({ page }) => {
+test('home shows the main navigation, site icon and app links', async ({ page }) => {
 	const response = await page.goto(paths.home);
 	expect(response?.status()).toBe(200);
 	expect(response?.request().redirectedFrom()).toBeNull();
 	await expect(page.getByRole('heading', { name: routes.home.heading, level: 1, exact: true })).toBeVisible();
 	const nav = page.getByRole('navigation', { name: 'Main', exact: true });
-	const portrait = nav.locator('a img').first();
-	await expect(portrait).toBeVisible();
-	await expectImageLoaded(portrait);
+	const siteIcon = nav.locator('a img').first();
+	await expect(siteIcon).toBeVisible();
+	await expect(siteIcon).toHaveAttribute('src', paths.siteIcon);
+	await expectImageLoaded(siteIcon);
 	const labels = navigationRoutes.map((route) => { return route.navigation ?? ''; });
 	expect(labels).toEqual(['About', 'Apps', 'Games', 'Components']);
 	await expect(nav.getByRole('listitem').getByRole('link')).toHaveText(labels);

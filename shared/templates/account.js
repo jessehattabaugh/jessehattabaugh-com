@@ -20,7 +20,7 @@ export function siteAccount({ user, returnTo = paths.messages, trigger }) {
 		</nav></site-account>`;
 	}
 	return html`<site-account><nav aria-label="Site account">
-		<a href="${paths.home}" aria-label="Jesse Hattabaugh home"><img src="${paths.avatar}" alt="" width="36" height="36" /></a>
+		<a href="${paths.home}" aria-label="Jesse Hattabaugh home"><img src="${paths.siteIcon}" alt="" width="36" height="36" /></a>
 		${user && html`<p>Signed in as ${user.display_name}.</p>`}
 		${user === null && html`<span>Signed out</span>`}
 		${actions}
