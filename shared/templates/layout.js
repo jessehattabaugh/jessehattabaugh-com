@@ -129,7 +129,7 @@ export const layout = ({
 				${!app && html`<header>
 					<nav aria-label="Main">
 						<a href="/"${normalizedPath === '/' && html` aria-current="page"`}
-							><img src="${paths.avatar}" alt="" width="36" height="36" />Jesse Hattabaugh</a
+							><img src="${paths.siteIcon}" alt="" width="36" height="36" />Jesse Hattabaugh</a
 						>
 						<ul class="list-plain">
 							${navigationRoutes.map((route) => {

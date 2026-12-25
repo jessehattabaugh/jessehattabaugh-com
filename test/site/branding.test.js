@@ -24,6 +24,15 @@ for (const path of [paths.home, paths.messages, paths.rainbow, paths.lightsfinde
 		expect(await dimensions(icons[0].href)).toEqual([32, 32]);
 		expect((await dimensions(icons[1].href))[0]).toBeGreaterThan(0);
 		expect(await dimensions(icons[2].href)).toEqual([180, 180]);
+		if (path === paths.home) {
+			const svgResponse = await page.request.get(icons[1].href);
+			expect(svgResponse.ok()).toBe(true);
+			expect(await svgResponse.text()).toContain('id="globe"');
+			await expect(page.getByRole('navigation', { name: 'Main', exact: true }).locator('a img').first()).toHaveAttribute('src', paths.siteIcon);
+		}
+		if (path === paths.crunch) {
+			await expect(page.getByRole('link', { name: 'Jesse Hattabaugh home', exact: true }).locator('img')).toHaveAttribute('src', paths.siteIcon);
+		}
 		const manifestLink = links.find((link) => { return link.rel === 'manifest'; });
 		if (!manifestLink) { throw new Error('Manifest link missing'); }
 		expect(manifestLink.path).toBe(`${path}manifest.webmanifest`);

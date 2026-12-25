@@ -7,7 +7,7 @@ import { basename, dirname, join } from 'node:path';
 import sharp from 'sharp';
 import { workerVariables } from './shared/environment.js';
 import { imageVariants } from './shared/public-assets.js';
-import { readPortraitSource, avatarSource, portraitIcon, portraitPhoto, profileAvatarPhoto } from './branding.js';
+import { readPortraitSource, avatarSource, portraitPhoto, profileAvatarPhoto, readGlobeSource, siteIconSource, siteIcon } from './branding.js';
 
 /**
  * @param {string} root
@@ -66,28 +66,33 @@ export async function prepareInputs(root, outDir) {
 	}));
 
 	const brandingWork = (async () => {
-		const jpeg = await readPortraitSource();
+		const [jpeg, globe] = await Promise.all([readPortraitSource(), readGlobeSource()]);
 		const portraitPath = join(outDir, 'branding', 'portrait.webp');
 		const avatarPromise = avatarSource(jpeg);
 		const photoPromise = ensureDir(dirname(portraitPath))
 			.then(() => { return portraitPhoto(jpeg); })
 			.then((buffer) => { return writeFile(portraitPath, buffer); });
 
-		const avatar = await avatarPromise;
+		const [avatar, site, icon] = await Promise.all([
+			avatarPromise,
+			siteIconSource(globe),
+			siteIcon(globe),
+		]);
 		const profileAvatarPath = join(outDir, 'branding', 'avatar-256.webp');
 		const profileAvatarPromise = ensureDir(dirname(profileAvatarPath))
 			.then(() => { return profileAvatarPhoto(avatar); })
 			.then((buffer) => { return writeFile(profileAvatarPath, buffer); });
-		const portrait = await portraitIcon(avatar);
 		const avatarVariants = variantsBySource.get('avatar') ?? [];
+		const siteVariants = variantsBySource.get('site') ?? [];
 		const iconVariants = variantsBySource.get('icon') ?? [];
 		await Promise.all([
 			photoPromise,
 			profileAvatarPromise,
 			avatarVariants.length ? writeVariants(sharp(avatar), avatarVariants) : Promise.resolve(),
-			iconVariants.length ? writeVariants(sharp(Buffer.from(portrait)), iconVariants) : Promise.resolve(),
+			siteVariants.length ? writeVariants(sharp(site), siteVariants) : Promise.resolve(),
+			iconVariants.length ? writeVariants(sharp(Buffer.from(icon)), iconVariants) : Promise.resolve(),
 		]);
-		return portrait;
+		return icon;
 	})();
 
 	const [, icon] = await Promise.all([appWork, brandingWork]);
