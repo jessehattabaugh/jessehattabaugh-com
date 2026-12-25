@@ -81,9 +81,13 @@ test('unauthenticated conversation and inbox links offer email sign-in', async (
 	await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
 	await page.goto('/apps/messages/');
 	await expect(page.getByText('Messages to Jesse', { exact: true })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Want to send Jesse a message?', level: 2, exact: true })).toBeVisible();
 	await expect(page.getByRole('form', { name: 'Send message', exact: true })).toHaveCount(0);
-	const link = page.getByRole('link', { name: 'Sign in to your conversation', exact: true });
+	const link = page.getByRole('link', { name: 'Create an account or sign in', exact: true });
 	await expect(link).toBeVisible();
+	const linkBox = await link.boundingBox();
+	if (!linkBox) { throw new Error('Expected sign-in CTA button bounding box'); }
+	expect(linkBox.height).toBeGreaterThanOrEqual(44);
 	await link.click();
 	await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
 	await expect(page.getByRole('navigation', { name: 'Main', exact: true })).toBeVisible();

@@ -53,7 +53,7 @@ test.describe('real email delivery and verification', () => {
 		await page.reload();
 		await expect(page.getByText(first, { exact: true })).toBeVisible();
 		await signOutOfJessages(page);
-		await expect(page.getByRole('link', { name: 'Sign in to your conversation' })).toBeVisible();
+		await expect(page.getByRole('link', { name: 'Create an account or sign in', exact: true })).toBeVisible();
 		await page.goto(confirmation);
 		await expect(page.getByRole('alert')).toContainText('expired or is invalid');
 	});
@@ -93,7 +93,7 @@ test.describe('real email delivery and verification', () => {
 		expect(response?.status()).toBe(400);
 		await expect(page.getByRole('alert')).toContainText('expired or is invalid');
 		await page.goto(paths.messages);
-		await expect(page.getByRole('link', { name: 'Sign in to your conversation' })).toBeVisible();
+		await expect(page.getByRole('link', { name: 'Create an account or sign in', exact: true })).toBeVisible();
 	});
 
 	test('a confirmed recovery email keeps message history on the same account', async ({ page, identities }) => {
