@@ -205,6 +205,7 @@ export const routes = {
 
 	// Public identity assets.
 	avatar: { path: '/branding/avatar-96.png' },
+	profileAvatar: { path: '/branding/avatar-256.webp' },
 	portrait: { path: '/branding/portrait.webp' },
 	heroArtLight: { path: '/branding/aero-globe-light.webp' },
 	heroArtDark: { path: '/branding/aero-globe.webp' },

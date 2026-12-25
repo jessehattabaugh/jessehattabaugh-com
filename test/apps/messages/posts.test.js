@@ -53,6 +53,7 @@ test('the owner publishes a post with a photo, OpenGraph link preview, share lin
 		const permalink = new URL(permalinkHref ?? '', page.url());
 		await anonPage.goto(`${permalink.pathname}${permalink.search}`);
 		await expect(anonPage.getByText(marker)).toBeVisible();
+		await expect(anonPage.getByRole('region', { name: 'Jesse Hattabaugh', exact: true })).toHaveCount(0);
 		const ogUrl = await anonPage.locator('meta[property="og:url"]').getAttribute('content');
 		expect(ogUrl).toContain('?post=');
 		await anonPage.getByRole('link', { name: 'Back to feed', exact: true }).click();

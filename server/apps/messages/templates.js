@@ -115,9 +115,36 @@ function mediaAttachments(media) {
 	})}`;
 }
 
-/** @param {string} name Symbol id in `icons.svg`. */
-function icon(name) {
-	return html`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="./icons.svg#${name}" /></svg>`;
+/** @param {string} name Symbol id in `icons.svg`. @param {number} [size] */
+function icon(name, size = 22) {
+	return html`<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" focusable="false"><use href="./icons.svg#${name}" /></svg>`;
+}
+
+function profileHeader() {
+	return html`<section data-profile aria-labelledby="profile-name">
+		<div data-profile-banner>
+			<img src="${paths.messages}banner.webp" alt="Mural of cartoon mushrooms painted on a bright blue wall" width="1200" height="400" fetchpriority="high" />
+		</div>
+		<div data-profile-details>
+			<div data-profile-avatar>
+				<img src="${paths.profileAvatar}" alt="Jesse Hattabaugh holding an ice cream cone" width="256" height="256" fetchpriority="high" />
+			</div>
+			<div data-profile-identity>
+				<h2 id="profile-name">Jesse Hattabaugh</h2>
+				<p data-profile-handle>@jessehattabaugh</p>
+			</div>
+			<div data-profile-bio>
+				<p>Raised by a pack of feral barn cats</p>
+				<p>Retro video games, generative AI, Bitcoin, photographs of flowers, mushrooms, weird old cars, country music</p>
+				<p>(dude/y’all)</p>
+			</div>
+			<ul data-profile-meta class="list-plain">
+				<li>${icon('pin', 18)}<span>Portland, OR</span></li>
+				<li>${icon('link', 18)}<a href="${paths.home}">jessehattabaugh.com</a></li>
+				<li>${icon('calendar', 18)}<span>Joined November 2006</span></li>
+			</ul>
+		</div>
+	</section>`;
 }
 
 /**
@@ -402,7 +429,7 @@ export function messagesFragment(data = {}) {
 		</section>`;
 	}
 
-	const tabs = user && !data.selectedPost && html`<nav aria-label="Feed views">
+	const tabs = user && !data.selectedPost && html`<nav aria-label="Feed views" data-feed-tabs>
 		${isOwner
 		? html`${tab(paths.messages, 'All messages', view === 'feed')}${tab(`${paths.messages}?view=public`, 'Public', view === 'public')}${tab(inboxHref, 'Conversations', view === 'inbox')}`
 		: html`${tab(paths.messages, 'Feed', view === 'feed')}${tab(inboxHref, 'My messages', view === 'inbox')}`}
@@ -463,8 +490,9 @@ export function messagesFragment(data = {}) {
 						<p>Messages to Jesse</p>
 					</div>
 					${data.selectedPost && html`<a href="${paths.messages}" data-target="#main">Back to feed</a>`}
-					${tabs}
 				</header>
+				${!data.selectedPost && view !== 'inbox' && profileHeader()}
+				${tabs}
 				${error && !data.openCompose && html`<p id="messages-error" role="alert">${error}</p>`}
 				${notice && html`<p role="status">${notice}</p>`}
 				${emailUnverified && unverifiedNotice}

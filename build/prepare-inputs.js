@@ -7,7 +7,7 @@ import { basename, dirname, join } from 'node:path';
 import sharp from 'sharp';
 import { workerVariables } from './shared/environment.js';
 import { imageVariants } from './shared/public-assets.js';
-import { readPortraitSource, avatarSource, portraitIcon, portraitPhoto } from './branding.js';
+import { readPortraitSource, avatarSource, portraitIcon, portraitPhoto, profileAvatarPhoto } from './branding.js';
 
 /**
  * @param {string} root
@@ -74,11 +74,16 @@ export async function prepareInputs(root, outDir) {
 			.then((buffer) => { return writeFile(portraitPath, buffer); });
 
 		const avatar = await avatarPromise;
+		const profileAvatarPath = join(outDir, 'branding', 'avatar-256.webp');
+		const profileAvatarPromise = ensureDir(dirname(profileAvatarPath))
+			.then(() => { return profileAvatarPhoto(avatar); })
+			.then((buffer) => { return writeFile(profileAvatarPath, buffer); });
 		const portrait = await portraitIcon(avatar);
 		const avatarVariants = variantsBySource.get('avatar') ?? [];
 		const iconVariants = variantsBySource.get('icon') ?? [];
 		await Promise.all([
 			photoPromise,
+			profileAvatarPromise,
 			avatarVariants.length ? writeVariants(sharp(avatar), avatarVariants) : Promise.resolve(),
 			iconVariants.length ? writeVariants(sharp(Buffer.from(portrait)), iconVariants) : Promise.resolve(),
 		]);
