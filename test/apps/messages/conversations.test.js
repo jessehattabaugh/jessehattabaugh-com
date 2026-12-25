@@ -9,13 +9,14 @@ test('an owner selects a conversation and replies; the visitor attaches a photo 
 	await signIn(page, visitor);
 	const message = `Question ${randomUUID()}`;
 	await page.getByRole('link', { name: 'New message', exact: true }).click();
-	await page.getByLabel('Message', { exact: true }).fill(message);
-	await page.getByLabel('Photo or video (optional)', { exact: true }).setInputFiles({
+	const dialog = page.getByRole('dialog', { name: 'New message', exact: true });
+	await dialog.getByLabel('Send a message to Jesse', { exact: true }).fill(message);
+	await dialog.getByLabel('Photo or video (optional)', { exact: true }).setInputFiles({
 		name: 'attachment.png',
 		mimeType: 'image/png',
 		buffer: SAMPLE_PNG,
 	});
-	await page.getByRole('button', { name: 'Send', exact: true }).click();
+	await dialog.getByRole('button', { name: 'Send to Jesse', exact: true }).click();
 	const visitorThread = page.getByRole('list', { name: 'Messages', exact: true });
 	const visitorItem = visitorThread.getByRole('listitem').filter({ hasText: message });
 	await expect(visitorItem).toBeVisible();
@@ -49,13 +50,14 @@ test('an owner selects a conversation and replies; the visitor attaches a photo 
 test('server validation keeps a rejected message draft', { tag: '@desktop' }, async ({ page, identities }) => {
 	await signIn(page, identities.create());
 	await page.getByRole('link', { name: 'New message', exact: true }).click();
-	await page.getByLabel('Message', { exact: true }).fill(`Draft ${randomUUID()}`);
+	const dialog = page.getByRole('dialog', { name: 'New message', exact: true });
+	await dialog.getByLabel('Send a message to Jesse', { exact: true }).fill(`Draft ${randomUUID()}`);
 	// Removing browser constraints exercises server validation through a native form.
 	// DOM editing does not mock the server or replace browser/network APIs.
-	await page.getByLabel('Message', { exact: true }).evaluate((element) => { element.removeAttribute('maxlength'); /** @type {HTMLTextAreaElement} */ (element).value = 'x'.repeat(10001); });
-	await page.getByRole('button', { name: 'Send', exact: true }).click();
-	await expect(page.getByRole('alert')).toContainText('10,000');
-	await expect(page.getByLabel('Message', { exact: true })).toHaveValue('x'.repeat(10001));
+	await dialog.getByLabel('Send a message to Jesse', { exact: true }).evaluate((element) => { element.removeAttribute('maxlength'); /** @type {HTMLTextAreaElement} */ (element).value = 'x'.repeat(10001); });
+	await dialog.getByRole('button', { name: 'Send to Jesse', exact: true }).click();
+	await expect(dialog.getByRole('alert')).toContainText('10,000');
+	await expect(dialog.getByLabel('Send a message to Jesse', { exact: true })).toHaveValue('x'.repeat(10001));
 });
 
 test('a visitor cannot read another visitor’s conversation', { tag: '@once' }, async ({ page, browser, identities }, testInfo) => {

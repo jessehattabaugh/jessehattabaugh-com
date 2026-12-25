@@ -269,41 +269,75 @@ function postCard(post, { origin, isOwner, single = false, returnTo = 'feed' }) 
 
 const mediaHint = 'Photos up to 20 MB (JPEG, PNG, WebP, GIF) or videos up to 90 MB (MP4, WebM, MOV). The server compresses photos over 2 MB and videos over 10 MB. Videos over 10 MB must be 1 minute or shorter.';
 
-/** @param {MessagesData} data */
-function ownerPostComposer(data) {
-	return html`<message-composer><form method="post" action="${paths.messages}" enctype="multipart/form-data" data-target="#main" data-no-enhance data-composer aria-label="New post">
-		<input type="hidden" name="mode" value="post" />
-		<label for="post-content">What’s happening?</label>
-		<textarea id="post-content" name="content" rows="4" maxlength="10000" placeholder="Write something or attach a photo or video."${data.error && data.openCompose && html` aria-invalid="true" aria-describedby="compose-error"`}>${data.postValues?.content ?? ''}</textarea>
-		<div data-composer-fields>
-			<label for="post-media">Photo or video</label>
-			<input id="post-media" name="media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" aria-describedby="post-media-hint" />
-			<p id="post-media-hint" data-hint>${mediaHint}</p>
+/** @param {MessagesData} data @param {'feed' | 'modal'} placement */
+function composeForm(data, placement) {
+	const isOwner = Boolean(data.user?.is_owner);
+	const isModal = placement === 'modal';
+	const prefix = isModal ? 'modal-compose' : 'feed-compose';
+	const restoreDraft = isModal ? Boolean(data.openCompose) : !data.openCompose;
+	const hasError = Boolean(data.error) && restoreDraft;
+	const errorId = isModal ? 'compose-error' : 'messages-error';
+	const cta = isOwner ? 'What’s happening?' : 'Send a message to Jesse';
+	const submitLabel = isOwner ? 'Post' : 'Send to Jesse';
+	const fieldName = isOwner ? 'content' : 'message';
+	const mediaLabel = isOwner ? 'Photo or video' : 'Photo or video (optional)';
+	const canAttachMedia = isOwner || data.user?.email_verified === 1;
+	let textValue = '';
+	if (restoreDraft) {
+		textValue = isOwner ? (data.postValues?.content ?? '') : (data.values?.message ?? '');
+	}
+	const altValue = isOwner && restoreDraft ? (data.postValues?.alt ?? '') : '';
+	const describedByParts = [];
+	if (!isOwner) { describedByParts.push(`${prefix}-message-hint`); }
+	if (hasError) { describedByParts.push(errorId); }
+	const describedBy = describedByParts.join(' ');
+	let avatarImg;
+	if (isOwner) {
+		avatarImg = html`<img src="${paths.avatar}" alt="" width="40" height="40" />`;
+	} else if (data.avatar) {
+		avatarImg = html`<img src="${data.avatar}" alt="" width="40" height="40" referrerpolicy="no-referrer" />`;
+	} else {
+		avatarImg = icon('account');
+	}
+	return html`<message-composer><form method="post" action="${paths.messages}" ${canAttachMedia && html`enctype="multipart/form-data" `}data-target="#main" data-no-enhance data-composer data-composer-layout="twitter" aria-label="${isOwner ? 'New post' : 'Send message'}">
+		${isOwner && html`<input type="hidden" name="mode" value="post" />`}
+		${isModal && html`<input type="hidden" name="composer" value="modal" />`}
+		<div data-composer-avatar>${avatarImg}</div>
+		<div data-composer-main>
+			<label for="${prefix}-text" class="sr-only">${cta}</label>
+			<textarea id="${prefix}-text" name="${fieldName}" rows="2" maxlength="10000" placeholder="${cta}"${hasError && html` aria-invalid="true"`}${describedBy && html` aria-describedby="${describedBy}"`}${!canAttachMedia && html` required`}>${textValue}</textarea>
+			${isOwner && html`<div data-composer-fields data-media-alt>
+				<label for="${prefix}-alt">Alt text</label>
+				<input id="${prefix}-alt" name="alt" type="text" maxlength="300" placeholder="Describe the photo or video" value="${altValue}" />
+			</div>`}
+			<div data-media-preview hidden></div>
+			<button type="button" class="btn btn--outline" data-remove-media hidden>Remove attachment</button>
+			<div data-upload-progress hidden>
+				<label for="${prefix}-upload-progress" data-upload-label>Uploading…</label>
+				<progress id="${prefix}-upload-progress" max="100"></progress>
+				<p role="status" data-upload-status></p>
+			</div>
+			<p id="${prefix}-client-error" role="alert" data-client-error hidden></p>
+			${!isOwner && html`<p id="${prefix}-message-hint" data-hint>Only you and I can see this at first. I can publish your message and any attachment under your name on the public feed and in RSS.</p>`}
+			<div data-composer-actions>
+				${canAttachMedia && html`<div data-composer-tools>
+					<label for="${prefix}-media" data-media-trigger title="${mediaLabel}">${icon('media', 20)}<span class="sr-only">${mediaLabel}</span></label>
+					<input id="${prefix}-media" name="media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" aria-describedby="${prefix}-media-hint" data-media-input />
+					<p id="${prefix}-media-hint" class="sr-only">${mediaHint}</p>
+				</div>`}
+				<button type="submit" class="btn" data-composer-submit>${submitLabel}</button>
+			</div>
 		</div>
-		<div data-composer-fields data-media-alt>
-			<label for="post-alt">Alt text</label>
-			<input id="post-alt" name="alt" type="text" maxlength="300" placeholder="Describe the photo or video" value="${data.postValues?.alt ?? ''}" />
-		</div>
-		<div data-media-preview hidden></div>
-		<button type="button" class="btn btn--outline" data-remove-media hidden>Remove attachment</button>
-		<div data-upload-progress hidden>
-			<label for="post-upload-progress" data-upload-label>Uploading…</label>
-			<progress id="post-upload-progress" max="100"></progress>
-			<p role="status" data-upload-status></p>
-		</div>
-		<p id="post-client-error" role="alert" data-client-error hidden></p>
-		<button type="submit" class="btn">Post</button>
 	</form></message-composer>`;
 }
 
-/** @param {MessagesData} data @param {{ modal?: boolean }} [options] */
-function composer(data, { modal = false } = {}) {
+/** @param {MessagesData} data */
+function replyComposer(data) {
 	const canAttachMedia = data.user?.email_verified === 1;
-	const pickConversation = !modal && !data.conversationId;
-	const prefix = modal ? 'modal-message' : 'reply';
+	const pickConversation = !data.conversationId;
+	const prefix = 'reply';
 	return html`<message-composer><form method="post" action="${paths.messages}" ${canAttachMedia && html`enctype="multipart/form-data" `}data-target="#main" data-no-enhance data-composer aria-label="Send message">
-		${modal && html`<input type="hidden" name="composer" value="modal" />`}
-		${!modal && data.conversationId && html`<input type="hidden" name="conversationId" value="${data.conversationId}" />`}
+		${data.conversationId && html`<input type="hidden" name="conversationId" value="${data.conversationId}" />`}
 		${pickConversation && html`
 			<label for="recipient">Conversation</label>
 			<select id="recipient" name="conversationId" required>
@@ -311,7 +345,7 @@ function composer(data, { modal = false } = {}) {
 				${(data.conversations ?? []).map((conversation) => { return html`<option value="${conversation.id}">${conversation.display_name}</option>`; })}
 			</select>`}
 		<label for="message">Message</label>
-		<textarea id="message" name="message" rows="4" maxlength="10000"${modal && !data.user?.is_owner && html` aria-describedby="${data.error && data.openCompose ? 'message-hint compose-error' : 'message-hint'}"`}${!modal && data.error && !data.openCompose && html` aria-describedby="messages-error"`}${data.error && html` aria-invalid="true"`}${!canAttachMedia && html` required`}>${data.values?.message ?? ''}</textarea>
+		<textarea id="message" name="message" rows="4" maxlength="10000"${data.error && !data.openCompose && html` aria-describedby="messages-error" aria-invalid="true"`}${!canAttachMedia && html` required`}>${data.values?.message ?? ''}</textarea>
 		${canAttachMedia && html`<div data-composer-fields>
 			<label for="${prefix}-media">Photo or video (optional)</label>
 			<input id="${prefix}-media" name="media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" aria-describedby="${prefix}-media-hint" />
@@ -319,7 +353,6 @@ function composer(data, { modal = false } = {}) {
 		</div>
 		<div data-media-preview hidden></div>
 		<button type="button" class="btn btn--outline" data-remove-media hidden>Remove attachment</button>`}
-		${modal && !data.user?.is_owner && html`<p id="message-hint" data-hint>Only you and I can see this at first. I can publish your message and any attachment under your name on the public feed and in RSS.</p>`}
 		<div data-upload-progress hidden>
 			<label for="${prefix}-upload-progress" data-upload-label>Uploading…</label>
 			<progress id="${prefix}-upload-progress" max="100"></progress>
@@ -403,7 +436,7 @@ export function messagesFragment(data = {}) {
 				</ol>
 			</message-thread>
 			${!data.messages?.length && html`<p>No messages yet.</p>`}
-			${isOwner && (emailUnverified ? unverifiedNotice : composer(data))}
+			${isOwner && (emailUnverified ? unverifiedNotice : replyComposer(data))}
 		</section>`;
 	}
 
@@ -440,10 +473,8 @@ export function messagesFragment(data = {}) {
 		composeBody = signInLink({ label: 'Sign in to message Jesse', explanation: '. Use the same email address when you come back to check for a reply.' });
 	} else if (emailUnverified) {
 		composeBody = html`<p>Confirm your email address first. Then you can send me a message.</p>`;
-	} else if (isOwner) {
-		composeBody = ownerPostComposer(data);
 	} else {
-		composeBody = composer(data, { modal: true });
+		composeBody = composeForm(data, 'modal');
 	}
 
 	const baseParams = new URLSearchParams();
@@ -499,6 +530,7 @@ export function messagesFragment(data = {}) {
 				${!user && html`<section aria-label="Message Jesse"><h2>Want to write to me?</h2>
 					${signInLink({ label: 'Sign in to your conversation', explanation: ', then choose “New message”. You’ll find my replies under “My messages”.' })}
 				</section>`}
+				${user && !emailUnverified && !data.selectedPost && view !== 'inbox' && html`<section aria-label="${isOwner ? 'New post' : 'Message Jesse'}" data-feed-composer>${composeForm(data, 'feed')}</section>`}
 				${timeline}
 			</div>
 			<aside data-sidebar aria-label="More">

@@ -500,7 +500,7 @@ function draftFromFields(fields) {
 	if (mode === 'post') {
 		return {
 			postValues: { content: (fields.get('content') ?? '').trim(), alt },
-			openCompose: true,
+			openCompose: (fields.get('composer') ?? '') === 'modal',
 		};
 	}
 	const conversationId = fields.get('conversationId') ?? '';
@@ -542,13 +542,14 @@ async function submitOwnerPost(request, env, ctx, url, fields, upload, user) {
 	const content = (fields.get('content') ?? '').trim();
 	const alt = (fields.get('alt') ?? '').trim().slice(0, 300);
 	const postValues = { content, alt };
+	const openCompose = (fields.get('composer') ?? '') === 'modal';
 	const hasUpload = Boolean(upload && upload.byteSize > 0);
 	if ((!content && !hasUpload) || content.length > 10000) {
 		if (upload?.storedInR2) {
 			await env.MEDIA_BUCKET.delete(upload.tmpKey).catch(() => { return undefined; });
 		}
 		return renderMessagesPage(request, env, url, {
-			postValues, openCompose: true,
+			postValues, openCompose,
 			error: 'Write a post (up to 10,000 characters) or attach a photo or video.',
 		}, 422, user);
 	}
@@ -556,7 +557,7 @@ async function submitOwnerPost(request, env, ctx, url, fields, upload, user) {
 	const mediaCheck = await processUploadedMedia(env, upload);
 	if (!mediaCheck.valid) {
 		return renderMessagesPage(request, env, url, {
-			postValues, openCompose: true,
+			postValues, openCompose,
 			error: mediaCheck.error,
 		}, 422, user);
 	}

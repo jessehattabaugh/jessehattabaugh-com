@@ -12,8 +12,9 @@ test('YouTube video links render an inline click-to-play player in posts and con
 
 	await signIn(page, owner);
 	await page.getByRole('link', { name: 'New post', exact: true }).click();
-	await page.getByLabel('What’s happening?', { exact: true }).fill(`${postMarker} ${postUrl} ${channelUrl}`);
-	await page.getByRole('button', { name: 'Post', exact: true }).click();
+	const ownerDialog = page.getByRole('dialog', { name: 'New post', exact: true });
+	await ownerDialog.getByLabel('What’s happening?', { exact: true }).fill(`${postMarker} ${postUrl} ${channelUrl}`);
+	await ownerDialog.getByRole('button', { name: 'Post', exact: true }).click();
 
 	const feedItem = page.getByRole('list', { name: 'All messages', exact: true }).getByRole('listitem').filter({ hasText: postMarker });
 	await expect(feedItem).toBeVisible();
@@ -54,8 +55,9 @@ test('YouTube video links render an inline click-to-play player in posts and con
 		const visitorPage = await visitorContext.newPage();
 		await signIn(visitorPage, visitor);
 		await visitorPage.getByRole('link', { name: 'New message', exact: true }).click();
-		await visitorPage.getByLabel('Message', { exact: true }).fill(`${replyMarker} ${shortUrl}`);
-		await visitorPage.getByRole('button', { name: 'Send', exact: true }).click();
+		const visitorDialog = visitorPage.getByRole('dialog', { name: 'New message', exact: true });
+		await visitorDialog.getByLabel('Send a message to Jesse', { exact: true }).fill(`${replyMarker} ${shortUrl}`);
+		await visitorDialog.getByRole('button', { name: 'Send to Jesse', exact: true }).click();
 		const threadItem = visitorPage.getByRole('list', { name: 'Messages', exact: true }).getByRole('listitem').filter({ hasText: replyMarker });
 		await expect(threadItem).toBeVisible();
 		await expect(threadItem.locator('youtube-embed')).toHaveCount(1);
