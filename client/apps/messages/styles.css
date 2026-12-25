@@ -283,6 +283,23 @@
 
 				h2 { margin-block: 0 var(--space-sm); font-size: 1.1rem; }
 				p { margin-block: 0; }
+				a[data-button] {
+					display: inline-flex;
+					align-items: center;
+					justify-content: center;
+					min-block-size: 44px;
+					padding: .625rem 1.25rem;
+					border-radius: var(--radius-pill);
+					background: var(--color-compose-bg);
+					color: var(--color-compose-fg);
+					font-weight: 700;
+					text-decoration: none;
+
+					&:hover {
+						background: var(--color-compose-hover);
+						color: var(--color-compose-fg);
+					}
+				}
 			}
 			h2 { margin-block-start: var(--space-md); font-size: 1.1rem; }
 		}
@@ -1000,6 +1017,7 @@
 	@media (forced-colors: active) {
 		[data-messages] {
 			a[data-compose-trigger],
+			section[aria-label='Message Jesse'] a[data-button],
 			article[data-post] header > [data-badge],
 			figure[data-media='youtube'] youtube-embed,
 			figure[data-media='youtube'] [data-youtube-play],

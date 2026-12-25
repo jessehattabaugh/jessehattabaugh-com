@@ -468,8 +468,8 @@ export function messagesFragment(data = {}) {
 				${error && !data.openCompose && html`<p id="messages-error" role="alert">${error}</p>`}
 				${notice && html`<p role="status">${notice}</p>`}
 				${emailUnverified && unverifiedNotice}
-				${!user && html`<section aria-label="Message Jesse"><h2>Want to write to me?</h2>
-					${signInLink({ label: 'Sign in to your conversation', explanation: ', then choose “New message”. You’ll find my replies under “My messages”.' })}
+				${!user && html`<section aria-label="Message Jesse"><h2>Want to send Jesse a message?</h2>
+					${signInLink({ label: 'Create an account or sign in', button: true })}
 				</section>`}
 				${timeline}
 			</div>
