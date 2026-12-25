@@ -22,7 +22,7 @@ test('installation and post notifications are available from the Jessages toolba
 	const toolbar = page.getByRole('complementary', { name: 'Jessages toolbar' });
 	await expect(page.locator('#install')).toHaveCount(0);
 	const rss = toolbar.getByRole('navigation', { name: 'Jessages links' }).getByRole('link', { name: 'RSS feed', exact: true });
-	const compose = toolbar.getByRole('link', { name: 'New message', exact: true });
+	const compose = toolbar.getByRole('link', { name: 'Sign In', exact: true });
 	const installButton = toolbar.getByRole('button', { name: 'Install app', exact: true });
 	const installLink = toolbar.getByRole('link', { name: 'Install app', exact: true });
 	if (!javaScriptEnabled) {
@@ -141,23 +141,32 @@ test('the Jessages toolbar keeps the account menu available at every width', asy
 	await expect(page).toHaveURL('/');
 });
 
-test('the compose button sits in the left toolbar on wide screens, floats bottom-right on phones, and opens a modal', async ({ page, isMobile }) => {
+test('the compose button sits in the left toolbar on wide screens, floats bottom-right on phones, and opens a modal', async ({ page, isMobile, identities }) => {
 	await page.goto('/apps/messages/');
-	const trigger = page.getByRole('link', { name: 'New message', exact: true });
-	await expect(trigger).toHaveAttribute('href', /compose=1/);
+	const signInTrigger = page.getByRole('link', { name: 'Sign In', exact: true });
+	await expect(signInTrigger).toHaveAttribute('href', '/login?returnTo=%2Fapps%2Fmessages%2F');
+	await expect(page.locator('#compose-dialog')).toHaveCount(0);
 	if (isMobile) {
 		const viewport = page.viewportSize();
 		if (!viewport) { throw new Error('Expected mobile viewport size'); }
-		const phone = /** @type {{ x: number, y: number, width: number, height: number }} */ (await trigger.boundingBox());
+		const phone = /** @type {{ x: number, y: number, width: number, height: number }} */ (await signInTrigger.boundingBox());
 		expect(phone.x + phone.width).toBeGreaterThan(viewport.width - 40);
 		expect(phone.y + phone.height).toBeGreaterThan(viewport.height - 140);
 	} else {
 		const heading = page.getByRole('heading', { name: 'Jessages', level: 1, exact: true });
-		const wide = /** @type {{ x: number, width: number }} */ (await trigger.boundingBox());
+		const wide = /** @type {{ x: number, width: number }} */ (await signInTrigger.boundingBox());
 		const timeline = /** @type {{ x: number }} */ (await heading.boundingBox());
 		expect(wide.x + wide.width).toBeLessThanOrEqual(timeline.x);
 	}
 
+	await signInTrigger.click();
+	await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
+	await page.goto('/apps/messages/?compose=1');
+	await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
+
+	await signIn(page, identities.create());
+	const trigger = page.getByRole('link', { name: 'New message', exact: true });
+	await expect(trigger).toHaveAttribute('href', /compose=1/);
 	await trigger.click();
 	const dialog = page.getByRole('dialog', { name: 'New message', exact: true });
 	await expect(dialog).toBeVisible();
@@ -169,7 +178,7 @@ test('the Jessages toolbar links are icon-only until wide enough for their label
 	await page.goto('/apps/messages/');
 	const toolbar = page.getByRole('complementary', { name: 'Jessages toolbar' });
 	const rss = toolbar.getByRole('navigation', { name: 'Jessages links' }).getByRole('link', { name: 'RSS feed', exact: true });
-	const compose = toolbar.getByRole('link', { name: 'New message', exact: true });
+	const compose = toolbar.getByRole('link', { name: 'Sign In', exact: true });
 	const rssLabel = rss.locator('span');
 	const composeLabel = compose.locator('span');
 	const install = toolbar.getByRole('button', { name: 'Install app', exact: true }).or(toolbar.getByRole('link', { name: 'Install app', exact: true }));

@@ -468,14 +468,9 @@ export function messagesFragment(data = {}) {
 		: html`${tab(paths.messages, 'Feed', view === 'feed')}${tab(inboxHref, 'My messages', view === 'inbox')}`}
 	</nav>`;
 
-	let composeBody;
-	if (!user) {
-		composeBody = signInLink({ label: 'Sign in to message Jesse', explanation: '. Use the same email address when you come back to check for a reply.' });
-	} else if (emailUnverified) {
-		composeBody = html`<p>Confirm your email address first. Then you can send me a message.</p>`;
-	} else {
-		composeBody = composeForm(data, 'modal');
-	}
+	const composeBody = emailUnverified
+		? html`<p>Confirm your email address first. Then you can send me a message.</p>`
+		: composeForm(data, 'modal');
 
 	const baseParams = new URLSearchParams();
 	if (data.selectedPost) { baseParams.set('post', data.selectedPost.id); }
@@ -486,6 +481,7 @@ export function messagesFragment(data = {}) {
 	const composeParams = new URLSearchParams(baseParams);
 	composeParams.set('compose', '1');
 	const composeHref = `${paths.messages}?${composeParams}`;
+	const loginHref = `${paths.login}?returnTo=${encodeURIComponent(closeComposeHref)}`;
 
 	return html`
 		<article data-messages>
@@ -511,7 +507,9 @@ export function messagesFragment(data = {}) {
 						icon: icon('bell'),
 					})}
 				</div>
-				<a href="${composeHref}" data-compose-trigger>${icon('compose')}<span>${isOwner ? 'New post' : 'New message'}</span></a>
+				${user
+					? html`<a href="${composeHref}" data-compose-trigger>${icon('compose')}<span>${isOwner ? 'New post' : 'New message'}</span></a>`
+					: html`<a href="${loginHref}" data-compose-trigger>${icon('login')}<span>Sign In</span></a>`}
 				${toolbarAccount(data)}
 			</aside>
 			<div data-timeline>
@@ -540,14 +538,14 @@ export function messagesFragment(data = {}) {
 					${appInstall()}
 				</footer>
 			</aside>
-			<compose-dialog><dialog id="compose-dialog" closedby="any" data-compose-dialog aria-labelledby="compose-dialog-title"${data.openCompose && html` open`}>
+			${user && html`<compose-dialog><dialog id="compose-dialog" closedby="any" data-compose-dialog aria-labelledby="compose-dialog-title"${data.openCompose && html` open`}>
 				<header>
 					<h2 id="compose-dialog-title">${isOwner ? 'New post' : 'New message'}</h2>
 					<a href="${closeComposeHref}" aria-label="Close composer" data-dialog-close>${icon('close')}</a>
 				</header>
 				${error && data.openCompose && html`<p id="compose-error" role="alert">${error}</p>`}
 				${composeBody}
-			</dialog></compose-dialog>
+			</dialog></compose-dialog>`}
 			<p role="status" aria-label="Browser features" data-browser-status></p>
 		</article>`;
 }

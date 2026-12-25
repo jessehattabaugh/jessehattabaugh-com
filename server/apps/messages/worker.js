@@ -124,6 +124,9 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 	if (!user && (url.searchParams.has('conversationId') || url.searchParams.get('view') === 'inbox')) {
 		return redirect(paths.login, {}, 302);
 	}
+	if (!user && url.searchParams.get('compose') === '1') {
+		return loginRedirect(paths.messages);
+	}
 
 	const origin = env.SITE_ORIGIN || url.origin;
 	const postId = url.searchParams.get('post');
