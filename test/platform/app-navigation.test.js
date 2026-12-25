@@ -47,8 +47,9 @@ test('installed Jessages keeps About inside and opens site and app links separat
 
 			const destination = `${rainbow}?source=${crypto.randomUUID()}#main`;
 			await app.getByRole('link', { name: 'New post' }).click();
-			await app.getByLabel('What’s happening?', { exact: true }).fill(destination);
-			await app.getByRole('button', { name: 'Post', exact: true }).click();
+			const dialog = app.getByRole('dialog', { name: 'New post', exact: true });
+			await dialog.getByLabel('What’s happening?', { exact: true }).fill(destination);
+			await dialog.getByRole('button', { name: 'Post', exact: true }).click();
 			const link = app.getByRole('link', { name: destination, exact: true });
 			await expect(link).toBeVisible();
 			const otherApp = context.waitForEvent('page');

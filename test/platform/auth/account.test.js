@@ -42,8 +42,9 @@ test('shared account controls validate, reject conflicting emails, and retain hi
 	await signIn(page, identity);
 	const message = `History retained ${randomUUID()}`;
 	await page.getByRole('link', { name: 'New message', exact: true }).click();
-	await page.getByLabel('Message', { exact: true }).fill(message);
-	await page.getByRole('button', { name: 'Send', exact: true }).click();
+	const dialog = page.getByRole('dialog', { name: 'New message', exact: true });
+	await dialog.getByLabel('Send a message to Jesse', { exact: true }).fill(message);
+	await dialog.getByRole('button', { name: 'Send to Jesse', exact: true }).click();
 	await expect(page.getByText(message, { exact: true })).toBeVisible();
 
 	await openAccount(page);
