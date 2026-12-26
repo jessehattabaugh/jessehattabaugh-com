@@ -748,7 +748,133 @@ export class MessageThread extends HTMLElement {
 	}
 }
 
+/**
+ * Enhances a post like toggle form with optimistic inline updates and a sparkle animation.
+ * @markup data-like-form - Child form targeting the like endpoint.
+ * @markup data-like-button - Submit button reflecting pressed state.
+ * @markup data-like-count - Element displaying the post's like total.
+ * @markup data-like-tooltip - Hover/focus pill showing "Like" or "Unlike".
+ * @markup data-sparkle - Attribute applied briefly to trigger the CSS burst animation on like.
+ */
+export class MessageLike extends HTMLElement {
+	/** @type {AbortController | null} */
+	#connection = null;
+	/** @type {AbortController | null} */
+	#pending = null;
+	#sparkleTimer = 0;
+
+	/** @internal */
+	connectedCallback() {
+		const form = this.querySelector('form[data-like-form]');
+		if (!(form instanceof HTMLFormElement) || !('fetch' in window) || !('FormData' in window)) { return; }
+		this.#connection?.abort();
+		const { signal } = (this.#connection = new AbortController());
+
+		form.addEventListener('submit', async (event) => {
+			event.preventDefault();
+			const button = form.querySelector('button[data-like-button]');
+			const likedInput = form.querySelector('input[name="liked"]');
+			const countEl = form.querySelector('[data-like-count]');
+			const tooltipEl = form.querySelector('[data-like-tooltip]');
+			if (!(button instanceof HTMLButtonElement) || !(likedInput instanceof HTMLInputElement)) { return; }
+
+			const prevLiked = button.getAttribute('aria-pressed') === 'true';
+			const prevCount = Number.parseInt(countEl?.textContent ?? '0', 10) || 0;
+			const nextLiked = likedInput.value === '1';
+			const nextCount = Math.max(0, prevCount + (nextLiked ? 1 : -1));
+			const body = new FormData(form, event.submitter);
+			const action = form.getAttribute('action') ?? location.href;
+
+			this.#applyState(button, likedInput, countEl, tooltipEl, nextLiked, nextCount);
+			this.#setSparkle(button, nextLiked);
+
+			this.#pending?.abort();
+			const requestController = new AbortController();
+			this.#pending = requestController;
+			const requestSignal = AbortSignal.any([signal, requestController.signal]);
+			try {
+				const response = await fetch(action, {
+					method: 'POST',
+					body,
+					headers: { 'X-Fragment': 'true', Accept: 'text/html' },
+					signal: requestSignal,
+				});
+				if (requestSignal.aborted || !this.isConnected) { return; }
+				if (response.redirected) {
+					location.assign(response.url);
+					return;
+				}
+				if (!response.ok || !response.headers.get('Content-Type')?.includes('text/html')) {
+					throw new Error('Like request failed');
+				}
+				const parsed = parseHTML(await response.text());
+				if (requestSignal.aborted || !this.isConnected) { return; }
+				const nextButton = parsed.querySelector('button[data-like-button]');
+				const nextInput = parsed.querySelector('input[name="liked"]');
+				const nextCountEl = parsed.querySelector('[data-like-count]');
+				if (!(nextButton instanceof HTMLButtonElement) || !(nextInput instanceof HTMLInputElement)) {
+					throw new Error('Unexpected like response');
+				}
+				const confirmedLiked = nextButton.getAttribute('aria-pressed') === 'true';
+				const confirmedCount = Number.parseInt(nextCountEl?.textContent ?? '0', 10) || 0;
+				this.#applyState(button, likedInput, countEl, tooltipEl, confirmedLiked, confirmedCount);
+			} catch {
+				if (!requestSignal.aborted && this.isConnected) {
+					this.#applyState(button, likedInput, countEl, tooltipEl, prevLiked, prevCount);
+					this.#setSparkle(button, false);
+				}
+			} finally {
+				if (this.#pending === requestController) { this.#pending = null; }
+			}
+		}, { signal });
+	}
+
+	/** @internal */
+	disconnectedCallback() {
+		this.#connection?.abort();
+		this.#connection = null;
+		this.#pending?.abort();
+		this.#pending = null;
+		if (this.#sparkleTimer) {
+			window.clearTimeout(this.#sparkleTimer);
+			this.#sparkleTimer = 0;
+		}
+	}
+
+	/**
+	 * @param {HTMLButtonElement} button
+	 * @param {HTMLInputElement} likedInput
+	 * @param {Element | null} countEl
+	 * @param {Element | null} tooltipEl
+	 * @param {boolean} liked
+	 * @param {number} count
+	 */
+	#applyState(button, likedInput, countEl, tooltipEl, liked, count) {
+		button.setAttribute('aria-pressed', liked ? 'true' : 'false');
+		likedInput.value = liked ? '0' : '1';
+		if (countEl) { countEl.textContent = String(count); }
+		if (tooltipEl) { tooltipEl.textContent = liked ? 'Unlike' : 'Like'; }
+	}
+
+	/** @param {HTMLButtonElement} button @param {boolean} active */
+	#setSparkle(button, active) {
+		if (this.#sparkleTimer) {
+			window.clearTimeout(this.#sparkleTimer);
+			this.#sparkleTimer = 0;
+		}
+		button.removeAttribute('data-sparkle');
+		if (!active) { return; }
+		void button.offsetWidth;
+		button.setAttribute('data-sparkle', '');
+		this.#sparkleTimer = window.setTimeout(() => {
+			button.removeAttribute('data-sparkle');
+			this.#sparkleTimer = 0;
+		}, 650);
+	}
+}
+
 if (!customElements.get('message-share')) { customElements.define('message-share', MessageShare); }
+if (!customElements.get('message-like')) { customElements.define('message-like', MessageLike); }
 if (!customElements.get('message-composer')) { customElements.define('message-composer', MessageComposer); }
 if (!customElements.get('compose-dialog')) { customElements.define('compose-dialog', ComposeDialog); }
 if (!customElements.get('youtube-embed')) { customElements.define('youtube-embed', YouTubeEmbed); }

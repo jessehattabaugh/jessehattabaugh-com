@@ -378,6 +378,38 @@
 					],
 					"tagName": "message-thread",
 					"customElement": true
+				},
+				{
+					"kind": "class",
+					"description": "Enhances a post like toggle form with optimistic inline updates and a sparkle animation.",
+					"name": "MessageLike",
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-like-form",
+							"description": "Child form targeting the like endpoint."
+						},
+						{
+							"name": "data-like-button",
+							"description": "Submit button reflecting pressed state."
+						},
+						{
+							"name": "data-like-count",
+							"description": "Element displaying the post's like total."
+						},
+						{
+							"name": "data-like-tooltip",
+							"description": "Hover/focus pill showing \"Like\" or \"Unlike\"."
+						},
+						{
+							"name": "data-sparkle",
+							"description": "Attribute applied briefly to trigger the CSS burst animation on like."
+						}
+					],
+					"tagName": "message-like",
+					"customElement": true
 				}
 			],
 			"exports": [
@@ -422,10 +454,26 @@
 					}
 				},
 				{
+					"kind": "js",
+					"name": "MessageLike",
+					"declaration": {
+						"name": "MessageLike",
+						"module": "client/apps/messages/app.js"
+					}
+				},
+				{
 					"kind": "custom-element-definition",
 					"name": "message-share",
 					"declaration": {
 						"name": "MessageShare",
+						"module": "client/apps/messages/app.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "message-like",
+					"declaration": {
+						"name": "MessageLike",
 						"module": "client/apps/messages/app.js"
 					}
 				},

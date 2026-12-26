@@ -9,6 +9,7 @@ import {
 	getAllMessagesFeed,
 	getPostById,
 	setMessageVisibility,
+	setMessageLike,
 	createMessage,
 	getMediaMetadata,
 	getMediaChunks,
@@ -41,7 +42,8 @@ import {
 import { fetchPostOpenGraph } from './opengraph.js';
 import { renderRssFeed } from './rss.js';
 import { createPageRenderer, json, redirect } from '../../http/responses.js';
-import { messagesPage, messagesFragment } from './templates.js';
+import { messagesPage, messagesFragment, likeControl } from './templates.js';
+import { render } from '../../../shared/html.js';
 import { paths } from '../../../shared/routes.js';
 import { readForm, RequestBodyError } from '../../http/request.js';
 import { readStreamingMultipart, MultipartBodyError } from '../../http/multipart.js';
@@ -178,7 +180,9 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 		: Promise.resolve(null);
 	let postsPromise = Promise.resolve(/** @type {import('./data.js').HydratedMessage[] | undefined} */ (undefined));
 	if (shouldLoadPosts) {
-		postsPromise = view === 'feed' && user?.is_owner ? getAllMessagesFeed(env.DB, 50) : getPublicPosts(env.DB, 50);
+		postsPromise = view === 'feed' && user?.is_owner
+			? getAllMessagesFeed(env.DB, 50, user.id)
+			: getPublicPosts(env.DB, 50, user?.id ?? null);
 	}
 
 	const [posts, allConversations, selectedConversation, ownConversation] = await Promise.all([
@@ -821,6 +825,40 @@ export const messagesHandlers = {
 			return redirect(`${paths.messages}?conversationId=${encodeURIComponent(updated.conversationId)}&visibility=${flag}`);
 		}
 		return redirect(`${paths.messages}?visibility=${flag}`);
+	},
+	/** @param {RouteContext} context */
+	async messagesLike({ request, env, url }) {
+		const user = await sessionUser(request, env);
+		if (!user) { return loginRedirect(paths.messages); }
+		const form = await readForm(request);
+		const messageId = String(form.get('messageId') ?? '').trim();
+		const liked = String(form.get('liked') ?? '') === '1';
+		const returnTo = String(form.get('returnTo') ?? '');
+		const result = messageId
+			? await setMessageLike(env.DB, messageId, user.id, Boolean(user.is_owner), liked)
+			: null;
+		if (!result) {
+			return renderMessagesPage(request, env, url, { error: 'Post not found.' }, 404, user);
+		}
+		if (request.headers.get('X-Fragment') === 'true') {
+			return new Response(
+				render(likeControl({ id: result.id, likeCount: result.likeCount, likedByViewer: result.liked }, { returnTo })),
+				{
+					status: 200,
+					headers: {
+						'Content-Type': 'text/html;charset=utf-8',
+						Vary: 'X-Fragment',
+					},
+				},
+			);
+		}
+		if (returnTo === 'post') {
+			return redirect(`${paths.messages}?post=${encodeURIComponent(result.id)}`);
+		}
+		if (returnTo === 'public') {
+			return redirect(`${paths.messages}?view=public#post-${encodeURIComponent(result.id)}`);
+		}
+		return redirect(`${paths.messages}#post-${encodeURIComponent(result.id)}`);
 	},
 	/** @param {RouteContext} context */
 	async messagesFeed({ env, url }) {

@@ -135,12 +135,13 @@ export function messagesDocs() {
 		`,
 		enhancements: html`
 			<p>With JavaScript on, you can paste an image directly into a post or message. You can preview or remove an attachment before sending and follow its upload and compression progress. YouTube video links play inline when you press play, loading YouTube’s privacy-enhanced player (<code>youtube-nocookie.com</code>) only after interaction.</p>
+			<p>Signed-in visitors can like posts on the feed or permalink page using plain server-rendered forms with JavaScript off, or inline with a sparkle animation when JavaScript is on (respecting reduced-motion preferences).</p>
 			<p>The browser also <a href="${paths.colophon}">polls for replies automatically</a>, lets you add a passkey, and supports push notifications.</p>
 			<p>Subscribe to post alerts to hear when I publish, or sign in for reply alerts. Keep in mind a snippet of the message appears in the notification banner.</p>
 		`,
 		privacyAndLimits: html`
 			<p>When you’re signed in, your browser requests your picture from Gravatar using a hash of your email address. On wide screens, your account button also shows your name and a handle based on the part of your email before the @. Your Gravatar and handle stay off the public feed.</p>
-			<p>Conversations live on the server behind a signed cookie (<code>__Host-msgsession</code>) shared across my apps, and media files are stored in Cloudflare R2.</p>
+			<p>Conversations and post likes live on the server behind a signed cookie (<code>__Host-msgsession</code>) shared across my apps, and media files are stored in Cloudflare R2.</p>
 			<p>Attach a JPEG, PNG, WebP, or GIF up to 20 MB. For images over 2 MB, the server uses Cloudflare Images to create a WebP up to 2 MB. The server strips location and camera metadata from JPEG, PNG, and WebP images.</p>
 			<p>Attach an MP4, WebM, or MOV up to 90 MB. Videos over 10 MB must be 1 minute or shorter. The server stores these clips temporarily in R2 and uses Cloudflare Media Transformations to compress them to an H.264 MP4 up to 10 MB. If compression fails, try a smaller file.</p>
 			<p>The server fetches link previews for URLs you include (and caches YouTube video titles and thumbnails from YouTube’s oEmbed endpoint in R2 so pages do not contact YouTube until you press play). Installing the PWA caches the app shell. Reading and sending still require a connection.</p>
