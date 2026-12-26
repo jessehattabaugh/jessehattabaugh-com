@@ -404,7 +404,7 @@ export async function getPostById(db, postId, viewer) {
  * @param {{ includePrivate?: boolean, maxDepth?: number }} [options]
  * @returns {Promise<HydratedMessage[]>}
  */
-export async function hydrateRepliesForPosts(db, posts, viewer, { includePrivate = true, maxDepth = 2 } = {}) {
+export async function hydrateRepliesForPosts(db, posts, viewer, { includePrivate = true, maxDepth = 10 } = {}) {
 	if (posts.length === 0 || maxDepth <= 0) { return posts; }
 	const parentIds = posts.map((post) => { return post.id; });
 	const showAll = Boolean(includePrivate && viewer?.is_owner);
@@ -490,9 +490,32 @@ export async function getRepliesForPost(db, postId, viewer, { includePrivate = t
 		db,
 		[/** @type {HydratedMessage} */ ({ id: postId })],
 		viewer,
-		{ includePrivate, maxDepth: 2 },
+		{ includePrivate, maxDepth: 10 },
 	);
 	return withReplies?.replies ?? [];
+}
+
+/**
+ * Walk accessible ancestor posts in chronological order (`[root, ..., parent]`) for a reply permalink.
+ * Uses recursion to avoid awaiting inside a loop and tracks visited IDs to prevent cycles.
+ * @param {D1Database} db
+ * @param {HydratedMessage} post
+ * @param {{ id: string, is_owner: number } | null} viewer
+ * @param {number} [maxDepth]
+ * @param {Set<string>} [visited]
+ * @returns {Promise<HydratedMessage[]>}
+ */
+export async function getPostAncestors(db, post, viewer, maxDepth = 10, visited = new Set([post.id])) {
+	if (!post.replyToMessageId || maxDepth <= 0 || visited.has(post.replyToMessageId)) {
+		return [];
+	}
+	const parent = await getPostById(db, post.replyToMessageId, viewer);
+	if (!parent || visited.has(parent.id)) {
+		return [];
+	}
+	visited.add(parent.id);
+	const earlier = await getPostAncestors(db, parent, viewer, maxDepth - 1, visited);
+	return [...earlier, parent];
 }
 
 /**
