@@ -136,6 +136,7 @@ export function messagesDocs() {
 		enhancements: html`
 			<p>With JavaScript on, you can paste an image directly into a post or message. You can preview or remove an attachment before sending and follow its upload and compression progress. YouTube video links play inline when you press play, loading YouTube’s privacy-enhanced player (<code>youtube-nocookie.com</code>) only after interaction.</p>
 			<p>Signed-in visitors can like posts on the feed or permalink page using plain server-rendered forms with JavaScript off, or inline with a sparkle animation when JavaScript is on (respecting reduced-motion preferences).</p>
+			<p>Signed-in visitors can also reply to any public post using the reply button beneath it, opening the compose modal with the parent post above the form (with or without JavaScript). Replies stay private to the author and Jesse until Jesse marks them public, at which point they appear publicly beneath the post and increment its public reply count.</p>
 			<p>The browser also <a href="${paths.colophon}">polls for replies automatically</a>, lets you add a passkey, and supports push notifications.</p>
 			<p>Subscribe to post alerts to hear when I publish, or sign in for reply alerts. Keep in mind a snippet of the message appears in the notification banner.</p>
 		`,
