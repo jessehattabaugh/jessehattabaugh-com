@@ -39,6 +39,7 @@ import { extractYouTubeVideos, parseYouTubeUrl } from './youtube.js';
  * @property {number} [senderIsOwner]
  * @property {string} createdAt
  * @property {string | null} [publishedAt]
+ * @property {string | null} [replyToMessageId]
  * @property {number} verified
  * @property {number} [isPublic]
  * @property {boolean} [sent]
@@ -46,6 +47,9 @@ import { extractYouTubeVideos, parseYouTubeUrl } from './youtube.js';
  * @property {LinkPreviewItem[]} [previews]
  * @property {number} [likeCount]
  * @property {boolean} [likedByViewer]
+ * @property {number} [replyCount]
+ * @property {FeedPost[]} [replies]
+ * @property {{ id: string, senderName: string, content: string, isPublic: number } | null} [replyTo]
  */
 
 /**
@@ -55,6 +59,10 @@ import { extractYouTubeVideos, parseYouTubeUrl } from './youtube.js';
  * @property {string} [avatar]
  * @property {FeedPost[]} [posts]
  * @property {FeedPost} [selectedPost]
+ * @property {FeedPost[]} [selectedPostReplies]
+ * @property {FeedPost | null} [replyParent]
+ * @property {FeedPost | null} [replyToPost]
+ * @property {string} [replyToId]
  * @property {Array<{ id: string, display_name: string, href: string }>} [conversations]
  * @property {{ page: number, prevHref?: string, nextHref?: string }} [conversationsPagination]
  * @property {FeedPost[]} [messages]
@@ -254,13 +262,40 @@ export function likeControl(post, { returnTo = 'feed' } = {}) {
 	</form></message-like>`;
 }
 
-/** @param {FeedPost} post @param {{ origin: string, isOwner: boolean, isSignedIn?: boolean, single?: boolean, returnTo?: string }} options */
-function postCard(post, { origin, isOwner, isSignedIn = false, single = false, returnTo = 'feed' }) {
+/**
+ * Render the reply link and public reply count for a public post.
+ * @param {{ id: string, replyCount?: number }} post
+ * @param {{ returnTo?: string, returnPostId?: string }} [options]
+ */
+export function replyControl(post, { returnTo = 'feed', returnPostId } = {}) {
+	const count = post.replyCount ?? 0;
+	const params = new URLSearchParams();
+	if (returnTo === 'post' && returnPostId) {
+		params.set('post', returnPostId);
+	} else if (returnTo === 'public') {
+		params.set('view', 'public');
+	}
+	params.set('replyTo', post.id);
+	const href = `${paths.messages}?${params}`;
+	return html`<a href="${href}" data-reply-trigger="${post.id}" data-reply-return="${returnTo}"${returnPostId && html` data-reply-return-post="${returnPostId}"`}>
+		<span data-reply-icon aria-hidden="true">${icon('comment', 18)}</span>
+		<span class="sr-only">Reply</span>
+		<span data-reply-count>${count}</span>
+		<span data-reply-tooltip aria-hidden="true">Reply</span>
+	</a>`;
+}
+
+/** @param {FeedPost} post @param {{ origin: string, isOwner: boolean, isSignedIn?: boolean, single?: boolean, isReply?: boolean, returnTo?: string, returnPostId?: string }} options */
+function postCard(post, { origin, isOwner, isSignedIn = false, single = false, isReply = false, returnTo = 'feed', returnPostId }) {
 	const initial = Array.from(post.senderName.trim())[0]?.toUpperCase() ?? '?';
 	const permalink = `${paths.messages}?post=${encodeURIComponent(post.id)}`;
 	const displayTime = post.publishedAt ?? post.createdAt;
 	const isPublic = Boolean(post.isPublic);
-	const canReply = isOwner && !post.senderIsOwner && Boolean(post.conversationId);
+	const canDm = isOwner && !post.senderIsOwner && Boolean(post.conversationId);
+	const dmLabel = !isPublic && !isReply ? 'Reply' : 'Direct message';
+	const dmAriaLabel = !isPublic && !isReply ? `Reply to ${post.senderName}` : `Direct message ${post.senderName}`;
+	const actionReturnTo = single ? 'post' : returnTo;
+	const actionReturnPostId = single ? post.id : returnPostId;
 	const videos = extractYouTubeVideos(post.content);
 	const excludedYouTubeIds = new Set(videos.map((video) => { return video.id; }));
 	return html`<article id="post-${post.id}" data-post="${post.id}">
@@ -273,7 +308,7 @@ function postCard(post, { origin, isOwner, isSignedIn = false, single = false, r
 			<header>
 				<strong>${post.senderName}</strong>
 				${Boolean(post.senderIsOwner) && html`<span data-badge="admin">Admin</span>`}
-				${isOwner && !isPublic && html`<span data-badge="private">Private</span>`}
+				${!isPublic && html`<span data-badge="private">Private</span>`}
 				<a href="${permalink}" data-target="#main"><time datetime="${displayTime}">${formatTimestamp(displayTime)}</time></a>
 			</header>
 			${post.content && html`<p data-post-body>${linkify(post.content)}</p>`}
@@ -281,14 +316,16 @@ function postCard(post, { origin, isOwner, isSignedIn = false, single = false, r
 			${youtubeEmbeds(videos, post.previews)}
 			${linkPreviewCards(post.previews, excludedYouTubeIds)}
 			<footer>
-				${isSignedIn && likeControl(post, { returnTo: single ? 'post' : returnTo })}
+				${isPublic && replyControl(post, { returnTo: actionReturnTo, returnPostId: actionReturnPostId })}
+				${isSignedIn && likeControl(post, { returnTo: actionReturnTo })}
 				${isPublic && shareControls(post, origin)}
-				${canReply && html`<a href="${paths.messages}?conversationId=${encodeURIComponent(post.conversationId ?? '')}" data-target="#main" data-action-link aria-label="Reply to ${post.senderName}">${icon('reply')}<span>Reply</span></a>`}
+				${canDm && html`<a href="${paths.messages}?conversationId=${encodeURIComponent(post.conversationId ?? '')}" data-target="#main" data-action-link aria-label="${dmAriaLabel}">${icon('reply')}<span>${dmLabel}</span></a>`}
 				${isOwner && !single && html`
 					<form method="post" action="${paths.messagesVisibility}" aria-label="Change post visibility" data-target="#main">
 						<input type="hidden" name="messageId" value="${post.id}" />
 						<input type="hidden" name="public" value="${isPublic ? '0' : '1'}" />
 						<input type="hidden" name="returnTo" value="${returnTo}" />
+						${returnPostId && html`<input type="hidden" name="returnPostId" value="${returnPostId}" />`}
 						<button type="submit" class="btn btn--outline">${isPublic ? 'Remove from feed' : 'Make public'}</button>
 					</form>`}
 			</footer>
@@ -296,21 +333,79 @@ function postCard(post, { origin, isOwner, isSignedIn = false, single = false, r
 	</article>`;
 }
 
+/**
+ * Render a post list item and any nested replies beneath it as a sibling list so
+ * parent article selectors remain scoped to the parent post.
+ * @param {FeedPost} post
+ * @param {{ origin: string, isOwner: boolean, isSignedIn?: boolean, isReply?: boolean, returnTo?: string, returnPostId?: string }} options
+ * @returns {import('../../../shared/html.js').Raw}
+ */
+function postThreadItem(post, options) {
+	return html`<li>
+		${postCard(post, options)}
+		${post.replies?.length ? html`<ol class="list-plain" aria-label="Replies to ${post.senderName}" data-post-replies>
+			${post.replies.map((reply) => { return postThreadItem(reply, { ...options, isReply: true }); })}
+		</ol>` : html``}
+	</li>`;
+}
+
+/** @param {FeedPost | null | undefined} post */
+function replyContext(post) {
+	if (!post) {
+		return html`<div data-reply-context hidden></div>`;
+	}
+	const initial = Array.from(post.senderName.trim())[0]?.toUpperCase() ?? '?';
+	const displayTime = post.publishedAt ?? post.createdAt;
+	const firstImage = post.media?.find((item) => { return item.kind === 'image'; });
+	const firstVideo = !firstImage ? post.media?.find((item) => { return item.kind === 'video'; }) : undefined;
+	return html`<div data-reply-context>
+		<div data-reply-context-avatar>
+			${post.senderIsOwner
+		? html`<img src="${paths.avatar}" alt="" width="40" height="40" />`
+		: html`<span aria-hidden="true">${initial}</span>`}
+			<span data-reply-thread-line aria-hidden="true"></span>
+		</div>
+		<div data-reply-context-main>
+			<header>
+				<strong>${post.senderName}</strong>
+				${Boolean(post.senderIsOwner) && html`<span data-badge="admin">Admin</span>`}
+				<time datetime="${displayTime}">${formatTimestamp(displayTime)}</time>
+			</header>
+			${post.content && html`<p data-reply-context-body>${post.content}</p>`}
+			${firstImage && html`<div data-reply-context-media><img src="${paths.messagesMedia}?id=${encodeURIComponent(firstImage.id)}" alt="${firstImage.alt}"${firstImage.width && firstImage.height && html` width="${firstImage.width}" height="${firstImage.height}"`} /></div>`}
+			${firstVideo && html`<p data-reply-context-media>Video attachment${firstVideo.alt ? `: ${firstVideo.alt}` : ''}</p>`}
+			<p data-replying-to>Replying to <strong>${post.senderName}</strong></p>
+		</div>
+	</div>`;
+}
+
 const mediaHint = 'Photos up to 20 MB (JPEG, PNG, WebP, GIF) or videos up to 90 MB (MP4, WebM, MOV). The server compresses photos over 2 MB and videos over 10 MB. Videos over 10 MB must be 1 minute or shorter.';
+const defaultNonOwnerHint = 'Only you and I can see this at first. I can publish your message and any attachment under your name on the public feed and in RSS.';
+const replyNonOwnerHint = 'Only you and I can see this reply at first. I can publish your reply and any attachment under your name on the public feed and in RSS.';
 
 /** @param {MessagesData} data @param {'feed' | 'modal'} placement */
 function composeForm(data, placement) {
 	const isOwner = Boolean(data.user?.is_owner);
 	const isModal = placement === 'modal';
+	const isReplying = isModal && Boolean(data.replyToPost);
 	const prefix = isModal ? 'modal-compose' : 'feed-compose';
 	const restoreDraft = isModal ? Boolean(data.openCompose) : !data.openCompose;
 	const hasError = Boolean(data.error) && restoreDraft;
 	const errorId = isModal ? 'compose-error' : 'messages-error';
-	const cta = isOwner ? 'What’s happening?' : 'Send a message to Jesse';
-	const submitLabel = isOwner ? 'Post' : 'Send to Jesse';
+	const defaultAriaLabel = isOwner ? 'New post' : 'Send message';
+	const defaultCta = isOwner ? 'What’s happening?' : 'Send a message to Jesse';
+	const defaultSubmitLabel = isOwner ? 'Post' : 'Send to Jesse';
+	const ariaLabel = isReplying ? `Reply to ${data.replyToPost?.senderName ?? ''}` : defaultAriaLabel;
+	const cta = isReplying ? 'Write your reply' : defaultCta;
+	const submitLabel = isReplying ? 'Reply' : defaultSubmitLabel;
+	const hintText = isReplying ? replyNonOwnerHint : defaultNonOwnerHint;
 	const fieldName = isOwner ? 'content' : 'message';
 	const mediaLabel = isOwner ? 'Photo or video' : 'Photo or video (optional)';
 	const canAttachMedia = isOwner || data.user?.email_verified === 1;
+	let modalReturnTo = 'feed';
+	if (data.selectedPost) { modalReturnTo = 'post'; }
+	else if (data.view === 'public') { modalReturnTo = 'public'; }
+	const modalReturnPostId = data.selectedPost?.id ?? '';
 	let textValue = '';
 	if (restoreDraft) {
 		textValue = isOwner ? (data.postValues?.content ?? '') : (data.values?.message ?? '');
@@ -328,9 +423,12 @@ function composeForm(data, placement) {
 	} else {
 		avatarImg = icon('account');
 	}
-	return html`<message-composer><form method="post" action="${paths.messages}" ${canAttachMedia && html`enctype="multipart/form-data" `}data-target="#main" data-no-enhance data-composer data-composer-layout="twitter" aria-label="${isOwner ? 'New post' : 'Send message'}">
+	return html`<message-composer><form method="post" action="${paths.messages}" ${canAttachMedia && html`enctype="multipart/form-data" `}data-target="#main" data-no-enhance data-composer data-composer-layout="twitter" aria-label="${ariaLabel}"${isModal && html` data-default-aria-label="${defaultAriaLabel}" data-default-cta="${defaultCta}" data-default-submit="${defaultSubmitLabel}" data-default-hint="${defaultNonOwnerHint}"`}>
 		${isOwner && html`<input type="hidden" name="mode" value="post" />`}
-		${isModal && html`<input type="hidden" name="composer" value="modal" />`}
+		${isModal && html`<input type="hidden" name="composer" value="modal" />
+		<input type="hidden" name="replyTo" value="${isReplying ? (data.replyToPost?.id ?? '') : ''}" />
+		<input type="hidden" name="returnTo" value="${modalReturnTo}" />
+		<input type="hidden" name="returnPostId" value="${modalReturnPostId}" />`}
 		<div data-composer-avatar>${avatarImg}</div>
 		<div data-composer-main>
 			<label for="${prefix}-text" class="sr-only">${cta}</label>
@@ -347,7 +445,7 @@ function composeForm(data, placement) {
 				<p role="status" data-upload-status></p>
 			</div>
 			<p id="${prefix}-client-error" role="alert" data-client-error hidden></p>
-			${!isOwner && html`<p id="${prefix}-message-hint" data-hint>Only you and I can see this at first. I can publish your message and any attachment under your name on the public feed and in RSS.</p>`}
+			${!isOwner && html`<p id="${prefix}-message-hint" data-hint>${hintText}</p>`}
 			<div data-composer-actions>
 				${canAttachMedia && html`<div data-composer-tools>
 					<label for="${prefix}-media" data-media-trigger title="${mediaLabel}">${icon('media', 20)}<span class="sr-only">${mediaLabel}</span></label>
@@ -448,6 +546,7 @@ export function messagesFragment(data = {}) {
 		const videos = extractYouTubeVideos(message.content);
 		const excludedYouTubeIds = new Set(videos.map((video) => { return video.id; }));
 		return html`<li data-message-id="${message.id}" data-sent="${String(Boolean(message.sent))}"><article>
+						${message.replyTo && html`<p data-reply-ref>Replying to <a href="${paths.messages}?post=${encodeURIComponent(message.replyTo.id)}" data-target="#main">${message.replyTo.senderName}</a></p>`}
 						${message.content && html`<p>${linkify(message.content)}</p>`}
 						${mediaAttachments(message.media)}
 						${youtubeEmbeds(videos, message.previews)}
@@ -472,7 +571,17 @@ export function messagesFragment(data = {}) {
 	/** @type {import('../../../shared/html.js').Raw} */
 	let timeline;
 	if (data.selectedPost) {
-		timeline = html`<section aria-label="Post">${postCard(data.selectedPost, { origin, isOwner, isSignedIn: Boolean(user), single: true })}</section>`;
+		const selected = data.selectedPost;
+		timeline = html`<section aria-label="Post">
+				${data.replyParent && html`<p data-reply-parent>Replying to <a href="${paths.messages}?post=${encodeURIComponent(data.replyParent.id)}" data-target="#main">${data.replyParent.senderName}</a></p>`}
+				${postCard(selected, { origin, isOwner, isSignedIn: Boolean(user), single: true })}
+			</section>
+			${data.selectedPostReplies?.length ? html`<section aria-label="Replies" data-replies>
+				<h2>Replies</h2>
+				<ol class="list-plain" aria-label="Replies">
+					${data.selectedPostReplies.map((reply) => { return postThreadItem(reply, { origin, isOwner, isSignedIn: Boolean(user), isReply: true, returnTo: 'post', returnPostId: selected.id }); })}
+				</ol>
+			</section>` : html``}`;
 	} else if (view === 'inbox') {
 		if (data.refreshHref) {
 			timeline = html`${isOwner && conversationList}${conversationPanel()}`;
@@ -483,10 +592,11 @@ export function messagesFragment(data = {}) {
 		}
 	} else {
 		const label = showingAll ? 'All messages' : 'Public posts';
+		const feedReturnTo = view === 'public' ? 'public' : 'feed';
 		timeline = html`<section aria-label="${showingAll ? 'All messages feed' : 'Public feed'}" data-feed>
 			${data.posts?.length ? html`
 				<ol class="list-plain" aria-label="${label}" data-feed-list>
-					${data.posts.map((post) => { return html`<li>${postCard(post, { origin, isOwner, isSignedIn: Boolean(user), returnTo: view === 'public' ? 'public' : 'feed' })}</li>`; })}
+					${data.posts.map((post) => { return postThreadItem(post, { origin, isOwner, isSignedIn: Boolean(user), returnTo: feedReturnTo }); })}
 				</ol>` : html`<p>${showingAll ? 'No messages yet.' : 'There’s nothing in the public feed yet.'}</p>`}
 		</section>`;
 	}
@@ -497,6 +607,9 @@ export function messagesFragment(data = {}) {
 		: html`${tab(paths.messages, 'Feed', view === 'feed')}${tab(inboxHref, 'My messages', view === 'inbox')}`}
 	</nav>`;
 
+	const defaultDialogTitle = isOwner ? 'New post' : 'New message';
+	const isReplyingModal = Boolean(data.replyToPost);
+	const dialogTitle = isReplyingModal ? 'Reply' : defaultDialogTitle;
 	const composeBody = emailUnverified
 		? html`<p>Confirm your email address first. Then you can send me a message.</p>`
 		: composeForm(data, 'modal');
@@ -569,9 +682,10 @@ export function messagesFragment(data = {}) {
 			</aside>
 			${user && html`<compose-dialog><dialog id="compose-dialog" closedby="any" data-compose-dialog aria-labelledby="compose-dialog-title"${data.openCompose && html` open`}>
 				<header>
-					<h2 id="compose-dialog-title">${isOwner ? 'New post' : 'New message'}</h2>
+					<h2 id="compose-dialog-title" data-default-title="${defaultDialogTitle}">${dialogTitle}</h2>
 					<a href="${closeComposeHref}" aria-label="Close composer" data-dialog-close>${icon('close')}</a>
 				</header>
+				${replyContext(data.replyToPost)}
 				${error && data.openCompose && html`<p id="compose-error" role="alert">${error}</p>`}
 				${composeBody}
 			</dialog></compose-dialog>`}

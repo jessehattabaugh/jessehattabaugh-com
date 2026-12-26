@@ -292,7 +292,7 @@
 				},
 				{
 					"kind": "class",
-					"description": "Upgrades the compose dialog to a true modal and intercepts open/close links to avoid a page reload.",
+					"description": "Upgrades the compose dialog to a true modal and intercepts open/close/reply links to avoid a page reload.",
 					"name": "ComposeDialog",
 					"superclass": {
 						"name": "HTMLElement"
@@ -300,11 +300,19 @@
 					"x-markup": [
 						{
 							"name": "data-compose-trigger",
-							"description": "Link opening the compose modal on click when JavaScript is enabled."
+							"description": "Link opening the compose modal for a new post or message."
+						},
+						{
+							"name": "data-reply-trigger",
+							"description": "Post action link opening the compose modal prefilled with the target post context."
+						},
+						{
+							"name": "data-reply-context",
+							"description": "Container inside the dialog displaying the post being replied to."
 						},
 						{
 							"name": "data-dialog-close",
-							"description": "Link inside the dialog closing the modal and clearing `?compose=1` from the URL."
+							"description": "Link inside the dialog closing the modal and clearing `?compose=1` or `?replyTo=` from the URL."
 						}
 					],
 					"tagName": "compose-dialog",

@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS messages (
   verification_id TEXT, -- anonymous submission's email proof (not an identity)
   is_public       INTEGER DEFAULT 0,
   published_at    TEXT,
+  reply_to_message_id TEXT REFERENCES messages(id) ON DELETE SET NULL,
   created_at      TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -143,6 +144,8 @@ CREATE INDEX IF NOT EXISTS idx_messages_conversation
 CREATE INDEX IF NOT EXISTS idx_messages_verification ON messages(verification_id);
 CREATE INDEX IF NOT EXISTS idx_messages_public
   ON messages(is_public, published_at DESC, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_messages_reply_to
+  ON messages(reply_to_message_id, is_public, created_at ASC);
 CREATE INDEX IF NOT EXISTS idx_messages_created
   ON messages(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_message_media_message

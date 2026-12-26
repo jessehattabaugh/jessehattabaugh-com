@@ -8,7 +8,7 @@ import {
 import { notifyAll, vapidConfig } from '../../push/vapid.js';
 import { paths } from '../../../shared/routes.js';
 
-/** @param {import('../../types.js').Env} env @param {{ conversationId: string, senderIsOwner: boolean, senderName: string, content: string, verified?: boolean }} data */
+/** @param {import('../../types.js').Env} env @param {{ conversationId: string, senderIsOwner: boolean, senderName: string, content: string, verified?: boolean, url?: string }} data */
 export async function notifyNewMessage(env, data) {
 	const vapid = vapidConfig(env);
 	if (!vapid) { return; }
@@ -24,7 +24,7 @@ export async function notifyNewMessage(env, data) {
 		verified: data.verified ?? false,
 		senderName: Array.from(data.senderName).slice(0, 100).join(''),
 		content: Array.from(data.content).slice(0, 200).join(''),
-		url: `${paths.messages}?conversationId=${encodeURIComponent(data.conversationId)}`,
+		url: data.url ?? `${paths.messages}?conversationId=${encodeURIComponent(data.conversationId)}`,
 	}));
 }
 

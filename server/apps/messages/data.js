@@ -35,21 +35,27 @@
  * @property {number} senderIsOwner
  * @property {string} createdAt
  * @property {string | null} publishedAt
+ * @property {string | null} replyToMessageId
  * @property {number} verified
  * @property {number} isPublic
  * @property {MessageMediaItem[]} media
  * @property {MessageLinkPreview[]} previews
  * @property {number} likeCount
  * @property {boolean} likedByViewer
+ * @property {number} replyCount
+ * @property {HydratedMessage[]} [replies]
+ * @property {{ id: string, senderName: string, content: string, isPublic: number } | null} [replyTo]
  */
+
+/** @typedef {Omit<HydratedMessage, 'media' | 'previews' | 'likeCount' | 'likedByViewer' | 'replyCount' | 'replies' | 'replyTo'>} BaseMessageRow */
 
 const HYDRATE_CHUNK_SIZE = 90;
 
 /**
- * Attach media, OpenGraph link previews, and like counts to a list of message rows in chunked queries
- * to stay under Cloudflare D1's 100-bound-parameter limit.
+ * Attach media, OpenGraph link previews, like counts, and public reply counts to a list of message rows
+ * in chunked queries to stay under Cloudflare D1's 100-bound-parameter limit.
  * @param {D1Database} db
- * @param {Array<Omit<HydratedMessage, 'media' | 'previews' | 'likeCount' | 'likedByViewer'>>} rows
+ * @param {BaseMessageRow[]} rows
  * @param {string | null} [viewerUserId]
  * @returns {Promise<HydratedMessage[]>}
  */
@@ -83,6 +89,13 @@ async function hydrateMessages(db, rows, viewerUserId = null) {
 				 WHERE message_id IN (${placeholders})
 				 GROUP BY message_id`,
 			).bind(viewerUserId ?? '', ...chunk),
+			db.prepare(
+				`SELECT reply_to_message_id AS messageId, COUNT(*) AS replyCount
+				 FROM messages
+				 WHERE reply_to_message_id IN (${placeholders})
+				   AND is_public = 1
+				 GROUP BY reply_to_message_id`,
+			).bind(...chunk),
 		);
 	}
 	const results = await db.batch(statements);
@@ -93,7 +106,9 @@ async function hydrateMessages(db, rows, viewerUserId = null) {
 	const previewsByMessage = new Map();
 	/** @type {Map<string, { likeCount: number, likedByViewer: boolean }>} */
 	const likesByMessage = new Map();
-	for (let i = 0; i < results.length; i += 3) {
+	/** @type {Map<string, number>} */
+	const replyCountsByMessage = new Map();
+	for (let i = 0; i < results.length; i += 4) {
 		for (const raw of /** @type {MessageMediaItem[]} */ (results[i].results)) {
 			const list = mediaByMessage.get(raw.messageId) ?? [];
 			list.push(raw);
@@ -110,6 +125,9 @@ async function hydrateMessages(db, rows, viewerUserId = null) {
 				likedByViewer: Boolean(raw.likedByViewer),
 			});
 		}
+		for (const raw of /** @type {Array<{ messageId: string, replyCount: number }>} */ (results[i + 3].results)) {
+			replyCountsByMessage.set(raw.messageId, Number(raw.replyCount));
+		}
 	}
 
 	return rows.map((row) => {
@@ -120,6 +138,7 @@ async function hydrateMessages(db, rows, viewerUserId = null) {
 			previews: previewsByMessage.get(row.id) ?? [],
 			likeCount: likes?.likeCount ?? 0,
 			likedByViewer: likes?.likedByViewer ?? false,
+			replyCount: replyCountsByMessage.get(row.id) ?? 0,
 		};
 	});
 }
@@ -175,6 +194,7 @@ export async function getAllConversations(db, limit = 100, offset = 0) {
 }
 
 const MESSAGE_SELECT = `m.id, m.conversation_id AS conversationId, m.sender_user_id, m.content,
+			   m.reply_to_message_id AS replyToMessageId,
 			   (m.verified_at IS NOT NULL) AS verified, m.is_public AS isPublic,
 			   u.display_name AS senderName, u.is_owner AS senderIsOwner,
 			   strftime('%Y-%m-%dT%H:%M:%fZ', m.created_at) AS createdAt,
@@ -217,7 +237,7 @@ export async function getMessages(db, conversationId, { limit = 100, before, aft
 			.all();
 		const hasOlder = results.length > bounded;
 		const pageRows = hasOlder ? results.slice(1) : results;
-		const items = await hydrateMessages(db, /** @type {Array<Omit<HydratedMessage, 'media' | 'previews' | 'likeCount' | 'likedByViewer'>>} */ (pageRows));
+		const items = await hydrateMessages(db, /** @type {BaseMessageRow[]} */ (pageRows));
 		return {
 			items,
 			hasOlder,
@@ -245,7 +265,7 @@ export async function getMessages(db, conversationId, { limit = 100, before, aft
 			.all();
 		const hasNewer = results.length > bounded;
 		const pageRows = hasNewer ? results.slice(0, bounded) : results;
-		const items = await hydrateMessages(db, /** @type {Array<Omit<HydratedMessage, 'media' | 'previews' | 'likeCount' | 'likedByViewer'>>} */ (pageRows));
+		const items = await hydrateMessages(db, /** @type {BaseMessageRow[]} */ (pageRows));
 		return {
 			items,
 			hasOlder: true,
@@ -271,7 +291,7 @@ export async function getMessages(db, conversationId, { limit = 100, before, aft
 		.all();
 	const hasOlder = results.length > bounded;
 	const pageRows = hasOlder ? results.slice(1) : results;
-	const items = await hydrateMessages(db, /** @type {Array<Omit<HydratedMessage, 'media' | 'previews' | 'likeCount' | 'likedByViewer'>>} */ (pageRows));
+	const items = await hydrateMessages(db, /** @type {BaseMessageRow[]} */ (pageRows));
 	return {
 		items,
 		hasOlder,
@@ -286,21 +306,23 @@ export async function getMessages(db, conversationId, { limit = 100, before, aft
  * @param {D1Database} db
  * @param {number} [limit]
  * @param {string | null} [viewerUserId]
+ * @param {{ topLevelOnly?: boolean }} [options]
  * @returns {Promise<HydratedMessage[]>}
  */
-export async function getPublicPosts(db, limit = 50, viewerUserId = null) {
+export async function getPublicPosts(db, limit = 50, viewerUserId = null, { topLevelOnly = false } = {}) {
+	const topLevelClause = topLevelOnly ? ' AND m.reply_to_message_id IS NULL' : '';
 	const { results } = await db
 		.prepare(
 			`SELECT ${MESSAGE_SELECT}
 			 FROM messages m
 			 JOIN users u ON u.id = m.sender_user_id
-			 WHERE m.is_public = 1
+			 WHERE m.is_public = 1${topLevelClause}
 			 ORDER BY m.published_at DESC, m.created_at DESC, m.rowid DESC
 			 LIMIT ?`,
 		)
 		.bind(limit)
 		.all();
-	return hydrateMessages(db, /** @type {Array<Omit<HydratedMessage, 'media' | 'previews' | 'likeCount' | 'likedByViewer'>>} */ (results), viewerUserId);
+	return hydrateMessages(db, /** @type {BaseMessageRow[]} */ (results), viewerUserId);
 }
 
 /**
@@ -308,20 +330,45 @@ export async function getPublicPosts(db, limit = 50, viewerUserId = null) {
  * @param {D1Database} db
  * @param {number} [limit]
  * @param {string | null} [viewerUserId]
+ * @param {{ topLevelOnly?: boolean }} [options]
  * @returns {Promise<HydratedMessage[]>}
  */
-export async function getAllMessagesFeed(db, limit = 50, viewerUserId = null) {
+export async function getAllMessagesFeed(db, limit = 50, viewerUserId = null, { topLevelOnly = false } = {}) {
+	const topLevelClause = topLevelOnly ? ' WHERE m.reply_to_message_id IS NULL' : '';
 	const { results } = await db
 		.prepare(
 			`SELECT ${MESSAGE_SELECT}
 			 FROM messages m
-			 JOIN users u ON u.id = m.sender_user_id
+			 JOIN users u ON u.id = m.sender_user_id${topLevelClause}
 			 ORDER BY COALESCE(m.published_at, m.created_at) DESC, m.rowid DESC
 			 LIMIT ?`,
 		)
 		.bind(limit)
 		.all();
-	return hydrateMessages(db, /** @type {Array<Omit<HydratedMessage, 'media' | 'previews' | 'likeCount' | 'likedByViewer'>>} */ (results), viewerUserId);
+	return hydrateMessages(db, /** @type {BaseMessageRow[]} */ (results), viewerUserId);
+}
+
+/**
+ * Fetch a single public post by ID regardless of viewer.
+ * @param {D1Database} db
+ * @param {string} postId
+ * @param {string | null} [viewerUserId]
+ * @returns {Promise<HydratedMessage | null>}
+ */
+export async function getPublicPostById(db, postId, viewerUserId = null) {
+	const row = await db
+		.prepare(
+			`SELECT ${MESSAGE_SELECT}
+			 FROM messages m
+			 JOIN users u ON u.id = m.sender_user_id
+			 WHERE m.id = ?
+			   AND m.is_public = 1`,
+		)
+		.bind(postId)
+		.first();
+	if (!row) { return null; }
+	const [hydrated] = await hydrateMessages(db, [/** @type {BaseMessageRow} */ (row)], viewerUserId);
+	return hydrated ?? null;
 }
 
 /**
@@ -344,8 +391,157 @@ export async function getPostById(db, postId, viewer) {
 		.bind(postId, viewer?.is_owner ? 1 : 0, viewer?.id ?? '')
 		.first();
 	if (!row) { return null; }
-	const [hydrated] = await hydrateMessages(db, [/** @type {Omit<HydratedMessage, 'media' | 'previews' | 'likeCount' | 'likedByViewer'>} */ (row)], viewer?.id ?? null);
+	const [hydrated] = await hydrateMessages(db, [/** @type {BaseMessageRow} */ (row)], viewer?.id ?? null);
 	return hydrated ?? null;
+}
+
+/**
+ * Attach visible replies to a list of posts recursively up to `maxDepth` levels.
+ * Private replies are visible only to their author and the owner when `includePrivate` is true.
+ * @param {D1Database} db
+ * @param {HydratedMessage[]} posts
+ * @param {{ id: string, is_owner: number } | null} viewer
+ * @param {{ includePrivate?: boolean, maxDepth?: number }} [options]
+ * @returns {Promise<HydratedMessage[]>}
+ */
+export async function hydrateRepliesForPosts(db, posts, viewer, { includePrivate = true, maxDepth = 2 } = {}) {
+	if (posts.length === 0 || maxDepth <= 0) { return posts; }
+	const parentIds = posts.map((post) => { return post.id; });
+	const showAll = Boolean(includePrivate && viewer?.is_owner);
+	const showOwnPrivate = Boolean(includePrivate && viewer && !viewer.is_owner);
+	/** @type {Array<ReturnType<D1Database['prepare']>>} */
+	const statements = [];
+	for (let i = 0; i < parentIds.length; i += HYDRATE_CHUNK_SIZE) {
+		const chunk = parentIds.slice(i, i + HYDRATE_CHUNK_SIZE);
+		const placeholders = chunk.map(() => { return '?'; }).join(', ');
+		if (showAll) {
+			statements.push(
+				db.prepare(
+					`SELECT ${MESSAGE_SELECT}
+					 FROM messages m
+					 JOIN users u ON u.id = m.sender_user_id
+					 WHERE m.reply_to_message_id IN (${placeholders})
+					 ORDER BY m.created_at ASC, m.rowid ASC`,
+				).bind(...chunk),
+			);
+		} else if (showOwnPrivate && viewer) {
+			statements.push(
+				db.prepare(
+					`SELECT ${MESSAGE_SELECT}
+					 FROM messages m
+					 JOIN users u ON u.id = m.sender_user_id
+					 WHERE m.reply_to_message_id IN (${placeholders})
+					   AND (m.is_public = 1 OR m.sender_user_id = ?)
+					 ORDER BY m.created_at ASC, m.rowid ASC`,
+				).bind(...chunk, viewer.id),
+			);
+		} else {
+			statements.push(
+				db.prepare(
+					`SELECT ${MESSAGE_SELECT}
+					 FROM messages m
+					 JOIN users u ON u.id = m.sender_user_id
+					 WHERE m.reply_to_message_id IN (${placeholders})
+					   AND m.is_public = 1
+					 ORDER BY m.created_at ASC, m.rowid ASC`,
+				).bind(...chunk),
+			);
+		}
+	}
+	const results = await db.batch(statements);
+	/** @type {BaseMessageRow[]} */
+	const replyRows = [];
+	for (const result of results) {
+		replyRows.push(.../** @type {BaseMessageRow[]} */ (result.results));
+	}
+	if (replyRows.length === 0) {
+		return posts.map((post) => { return { ...post, replies: [] }; });
+	}
+	let hydratedReplies = await hydrateMessages(db, replyRows, viewer?.id ?? null);
+	if (maxDepth > 1) {
+		hydratedReplies = await hydrateRepliesForPosts(db, hydratedReplies, viewer, { includePrivate, maxDepth: maxDepth - 1 });
+	}
+	/** @type {Map<string, HydratedMessage[]>} */
+	const repliesByParent = new Map();
+	for (const reply of hydratedReplies) {
+		if (!reply.replyToMessageId) { continue; }
+		const list = repliesByParent.get(reply.replyToMessageId) ?? [];
+		list.push(reply);
+		repliesByParent.set(reply.replyToMessageId, list);
+	}
+	return posts.map((post) => {
+		return {
+			...post,
+			replies: repliesByParent.get(post.id) ?? [],
+		};
+	});
+}
+
+/**
+ * Fetch visible replies (with nested replies) for a single post.
+ * @param {D1Database} db
+ * @param {string} postId
+ * @param {{ id: string, is_owner: number } | null} viewer
+ * @param {{ includePrivate?: boolean }} [options]
+ * @returns {Promise<HydratedMessage[]>}
+ */
+export async function getRepliesForPost(db, postId, viewer, { includePrivate = true } = {}) {
+	const [withReplies] = await hydrateRepliesForPosts(
+		db,
+		[/** @type {HydratedMessage} */ ({ id: postId })],
+		viewer,
+		{ includePrivate, maxDepth: 2 },
+	);
+	return withReplies?.replies ?? [];
+}
+
+/**
+ * Attach accessible parent post summaries (`replyTo`) to conversation messages that reply to a post.
+ * @param {D1Database} db
+ * @param {HydratedMessage[]} messages
+ * @param {{ id: string, is_owner: number } | null} viewer
+ * @returns {Promise<HydratedMessage[]>}
+ */
+export async function hydrateReplyTargets(db, messages, viewer) {
+	const targetIds = [...new Set(
+		messages
+			.map((message) => { return message.replyToMessageId; })
+			.filter(/** @returns {id is string} */ (id) => { return Boolean(id); }),
+	)];
+	if (targetIds.length === 0) { return messages; }
+	const isOwner = viewer?.is_owner ? 1 : 0;
+	const viewerId = viewer?.id ?? '';
+	/** @type {Array<ReturnType<D1Database['prepare']>>} */
+	const statements = [];
+	for (let i = 0; i < targetIds.length; i += HYDRATE_CHUNK_SIZE) {
+		const chunk = targetIds.slice(i, i + HYDRATE_CHUNK_SIZE);
+		const placeholders = chunk.map(() => { return '?'; }).join(', ');
+		statements.push(
+			db.prepare(
+				`SELECT m.id, u.display_name AS senderName, m.content, m.is_public AS isPublic
+				 FROM messages m
+				 JOIN users u ON u.id = m.sender_user_id
+				 JOIN conversations c ON c.id = m.conversation_id
+				 WHERE m.id IN (${placeholders})
+				   AND (m.is_public = 1 OR ? = 1 OR c.visitor_user_id = ?)`,
+			).bind(...chunk, isOwner, viewerId),
+		);
+	}
+	const results = await db.batch(statements);
+	/** @type {Map<string, { id: string, senderName: string, content: string, isPublic: number }>} */
+	const targetsById = new Map();
+	for (const result of results) {
+		for (const raw of /** @type {Array<{ id: string, senderName: string, content: string, isPublic: number }>} */ (result.results)) {
+			targetsById.set(raw.id, raw);
+		}
+	}
+	return messages.map((message) => {
+		if (!message.replyToMessageId) { return message; }
+		return {
+			...message,
+			replyTo: targetsById.get(message.replyToMessageId) ?? null,
+		};
+	});
 }
 
 /**
@@ -449,16 +645,17 @@ export function getUserConversation(db, userId) {
  *   verified?: boolean,
  *   verificationId?: string | null,
  *   isPublic?: boolean,
+ *   replyToMessageId?: string | null,
  *   media?: { id: string, kind: 'image' | 'video', mime: string, byteSize: number, alt: string, width?: number | null, height?: number | null, r2Key?: string | null, chunks?: Uint8Array[] } | null,
  *   previews?: Array<{ id?: string, url: string, title: string, description: string, siteName: string, imageMime: string | null, imageBlob: Uint8Array | null, imageR2Key?: string | null, imageWidth?: number | null, imageHeight?: number | null }>,
  * }} opts
  */
-export async function createMessage(db, { id, conversationId, senderUserId, content, verified = true, verificationId = null, isPublic = false, media = null, previews = [] }) {
+export async function createMessage(db, { id, conversationId, senderUserId, content, verified = true, verificationId = null, isPublic = false, replyToMessageId = null, media = null, previews = [] }) {
 	const statements = [
 		db.prepare(
-			`INSERT INTO messages (id, conversation_id, sender_user_id, content, verified_at, verification_id, is_public, published_at)
-			 VALUES (?, ?, ?, ?, CASE WHEN ? THEN datetime('now') ELSE NULL END, ?, ?, CASE WHEN ? THEN datetime('now') ELSE NULL END)`,
-		).bind(id, conversationId, senderUserId, content, verified ? 1 : 0, verificationId, isPublic ? 1 : 0, isPublic ? 1 : 0),
+			`INSERT INTO messages (id, conversation_id, sender_user_id, content, verified_at, verification_id, is_public, published_at, reply_to_message_id)
+			 VALUES (?, ?, ?, ?, CASE WHEN ? THEN datetime('now') ELSE NULL END, ?, ?, CASE WHEN ? THEN datetime('now') ELSE NULL END, ?)`,
+		).bind(id, conversationId, senderUserId, content, verified ? 1 : 0, verificationId, isPublic ? 1 : 0, isPublic ? 1 : 0, replyToMessageId),
 	];
 	if (media) {
 		statements.push(

@@ -437,10 +437,114 @@ export class MessageComposer extends HTMLElement {
 	}
 }
 
+const REPLY_NON_OWNER_HINT = 'Only you and I can see this reply at first. I can publish your reply and any attachment under your name on the public feed and in RSS.';
+
 /**
- * Upgrades the compose dialog to a true modal and intercepts open/close links to avoid a page reload.
- * @markup data-compose-trigger - Link opening the compose modal on click when JavaScript is enabled.
- * @markup data-dialog-close - Link inside the dialog closing the modal and clearing `?compose=1` from the URL.
+ * Populate the modal reply preview box using safe DOM nodes from a rendered post card.
+ * @param {HTMLElement} contextEl
+ * @param {Element} article
+ * @returns {string} The target post author's display name.
+ */
+function populateReplyContext(contextEl, article) {
+	const senderName = article.querySelector('header strong')?.textContent?.trim() ?? '';
+	const avatarWrap = document.createElement('div');
+	avatarWrap.setAttribute('data-reply-context-avatar', '');
+	const sourceAvatar = article.querySelector('[data-post-avatar] img, [data-post-avatar] span');
+	if (sourceAvatar) {
+		const clonedAvatar = sourceAvatar.cloneNode(true);
+		if (clonedAvatar instanceof HTMLImageElement) {
+			clonedAvatar.removeAttribute('loading');
+		}
+		avatarWrap.append(clonedAvatar);
+	}
+	const threadLine = document.createElement('span');
+	threadLine.setAttribute('data-reply-thread-line', '');
+	threadLine.setAttribute('aria-hidden', 'true');
+	avatarWrap.append(threadLine);
+
+	const mainWrap = document.createElement('div');
+	mainWrap.setAttribute('data-reply-context-main', '');
+	const headerEl = document.createElement('header');
+	const nameEl = document.createElement('strong');
+	nameEl.textContent = senderName;
+	headerEl.append(nameEl);
+	const adminBadge = article.querySelector('header [data-badge="admin"]');
+	if (adminBadge) {
+		headerEl.append(adminBadge.cloneNode(true));
+	}
+	const timeEl = article.querySelector('header time');
+	if (timeEl) {
+		headerEl.append(timeEl.cloneNode(true));
+	}
+	mainWrap.append(headerEl);
+
+	const bodyText = article.querySelector('[data-post-body]')?.textContent;
+	if (bodyText) {
+		const bodyEl = document.createElement('p');
+		bodyEl.setAttribute('data-reply-context-body', '');
+		bodyEl.textContent = bodyText;
+		mainWrap.append(bodyEl);
+	}
+
+	const sourceImg = article.querySelector('figure[data-media="image"] img');
+	const sourceVideo = article.querySelector('figure[data-media="video"]');
+	if (sourceImg instanceof HTMLImageElement) {
+		const mediaWrap = document.createElement('div');
+		mediaWrap.setAttribute('data-reply-context-media', '');
+		const img = document.createElement('img');
+		img.src = sourceImg.currentSrc || sourceImg.src;
+		img.alt = sourceImg.alt;
+		const width = sourceImg.getAttribute('width');
+		const height = sourceImg.getAttribute('height');
+		if (width && height) {
+			img.setAttribute('width', width);
+			img.setAttribute('height', height);
+		}
+		mediaWrap.append(img);
+		mainWrap.append(mediaWrap);
+	} else if (sourceVideo) {
+		const caption = sourceVideo.querySelector('figcaption')?.textContent?.trim();
+		const mediaNote = document.createElement('p');
+		mediaNote.setAttribute('data-reply-context-media', '');
+		mediaNote.textContent = caption ? `Video attachment: ${caption}` : 'Video attachment';
+		mainWrap.append(mediaNote);
+	}
+
+	const replyingTo = document.createElement('p');
+	replyingTo.setAttribute('data-replying-to', '');
+	const targetStrong = document.createElement('strong');
+	targetStrong.textContent = senderName;
+	replyingTo.append('Replying to ', targetStrong);
+	mainWrap.append(replyingTo);
+
+	contextEl.replaceChildren(avatarWrap, mainWrap);
+	contextEl.hidden = false;
+	return senderName;
+}
+
+/**
+ * Clear inline validation errors shown inside the compose modal when switching modes or target posts.
+ * @param {HTMLDialogElement} dialog
+ */
+function clearDialogErrors(dialog) {
+	dialog.querySelector('#compose-error')?.remove();
+	const clientError = dialog.querySelector('[data-client-error]');
+	if (clientError instanceof HTMLElement) {
+		clientError.textContent = '';
+		clientError.hidden = true;
+	}
+	const textarea = dialog.querySelector('textarea');
+	if (textarea instanceof HTMLTextAreaElement) {
+		textarea.removeAttribute('aria-invalid');
+	}
+}
+
+/**
+ * Upgrades the compose dialog to a true modal and intercepts open/close/reply links to avoid a page reload.
+ * @markup data-compose-trigger - Link opening the compose modal for a new post or message.
+ * @markup data-reply-trigger - Post action link opening the compose modal prefilled with the target post context.
+ * @markup data-reply-context - Container inside the dialog displaying the post being replied to.
+ * @markup data-dialog-close - Link inside the dialog closing the modal and clearing `?compose=1` or `?replyTo=` from the URL.
  */
 export class ComposeDialog extends HTMLElement {
 	/** @type {AbortController | null} */
@@ -451,6 +555,7 @@ export class ComposeDialog extends HTMLElement {
 		const dialog = this.querySelector('dialog');
 		if (!(dialog instanceof HTMLDialogElement)) { return; }
 		const openedOnLoad = dialog.open;
+		const initialReplyTo = new URL(location.href).searchParams.get('replyTo');
 		if (dialog.open && !dialog.matches(':modal')) {
 			dialog.close();
 			dialog.showModal();
@@ -459,14 +564,93 @@ export class ComposeDialog extends HTMLElement {
 		this.#connection?.abort();
 		const { signal } = (this.#connection = new AbortController());
 		const scope = this.closest('[data-messages]') ?? document;
+
+		/** @param {HTMLAnchorElement} trigger @param {Element} article @param {string} postId */
+		const openReplyModal = (trigger, article, postId) => {
+			const contextEl = dialog.querySelector('[data-reply-context]');
+			const senderName = contextEl instanceof HTMLElement
+				? populateReplyContext(contextEl, article)
+				: (article.querySelector('header strong')?.textContent?.trim() ?? '');
+			const titleEl = dialog.querySelector('#compose-dialog-title');
+			if (titleEl) { titleEl.textContent = 'Reply'; }
+			clearDialogErrors(dialog);
+			const form = dialog.querySelector('form[data-composer]');
+			if (form instanceof HTMLFormElement) {
+				const replyToInput = form.querySelector('input[name="replyTo"]');
+				const returnToInput = form.querySelector('input[name="returnTo"]');
+				const returnPostInput = form.querySelector('input[name="returnPostId"]');
+				if (replyToInput instanceof HTMLInputElement) { replyToInput.value = postId; }
+				if (returnToInput instanceof HTMLInputElement) { returnToInput.value = trigger.dataset.replyReturn ?? 'feed'; }
+				if (returnPostInput instanceof HTMLInputElement) { returnPostInput.value = trigger.dataset.replyReturnPost ?? ''; }
+				form.setAttribute('aria-label', `Reply to ${senderName}`);
+				const textarea = form.querySelector('textarea');
+				if (textarea instanceof HTMLTextAreaElement) {
+					textarea.placeholder = 'Write your reply';
+					const label = form.querySelector(`label[for="${textarea.id}"]`);
+					if (label) { label.textContent = 'Write your reply'; }
+				}
+				const submitBtn = form.querySelector('button[data-composer-submit]');
+				if (submitBtn) { submitBtn.textContent = 'Reply'; }
+				const hintEl = form.querySelector('[data-hint]');
+				if (hintEl) { hintEl.textContent = REPLY_NON_OWNER_HINT; }
+			}
+			if (!dialog.open) { dialog.showModal(); }
+			dialog.querySelector('textarea')?.focus();
+		};
+
+		const openDefaultModal = () => {
+			const contextEl = dialog.querySelector('[data-reply-context]');
+			if (contextEl instanceof HTMLElement) {
+				contextEl.replaceChildren();
+				contextEl.hidden = true;
+			}
+			const titleEl = dialog.querySelector('#compose-dialog-title');
+			if (titleEl instanceof HTMLElement && titleEl.dataset.defaultTitle) {
+				titleEl.textContent = titleEl.dataset.defaultTitle;
+			}
+			clearDialogErrors(dialog);
+			const form = dialog.querySelector('form[data-composer]');
+			if (form instanceof HTMLFormElement) {
+				const replyToInput = form.querySelector('input[name="replyTo"]');
+				if (replyToInput instanceof HTMLInputElement) { replyToInput.value = ''; }
+				if (form.dataset.defaultAriaLabel) {
+					form.setAttribute('aria-label', form.dataset.defaultAriaLabel);
+				}
+				const textarea = form.querySelector('textarea');
+				if (textarea instanceof HTMLTextAreaElement && form.dataset.defaultCta) {
+					textarea.placeholder = form.dataset.defaultCta;
+					const label = form.querySelector(`label[for="${textarea.id}"]`);
+					if (label) { label.textContent = form.dataset.defaultCta; }
+				}
+				const submitBtn = form.querySelector('button[data-composer-submit]');
+				if (submitBtn && form.dataset.defaultSubmit) {
+					submitBtn.textContent = form.dataset.defaultSubmit;
+				}
+				const hintEl = form.querySelector('[data-hint]');
+				if (hintEl && form.dataset.defaultHint) {
+					hintEl.textContent = form.dataset.defaultHint;
+				}
+			}
+			if (!dialog.open) { dialog.showModal(); }
+			dialog.querySelector('textarea')?.focus();
+		};
+
 		scope.addEventListener('click', (event) => {
 			if (!(event instanceof MouseEvent) || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) { return; }
 			if (!(event.target instanceof Element)) { return; }
+			const replyTrigger = event.target.closest('a[data-reply-trigger]');
+			if (replyTrigger instanceof HTMLAnchorElement) {
+				const article = replyTrigger.closest('article[data-post]');
+				const postId = replyTrigger.dataset.replyTrigger;
+				if (!article || !postId) { return; }
+				event.preventDefault();
+				openReplyModal(replyTrigger, article, postId);
+				return;
+			}
 			const opener = event.target.closest('a[data-compose-trigger]');
 			if (opener instanceof HTMLAnchorElement) {
 				event.preventDefault();
-				if (!dialog.open) { dialog.showModal(); }
-				dialog.querySelector('textarea')?.focus();
+				openDefaultModal();
 				return;
 			}
 			const closer = event.target.closest('a[data-dialog-close]');
@@ -475,12 +659,36 @@ export class ComposeDialog extends HTMLElement {
 				if (closer.getAttribute('aria-disabled') !== 'true') { dialog.close(); }
 			}
 		}, { signal });
+
+		if (!('closedBy' in HTMLDialogElement.prototype)) {
+			/** @param {PointerEvent} e */
+			const outside = (e) => {
+				const r = dialog.getBoundingClientRect();
+				return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+			};
+			let pressedOutside = false;
+			dialog.addEventListener('pointerdown', (e) => {
+				pressedOutside = e.target === dialog && outside(e);
+			}, { signal });
+			dialog.addEventListener('pointerup', (e) => {
+				const closer = dialog.querySelector('a[data-dialog-close]');
+				if (pressedOutside && outside(e) && closer?.getAttribute('aria-disabled') !== 'true') {
+					dialog.close();
+				}
+				pressedOutside = false;
+			}, { signal });
+		}
+
 		dialog.addEventListener('close', () => {
 			if (openedOnLoad) {
-				const trigger = scope.querySelector('a[data-compose-trigger]');
+				const matchingReply = initialReplyTo
+					? scope.querySelector(`a[data-reply-trigger="${CSS.escape(initialReplyTo)}"]`)
+					: null;
+				const trigger = matchingReply ?? scope.querySelector('a[data-compose-trigger]');
 				if (trigger instanceof HTMLElement) { trigger.focus(); }
 			}
-			if (new URL(location.href).searchParams.get('compose') !== '1') { return; }
+			const { searchParams } = new URL(location.href);
+			if (searchParams.get('compose') !== '1' && !searchParams.has('replyTo')) { return; }
 			const closer = this.querySelector('a[data-dialog-close]');
 			if (closer instanceof HTMLAnchorElement) {
 				history.replaceState(null, '', closer.href);
