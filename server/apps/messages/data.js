@@ -44,11 +44,13 @@
  * @property {boolean} likedByViewer
  * @property {number} replyCount
  * @property {HydratedMessage[]} [replies]
+ * @property {boolean} [hasMoreReplies]
  * @property {{ id: string, senderName: string, content: string, isPublic: number } | null} [replyTo]
  */
 
-/** @typedef {Omit<HydratedMessage, 'media' | 'previews' | 'likeCount' | 'likedByViewer' | 'replyCount' | 'replies' | 'replyTo'>} BaseMessageRow */
+/** @typedef {Omit<HydratedMessage, 'media' | 'previews' | 'likeCount' | 'likedByViewer' | 'replyCount' | 'replies' | 'hasMoreReplies' | 'replyTo'>} BaseMessageRow */
 
+export const MAX_REPLY_DEPTH = 2;
 const HYDRATE_CHUNK_SIZE = 90;
 
 /**
@@ -396,15 +398,72 @@ export async function getPostById(db, postId, viewer) {
 }
 
 /**
+ * Return the subset of parent message IDs that have at least one reply visible to `viewer`.
+ * @param {D1Database} db
+ * @param {string[]} parentIds
+ * @param {{ id: string, is_owner: number } | null} viewer
+ * @param {{ includePrivate?: boolean }} [options]
+ * @returns {Promise<Set<string>>}
+ */
+async function findParentsWithVisibleReplies(db, parentIds, viewer, { includePrivate = true } = {}) {
+	if (parentIds.length === 0) { return new Set(); }
+	const showAll = Boolean(includePrivate && viewer?.is_owner);
+	const showOwnPrivate = Boolean(includePrivate && viewer && !viewer.is_owner);
+	/** @type {Array<ReturnType<D1Database['prepare']>>} */
+	const statements = [];
+	for (let i = 0; i < parentIds.length; i += HYDRATE_CHUNK_SIZE) {
+		const chunk = parentIds.slice(i, i + HYDRATE_CHUNK_SIZE);
+		const placeholders = chunk.map(() => { return '?'; }).join(', ');
+		if (showAll) {
+			statements.push(
+				db.prepare(
+					`SELECT DISTINCT m.reply_to_message_id AS messageId
+					 FROM messages m
+					 WHERE m.reply_to_message_id IN (${placeholders})`,
+				).bind(...chunk),
+			);
+		} else if (showOwnPrivate && viewer) {
+			statements.push(
+				db.prepare(
+					`SELECT DISTINCT m.reply_to_message_id AS messageId
+					 FROM messages m
+					 WHERE m.reply_to_message_id IN (${placeholders})
+					   AND (m.is_public = 1 OR m.sender_user_id = ?)`,
+				).bind(...chunk, viewer.id),
+			);
+		} else {
+			statements.push(
+				db.prepare(
+					`SELECT DISTINCT m.reply_to_message_id AS messageId
+					 FROM messages m
+					 WHERE m.reply_to_message_id IN (${placeholders})
+					   AND m.is_public = 1`,
+				).bind(...chunk),
+			);
+		}
+	}
+	const results = await db.batch(statements);
+	/** @type {Set<string>} */
+	const withReplies = new Set();
+	for (const result of results) {
+		for (const row of /** @type {Array<{ messageId: string }>} */ (result.results)) {
+			withReplies.add(row.messageId);
+		}
+	}
+	return withReplies;
+}
+
+/**
  * Attach visible replies to a list of posts recursively up to `maxDepth` levels.
  * Private replies are visible only to their author and the owner when `includePrivate` is true.
+ * Leaf replies at the depth cutoff receive `hasMoreReplies: true` when deeper visible replies exist.
  * @param {D1Database} db
  * @param {HydratedMessage[]} posts
  * @param {{ id: string, is_owner: number } | null} viewer
  * @param {{ includePrivate?: boolean, maxDepth?: number }} [options]
  * @returns {Promise<HydratedMessage[]>}
  */
-export async function hydrateRepliesForPosts(db, posts, viewer, { includePrivate = true, maxDepth = 10 } = {}) {
+export async function hydrateRepliesForPosts(db, posts, viewer, { includePrivate = true, maxDepth = MAX_REPLY_DEPTH } = {}) {
 	if (posts.length === 0 || maxDepth <= 0) { return posts; }
 	const parentIds = posts.map((post) => { return post.id; });
 	const showAll = Boolean(includePrivate && viewer?.is_owner);
@@ -460,6 +519,20 @@ export async function hydrateRepliesForPosts(db, posts, viewer, { includePrivate
 	let hydratedReplies = await hydrateMessages(db, replyRows, viewer?.id ?? null);
 	if (maxDepth > 1) {
 		hydratedReplies = await hydrateRepliesForPosts(db, hydratedReplies, viewer, { includePrivate, maxDepth: maxDepth - 1 });
+	} else {
+		const moreParents = await findParentsWithVisibleReplies(
+			db,
+			hydratedReplies.map((reply) => { return reply.id; }),
+			viewer,
+			{ includePrivate },
+		);
+		hydratedReplies = hydratedReplies.map((reply) => {
+			return {
+				...reply,
+				replies: [],
+				hasMoreReplies: moreParents.has(reply.id),
+			};
+		});
 	}
 	/** @type {Map<string, HydratedMessage[]>} */
 	const repliesByParent = new Map();
@@ -490,9 +563,57 @@ export async function getRepliesForPost(db, postId, viewer, { includePrivate = t
 		db,
 		[/** @type {HydratedMessage} */ ({ id: postId })],
 		viewer,
-		{ includePrivate, maxDepth: 10 },
+		{ includePrivate, maxDepth: MAX_REPLY_DEPTH },
 	);
 	return withReplies?.replies ?? [];
+}
+
+/**
+ * Determine how many reply hops `messageId` sits below `rootId` (or below a visible top-level
+ * feed post when `rootId` is null). Returns `null` if the ancestor chain is hidden, broken, or
+ * exceeds `maxDepth` hops.
+ * @param {D1Database} db
+ * @param {string} messageId
+ * @param {string | null} rootId
+ * @param {{ id: string, is_owner: number } | null} viewer
+ * @param {{ includePrivate?: boolean, maxDepth?: number, depth?: number, visited?: Set<string> }} [options]
+ * @returns {Promise<number | null>}
+ */
+export async function getReplyDepthFromRoot(db, messageId, rootId, viewer, { includePrivate = true, maxDepth = MAX_REPLY_DEPTH, depth = 0, visited = new Set() } = {}) {
+	if (!messageId || visited.has(messageId)) { return null; }
+	if (rootId !== null && messageId === rootId) { return depth; }
+	visited.add(messageId);
+	const row = /** @type {{ id: string, replyToMessageId: string | null, isPublic: number, senderUserId: string } | null} */ (
+		await db
+			.prepare(
+				`SELECT id, reply_to_message_id AS replyToMessageId, is_public AS isPublic, sender_user_id AS senderUserId
+				 FROM messages
+				 WHERE id = ?`,
+			)
+			.bind(messageId)
+			.first()
+	);
+	if (!row) { return null; }
+	const isOwner = Boolean(viewer?.is_owner);
+	const isAuthor = Boolean(viewer && row.senderUserId === viewer.id);
+	if (rootId === null) {
+		if (!row.replyToMessageId) {
+			const rootVisible = row.isPublic === 1 || (includePrivate && isOwner);
+			return rootVisible ? depth : null;
+		}
+		const replyVisible = row.isPublic === 1 || (includePrivate && (isOwner || isAuthor));
+		if (!replyVisible) { return null; }
+	} else {
+		const replyVisible = row.isPublic === 1 || (includePrivate && (isOwner || isAuthor));
+		if (!replyVisible || !row.replyToMessageId) { return null; }
+	}
+	if (depth >= maxDepth) { return null; }
+	return getReplyDepthFromRoot(db, row.replyToMessageId, rootId, viewer, {
+		includePrivate,
+		maxDepth,
+		depth: depth + 1,
+		visited,
+	});
 }
 
 /**

@@ -49,6 +49,7 @@ import { extractYouTubeVideos, parseYouTubeUrl } from './youtube.js';
  * @property {boolean} [likedByViewer]
  * @property {number} [replyCount]
  * @property {FeedPost[]} [replies]
+ * @property {boolean} [hasMoreReplies]
  * @property {{ id: string, senderName: string, content: string, isPublic: number } | null} [replyTo]
  */
 
@@ -360,8 +361,9 @@ function postCard(post, { origin, isOwner, isSignedIn = false, single = false, i
  */
 function postThreadItem(post, options) {
 	const replies = post.replies ?? [];
+	const hasMoreReplies = Boolean(post.hasMoreReplies) && replies.length === 0;
 	const threadPrev = Boolean(options.isReply);
-	const threadNext = replies.length > 0 || Boolean(options.hasNextSibling);
+	const threadNext = replies.length > 0 || hasMoreReplies || Boolean(options.hasNextSibling);
 	return html`<li>
 		${postCard(post, { ...options, threadPrev, threadNext })}
 		${replies.length ? html`<ol class="list-plain" aria-label="Replies to ${post.senderName}" data-post-replies>
@@ -373,6 +375,10 @@ function postThreadItem(post, options) {
 		});
 	})}
 		</ol>` : html``}
+		${hasMoreReplies && html`<div data-thread-continue${options.hasNextSibling && html` data-thread-next`}>
+			<div data-thread-continue-rail aria-hidden="true"><span data-thread-line></span></div>
+			<a href="${paths.messages}?post=${encodeURIComponent(post.id)}" data-target="#main">Continue this thread</a>
+		</div>`}
 	</li>`;
 }
 

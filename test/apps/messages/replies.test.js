@@ -399,3 +399,114 @@ test('connected replies render in chronological order with a vertical avatar con
 	expect(Math.abs(permalinkParentAvatar.x - permalinkReplyAvatar.x)).toBeLessThanOrEqual(1);
 	expect(permalinkParentAvatar.y).toBeLessThan(permalinkReplyAvatar.y);
 });
+
+test('deeper replies redirect to their immediate parent permalink and expose continuation links safely', { tag: '@desktop' }, async ({ page, browser, identities }, testInfo) => {
+	const owner = await identities.owner();
+	const visitorA = identities.create();
+	const visitorB = identities.create();
+	const rootMarker = `Deep root ${randomUUID()}`;
+	const l1Marker = `Deep L1 ${randomUUID()}`;
+	const l2Marker = `Deep L2 ${randomUUID()}`;
+	const l3Marker = `Deep L3 visitor ${randomUUID()}`;
+	const l3OwnerMarker = `Deep L3 owner ${randomUUID()}`;
+
+	const ownerContext = await browser.newContext({ ...testInfo.project.use });
+	const visitorBContext = await browser.newContext({ ...testInfo.project.use });
+	const anonContext = await browser.newContext({ ...testInfo.project.use });
+	try {
+		const ownerPage = await ownerContext.newPage();
+		await signIn(ownerPage, owner);
+		const rootId = await publishPublicPost(ownerPage, rootMarker);
+
+		// Build a 2-level public reply chain: Root -> L1 -> L2.
+		await ownerPage.locator(`article[data-post="${rootId}"]`).getByRole('link', { name: /^Reply\b/ }).click();
+		const ownerDialog = ownerPage.getByRole('dialog', { name: 'Reply', exact: true });
+		await ownerDialog.getByLabel('Write your reply', { exact: true }).fill(l1Marker);
+		await ownerDialog.getByRole('button', { name: 'Reply', exact: true }).click();
+		const l1Article = threadItem(ownerPage, rootId).locator('article[data-post]').filter({ hasText: l1Marker });
+		await expect(l1Article).toBeVisible();
+		const l1Id = await l1Article.getAttribute('data-post');
+		if (!l1Id) { throw new Error('Expected L1 reply ID'); }
+
+		await ownerPage.locator(`article[data-post="${l1Id}"]`).getByRole('link', { name: /^Reply\b/ }).click();
+		await ownerDialog.getByLabel('Write your reply', { exact: true }).fill(l2Marker);
+		await ownerDialog.getByRole('button', { name: 'Reply', exact: true }).click();
+		const l2Article = threadItem(ownerPage, rootId).locator('article[data-post]').filter({ hasText: l2Marker });
+		await expect(l2Article).toBeVisible();
+		const l2Id = await l2Article.getAttribute('data-post');
+		if (!l2Id) { throw new Error('Expected L2 reply ID'); }
+
+		// Visitor A replies to L2 from the feed; redirects to L2's permalink where L3 is visible.
+		await signIn(page, visitorA);
+		await page.locator(`article[data-post="${l2Id}"]`).getByRole('link', { name: /^Reply\b/ }).click();
+		const dialogA = page.getByRole('dialog', { name: 'Reply', exact: true });
+		await expect(dialogA.locator('[data-reply-context]')).toContainText(l2Marker);
+		await dialogA.getByLabel('Write your reply', { exact: true }).fill(l3Marker);
+		await dialogA.getByRole('button', { name: 'Reply', exact: true }).click();
+
+		await expect(page).toHaveURL(new RegExp(`[?&]post=${l2Id}\\b`));
+		const l3ArticleA = page.locator('article[data-post]').filter({ hasText: l3Marker });
+		await expect(l3ArticleA).toBeVisible();
+		await expect(l3ArticleA.getByText('Private', { exact: true })).toBeVisible();
+		await page.reload();
+		await expect(page.locator('article[data-post]').filter({ hasText: l3Marker })).toBeVisible();
+
+		// On the feed, Visitor A sees "Continue this thread" beneath L2.
+		await page.goto('/apps/messages/');
+		const continueA = threadItem(page, rootId).getByRole('link', { name: 'Continue this thread', exact: true });
+		await expect(continueA).toBeVisible();
+		await expect(continueA).toHaveAttribute('href', `/apps/messages/?post=${encodeURIComponent(l2Id)}`);
+		await continueA.click();
+		await expect(page.locator('article[data-post]').filter({ hasText: l3Marker })).toBeVisible();
+
+		// Visitor B and logged-out visitor must not see the continuation link while L3 is private.
+		const visitorBPage = await visitorBContext.newPage();
+		await signIn(visitorBPage, visitorB);
+		await expect(threadItem(visitorBPage, rootId).getByRole('link', { name: 'Continue this thread', exact: true })).toHaveCount(0);
+		await visitorBPage.goto(`/apps/messages/?post=${encodeURIComponent(rootId)}`);
+		await expect(visitorBPage.getByRole('link', { name: 'Continue this thread', exact: true })).toHaveCount(0);
+
+		const anonPage = await anonContext.newPage();
+		await anonPage.goto('/apps/messages/');
+		await expect(threadItem(anonPage, rootId).getByRole('link', { name: 'Continue this thread', exact: true })).toHaveCount(0);
+		await anonPage.goto(`/apps/messages/?post=${encodeURIComponent(rootId)}`);
+		await expect(anonPage.getByRole('link', { name: 'Continue this thread', exact: true })).toHaveCount(0);
+
+		// Owner sees "Continue this thread" on the feed, opens L2's permalink, and makes L3 public.
+		await ownerPage.reload();
+		const ownerContinue = threadItem(ownerPage, rootId).getByRole('link', { name: 'Continue this thread', exact: true });
+		await expect(ownerContinue).toBeVisible();
+		await ownerContinue.click();
+		const ownerL3 = ownerPage.locator('article[data-post]').filter({ hasText: l3Marker });
+		await expect(ownerL3).toBeVisible();
+		await ownerL3.getByRole('button', { name: 'Make public', exact: true }).click();
+		await expect(ownerPage.locator(`article[data-post="${l2Id}"]`).locator('[data-reply-count]')).toHaveText('1');
+
+		// Visitor B and logged-out visitor now see the continuation link on both feed and root permalink.
+		await visitorBPage.goto('/apps/messages/');
+		await expect(threadItem(visitorBPage, rootId).getByRole('link', { name: 'Continue this thread', exact: true })).toBeVisible();
+		await anonPage.goto('/apps/messages/');
+		await expect(threadItem(anonPage, rootId).getByRole('link', { name: 'Continue this thread', exact: true })).toBeVisible();
+		await anonPage.goto(`/apps/messages/?post=${encodeURIComponent(rootId)}`);
+		const anonContinue = anonPage.getByRole('link', { name: 'Continue this thread', exact: true });
+		await expect(anonContinue).toBeVisible();
+		await anonContinue.click();
+		await expect(anonPage.locator('article[data-post]').filter({ hasText: l3Marker })).toBeVisible();
+
+		// Owner replying to L2 from Root's permalink also redirects to L2's permalink where the new reply is visible.
+		await ownerPage.goto(`/apps/messages/?post=${encodeURIComponent(rootId)}`);
+		await ownerPage.locator(`article[data-post="${l2Id}"]`).getByRole('link', { name: /^Reply\b/ }).click();
+		await expect(ownerDialog.locator('[data-reply-context]')).toContainText(l2Marker);
+		await ownerDialog.getByLabel('Write your reply', { exact: true }).fill(l3OwnerMarker);
+		await ownerDialog.getByRole('button', { name: 'Reply', exact: true }).click();
+
+		await expect(ownerPage).toHaveURL(new RegExp(`[?&]post=${l2Id}\\b`));
+		await expect(ownerPage.locator('article[data-post]').filter({ hasText: l3OwnerMarker })).toBeVisible();
+		await ownerPage.reload();
+		await expect(ownerPage.locator('article[data-post]').filter({ hasText: l3OwnerMarker })).toBeVisible();
+	} finally {
+		await ownerContext.close();
+		await visitorBContext.close();
+		await anonContext.close();
+	}
+});
