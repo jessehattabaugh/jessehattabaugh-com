@@ -221,85 +221,38 @@ export async function getMessages(db, conversationId, { limit = 100, before, aft
 			.first();
 	}
 
-	if (before && cursor) {
-		const { results } = await db
-			.prepare(
-				`SELECT ${MESSAGE_SELECT}
-				 FROM (
-				   SELECT *, rowid AS rid FROM messages
-				   WHERE conversation_id = ?
-				     AND (created_at < ? OR (created_at = ? AND rowid < ?))
-				   ORDER BY created_at DESC, rowid DESC
-				   LIMIT ?
-				 ) m
-				 JOIN users u ON u.id = m.sender_user_id
-				 ORDER BY m.created_at ASC, m.rid ASC`,
-			)
-			.bind(conversationId, cursor.created_at, cursor.created_at, cursor.rid, bounded + 1)
-			.all();
-		const hasOlder = results.length > bounded;
-		const pageRows = hasOlder ? results.slice(1) : results;
-		const items = await hydrateMessages(db, /** @type {BaseMessageRow[]} */ (pageRows));
-		return {
-			items,
-			hasOlder,
-			hasNewer: true,
-			olderCursor: hasOlder && items.length ? items[0].id : null,
-			newerCursor: items.length ? items[items.length - 1].id : null,
-		};
-	}
-
-	if (after && cursor) {
-		const { results } = await db
-			.prepare(
-				`SELECT ${MESSAGE_SELECT}
-				 FROM (
-				   SELECT *, rowid AS rid FROM messages
-				   WHERE conversation_id = ?
-				     AND (created_at > ? OR (created_at = ? AND rowid > ?))
-				   ORDER BY created_at ASC, rowid ASC
-				   LIMIT ?
-				 ) m
-				 JOIN users u ON u.id = m.sender_user_id
-				 ORDER BY m.created_at ASC, m.rid ASC`,
-			)
-			.bind(conversationId, cursor.created_at, cursor.created_at, cursor.rid, bounded + 1)
-			.all();
-		const hasNewer = results.length > bounded;
-		const pageRows = hasNewer ? results.slice(0, bounded) : results;
-		const items = await hydrateMessages(db, /** @type {BaseMessageRow[]} */ (pageRows));
-		return {
-			items,
-			hasOlder: true,
-			hasNewer,
-			olderCursor: items.length ? items[0].id : null,
-			newerCursor: hasNewer && items.length ? items[items.length - 1].id : null,
-		};
-	}
-
+	// An unknown cursor falls back to the latest page. The extra row is on
+	// the far side of the requested page, which is always displayed oldest first.
+	const forward = Boolean(cursor && after && !before);
+	const direction = forward ? 'ASC' : 'DESC';
+	const compare = forward ? '>' : '<';
+	const boundary = cursor ? `AND (created_at ${compare} ? OR (created_at = ? AND rowid ${compare} ?))` : '';
+	const params = cursor ? [cursor.created_at, cursor.created_at, cursor.rid] : [];
 	const { results } = await db
 		.prepare(
 			`SELECT ${MESSAGE_SELECT}
 			 FROM (
 			   SELECT *, rowid AS rid FROM messages
-			   WHERE conversation_id = ?
-			   ORDER BY created_at DESC, rowid DESC
+			   WHERE conversation_id = ? ${boundary}
+			   ORDER BY created_at ${direction}, rowid ${direction}
 			   LIMIT ?
 			 ) m
 			 JOIN users u ON u.id = m.sender_user_id
 			 ORDER BY m.created_at ASC, m.rid ASC`,
 		)
-		.bind(conversationId, bounded + 1)
+		.bind(conversationId, ...params, bounded + 1)
 		.all();
-	const hasOlder = results.length > bounded;
-	const pageRows = hasOlder ? results.slice(1) : results;
+	const hasExtra = results.length > bounded;
+	const hasOlder = forward || hasExtra;
+	const hasNewer = forward ? hasExtra : Boolean(cursor);
+	const pageRows = forward ? results.slice(0, bounded) : results.slice(-bounded);
 	const items = await hydrateMessages(db, /** @type {BaseMessageRow[]} */ (pageRows));
 	return {
 		items,
 		hasOlder,
-		hasNewer: false,
+		hasNewer,
 		olderCursor: hasOlder && items.length ? items[0].id : null,
-		newerCursor: null,
+		newerCursor: hasNewer && items.length ? items[items.length - 1].id : null,
 	};
 }
 
