@@ -60,7 +60,7 @@ test('signed-in users can like and unlike a post while logged-out visitors see n
 		const item = page.getByRole('list', { name: 'Public posts', exact: true }).locator(`article[data-post="${postId}"]`);
 		const button = item.getByRole('button', { name: /^Like\b/ });
 		const count = item.locator('[data-like-count]');
-		const heartSvg = item.locator('[data-like-icon] > svg');
+		const heartSvg = button.locator('svg');
 
 		await expect(button).toHaveAttribute('aria-pressed', 'false');
 		await expect(count).toHaveText('0');
@@ -69,6 +69,7 @@ test('signed-in users can like and unlike a post while logged-out visitors see n
 		await clickLike(page, button, javaScriptEnabled);
 		await expect(button).toHaveAttribute('aria-pressed', 'true');
 		await expect(count).toHaveText('1');
+		await expect(button.locator('[data-action-tooltip]')).toHaveText('Unlike');
 		await expect.poll(() => {
 			return heartSvg.evaluate((el) => {
 				const styles = getComputedStyle(el);
@@ -188,7 +189,7 @@ test('liking triggers the inline sparkle animation and respects reduced motion',
 
 		const card = page.locator(`article[data-post="${postId}"]`);
 		const button = card.getByRole('button', { name: /^Like\b/ });
-		const heartSvg = card.locator('[data-like-icon] > svg');
+		const heartSvg = button.locator('svg');
 
 		const likeResponse = page.waitForResponse((response) => {
 			return new URL(response.url()).pathname === '/apps/messages/like' && response.request().method() === 'POST';
@@ -207,7 +208,7 @@ test('liking triggers the inline sparkle animation and respects reduced motion',
 		await page.reload();
 		const reducedCard = page.locator(`article[data-post="${postId}"]`);
 		const reducedButton = reducedCard.getByRole('button', { name: /^Like\b/ });
-		const reducedHeartSvg = reducedCard.locator('[data-like-icon] > svg');
+		const reducedHeartSvg = reducedButton.locator('svg');
 
 		await expect(reducedButton).toHaveAttribute('aria-pressed', 'true');
 		await clickLike(page, reducedButton, true);

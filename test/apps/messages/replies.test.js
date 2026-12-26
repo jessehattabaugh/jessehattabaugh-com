@@ -145,7 +145,7 @@ test('the reply icon matches share hover styling and switching between Reply and
 		// Hover styling shows tooltip and accent color matching share icon.
 		const cardA = page.locator(`article[data-post="${postAId}"]`);
 		const replyLinkA = cardA.getByRole('link', { name: /^Reply\b/ });
-		const replyTooltip = replyLinkA.locator('[data-reply-tooltip]');
+		const replyTooltip = replyLinkA.locator('[data-action-tooltip]');
 		const shareSummary = cardA.locator('details[data-share] > summary');
 		await shareSummary.hover();
 		const shareHoverColor = await shareSummary.evaluate(async (el) => {

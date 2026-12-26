@@ -408,7 +408,7 @@
 							"description": "Element displaying the post's like total."
 						},
 						{
-							"name": "data-like-tooltip",
+							"name": "data-action-tooltip",
 							"description": "Hover/focus pill showing \"Like\" or \"Unlike\"."
 						},
 						{

@@ -205,8 +205,9 @@
 				}
 			}
 
-			site-account [popover] :is(a, button) { display: flex; inline-size: 100%; }
 			site-account [popover] :is(a, button) {
+				display: flex;
+				inline-size: 100%;
 				align-items: center;
 				justify-content: flex-start;
 				text-align: start;
@@ -659,16 +660,14 @@
 				justify-content: space-between;
 				gap: var(--space-xs);
 
-				form { margin: 0; }
+				form { display: inline-flex; margin: 0; }
 
-				form[data-like-form],
-				form[data-visibility-form] {
-					display: inline-flex;
-					gap: 0;
-					margin: 0;
-				}
-
-				:is(a[data-reply-trigger], button[data-like-button], details[data-share] > summary, a[data-action-link], button[data-visibility-button]) {
+				> a, form > button, details > summary {
+					--action-color: var(--color-accent);
+					--action-hover: var(--color-accent-subtle);
+					justify-content: center;
+					padding: 0;
+					list-style: none;
 					position: relative;
 					display: inline-flex;
 					align-items: center;
@@ -685,7 +684,7 @@
 					cursor: pointer;
 					transition: color .15s;
 
-					:is([data-reply-icon], [data-like-icon], [data-share-icon], [data-action-icon], [data-visibility-icon]) {
+					[data-action-icon] {
 						position: relative;
 						display: inline-grid;
 						place-items: center;
@@ -700,9 +699,10 @@
 						}
 					}
 
-					:is([data-reply-tooltip], [data-like-tooltip], [data-share-tooltip], [data-action-tooltip], [data-visibility-tooltip]) {
+					[data-action-tooltip] {
 						position: absolute;
 						inset-block-start: calc(100% + .125rem);
+						inset-inline-start: 50%;
 						z-index: 25;
 						padding: .2rem .55rem;
 						border-radius: var(--radius-pill);
@@ -719,125 +719,52 @@
 						transition: opacity .15s, visibility .15s;
 					}
 
-					&:is(:hover, :focus-visible) :is([data-reply-tooltip], [data-like-tooltip], [data-share-tooltip], [data-action-tooltip], [data-visibility-tooltip]) {
-						opacity: 1;
-						visibility: visible;
+					&:is(:hover, :focus-visible) {
+						color: var(--action-color);
+						[data-action-icon] { background: var(--action-hover); }
+						[data-action-tooltip] { opacity: 1; visibility: visible; }
 					}
 				}
 
-				a[data-reply-trigger] {
+				a[data-reply-trigger], button[data-like-button] {
 					gap: .2rem;
 					padding: 0 .6rem 0 .25rem;
+					font-variant-numeric: tabular-nums;
 
-					[data-reply-count] {
-						font-variant-numeric: tabular-nums;
-					}
-
-					[data-reply-tooltip] {
-						inset-inline-start: 1.375rem;
-					}
-
-					&:is(:hover, :focus-visible) {
-						color: var(--color-accent);
-
-						[data-reply-icon] { background: var(--color-accent-subtle); }
-					}
+					[data-action-tooltip] { inset-inline-start: 1.375rem; }
 				}
 
 				button[data-like-button] {
-					gap: .2rem;
-					padding: 0 .6rem 0 .25rem;
+					--action-color: var(--color-like);
+					--action-hover: var(--color-like-subtle);
 
-					[data-like-icon] > svg {
+					[data-action-icon] > svg {
 						fill: transparent;
 						transition: fill .15s, transform .15s;
 					}
 
-					[data-like-count] {
-						font-variant-numeric: tabular-nums;
-					}
-
-					[data-like-tooltip] {
-						inset-inline-start: 1.375rem;
-					}
-
-					&:is(:hover, :focus-visible) {
-						color: var(--color-like);
-
-						[data-like-icon] { background: var(--color-like-subtle); }
-					}
-
 					&[aria-pressed='true'] {
-						color: var(--color-like);
-
-						[data-like-icon] > svg { fill: currentColor; }
+						color: var(--action-color);
+						[data-action-icon] > svg { fill: currentColor; }
 					}
 				}
 
-				details[data-share] {
-					> summary {
-						list-style: none;
-						justify-content: center;
-						padding: 0;
-
-						[data-share-tooltip] {
-							inset-inline-start: 50%;
-						}
-
-						&:is(:hover, :focus-visible) {
-							color: var(--color-accent);
-
-							[data-share-icon] { background: var(--color-accent-subtle); }
-						}
-					}
-
-					&[open] > summary {
-						color: var(--color-accent);
-
-						[data-share-icon] { background: var(--color-accent-subtle); }
-						[data-share-tooltip],
-						&:is(:hover, :focus-visible) [data-share-tooltip] {
-							opacity: 0;
-							visibility: hidden;
-						}
-					}
-				}
-
-				a[data-action-link] {
-					justify-content: center;
-					padding: 0;
-
-					[data-action-tooltip] {
-						inset-inline-start: 50%;
-					}
-
-					&:is(:hover, :focus-visible) {
-						color: var(--color-accent);
-
-						[data-action-icon] { background: var(--color-accent-subtle); }
-					}
+				details[data-share][open] > summary {
+					color: var(--action-color);
+					[data-action-icon] { background: var(--action-hover); }
+					[data-action-tooltip] { display: none; }
 				}
 
 				button[data-visibility-button] {
-					justify-content: center;
-					padding: 0;
+					&[data-visibility-state='public'] {
+						--action-color: var(--color-error);
+						--action-hover: var(--color-error-subtle);
+					}
 
-					[data-visibility-tooltip] {
+					[data-action-tooltip] {
 						inset-inline-start: auto;
 						inset-inline-end: 0;
 						transform: none;
-					}
-
-					&[data-visibility-state='private']:is(:hover, :focus-visible) {
-						color: var(--color-accent);
-
-						[data-visibility-icon] { background: var(--color-accent-subtle); }
-					}
-
-					&[data-visibility-state='public']:is(:hover, :focus-visible) {
-						color: var(--color-error);
-
-						[data-visibility-icon] { background: var(--color-error-subtle); }
 					}
 				}
 			}
@@ -1616,7 +1543,7 @@
 				color: Highlight;
 				outline: 1px solid Highlight;
 			}
-			:is(a[data-reply-trigger] [data-reply-tooltip], button[data-like-button] [data-like-tooltip], details[data-share] [data-share-tooltip], a[data-action-link] [data-action-tooltip], button[data-visibility-button] [data-visibility-tooltip]) {
+			article[data-post] footer [data-action-tooltip] {
 				border: 1px solid CanvasText;
 				background: Canvas;
 				color: CanvasText;
@@ -1645,7 +1572,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-	article[data-post] button[data-like-button][data-sparkle] [data-like-icon] {
+	article[data-post] button[data-like-button][data-sparkle] [data-action-icon] {
 		> svg {
 			animation: like-heart-pop .42s cubic-bezier(.22, 1, .36, 1);
 		}

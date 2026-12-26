@@ -214,6 +214,19 @@ function linkPreviewCards(previews, excludedYouTubeIds) {
 	})}`;
 }
 
+/**
+ * Toggle buttons keep a stable accessible name when their tooltip changes.
+ * @param {string} symbol
+ * @param {string} label
+ * @param {{ tooltip?: string, count?: import('../../../shared/html.js').Raw }} [options]
+ */
+function actionContent(symbol, label, { tooltip = label, count } = {}) {
+	return html`<span data-action-icon aria-hidden="true">${icon(symbol, 18)}</span>
+		<span class="sr-only">${label}</span>
+		${count}
+		<span data-action-tooltip aria-hidden="true">${tooltip}</span>`;
+}
+
 /** @param {FeedPost} post @param {string} origin */
 function shareControls(post, origin) {
 	const postUrl = `${origin}${paths.messages}?post=${encodeURIComponent(post.id)}`;
@@ -225,9 +238,7 @@ function shareControls(post, origin) {
 
 	return html`<message-share><details data-share data-share-title="${post.senderName} on Jessages" data-share-text="${snippet}" data-share-url="${postUrl}">
 		<summary>
-			<span data-share-icon aria-hidden="true">${icon('share', 18)}</span>
-			<span class="sr-only">Share</span>
-			<span data-share-tooltip aria-hidden="true">Share</span>
+			${actionContent('share', 'Share')}
 		</summary>
 		<ul class="list-plain">
 			<li><a href="${bskyHref}" rel="noopener noreferrer" aria-label="Bluesky share for ${post.senderName}">Bluesky</a></li>
@@ -258,10 +269,7 @@ export function likeControl(post, { returnTo = 'feed' } = {}) {
 		<input type="hidden" name="liked" value="${liked ? '0' : '1'}" />
 		<input type="hidden" name="returnTo" value="${returnTo}" />
 		<button type="submit" data-like-button aria-pressed="${liked ? 'true' : 'false'}">
-			<span data-like-icon aria-hidden="true">${icon('heart', 18)}</span>
-			<span class="sr-only">Like</span>
-			<span data-like-count>${count}</span>
-			<span data-like-tooltip aria-hidden="true">${tooltip}</span>
+			${actionContent('heart', 'Like', { tooltip, count: html`<span data-like-count>${count}</span>` })}
 		</button>
 	</form></message-like>`;
 }
@@ -282,10 +290,7 @@ export function replyControl(post, { returnTo = 'feed', returnPostId } = {}) {
 	params.set('replyTo', post.id);
 	const href = `${paths.messages}?${params}`;
 	return html`<a href="${href}" data-reply-trigger="${post.id}" data-reply-return="${returnTo}"${returnPostId && html` data-reply-return-post="${returnPostId}"`}>
-		<span data-reply-icon aria-hidden="true">${icon('comment', 18)}</span>
-		<span class="sr-only">Reply</span>
-		<span data-reply-count>${count}</span>
-		<span data-reply-tooltip aria-hidden="true">Reply</span>
+		${actionContent('comment', 'Reply', { count: html`<span data-reply-count>${count}</span>` })}
 	</a>`;
 }
 
@@ -303,9 +308,7 @@ function visibilityControl(post, { returnTo = 'feed', returnPostId } = {}) {
 		<input type="hidden" name="returnTo" value="${returnTo}" />
 		${returnPostId && html`<input type="hidden" name="returnPostId" value="${returnPostId}" />`}
 		<button type="submit" data-visibility-button data-visibility-state="${isPublic ? 'public' : 'private'}">
-			<span data-visibility-icon aria-hidden="true">${icon(isPublic ? 'eye-off' : 'eye', 18)}</span>
-			<span class="sr-only">${label}</span>
-			<span data-visibility-tooltip aria-hidden="true">${label}</span>
+			${actionContent(isPublic ? 'eye-off' : 'eye', label)}
 		</button>
 	</form>`;
 }
@@ -362,8 +365,7 @@ function postCard(post, { origin, isOwner, isSignedIn = false, single = false, i
 				${isSignedIn && likeControl(post, { returnTo: actionReturnTo })}
 				${isPublic && shareControls(post, origin)}
 				${canDm && html`<a href="${paths.messages}?conversationId=${encodeURIComponent(post.conversationId ?? '')}" data-target="#main" data-action-link aria-label="${dmAriaLabel}">
-					<span data-action-icon aria-hidden="true">${icon('reply', 18)}</span>
-					<span data-action-tooltip aria-hidden="true">${dmLabel}</span>
+					${actionContent('reply', dmLabel)}
 				</a>`}
 				${isOwner && !single && visibilityControl(post, { returnTo, returnPostId })}
 			</footer>
