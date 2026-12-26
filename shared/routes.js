@@ -78,6 +78,7 @@ export const routes = {
 	messagesFeed: { path: '/apps/messages/feed.xml', handler: 'messages', methods: ['GET'] },
 	messagesMedia: { path: '/apps/messages/media', handler: 'messages', methods: ['GET'] },
 	messagesVisibility: { path: '/apps/messages/visibility', handler: 'messages', methods: ['POST'] },
+	messagesLike: { path: '/apps/messages/like', handler: 'messages', methods: ['POST'] },
 	rainbow: {
 		path: '/apps/rainbow-hour/',
 		handler: 'rainbow',

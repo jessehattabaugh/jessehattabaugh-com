@@ -39,18 +39,21 @@
  * @property {number} isPublic
  * @property {MessageMediaItem[]} media
  * @property {MessageLinkPreview[]} previews
+ * @property {number} likeCount
+ * @property {boolean} likedByViewer
  */
 
 const HYDRATE_CHUNK_SIZE = 90;
 
 /**
- * Attach media and OpenGraph link previews to a list of message rows in chunked queries
+ * Attach media, OpenGraph link previews, and like counts to a list of message rows in chunked queries
  * to stay under Cloudflare D1's 100-bound-parameter limit.
  * @param {D1Database} db
- * @param {Array<Omit<HydratedMessage, 'media' | 'previews'>>} rows
+ * @param {Array<Omit<HydratedMessage, 'media' | 'previews' | 'likeCount' | 'likedByViewer'>>} rows
+ * @param {string | null} [viewerUserId]
  * @returns {Promise<HydratedMessage[]>}
  */
-async function hydrateMessages(db, rows) {
+async function hydrateMessages(db, rows, viewerUserId = null) {
 	if (rows.length === 0) { return []; }
 	const ids = rows.map((row) => { return row.id; });
 	/** @type {Array<ReturnType<D1Database['prepare']>>} */
@@ -72,6 +75,14 @@ async function hydrateMessages(db, rows) {
 				 WHERE message_id IN (${placeholders})
 				 ORDER BY created_at ASC, rowid ASC`,
 			).bind(...chunk),
+			db.prepare(
+				`SELECT message_id AS messageId,
+				        COUNT(*) AS likeCount,
+				        MAX(CASE WHEN user_id = ? THEN 1 ELSE 0 END) AS likedByViewer
+				 FROM message_likes
+				 WHERE message_id IN (${placeholders})
+				 GROUP BY message_id`,
+			).bind(viewerUserId ?? '', ...chunk),
 		);
 	}
 	const results = await db.batch(statements);
@@ -80,7 +91,9 @@ async function hydrateMessages(db, rows) {
 	const mediaByMessage = new Map();
 	/** @type {Map<string, MessageLinkPreview[]>} */
 	const previewsByMessage = new Map();
-	for (let i = 0; i < results.length; i += 2) {
+	/** @type {Map<string, { likeCount: number, likedByViewer: boolean }>} */
+	const likesByMessage = new Map();
+	for (let i = 0; i < results.length; i += 3) {
 		for (const raw of /** @type {MessageMediaItem[]} */ (results[i].results)) {
 			const list = mediaByMessage.get(raw.messageId) ?? [];
 			list.push(raw);
@@ -91,13 +104,22 @@ async function hydrateMessages(db, rows) {
 			list.push({ ...raw, hasImage: Boolean(raw.hasImage) });
 			previewsByMessage.set(raw.messageId, list);
 		}
+		for (const raw of /** @type {Array<{ messageId: string, likeCount: number, likedByViewer: number }>} */ (results[i + 2].results)) {
+			likesByMessage.set(raw.messageId, {
+				likeCount: Number(raw.likeCount),
+				likedByViewer: Boolean(raw.likedByViewer),
+			});
+		}
 	}
 
 	return rows.map((row) => {
+		const likes = likesByMessage.get(row.id);
 		return {
 			...row,
 			media: mediaByMessage.get(row.id) ?? [],
 			previews: previewsByMessage.get(row.id) ?? [],
+			likeCount: likes?.likeCount ?? 0,
+			likedByViewer: likes?.likedByViewer ?? false,
 		};
 	});
 }
@@ -195,7 +217,7 @@ export async function getMessages(db, conversationId, { limit = 100, before, aft
 			.all();
 		const hasOlder = results.length > bounded;
 		const pageRows = hasOlder ? results.slice(1) : results;
-		const items = await hydrateMessages(db, /** @type {Array<Omit<HydratedMessage, 'media' | 'previews'>>} */ (pageRows));
+		const items = await hydrateMessages(db, /** @type {Array<Omit<HydratedMessage, 'media' | 'previews' | 'likeCount' | 'likedByViewer'>>} */ (pageRows));
 		return {
 			items,
 			hasOlder,
@@ -223,7 +245,7 @@ export async function getMessages(db, conversationId, { limit = 100, before, aft
 			.all();
 		const hasNewer = results.length > bounded;
 		const pageRows = hasNewer ? results.slice(0, bounded) : results;
-		const items = await hydrateMessages(db, /** @type {Array<Omit<HydratedMessage, 'media' | 'previews'>>} */ (pageRows));
+		const items = await hydrateMessages(db, /** @type {Array<Omit<HydratedMessage, 'media' | 'previews' | 'likeCount' | 'likedByViewer'>>} */ (pageRows));
 		return {
 			items,
 			hasOlder: true,
@@ -249,7 +271,7 @@ export async function getMessages(db, conversationId, { limit = 100, before, aft
 		.all();
 	const hasOlder = results.length > bounded;
 	const pageRows = hasOlder ? results.slice(1) : results;
-	const items = await hydrateMessages(db, /** @type {Array<Omit<HydratedMessage, 'media' | 'previews'>>} */ (pageRows));
+	const items = await hydrateMessages(db, /** @type {Array<Omit<HydratedMessage, 'media' | 'previews' | 'likeCount' | 'likedByViewer'>>} */ (pageRows));
 	return {
 		items,
 		hasOlder,
@@ -263,9 +285,10 @@ export async function getMessages(db, conversationId, { limit = 100, before, aft
  * Fetch chronological public posts (newest first) for the microblog feed and RSS.
  * @param {D1Database} db
  * @param {number} [limit]
+ * @param {string | null} [viewerUserId]
  * @returns {Promise<HydratedMessage[]>}
  */
-export async function getPublicPosts(db, limit = 50) {
+export async function getPublicPosts(db, limit = 50, viewerUserId = null) {
 	const { results } = await db
 		.prepare(
 			`SELECT ${MESSAGE_SELECT}
@@ -277,16 +300,17 @@ export async function getPublicPosts(db, limit = 50) {
 		)
 		.bind(limit)
 		.all();
-	return hydrateMessages(db, /** @type {Array<Omit<HydratedMessage, 'media' | 'previews'>>} */ (results));
+	return hydrateMessages(db, /** @type {Array<Omit<HydratedMessage, 'media' | 'previews' | 'likeCount' | 'likedByViewer'>>} */ (results), viewerUserId);
 }
 
 /**
  * Fetch every message (public and private) newest first. Owner-only: callers must authorize first.
  * @param {D1Database} db
  * @param {number} [limit]
+ * @param {string | null} [viewerUserId]
  * @returns {Promise<HydratedMessage[]>}
  */
-export async function getAllMessagesFeed(db, limit = 50) {
+export async function getAllMessagesFeed(db, limit = 50, viewerUserId = null) {
 	const { results } = await db
 		.prepare(
 			`SELECT ${MESSAGE_SELECT}
@@ -297,7 +321,7 @@ export async function getAllMessagesFeed(db, limit = 50) {
 		)
 		.bind(limit)
 		.all();
-	return hydrateMessages(db, /** @type {Array<Omit<HydratedMessage, 'media' | 'previews'>>} */ (results));
+	return hydrateMessages(db, /** @type {Array<Omit<HydratedMessage, 'media' | 'previews' | 'likeCount' | 'likedByViewer'>>} */ (results), viewerUserId);
 }
 
 /**
@@ -320,8 +344,48 @@ export async function getPostById(db, postId, viewer) {
 		.bind(postId, viewer?.is_owner ? 1 : 0, viewer?.id ?? '')
 		.first();
 	if (!row) { return null; }
-	const [hydrated] = await hydrateMessages(db, [/** @type {Omit<HydratedMessage, 'media' | 'previews'>} */ (row)]);
+	const [hydrated] = await hydrateMessages(db, [/** @type {Omit<HydratedMessage, 'media' | 'previews' | 'likeCount' | 'likedByViewer'>} */ (row)], viewer?.id ?? null);
 	return hydrated ?? null;
+}
+
+/**
+ * Toggle a user's like on a message if the user is authorized to view it.
+ * @param {D1Database} db
+ * @param {string} messageId
+ * @param {string} userId
+ * @param {boolean} viewerIsOwner
+ * @param {boolean} liked
+ * @returns {Promise<{ id: string, likeCount: number, liked: boolean } | null>}
+ */
+export async function setMessageLike(db, messageId, userId, viewerIsOwner, liked) {
+	const accessible = await db
+		.prepare(
+			`SELECT m.id
+			 FROM messages m
+			 JOIN conversations c ON c.id = m.conversation_id
+			 WHERE m.id = ?
+			   AND (m.is_public = 1 OR ? = 1 OR c.visitor_user_id = ?)`,
+		)
+		.bind(messageId, viewerIsOwner ? 1 : 0, userId)
+		.first();
+	if (!accessible) { return null; }
+
+	const writeStmt = liked
+		? db.prepare('INSERT OR IGNORE INTO message_likes (message_id, user_id) VALUES (?, ?)').bind(messageId, userId)
+		: db.prepare('DELETE FROM message_likes WHERE message_id = ? AND user_id = ?').bind(messageId, userId);
+	const countStmt = db.prepare(
+		`SELECT COUNT(*) AS likeCount,
+		        MAX(CASE WHEN user_id = ? THEN 1 ELSE 0 END) AS likedByViewer
+		 FROM message_likes
+		 WHERE message_id = ?`,
+	).bind(userId, messageId);
+	const [, countRes] = await db.batch([writeStmt, countStmt]);
+	const [countRow] = /** @type {Array<{ likeCount: number, likedByViewer: number }>} */ (countRes.results);
+	return {
+		id: messageId,
+		likeCount: Number(countRow?.likeCount ?? 0),
+		liked: Boolean(countRow?.likedByViewer),
+	};
 }
 
 /**

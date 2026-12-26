@@ -44,6 +44,8 @@ import { extractYouTubeVideos, parseYouTubeUrl } from './youtube.js';
  * @property {boolean} [sent]
  * @property {MediaItem[]} [media]
  * @property {LinkPreviewItem[]} [previews]
+ * @property {number} [likeCount]
+ * @property {boolean} [likedByViewer]
  */
 
 /**
@@ -226,8 +228,30 @@ function tab(href, label, current) {
 	return html`<a href="${href}" data-target="#main"${current && html` aria-current="page"`}>${label}</a>`;
 }
 
-/** @param {FeedPost} post @param {{ origin: string, isOwner: boolean, single?: boolean, returnTo?: string }} options */
-function postCard(post, { origin, isOwner, single = false, returnTo = 'feed' }) {
+/**
+ * Render the like toggle form and count for a signed-in viewer.
+ * @param {{ id: string, likeCount?: number, likedByViewer?: boolean }} post
+ * @param {{ returnTo?: string }} [options]
+ */
+export function likeControl(post, { returnTo = 'feed' } = {}) {
+	const liked = Boolean(post.likedByViewer);
+	const count = post.likeCount ?? 0;
+	const tooltip = liked ? 'Unlike' : 'Like';
+	return html`<message-like><form method="post" action="${paths.messagesLike}" data-like-form data-no-enhance>
+		<input type="hidden" name="messageId" value="${post.id}" />
+		<input type="hidden" name="liked" value="${liked ? '0' : '1'}" />
+		<input type="hidden" name="returnTo" value="${returnTo}" />
+		<button type="submit" data-like-button aria-pressed="${liked ? 'true' : 'false'}">
+			<span data-like-icon aria-hidden="true">${icon('heart', 18)}</span>
+			<span class="sr-only">Like</span>
+			<span data-like-count>${count}</span>
+			<span data-like-tooltip aria-hidden="true">${tooltip}</span>
+		</button>
+	</form></message-like>`;
+}
+
+/** @param {FeedPost} post @param {{ origin: string, isOwner: boolean, isSignedIn?: boolean, single?: boolean, returnTo?: string }} options */
+function postCard(post, { origin, isOwner, isSignedIn = false, single = false, returnTo = 'feed' }) {
 	const initial = Array.from(post.senderName.trim())[0]?.toUpperCase() ?? '?';
 	const permalink = `${paths.messages}?post=${encodeURIComponent(post.id)}`;
 	const displayTime = post.publishedAt ?? post.createdAt;
@@ -235,7 +259,7 @@ function postCard(post, { origin, isOwner, single = false, returnTo = 'feed' }) 
 	const canReply = isOwner && !post.senderIsOwner && Boolean(post.conversationId);
 	const videos = extractYouTubeVideos(post.content);
 	const excludedYouTubeIds = new Set(videos.map((video) => { return video.id; }));
-	return html`<article data-post="${post.id}">
+	return html`<article id="post-${post.id}" data-post="${post.id}">
 		<div data-post-avatar>
 			${post.senderIsOwner
 		? html`<img src="${paths.avatar}" alt="" width="40" height="40" loading="lazy" />`
@@ -253,6 +277,7 @@ function postCard(post, { origin, isOwner, single = false, returnTo = 'feed' }) 
 			${youtubeEmbeds(videos, post.previews)}
 			${linkPreviewCards(post.previews, excludedYouTubeIds)}
 			<footer>
+				${isSignedIn && likeControl(post, { returnTo: single ? 'post' : returnTo })}
 				${isPublic && shareControls(post, origin)}
 				${canReply && html`<a href="${paths.messages}?conversationId=${encodeURIComponent(post.conversationId ?? '')}" data-target="#main" data-action-link aria-label="Reply to ${post.senderName}">${icon('reply')}<span>Reply</span></a>`}
 				${isOwner && !single && html`
@@ -443,7 +468,7 @@ export function messagesFragment(data = {}) {
 	/** @type {import('../../../shared/html.js').Raw} */
 	let timeline;
 	if (data.selectedPost) {
-		timeline = html`<section aria-label="Post">${postCard(data.selectedPost, { origin, isOwner, single: true })}</section>`;
+		timeline = html`<section aria-label="Post">${postCard(data.selectedPost, { origin, isOwner, isSignedIn: Boolean(user), single: true })}</section>`;
 	} else if (view === 'inbox') {
 		if (data.refreshHref) {
 			timeline = html`${isOwner && conversationList}${conversationPanel()}`;
@@ -457,7 +482,7 @@ export function messagesFragment(data = {}) {
 		timeline = html`<section aria-label="${showingAll ? 'All messages feed' : 'Public feed'}" data-feed>
 			${data.posts?.length ? html`
 				<ol class="list-plain" aria-label="${label}" data-feed-list>
-					${data.posts.map((post) => { return html`<li>${postCard(post, { origin, isOwner, returnTo: view === 'public' ? 'public' : 'feed' })}</li>`; })}
+					${data.posts.map((post) => { return html`<li>${postCard(post, { origin, isOwner, isSignedIn: Boolean(user), returnTo: view === 'public' ? 'public' : 'feed' })}</li>`; })}
 				</ol>` : html`<p>${showingAll ? 'No messages yet.' : 'There’s nothing in the public feed yet.'}</p>`}
 		</section>`;
 	}
