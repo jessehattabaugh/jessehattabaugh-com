@@ -88,8 +88,8 @@ test('both participants can browse messages older than one page', { tag: '@deskt
 
 	await page.goto(`${paths.messages}?view=inbox&pageSize=2`);
 	const visitorList = page.getByRole('list', { name: 'Messages', exact: true });
-	await expect(visitorList.getByText(newestMessage, { exact: true })).toBeVisible();
-	await expect(visitorList.getByText(secondMessage, { exact: true })).toBeVisible();
+	const items = visitorList.getByRole('listitem');
+	await expect(items).toContainText([secondMessage, newestMessage]);
 	await expect(visitorList.getByText(oldestMessage, { exact: true })).toHaveCount(0);
 	await expect(page.getByRole('link', { name: 'Older messages', exact: true })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Newer messages', exact: true })).toHaveCount(0);
@@ -98,15 +98,17 @@ test('both participants can browse messages older than one page', { tag: '@deskt
 	await page.getByRole('link', { name: 'Older messages', exact: true }).click();
 	await expect(page).toHaveURL(/before=/);
 	await expect(page).toHaveURL(/pageSize=2/);
-	await expect(visitorList.getByText(oldestMessage, { exact: true })).toBeVisible();
-	await expect(visitorList.getByText(newestMessage, { exact: true })).toHaveCount(0);
+	await expect(items).toHaveCount(1);
+	await expect(items).toContainText([oldestMessage]);
 	await expect(page.getByRole('link', { name: 'Older messages', exact: true })).toHaveCount(0);
 	await expect(page.getByRole('link', { name: 'Newer messages', exact: true })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Latest messages', exact: true })).toBeVisible();
 
 	await page.getByRole('link', { name: 'Newer messages', exact: true }).click();
-	await expect(visitorList.getByText(newestMessage, { exact: true })).toBeVisible();
+	await expect(items).toContainText([secondMessage, newestMessage]);
+	await expect(visitorList.getByText(oldestMessage, { exact: true })).toHaveCount(0);
 	await expect(page.getByRole('link', { name: 'Older messages', exact: true })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Newer messages', exact: true })).toHaveCount(0);
 
 	const ownerContext = await browser.newContext({ ...testInfo.project.use });
 	try {
