@@ -12,7 +12,9 @@ import {
 	getPostAncestors,
 	hydrateRepliesForPosts,
 	getRepliesForPost,
+	getReplyDepthFromRoot,
 	hydrateReplyTargets,
+	MAX_REPLY_DEPTH,
 	setMessageVisibility,
 	setMessageLike,
 	createMessage,
@@ -659,10 +661,21 @@ async function submitReply(request, env, ctx, url, fields, upload, user, replyTo
 			}).catch((error) => { logError(error, { app: 'messages', operation: 'notifyNewMessage' }); }),
 		);
 	}
-	if (returnTo === 'post' && returnPostId) {
+	const isPostReturn = returnTo === 'post' && Boolean(returnPostId);
+	const isPublicReturn = returnTo === 'public' && Boolean(user.is_owner);
+	const targetRootId = isPostReturn ? returnPostId : null;
+	const includePrivate = !isPublicReturn;
+	const parentDepth = await getReplyDepthFromRoot(env.DB, replyToPost.id, targetRootId, user, {
+		includePrivate,
+		maxDepth: MAX_REPLY_DEPTH,
+	});
+	if (parentDepth === null || parentDepth >= MAX_REPLY_DEPTH) {
+		return redirect(`${paths.messages}?post=${encodeURIComponent(replyToPost.id)}&replied=1#post-${encodeURIComponent(replyId)}`);
+	}
+	if (isPostReturn) {
 		return redirect(`${paths.messages}?post=${encodeURIComponent(returnPostId)}&replied=1#post-${encodeURIComponent(replyId)}`);
 	}
-	if (returnTo === 'public') {
+	if (isPublicReturn) {
 		return redirect(`${paths.messages}?view=public&replied=1#post-${encodeURIComponent(replyId)}`);
 	}
 	return redirect(`${paths.messages}?replied=1#post-${encodeURIComponent(replyId)}`);
