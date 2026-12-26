@@ -200,11 +200,12 @@ test('reply attachments stay private until published and server validation keeps
 		const postId = await publishPublicPost(ownerPage, postMarker);
 
 		await signIn(page, visitor);
+		await page.goto(`/apps/messages/?post=${encodeURIComponent(postId)}`);
 		await page.locator(`article[data-post="${postId}"]`).getByRole('link', { name: /^Reply\b/ }).click();
 		const dialog = page.getByRole('dialog', { name: 'Reply', exact: true });
 		await expect(dialog).toBeVisible();
 
-		// Server validation rejects >10,000 characters while keeping reply modal context and draft.
+		// Server validation rejects >10,000 characters while keeping reply modal context, return target, and draft.
 		await dialog.getByLabel('Write your reply', { exact: true }).evaluate((element) => {
 			element.removeAttribute('maxlength');
 			/** @type {HTMLTextAreaElement} */ (element).value = 'y'.repeat(10001);
@@ -213,8 +214,11 @@ test('reply attachments stay private until published and server validation keeps
 		await expect(dialog.getByRole('alert')).toContainText('10,000');
 		await expect(dialog.locator('[data-reply-context]')).toContainText(postMarker);
 		await expect(dialog.getByLabel('Write your reply', { exact: true })).toHaveValue('y'.repeat(10001));
+		await expect(dialog.locator('input[name="returnTo"]')).toHaveValue('post');
+		await expect(dialog.locator('input[name="returnPostId"]')).toHaveValue(postId);
+		await expect(dialog.getByRole('link', { name: 'Close composer', exact: true })).toHaveAttribute('href', `/apps/messages/?post=${encodeURIComponent(postId)}`);
 
-		// Submit a valid reply with a photo attachment.
+		// Submit a valid reply with a photo attachment; redirects back to the original permalink.
 		await dialog.getByLabel('Write your reply', { exact: true }).fill(replyMarker);
 		await dialog.getByLabel('Photo or video (optional)', { exact: true }).setInputFiles({
 			name: 'reply.png',
@@ -223,7 +227,8 @@ test('reply attachments stay private until published and server validation keeps
 		});
 		await dialog.getByRole('button', { name: 'Reply', exact: true }).click();
 
-		const replyArticle = threadItem(page, postId).locator('ol[data-post-replies] article[data-post]').filter({ hasText: replyMarker });
+		await expect(page).toHaveURL(new RegExp(`[?&]post=${postId}\\b`));
+		const replyArticle = page.getByRole('region', { name: 'Replies', exact: true }).locator('article[data-post]').filter({ hasText: replyMarker });
 		await expect(replyArticle).toBeVisible();
 		const mediaSrc = await replyArticle.locator('figure[data-media="image"] img').getAttribute('src');
 		expect(mediaSrc).toContain('/apps/messages/media?id=');

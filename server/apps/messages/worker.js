@@ -158,35 +158,41 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 		notice = 'Removed from the public feed. RSS readers may still have a copy.';
 	}
 
-	const postId = url.searchParams.get('post');
-	if (postId) {
-		const selectedPost = await getPostById(env.DB, postId, user);
-		if (!selectedPost) {
+	const queryPostId = url.searchParams.get('post');
+	const draftPostId = !queryPostId && extra.replyReturnTo === 'post' && extra.replyReturnPostId
+		? extra.replyReturnPostId
+		: null;
+	const candidatePostId = queryPostId ?? draftPostId;
+	if (candidatePostId) {
+		const selectedPost = await getPostById(env.DB, candidatePostId, user);
+		if (!selectedPost && queryPostId) {
 			return page(request, { user, origin, error: 'Post not found.' }, 404);
 		}
-		const [selectedPostReplies, replyAncestors] = await Promise.all([
-			getRepliesForPost(env.DB, selectedPost.id, user, { includePrivate: true }),
-			getPostAncestors(env.DB, selectedPost, user),
-		]);
-		return page(request, {
-			user,
-			origin,
-			notice,
-			selectedPost,
-			selectedPostReplies,
-			replyAncestors,
-			vapidPublicKey: vapidConfig(env)?.vapidPublicKey,
-			...extra,
-			replyToPost,
-			openCompose,
-		}, status);
+		if (selectedPost) {
+			const [selectedPostReplies, replyAncestors] = await Promise.all([
+				getRepliesForPost(env.DB, selectedPost.id, user, { includePrivate: true }),
+				getPostAncestors(env.DB, selectedPost, user),
+			]);
+			return page(request, {
+				user,
+				origin,
+				notice,
+				selectedPost,
+				selectedPostReplies,
+				replyAncestors,
+				vapidPublicKey: vapidConfig(env)?.vapidPublicKey,
+				...extra,
+				replyToPost,
+				openCompose,
+			}, status);
+		}
 	}
 
 	/** @type {'feed' | 'public' | 'inbox'} */
 	let view = 'feed';
 	if (extra.conversationId || url.searchParams.has('conversationId') || url.searchParams.get('view') === 'inbox') {
 		view = 'inbox';
-	} else if (url.searchParams.get('view') === 'public' && user?.is_owner) {
+	} else if ((url.searchParams.get('view') === 'public' || extra.replyReturnTo === 'public') && user?.is_owner) {
 		view = 'public';
 	}
 
@@ -539,8 +545,17 @@ function draftFromFields(fields) {
 	const replyToId = (fields.get('replyTo') ?? '').trim() || undefined;
 	if (replyToId) {
 		const content = (fields.get('message') ?? fields.get('content') ?? '').trim();
+		const rawReturnTo = (fields.get('returnTo') ?? '').trim();
+		/** @type {'feed' | 'public' | 'post' | undefined} */
+		let replyReturnTo;
+		if (rawReturnTo === 'post' || rawReturnTo === 'public' || rawReturnTo === 'feed') {
+			replyReturnTo = rawReturnTo;
+		}
+		const replyReturnPostId = (fields.get('returnPostId') ?? '').trim();
 		return {
 			replyToId,
+			replyReturnTo,
+			replyReturnPostId,
 			openCompose: true,
 			values: { message: content, alt },
 			postValues: { content, alt },
@@ -583,9 +598,16 @@ async function submitReply(request, env, ctx, url, fields, upload, user, replyTo
 	const alt = (fields.get('alt') ?? '').trim().slice(0, 300);
 	const returnTo = (fields.get('returnTo') ?? 'feed').trim();
 	const returnPostId = (fields.get('returnPostId') ?? '').trim();
+	/** @type {'feed' | 'public' | 'post'} */
+	let replyReturnTo = 'feed';
+	if (returnTo === 'post' || returnTo === 'public') {
+		replyReturnTo = returnTo;
+	}
 	const draft = {
 		openCompose: true,
 		replyToPost,
+		replyReturnTo,
+		replyReturnPostId: returnPostId,
 		values: { message: content, alt },
 		postValues: { content, alt },
 	};

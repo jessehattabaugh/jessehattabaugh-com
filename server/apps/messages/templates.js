@@ -64,6 +64,8 @@ import { extractYouTubeVideos, parseYouTubeUrl } from './youtube.js';
  * @property {FeedPost[]} [replyAncestors]
  * @property {FeedPost | null} [replyToPost]
  * @property {string} [replyToId]
+ * @property {'feed' | 'public' | 'post'} [replyReturnTo]
+ * @property {string} [replyReturnPostId]
  * @property {Array<{ id: string, display_name: string, href: string }>} [conversations]
  * @property {{ page: number, prevHref?: string, nextHref?: string }} [conversationsPagination]
  * @property {FeedPost[]} [messages]
@@ -436,9 +438,12 @@ function composeForm(data, placement) {
 	const mediaLabel = isOwner ? 'Photo or video' : 'Photo or video (optional)';
 	const canAttachMedia = isOwner || data.user?.email_verified === 1;
 	let modalReturnTo = 'feed';
-	if (data.selectedPost) { modalReturnTo = 'post'; }
+	if (isReplying && data.replyReturnTo) { modalReturnTo = data.replyReturnTo; }
+	else if (data.selectedPost) { modalReturnTo = 'post'; }
 	else if (data.view === 'public') { modalReturnTo = 'public'; }
-	const modalReturnPostId = data.selectedPost?.id ?? '';
+	const modalReturnPostId = isReplying && data.replyReturnPostId !== undefined
+		? data.replyReturnPostId
+		: (data.selectedPost?.id ?? '');
 	let textValue = '';
 	if (restoreDraft) {
 		textValue = isOwner ? (data.postValues?.content ?? '') : (data.values?.message ?? '');
