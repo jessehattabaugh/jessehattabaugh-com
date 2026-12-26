@@ -154,3 +154,96 @@ test('visitor messages stay private to everyone except the owner until flagged p
 		await ownerContext.close();
 	}
 });
+
+test('post visibility and owner action controls render as evenly spaced icon buttons', { tag: '@once' }, async ({ page, browser, identities }, testInfo) => {
+	const owner = await identities.owner();
+	const visitor = identities.create();
+	const ownerMarker = `Icon actions owner ${randomUUID()}`;
+	const visitorMarker = `Icon actions visitor ${randomUUID()}`;
+
+	const visitorContext = await browser.newContext({ ...testInfo.project.use });
+	try {
+		const visitorPage = await visitorContext.newPage();
+		await signIn(visitorPage, visitor);
+		await visitorPage.getByRole('link', { name: 'New message', exact: true }).click();
+		const dmDialog = visitorPage.getByRole('dialog', { name: 'New message', exact: true });
+		await dmDialog.getByLabel('Send a message to Jesse', { exact: true }).fill(visitorMarker);
+		await dmDialog.getByRole('button', { name: 'Send to Jesse', exact: true }).click();
+		await expect(visitorPage.getByRole('list', { name: 'Messages', exact: true }).getByText(visitorMarker)).toBeVisible();
+
+		await signIn(page, owner);
+		await page.getByRole('link', { name: 'New post', exact: true }).click();
+		const postDialog = page.getByRole('dialog', { name: 'New post', exact: true });
+		await postDialog.getByLabel('What’s happening?', { exact: true }).fill(ownerMarker);
+		await postDialog.getByRole('button', { name: 'Post', exact: true }).click();
+
+		// Owner's public post: Remove from feed is a borderless icon button spaced evenly across the footer.
+		const feed = page.getByRole('list', { name: 'All messages', exact: true });
+		const ownerArticle = feed.locator('article[data-post]').filter({ hasText: ownerMarker });
+		await expect(ownerArticle).toBeVisible();
+		const removeButton = ownerArticle.getByRole('button', { name: 'Remove from feed', exact: true });
+		await expect(removeButton.locator('svg')).toBeVisible();
+		await expect(removeButton).toHaveCSS('border-top-width', '0px');
+		await expect(removeButton).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+		const removeBox = await removeButton.boundingBox();
+		if (!removeBox) { throw new Error('Expected Remove from feed bounding box'); }
+		expect(removeBox.width).toBeGreaterThanOrEqual(44);
+		expect(removeBox.height).toBeGreaterThanOrEqual(44);
+		await removeButton.hover();
+		await expect(removeButton.locator('[data-visibility-tooltip]')).toBeVisible();
+		await expect(removeButton.locator('[data-visibility-tooltip]')).toHaveText('Remove from feed');
+
+		const ownerFooter = ownerArticle.locator('footer');
+		const ownerFooterBox = await ownerFooter.boundingBox();
+		const ownerItems = [
+			ownerArticle.getByRole('link', { name: /^Reply\b/ }),
+			ownerArticle.getByRole('button', { name: /^Like\b/ }),
+			ownerArticle.locator('details[data-share] > summary'),
+			removeButton,
+		];
+		const ownerBoxes = await Promise.all(ownerItems.map((item) => { return item.boundingBox(); }));
+		if (!ownerFooterBox || ownerBoxes.some((box) => { return !box; })) {
+			throw new Error('Expected owner post footer and action bounding boxes');
+		}
+		const resolvedOwnerBoxes = /** @type {Array<{ x: number, y: number, width: number, height: number }>} */ (ownerBoxes);
+		expect(Math.abs(resolvedOwnerBoxes[0].x - ownerFooterBox.x)).toBeLessThanOrEqual(2);
+		const lastOwnerBox = resolvedOwnerBoxes[resolvedOwnerBoxes.length - 1];
+		expect(Math.abs((lastOwnerBox.x + lastOwnerBox.width) - (ownerFooterBox.x + ownerFooterBox.width))).toBeLessThanOrEqual(2);
+		const ownerGaps = resolvedOwnerBoxes.slice(1).map((box, index) => {
+			return box.x - (resolvedOwnerBoxes[index].x + resolvedOwnerBoxes[index].width);
+		});
+		for (const gap of ownerGaps) {
+			expect(Math.abs(gap - ownerGaps[0])).toBeLessThanOrEqual(2);
+		}
+
+		// Visitor's private post: Make public and Reply (DM) are borderless icon buttons with tooltips.
+		const visitorArticle = feed.locator('article[data-post]').filter({ hasText: visitorMarker });
+		await expect(visitorArticle).toBeVisible();
+		const makePublicButton = visitorArticle.getByRole('button', { name: 'Make public', exact: true });
+		const dmLink = visitorArticle.getByRole('link', { name: `Reply to ${visitor.name}`, exact: true });
+		await expect(makePublicButton.locator('svg')).toBeVisible();
+		await expect(makePublicButton).toHaveCSS('border-top-width', '0px');
+		await expect(makePublicButton).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+		await expect(dmLink.locator('svg')).toBeVisible();
+		await expect(dmLink).toHaveCSS('border-top-width', '0px');
+		await expect(dmLink).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+		const dmBox = await dmLink.boundingBox();
+		const makePublicBox = await makePublicButton.boundingBox();
+		if (!dmBox || !makePublicBox) { throw new Error('Expected visitor post action bounding boxes'); }
+		expect(dmBox.width).toBeGreaterThanOrEqual(44);
+		expect(dmBox.height).toBeGreaterThanOrEqual(44);
+		expect(makePublicBox.width).toBeGreaterThanOrEqual(44);
+		expect(makePublicBox.height).toBeGreaterThanOrEqual(44);
+		await dmLink.hover();
+		await expect(dmLink.locator('[data-action-tooltip]')).toBeVisible();
+		await makePublicButton.hover();
+		await expect(makePublicButton.locator('[data-visibility-tooltip]')).toBeVisible();
+
+		// Narrow mobile viewport keeps all icons and tooltips inside the viewport without overflow.
+		await page.setViewportSize({ width: 375, height: 812 });
+		await removeButton.hover();
+		expect(await page.evaluate(() => { return document.documentElement.scrollWidth <= window.innerWidth; })).toBe(true);
+	} finally {
+		await visitorContext.close();
+	}
+});

@@ -285,6 +285,27 @@ export function replyControl(post, { returnTo = 'feed', returnPostId } = {}) {
 	</a>`;
 }
 
+/**
+ * Render the owner visibility toggle icon button for a post in the feed.
+ * @param {{ id: string, isPublic?: number }} post
+ * @param {{ returnTo?: string, returnPostId?: string }} [options]
+ */
+function visibilityControl(post, { returnTo = 'feed', returnPostId } = {}) {
+	const isPublic = Boolean(post.isPublic);
+	const label = isPublic ? 'Remove from feed' : 'Make public';
+	return html`<form method="post" action="${paths.messagesVisibility}" aria-label="Change post visibility" data-visibility-form data-target="#main">
+		<input type="hidden" name="messageId" value="${post.id}" />
+		<input type="hidden" name="public" value="${isPublic ? '0' : '1'}" />
+		<input type="hidden" name="returnTo" value="${returnTo}" />
+		${returnPostId && html`<input type="hidden" name="returnPostId" value="${returnPostId}" />`}
+		<button type="submit" data-visibility-button data-visibility-state="${isPublic ? 'public' : 'private'}">
+			<span data-visibility-icon aria-hidden="true">${icon(isPublic ? 'eye-off' : 'eye', 18)}</span>
+			<span class="sr-only">${label}</span>
+			<span data-visibility-tooltip aria-hidden="true">${label}</span>
+		</button>
+	</form>`;
+}
+
 /** @param {FeedPost} post @param {{ origin: string, isOwner: boolean, isSignedIn?: boolean, single?: boolean, isReply?: boolean, returnTo?: string, returnPostId?: string, threadPrev?: boolean, threadNext?: boolean }} options */
 function postCard(post, { origin, isOwner, isSignedIn = false, single = false, isReply = false, returnTo = 'feed', returnPostId, threadPrev = false, threadNext = false }) {
 	const initial = Array.from(post.senderName.trim())[0]?.toUpperCase() ?? '?';
@@ -320,15 +341,11 @@ function postCard(post, { origin, isOwner, isSignedIn = false, single = false, i
 				${isPublic && replyControl(post, { returnTo: actionReturnTo, returnPostId: actionReturnPostId })}
 				${isSignedIn && likeControl(post, { returnTo: actionReturnTo })}
 				${isPublic && shareControls(post, origin)}
-				${canDm && html`<a href="${paths.messages}?conversationId=${encodeURIComponent(post.conversationId ?? '')}" data-target="#main" data-action-link aria-label="${dmAriaLabel}">${icon('reply')}<span>${dmLabel}</span></a>`}
-				${isOwner && !single && html`
-					<form method="post" action="${paths.messagesVisibility}" aria-label="Change post visibility" data-target="#main">
-						<input type="hidden" name="messageId" value="${post.id}" />
-						<input type="hidden" name="public" value="${isPublic ? '0' : '1'}" />
-						<input type="hidden" name="returnTo" value="${returnTo}" />
-						${returnPostId && html`<input type="hidden" name="returnPostId" value="${returnPostId}" />`}
-						<button type="submit" class="btn btn--outline">${isPublic ? 'Remove from feed' : 'Make public'}</button>
-					</form>`}
+				${canDm && html`<a href="${paths.messages}?conversationId=${encodeURIComponent(post.conversationId ?? '')}" data-target="#main" data-action-link aria-label="${dmAriaLabel}">
+					<span data-action-icon aria-hidden="true">${icon('reply', 18)}</span>
+					<span data-action-tooltip aria-hidden="true">${dmLabel}</span>
+				</a>`}
+				${isOwner && !single && visibilityControl(post, { returnTo, returnPostId })}
 			</footer>
 		</div>
 	</article>`;
