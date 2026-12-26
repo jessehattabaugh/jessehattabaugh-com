@@ -2,12 +2,8 @@
 import { cleanRasterImage as sanitizeRasterImage } from '../../media/image.js';
 import { readBoundedStream } from '../../media/r2.js';
 import { logError } from '../../log.js';
+import { MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, MAX_CONVERTIBLE_VIDEO_SECONDS } from '../../../shared/messages/composer.js';
 
-export const MAX_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MiB
-export const MAX_RAW_IMAGE_BYTES = 20 * 1024 * 1024; // Cloudflare Images binding input limit
-export const MAX_VIDEO_BYTES = 10 * 1024 * 1024; // 10 MiB
-export const MAX_RAW_VIDEO_BYTES = 90 * 1024 * 1024; // 90 MiB (under Cloudflare Free zone 100 MB request body limit)
-export const MAX_CONVERTIBLE_VIDEO_SECONDS = 60;
 export const MAX_OG_IMAGE_BYTES = 500 * 1024; // 500 KiB
 export const MEDIA_CHUNK_BYTES = 512 * 1024; // 512 KiB per D1 row
 

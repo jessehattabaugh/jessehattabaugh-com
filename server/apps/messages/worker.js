@@ -37,6 +37,10 @@ import {
 	MAX_RAW_IMAGE_BYTES,
 	MAX_VIDEO_BYTES,
 	MAX_RAW_VIDEO_BYTES,
+	MAX_CONTENT_LENGTH,
+	MAX_ALT_LENGTH,
+} from '../../../shared/messages/composer.js';
+import {
 	MEDIA_CHUNK_BYTES,
 	cleanRasterImage,
 	compressLargeImage,
@@ -498,7 +502,7 @@ async function storePreviewImages(env, rawPreviews, cleanupKeys) {
  * @returns {{ kind: 'reply' | 'post' | 'message', content: string, alt: string, draft: import('./templates.js').MessagesData }}
  */
 function parseSubmission(fields) {
-	const alt = (fields.get('alt') ?? '').trim().slice(0, 300);
+	const alt = (fields.get('alt') ?? '').trim().slice(0, MAX_ALT_LENGTH);
 	const replyToId = (fields.get('replyTo') ?? '').trim();
 	const openCompose = fields.get('composer') === 'modal';
 	// Owner replies also carry mode=post.
@@ -581,7 +585,7 @@ async function submitDraft(request, env, ctx, url, user, { kind, content, alt, d
 	const invalid = (error) => {
 		return renderMessagesPage(request, env, url, { ...draft, replyToPost, error }, 422, user);
 	};
-	if ((!content && !upload?.byteSize) || content.length > 10000) {
+	if ((!content && !upload?.byteSize) || content.length > MAX_CONTENT_LENGTH) {
 		return invalid(`Write a ${kind} (up to 10,000 characters) or attach a photo or video.`);
 	}
 
