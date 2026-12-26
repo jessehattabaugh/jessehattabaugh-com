@@ -183,6 +183,9 @@ test('liking triggers the inline sparkle animation and respects reduced motion',
 		const button = card.getByRole('button', { name: /^Like\b/ });
 		const heartSvg = card.locator('[data-like-icon] > svg');
 
+		const likeResponse = page.waitForResponse((response) => {
+			return new URL(response.url()).pathname === '/apps/messages/like' && response.request().method() === 'POST';
+		});
 		await button.click();
 		await expect(button).toHaveAttribute('aria-pressed', 'true');
 		await expect(card.locator('[data-like-count]')).toHaveText('1');
@@ -190,6 +193,7 @@ test('liking triggers the inline sparkle animation and respects reduced motion',
 		expect(await page.evaluate(() => { return /** @type {Window & { __sameDoc?: boolean }} */ (window).__sameDoc === true; })).toBe(true);
 		const animationName = await heartSvg.evaluate((el) => { return getComputedStyle(el).animationName; });
 		expect(animationName).toBe('like-heart-pop');
+		await likeResponse;
 
 		// Verify reduced motion disables the burst animation while still updating state.
 		await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -198,13 +202,78 @@ test('liking triggers the inline sparkle animation and respects reduced motion',
 		const reducedButton = reducedCard.getByRole('button', { name: /^Like\b/ });
 		const reducedHeartSvg = reducedCard.locator('[data-like-icon] > svg');
 
-		await reducedButton.click();
+		await expect(reducedButton).toHaveAttribute('aria-pressed', 'true');
+		await clickLike(page, reducedButton, true);
 		await expect(reducedButton).toHaveAttribute('aria-pressed', 'false');
-		await reducedButton.click();
+		await clickLike(page, reducedButton, true);
 		await expect(reducedButton).toHaveAttribute('aria-pressed', 'true');
 		await expect(reducedCard.locator('[data-like-count]')).toHaveText('1');
 		const reducedAnimationName = await reducedHeartSvg.evaluate((el) => { return getComputedStyle(el).animationName; });
 		expect(reducedAnimationName).toBe('none');
+	} finally {
+		await ownerContext.close();
+	}
+});
+
+test('rapid like and unlike clicks serialize requests and persist the final state', { tag: ['@js', '@once'] }, async ({ page, browser, identities }, testInfo) => {
+	const owner = await identities.owner();
+	const visitor = identities.create();
+	const marker = `Like serialize ${randomUUID()}`;
+
+	/** @param {import('@playwright/test').Request} req */
+	function readLikedField(req) {
+		const body = req.postData() ?? '';
+		const match = body.match(/name="liked"\r?\n\r?\n([01])/);
+		return match ? match[1] : new URLSearchParams(body).get('liked');
+	}
+
+	const ownerContext = await browser.newContext({ ...testInfo.project.use });
+	try {
+		const ownerPage = await ownerContext.newPage();
+		await signIn(ownerPage, owner);
+		const postId = await publishPublicPost(ownerPage, marker);
+
+		await authenticate(page, visitor);
+		await page.goto('/apps/messages/');
+
+		const card = page.locator(`article[data-post="${postId}"]`);
+		const button = card.getByRole('button', { name: /^Like\b/ });
+
+		/** @type {string[]} */
+		const events = [];
+		let responseCount = 0;
+		/** @param {import('@playwright/test').Request} req */
+		const onRequest = (req) => {
+			if (new URL(req.url()).pathname === '/apps/messages/like' && req.method() === 'POST') {
+				events.push(`request:${readLikedField(req)}`);
+			}
+		};
+		/** @param {import('@playwright/test').Response} res */
+		const onResponse = (res) => {
+			const req = res.request();
+			if (new URL(res.url()).pathname === '/apps/messages/like' && req.method() === 'POST') {
+				events.push(`response:${readLikedField(req)}`);
+				responseCount += 1;
+			}
+		};
+		page.on('request', onRequest);
+		page.on('response', onResponse);
+		try {
+			await button.click();
+			await button.click();
+			await expect.poll(() => { return responseCount; }).toBe(2);
+		} finally {
+			page.off('request', onRequest);
+			page.off('response', onResponse);
+		}
+
+		expect(events).toEqual(['request:1', 'response:1', 'request:0', 'response:0']);
+		await expect(button).toHaveAttribute('aria-pressed', 'false');
+		await expect(card.locator('[data-like-count]')).toHaveText('0');
+
+		await page.reload();
+		await expect(page.locator(`article[data-post="${postId}"]`).getByRole('button', { name: /^Like\b/ })).toHaveAttribute('aria-pressed', 'false');
+		await expect(page.locator(`article[data-post="${postId}"]`).locator('[data-like-count]')).toHaveText('0');
 	} finally {
 		await ownerContext.close();
 	}
