@@ -9,6 +9,7 @@ import {
 	getAllMessagesFeed,
 	getPublicPostById,
 	getPostById,
+	getPostAncestors,
 	hydrateRepliesForPosts,
 	getRepliesForPost,
 	hydrateReplyTargets,
@@ -161,9 +162,9 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 		if (!selectedPost) {
 			return page(request, { user, origin, error: 'Post not found.' }, 404);
 		}
-		const [selectedPostReplies, replyParent] = await Promise.all([
+		const [selectedPostReplies, replyAncestors] = await Promise.all([
 			getRepliesForPost(env.DB, selectedPost.id, user, { includePrivate: true }),
-			selectedPost.replyToMessageId ? getPostById(env.DB, selectedPost.replyToMessageId, user) : Promise.resolve(null),
+			getPostAncestors(env.DB, selectedPost, user),
 		]);
 		return page(request, {
 			user,
@@ -171,7 +172,7 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 			notice,
 			selectedPost,
 			selectedPostReplies,
-			replyParent,
+			replyAncestors,
 			vapidPublicKey: vapidConfig(env)?.vapidPublicKey,
 			...extra,
 			replyToPost,

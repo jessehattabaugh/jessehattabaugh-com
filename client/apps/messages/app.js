@@ -449,7 +449,7 @@ function populateReplyContext(contextEl, article) {
 	const senderName = article.querySelector('header strong')?.textContent?.trim() ?? '';
 	const avatarWrap = document.createElement('div');
 	avatarWrap.setAttribute('data-reply-context-avatar', '');
-	const sourceAvatar = article.querySelector('[data-post-avatar] img, [data-post-avatar] span');
+	const sourceAvatar = article.querySelector('[data-post-avatar] > img, [data-post-avatar] > span:not([data-thread-line])');
 	if (sourceAvatar) {
 		const clonedAvatar = sourceAvatar.cloneNode(true);
 		if (clonedAvatar instanceof HTMLImageElement) {

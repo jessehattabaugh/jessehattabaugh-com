@@ -501,29 +501,10 @@
 		}
 
 		ol[data-post-replies] {
-			margin-inline-start: 2.25rem;
-			border-inline-start: 2px solid var(--color-border);
-
-			> li {
-				border-block-start: 1px solid var(--color-border);
-			}
+			margin: 0;
+			padding: 0;
 		}
 
-		section[data-replies] {
-			margin-inline: 0;
-			border-block-start: 1px solid var(--color-border);
-
-			> h2 {
-				margin: var(--space-sm) var(--space-md);
-				font-size: 1rem;
-			}
-
-			> ol > li {
-				border-block-start: 1px solid var(--color-border);
-			}
-		}
-
-		[data-reply-parent],
 		[data-reply-ref] {
 			margin: 0;
 			font-size: .85rem;
@@ -538,10 +519,6 @@
 			}
 		}
 
-		[data-reply-parent] {
-			padding: var(--space-sm) var(--space-md) 0;
-		}
-
 		article[data-post] {
 			display: grid;
 			grid-template-columns: 2.5rem minmax(0, 1fr);
@@ -550,20 +527,44 @@
 
 			&:hover { background: var(--color-surface-hover); }
 
+			&[data-thread-next] {
+				padding-block-end: 0;
+
+				[data-post-content] { padding-block-end: .75rem; }
+			}
+
+			&[data-thread-prev] {
+				padding-block-start: .25rem;
+			}
+
 			[data-post-avatar] {
-				> img, > span {
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				gap: .25rem;
+
+				> img, > span:not([data-thread-line]) {
+					flex: none;
 					inline-size: 2.5rem;
 					block-size: 2.5rem;
 					border-radius: var(--radius-pill);
 				}
 
-				> span {
+				> span:not([data-thread-line]) {
 					display: grid;
 					place-items: center;
 					background: var(--color-accent-subtle);
 					color: var(--color-accent-text);
 					font-weight: 700;
 				}
+			}
+
+			[data-thread-line] {
+				flex: 1;
+				inline-size: 2px;
+				min-block-size: .75rem;
+				border-radius: 1px;
+				background: var(--color-border-strong);
 			}
 
 			[data-post-content] {
@@ -1593,6 +1594,7 @@
 				color: CanvasText;
 			}
 			[data-profile-avatar] { outline: 1px solid CanvasText; }
+			article[data-post] [data-thread-line] { background: CanvasText; }
 			[data-feed-tabs] a {
 				border-block-end-color: transparent;
 				&[aria-current='page'] { border-block-end-color: Highlight; }

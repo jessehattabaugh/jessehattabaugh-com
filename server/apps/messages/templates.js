@@ -60,7 +60,7 @@ import { extractYouTubeVideos, parseYouTubeUrl } from './youtube.js';
  * @property {FeedPost[]} [posts]
  * @property {FeedPost} [selectedPost]
  * @property {FeedPost[]} [selectedPostReplies]
- * @property {FeedPost | null} [replyParent]
+ * @property {FeedPost[]} [replyAncestors]
  * @property {FeedPost | null} [replyToPost]
  * @property {string} [replyToId]
  * @property {Array<{ id: string, display_name: string, href: string }>} [conversations]
@@ -285,8 +285,8 @@ export function replyControl(post, { returnTo = 'feed', returnPostId } = {}) {
 	</a>`;
 }
 
-/** @param {FeedPost} post @param {{ origin: string, isOwner: boolean, isSignedIn?: boolean, single?: boolean, isReply?: boolean, returnTo?: string, returnPostId?: string }} options */
-function postCard(post, { origin, isOwner, isSignedIn = false, single = false, isReply = false, returnTo = 'feed', returnPostId }) {
+/** @param {FeedPost} post @param {{ origin: string, isOwner: boolean, isSignedIn?: boolean, single?: boolean, isReply?: boolean, returnTo?: string, returnPostId?: string, threadPrev?: boolean, threadNext?: boolean }} options */
+function postCard(post, { origin, isOwner, isSignedIn = false, single = false, isReply = false, returnTo = 'feed', returnPostId, threadPrev = false, threadNext = false }) {
 	const initial = Array.from(post.senderName.trim())[0]?.toUpperCase() ?? '?';
 	const permalink = `${paths.messages}?post=${encodeURIComponent(post.id)}`;
 	const displayTime = post.publishedAt ?? post.createdAt;
@@ -298,11 +298,12 @@ function postCard(post, { origin, isOwner, isSignedIn = false, single = false, i
 	const actionReturnPostId = single ? post.id : returnPostId;
 	const videos = extractYouTubeVideos(post.content);
 	const excludedYouTubeIds = new Set(videos.map((video) => { return video.id; }));
-	return html`<article id="post-${post.id}" data-post="${post.id}">
+	return html`<article id="post-${post.id}" data-post="${post.id}"${threadPrev && html` data-thread-prev`}${threadNext && html` data-thread-next`}>
 		<div data-post-avatar>
 			${post.senderIsOwner
 		? html`<img src="${paths.avatar}" alt="" width="40" height="40" loading="lazy" />`
 		: html`<span aria-hidden="true">${initial}</span>`}
+			${threadNext && html`<span data-thread-line aria-hidden="true"></span>`}
 		</div>
 		<div data-post-content>
 			<header>
@@ -337,14 +338,23 @@ function postCard(post, { origin, isOwner, isSignedIn = false, single = false, i
  * Render a post list item and any nested replies beneath it as a sibling list so
  * parent article selectors remain scoped to the parent post.
  * @param {FeedPost} post
- * @param {{ origin: string, isOwner: boolean, isSignedIn?: boolean, isReply?: boolean, returnTo?: string, returnPostId?: string }} options
+ * @param {{ origin: string, isOwner: boolean, isSignedIn?: boolean, isReply?: boolean, returnTo?: string, returnPostId?: string, hasNextSibling?: boolean }} options
  * @returns {import('../../../shared/html.js').Raw}
  */
 function postThreadItem(post, options) {
+	const replies = post.replies ?? [];
+	const threadPrev = Boolean(options.isReply);
+	const threadNext = replies.length > 0 || Boolean(options.hasNextSibling);
 	return html`<li>
-		${postCard(post, options)}
-		${post.replies?.length ? html`<ol class="list-plain" aria-label="Replies to ${post.senderName}" data-post-replies>
-			${post.replies.map((reply) => { return postThreadItem(reply, { ...options, isReply: true }); })}
+		${postCard(post, { ...options, threadPrev, threadNext })}
+		${replies.length ? html`<ol class="list-plain" aria-label="Replies to ${post.senderName}" data-post-replies>
+			${replies.map((reply, index) => {
+		return postThreadItem(reply, {
+			...options,
+			isReply: true,
+			hasNextSibling: index < replies.length - 1 || Boolean(options.hasNextSibling),
+		});
+	})}
 		</ol>` : html``}
 	</li>`;
 }
@@ -572,14 +582,43 @@ export function messagesFragment(data = {}) {
 	let timeline;
 	if (data.selectedPost) {
 		const selected = data.selectedPost;
+		const ancestors = data.replyAncestors ?? [];
+		const replies = data.selectedPostReplies ?? [];
 		timeline = html`<section aria-label="Post">
-				${data.replyParent && html`<p data-reply-parent>Replying to <a href="${paths.messages}?post=${encodeURIComponent(data.replyParent.id)}" data-target="#main">${data.replyParent.senderName}</a></p>`}
-				${postCard(selected, { origin, isOwner, isSignedIn: Boolean(user), single: true })}
+				${ancestors.map((ancestor, index) => {
+		return postCard(ancestor, {
+			origin,
+			isOwner,
+			isSignedIn: Boolean(user),
+			returnTo: 'post',
+			returnPostId: selected.id,
+			threadPrev: index > 0,
+			threadNext: true,
+		});
+	})}
+				${postCard(selected, {
+		origin,
+		isOwner,
+		isSignedIn: Boolean(user),
+		single: true,
+		threadPrev: ancestors.length > 0,
+		threadNext: replies.length > 0,
+	})}
 			</section>
-			${data.selectedPostReplies?.length ? html`<section aria-label="Replies" data-replies>
-				<h2>Replies</h2>
+			${replies.length ? html`<section aria-label="Replies" data-replies>
+				<h2 class="sr-only">Replies</h2>
 				<ol class="list-plain" aria-label="Replies">
-					${data.selectedPostReplies.map((reply) => { return postThreadItem(reply, { origin, isOwner, isSignedIn: Boolean(user), isReply: true, returnTo: 'post', returnPostId: selected.id }); })}
+					${replies.map((reply, index) => {
+		return postThreadItem(reply, {
+			origin,
+			isOwner,
+			isSignedIn: Boolean(user),
+			isReply: true,
+			returnTo: 'post',
+			returnPostId: selected.id,
+			hasNextSibling: index < replies.length - 1,
+		});
+	})}
 				</ol>
 			</section>` : html``}`;
 	} else if (view === 'inbox') {

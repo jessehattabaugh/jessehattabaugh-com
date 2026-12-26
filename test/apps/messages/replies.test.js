@@ -330,3 +330,72 @@ test('owner replies publish immediately, conversation shows parent reference, an
 		await visitorBContext.close();
 	}
 });
+
+test('connected replies render in chronological order with a vertical avatar connector line', { tag: '@once' }, async ({ page, identities }) => {
+	const owner = await identities.owner();
+	const parentMarker = `Thread parent ${randomUUID()}`;
+	const replyOneMarker = `Thread reply one ${randomUUID()}`;
+	const replyTwoMarker = `Thread reply two ${randomUUID()}`;
+
+	await signIn(page, owner);
+	const postId = await publishPublicPost(page, parentMarker);
+
+	// Post two replies to the parent in chronological order.
+	await page.locator(`article[data-post="${postId}"]`).getByRole('link', { name: /^Reply\b/ }).click();
+	const dialog = page.getByRole('dialog', { name: 'Reply', exact: true });
+	await dialog.getByLabel('Write your reply', { exact: true }).fill(replyOneMarker);
+	await dialog.getByRole('button', { name: 'Reply', exact: true }).click();
+	await expect(page.locator(`article[data-post="${postId}"]`).locator('[data-reply-count]')).toHaveText('1');
+
+	await page.locator(`article[data-post="${postId}"]`).getByRole('link', { name: /^Reply\b/ }).click();
+	await dialog.getByLabel('Write your reply', { exact: true }).fill(replyTwoMarker);
+	await dialog.getByRole('button', { name: 'Reply', exact: true }).click();
+	await expect(page.locator(`article[data-post="${postId}"]`).locator('[data-reply-count]')).toHaveText('2');
+
+	const thread = threadItem(page, postId);
+	const articles = thread.locator('article[data-post]');
+	await expect(articles).toHaveCount(3);
+	await expect(articles.nth(0)).toContainText(parentMarker);
+	await expect(articles.nth(1)).toContainText(replyOneMarker);
+	await expect(articles.nth(2)).toContainText(replyTwoMarker);
+
+	// Parent and middle reply show the vertical connector line; the last reply stops it.
+	const parentLine = articles.nth(0).locator('[data-post-avatar] [data-thread-line]');
+	const replyOneLine = articles.nth(1).locator('[data-post-avatar] [data-thread-line]');
+	const replyTwoLine = articles.nth(2).locator('[data-post-avatar] [data-thread-line]');
+	await expect(parentLine).toBeVisible();
+	await expect(replyOneLine).toBeVisible();
+	await expect(replyTwoLine).toHaveCount(0);
+
+	// Avatars align horizontally and connector lines sit centered between consecutive avatars.
+	const parentAvatarBox = await articles.nth(0).locator('[data-post-avatar] > img, [data-post-avatar] > span:not([data-thread-line])').boundingBox();
+	const replyOneAvatarBox = await articles.nth(1).locator('[data-post-avatar] > img, [data-post-avatar] > span:not([data-thread-line])').boundingBox();
+	const replyTwoAvatarBox = await articles.nth(2).locator('[data-post-avatar] > img, [data-post-avatar] > span:not([data-thread-line])').boundingBox();
+	const parentLineBox = await parentLine.boundingBox();
+	if (!parentAvatarBox || !replyOneAvatarBox || !replyTwoAvatarBox || !parentLineBox) {
+		throw new Error('Expected avatar and thread line bounding boxes');
+	}
+	expect(Math.abs(parentAvatarBox.x - replyOneAvatarBox.x)).toBeLessThanOrEqual(1);
+	expect(Math.abs(parentAvatarBox.x - replyTwoAvatarBox.x)).toBeLessThanOrEqual(1);
+	expect(Math.abs((parentLineBox.x + parentLineBox.width / 2) - (parentAvatarBox.x + parentAvatarBox.width / 2))).toBeLessThanOrEqual(1);
+	expect(parentLineBox.y).toBeGreaterThanOrEqual(parentAvatarBox.y + parentAvatarBox.height);
+	expect(parentLineBox.y + parentLineBox.height).toBeLessThanOrEqual(replyOneAvatarBox.y);
+
+	// Reply permalink displays the parent post above the reply connected by a matching vertical line.
+	const replyOneId = await articles.nth(1).getAttribute('data-post');
+	if (!replyOneId) { throw new Error('Expected reply one ID'); }
+	await page.goto(`/apps/messages/?post=${encodeURIComponent(replyOneId)}`);
+	const permalinkParent = page.locator(`article[data-post="${postId}"]`);
+	const permalinkReply = page.locator(`article[data-post="${replyOneId}"]`);
+	await expect(permalinkParent).toBeVisible();
+	await expect(permalinkReply).toBeVisible();
+	await expect(permalinkParent.locator('[data-post-avatar] [data-thread-line]')).toBeVisible();
+	await expect(permalinkReply.locator('[data-post-avatar] [data-thread-line]')).toHaveCount(0);
+	const permalinkParentAvatar = await permalinkParent.locator('[data-post-avatar] > img, [data-post-avatar] > span:not([data-thread-line])').boundingBox();
+	const permalinkReplyAvatar = await permalinkReply.locator('[data-post-avatar] > img, [data-post-avatar] > span:not([data-thread-line])').boundingBox();
+	if (!permalinkParentAvatar || !permalinkReplyAvatar) {
+		throw new Error('Expected permalink avatar bounding boxes');
+	}
+	expect(Math.abs(permalinkParentAvatar.x - permalinkReplyAvatar.x)).toBeLessThanOrEqual(1);
+	expect(permalinkParentAvatar.y).toBeLessThan(permalinkReplyAvatar.y);
+});
