@@ -212,7 +212,11 @@ function shareControls(post, origin) {
 	const threadsHref = `https://www.threads.net/intent/post?text=${encodeURIComponent(bskyText)}`;
 
 	return html`<message-share><details data-share data-share-title="${post.senderName} on Jessages" data-share-text="${snippet}" data-share-url="${postUrl}">
-		<summary>Share</summary>
+		<summary>
+			<span data-share-icon aria-hidden="true">${icon('share', 18)}</span>
+			<span class="sr-only">Share</span>
+			<span data-share-tooltip aria-hidden="true">Share</span>
+		</summary>
 		<ul class="list-plain">
 			<li><a href="${bskyHref}" rel="noopener noreferrer" aria-label="Bluesky share for ${post.senderName}">Bluesky</a></li>
 			<li><a href="${twitterHref}" rel="noopener noreferrer" aria-label="Twitter / X share for ${post.senderName}">Twitter / X</a></li>
