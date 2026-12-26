@@ -82,6 +82,14 @@ test('visitor messages stay private to everyone except the owner until flagged p
 	const message = `Visitor note ${randomUUID()}`;
 
 	await signIn(page, visitor);
+	const publishAttempt = await page.request.post('/apps/messages/', {
+		headers: { Origin: new URL(page.url()).origin },
+		form: { mode: 'post', content: message },
+		maxRedirects: 0,
+	});
+	expect(publishAttempt.status()).toBe(403);
+	expect(await publishAttempt.text()).toContain('Only the site owner can publish directly');
+
 	await page.getByRole('link', { name: 'New message', exact: true }).click();
 	const dialog = page.getByRole('dialog', { name: 'New message', exact: true });
 	await expect(dialog.getByRole('form', { name: 'Send message' })).toContainText('I can publish your message and any attachment under your name');

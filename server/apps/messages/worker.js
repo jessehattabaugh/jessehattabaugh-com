@@ -328,7 +328,6 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 
 /**
  * Validate, sanitize, or transcode an uploaded photo/video and store it at a permanent R2 key.
- * Always deletes any temporary R2 object created during streaming multipart ingestion.
  * @param {import('../../types.js').Env} env
  * @param {StreamedUploadResult | null} upload
  * @returns {Promise<{ valid: true, media: { id: string, kind: 'image' | 'video', mime: string, byteSize: number, width: number | null, height: number | null, r2Key: string } | null } | { valid: false, error: string }>}
@@ -337,131 +336,90 @@ async function processUploadedMedia(env, upload) {
 	if (!upload || upload.byteSize === 0) {
 		return { valid: true, media: null };
 	}
-	try {
-		const sniffed = sniffMediaKind(upload.headBytes);
-		if (!sniffed) {
-			return { valid: false, error: MEDIA_ERROR_DEFAULT };
-		}
-		const mediaId = crypto.randomUUID();
-		const finalKey = r2Key(env, 'messages', 'media', mediaId);
+	const sniffed = sniffMediaKind(upload.headBytes);
+	if (!sniffed) {
+		return { valid: false, error: MEDIA_ERROR_DEFAULT };
+	}
+	const mediaId = crypto.randomUUID();
+	const finalKey = r2Key(env, 'messages', 'media', mediaId);
 
-		if (sniffed.kind === 'image') {
-			if (upload.byteSize > MAX_RAW_IMAGE_BYTES) {
-				return { valid: false, error: 'Choose a JPEG, PNG, WebP, or GIF photo up to 20 MB.' };
-			}
-			const cleaned = upload.byteSize <= MAX_IMAGE_BYTES && upload.smallBytes
-				? cleanRasterImage(/** @type {ArrayBuffer} */ (upload.smallBytes.buffer))
-				: await compressLargeImage(env, upload);
-			if (!cleaned) {
-				return { valid: false, error: 'Could not process this image. Try a smaller image or a different file.' };
-			}
-			await env.MEDIA_BUCKET.put(finalKey, cleaned.bytes, {
-				httpMetadata: { contentType: cleaned.mime },
-			});
-			return {
-				valid: true,
-				media: {
-					id: mediaId,
-					kind: 'image',
-					mime: cleaned.mime,
-					byteSize: cleaned.bytes.byteLength,
-					width: cleaned.width,
-					height: cleaned.height,
-					r2Key: finalKey,
-				},
-			};
-		}
+	/** @param {{ bytes: Uint8Array, mime: string, width: number | null, height: number | null }} file */
+	const store = async ({ bytes, mime, width, height }) => {
+		await env.MEDIA_BUCKET.put(finalKey, bytes, { httpMetadata: { contentType: mime } });
+		return {
+			valid: /** @type {const} */ (true),
+			media: { id: mediaId, kind: sniffed.kind, mime, byteSize: bytes.byteLength, width, height, r2Key: finalKey },
+		};
+	};
 
-		// Video path
-		if (upload.byteSize <= MAX_VIDEO_BYTES) {
-			if (upload.smallBytes) {
-				const validated = validateVideo(/** @type {ArrayBuffer} */ (upload.smallBytes.buffer));
-				if (!validated) {
-					return { valid: false, error: MEDIA_ERROR_DEFAULT };
-				}
-				await env.MEDIA_BUCKET.put(finalKey, validated.bytes, {
-					httpMetadata: { contentType: validated.mime },
-				});
-				return {
-					valid: true,
-					media: {
-						id: mediaId,
-						kind: 'video',
-						mime: validated.mime,
-						byteSize: validated.bytes.byteLength,
-						width: validated.width,
-						height: validated.height,
-						r2Key: finalKey,
-					},
-				};
-			}
-			// 5 MiB < size <= 10 MiB already streamed to tmpKey: copy directly inside R2 without buffering.
-			const copiedSize = await copyR2Object(env.MEDIA_BUCKET, upload.tmpKey, finalKey, {
-				contentType: sniffed.mime,
-			});
-			if (copiedSize === null) {
+	if (sniffed.kind === 'image') {
+		if (upload.byteSize > MAX_RAW_IMAGE_BYTES) {
+			return { valid: false, error: 'Choose a JPEG, PNG, WebP, or GIF photo up to 20 MB.' };
+		}
+		const cleaned = upload.byteSize <= MAX_IMAGE_BYTES && upload.smallBytes
+			? cleanRasterImage(/** @type {ArrayBuffer} */ (upload.smallBytes.buffer))
+			: await compressLargeImage(env, upload);
+		if (!cleaned) {
+			return { valid: false, error: 'Could not process this image. Try a smaller image or a different file.' };
+		}
+		return store(cleaned);
+	}
+
+	// Video path
+	if (upload.byteSize <= MAX_VIDEO_BYTES) {
+		if (upload.smallBytes) {
+			const validated = validateVideo(/** @type {ArrayBuffer} */ (upload.smallBytes.buffer));
+			if (!validated) {
 				return { valid: false, error: MEDIA_ERROR_DEFAULT };
 			}
-			/** @type {{ width: number | null, height: number | null }} */
-			let dims = { width: null, height: null };
-			if (sniffed.mime !== 'video/webm') {
-				const headObj = await env.MEDIA_BUCKET.get(finalKey, { range: { offset: 0, length: 65_536 } });
-				if (headObj) {
-					dims = parseIsoBmffDimensions(new Uint8Array(await headObj.arrayBuffer()));
-				}
-			}
-			return {
-				valid: true,
-				media: {
-					id: mediaId,
-					kind: 'video',
-					mime: sniffed.mime,
-					byteSize: copiedSize,
-					width: dims.width,
-					height: dims.height,
-					r2Key: finalKey,
-				},
-			};
+			return store(validated);
 		}
-
-		// Large video (> 10 MiB and <= 90 MiB): attempt server-side conversion via env.MEDIA.
-		if (!upload.storedInR2) {
+		// 5 MiB < size <= 10 MiB already streamed to tmpKey: copy directly inside R2 without buffering.
+		const copiedSize = await copyR2Object(env.MEDIA_BUCKET, upload.tmpKey, finalKey, {
+			contentType: sniffed.mime,
+		});
+		if (copiedSize === null) {
 			return { valid: false, error: MEDIA_ERROR_DEFAULT };
 		}
-		const transcoded = await transcodeLargeVideo(env, upload.tmpKey, sniffed.mime);
-		if (!transcoded.ok) {
-			let error;
-			if (transcoded.reason === 'too-long') {
-				error = `This video is ${Math.ceil(transcoded.durationSeconds ?? 61)} seconds long. Videos over 10 MB must be 1 minute or shorter so the server can compress them without trimming.`;
-			} else if (transcoded.reason === 'too-large') {
-				error = 'This video is still over 10 MB after compression. Try trimming it to under 1 minute or lowering the resolution.';
-			} else {
-				error = 'Could not convert this video on the server. Videos over 10 MB must be H.264 MP4 clips up to 1 minute long with readable duration metadata so they can be compressed under 10 MB.';
+		/** @type {{ width: number | null, height: number | null }} */
+		let dims = { width: null, height: null };
+		if (sniffed.mime !== 'video/webm') {
+			const headObj = await env.MEDIA_BUCKET.get(finalKey, { range: { offset: 0, length: 65_536 } });
+			if (headObj) {
+				dims = parseIsoBmffDimensions(new Uint8Array(await headObj.arrayBuffer()));
 			}
-			return { valid: false, error };
 		}
-		await env.MEDIA_BUCKET.put(finalKey, transcoded.bytes, {
-			httpMetadata: { contentType: transcoded.mime },
-		});
 		return {
 			valid: true,
 			media: {
 				id: mediaId,
 				kind: 'video',
-				mime: transcoded.mime,
-				byteSize: transcoded.bytes.byteLength,
-				width: transcoded.width,
-				height: transcoded.height,
+				mime: sniffed.mime,
+				byteSize: copiedSize,
+				width: dims.width,
+				height: dims.height,
 				r2Key: finalKey,
 			},
 		};
-	} finally {
-		if (upload.storedInR2) {
-			await env.MEDIA_BUCKET.delete(upload.tmpKey).catch((error) => {
-				logError(error, { app: 'messages', operation: 'deleteTmpMedia', key: upload.tmpKey });
-			});
-		}
 	}
+
+	// Large video (> 10 MiB and <= 90 MiB): attempt server-side conversion via env.MEDIA.
+	if (!upload.storedInR2) {
+		return { valid: false, error: MEDIA_ERROR_DEFAULT };
+	}
+	const transcoded = await transcodeLargeVideo(env, upload.tmpKey, sniffed.mime);
+	if (!transcoded.ok) {
+		let error;
+		if (transcoded.reason === 'too-long') {
+			error = `This video is ${Math.ceil(transcoded.durationSeconds ?? 61)} seconds long. Videos over 10 MB must be 1 minute or shorter so the server can compress them without trimming.`;
+		} else if (transcoded.reason === 'too-large') {
+			error = 'This video is still over 10 MB after compression. Try trimming it to under 1 minute or lowering the resolution.';
+		} else {
+			error = 'Could not convert this video on the server. Videos over 10 MB must be H.264 MP4 clips up to 1 minute long with readable duration metadata so they can be compressed under 10 MB.';
+		}
+		return { valid: false, error };
+	}
+	return store(transcoded);
 }
 
 /**
@@ -535,45 +493,70 @@ async function storePreviewImages(env, rawPreviews, cleanupKeys) {
 }
 
 /**
- * Build draft restoration state from already-parsed form fields after a body/upload error.
- * @param {Map<string, string> | undefined} fields
- * @returns {import('./templates.js').MessagesData}
+ * Use the same draft for body parsing errors and validation failures.
+ * @param {Map<string, string>} fields
+ * @returns {{ kind: 'reply' | 'post' | 'message', content: string, alt: string, draft: import('./templates.js').MessagesData }}
  */
-function draftFromFields(fields) {
-	if (!fields) { return {}; }
+function parseSubmission(fields) {
 	const alt = (fields.get('alt') ?? '').trim().slice(0, 300);
-	const replyToId = (fields.get('replyTo') ?? '').trim() || undefined;
+	const replyToId = (fields.get('replyTo') ?? '').trim();
+	const openCompose = fields.get('composer') === 'modal';
+	// Owner replies also carry mode=post.
 	if (replyToId) {
 		const content = (fields.get('message') ?? fields.get('content') ?? '').trim();
-		const rawReturnTo = (fields.get('returnTo') ?? '').trim();
-		/** @type {'feed' | 'public' | 'post' | undefined} */
-		let replyReturnTo;
-		if (rawReturnTo === 'post' || rawReturnTo === 'public' || rawReturnTo === 'feed') {
-			replyReturnTo = rawReturnTo;
-		}
-		const replyReturnPostId = (fields.get('returnPostId') ?? '').trim();
+		const returnTo = fields.get('returnTo')?.trim();
 		return {
-			replyToId,
-			replyReturnTo,
-			replyReturnPostId,
-			openCompose: true,
-			values: { message: content, alt },
-			postValues: { content, alt },
+			kind: 'reply', content, alt,
+			draft: {
+				replyToId,
+				replyReturnTo: returnTo === 'public' || returnTo === 'post' ? returnTo : 'feed',
+				replyReturnPostId: (fields.get('returnPostId') ?? '').trim(),
+				openCompose: true,
+				values: { message: content, alt },
+				postValues: { content, alt },
+			},
 		};
 	}
-	const mode = fields.get('mode') ?? '';
-	if (mode === 'post') {
-		return {
-			postValues: { content: (fields.get('content') ?? '').trim(), alt },
-			openCompose: (fields.get('composer') ?? '') === 'modal',
-		};
+	if (fields.get('mode') === 'post') {
+		const content = (fields.get('content') ?? '').trim();
+		return { kind: 'post', content, alt, draft: { postValues: { content, alt }, openCompose } };
 	}
-	const conversationId = fields.get('conversationId') ?? '';
+	const shared = ['title', 'text', 'url'].map((name) => {
+		return (fields.get(name) ?? '').trim();
+	}).filter(Boolean).join('\n');
+	const content = (fields.get('message') ?? shared).trim();
 	return {
-		values: { message: (fields.get('message') ?? '').trim(), alt },
-		conversationId: conversationId || undefined,
-		openCompose: fields.get('composer') === 'modal',
+		kind: 'message', content, alt,
+		draft: { values: { message: content, alt }, conversationId: fields.get('conversationId') || undefined, openCompose },
 	};
+}
+
+/** @typedef {NonNullable<Awaited<ReturnType<typeof sessionUser>>>} Sender */
+
+/**
+ * @param {D1Database} db
+ * @param {Sender} user
+ * @param {string} parentId
+ * @param {string} replyId
+ * @param {import('./templates.js').MessagesData} draft
+ */
+async function replyRedirect(db, user, parentId, replyId, { replyReturnTo: returnTo, replyReturnPostId: returnPostId = '' }) {
+	const isPostReturn = returnTo === 'post' && Boolean(returnPostId);
+	const isPublicReturn = returnTo === 'public' && Boolean(user.is_owner);
+	const parentDepth = await getReplyDepthFromRoot(db, parentId, isPostReturn ? returnPostId : null, user, {
+		includePrivate: !isPublicReturn,
+		maxDepth: MAX_REPLY_DEPTH,
+	});
+	const params = new URLSearchParams();
+	if (parentDepth === null || parentDepth >= MAX_REPLY_DEPTH) {
+		params.set('post', parentId);
+	} else if (isPostReturn) {
+		params.set('post', returnPostId);
+	} else if (isPublicReturn) {
+		params.set('view', 'public');
+	}
+	params.set('replied', '1');
+	return redirect(`${paths.messages}?${params}#post-${encodeURIComponent(replyId)}`);
 }
 
 /**
@@ -581,217 +564,92 @@ function draftFromFields(fields) {
  * @param {import('../../types.js').Env} env
  * @param {ExecutionContext} ctx
  * @param {URL} url
- * @param {Map<string, string>} fields
+ * @param {Sender} user
+ * @param {ReturnType<typeof parseSubmission>} submission
  * @param {StreamedUploadResult | null} upload
- * @param {NonNullable<Awaited<ReturnType<typeof sessionUser>>>} user
- * @param {string} replyToId
  */
-async function submitReply(request, env, ctx, url, fields, upload, user, replyToId) {
-	const replyToPost = await getPublicPostById(env.DB, replyToId, user.id);
-	if (!replyToPost) {
-		if (upload?.storedInR2) {
-			await env.MEDIA_BUCKET.delete(upload.tmpKey).catch(() => { return undefined; });
-		}
+async function submitDraft(request, env, ctx, url, user, { kind, content, alt, draft }, upload) {
+	if (kind === 'post' && !user.is_owner) {
+		return renderMessagesPage(request, env, url, { error: 'Only the site owner can publish directly to the public feed.' }, 403, user);
+	}
+	const replyToPost = draft.replyToId ? await getPublicPostById(env.DB, draft.replyToId, user.id) : undefined;
+	if (draft.replyToId && !replyToPost) {
 		return renderMessagesPage(request, env, url, { error: 'Post not found.' }, 404, user);
 	}
-	const content = (fields.get('message') ?? fields.get('content') ?? '').trim();
-	const alt = (fields.get('alt') ?? '').trim().slice(0, 300);
-	const returnTo = (fields.get('returnTo') ?? 'feed').trim();
-	const returnPostId = (fields.get('returnPostId') ?? '').trim();
-	/** @type {'feed' | 'public' | 'post'} */
-	let replyReturnTo = 'feed';
-	if (returnTo === 'post' || returnTo === 'public') {
-		replyReturnTo = returnTo;
-	}
-	const draft = {
-		openCompose: true,
-		replyToPost,
-		replyReturnTo,
-		replyReturnPostId: returnPostId,
-		values: { message: content, alt },
-		postValues: { content, alt },
+
+	/** @param {string} error */
+	const invalid = (error) => {
+		return renderMessagesPage(request, env, url, { ...draft, replyToPost, error }, 422, user);
 	};
-	const hasUpload = Boolean(upload && upload.byteSize > 0);
-	if ((!content && !hasUpload) || content.length > 10000) {
-		if (upload?.storedInR2) {
-			await env.MEDIA_BUCKET.delete(upload.tmpKey).catch(() => { return undefined; });
+	if ((!content && !upload?.byteSize) || content.length > 10000) {
+		return invalid(`Write a ${kind} (up to 10,000 characters) or attach a photo or video.`);
+	}
+
+	let { conversationId } = draft;
+	if (kind === 'message') {
+		if (!user.is_owner) {
+			const own = await getOrCreateConversation(env.DB, user.id);
+			if (conversationId && conversationId !== own.id) {
+				return page(request, { user, origin: env.SITE_ORIGIN || url.origin, error: 'Conversation not found.' }, 404);
+			}
+			conversationId = own.id;
+		} else if (!conversationId || !(await getVisitorConversation(env.DB, conversationId))) {
+			return renderMessagesPage(request, env, url, { view: 'inbox', error: 'Select a conversation before sending a reply.', values: draft.values }, 422, user);
 		}
-		return renderMessagesPage(request, env, url, {
-			...draft,
-			error: 'Write a reply (up to 10,000 characters) or attach a photo or video.',
-		}, 422, user);
 	}
 
 	const mediaCheck = await processUploadedMedia(env, upload);
-	if (!mediaCheck.valid) {
-		return renderMessagesPage(request, env, url, {
-			...draft,
-			error: mediaCheck.error,
-		}, 422, user);
-	}
-
-	const replyId = crypto.randomUUID();
-	const cleanupKeys = mediaCheck.media ? [mediaCheck.media.r2Key] : [];
-	let conversationId;
+	if (!mediaCheck.valid) { return invalid(mediaCheck.error); }
+	const { media } = mediaCheck;
+	const messageId = crypto.randomUUID();
+	const isPublic = kind !== 'message' && Boolean(user.is_owner);
+	const cleanupKeys = media ? [media.r2Key] : [];
 	try {
-		const conversation = await getOrCreateConversation(env.DB, user.id);
-		conversationId = conversation.id;
+		conversationId ??= (await getOrCreateConversation(env.DB, user.id)).id;
 		const rawPreviews = content ? await fetchPostOpenGraph(content, [url.origin, env.SITE_ORIGIN]) : [];
 		const previews = await storePreviewImages(env, rawPreviews, cleanupKeys);
 		await createMessage(env.DB, {
-			id: replyId,
+			id: messageId,
 			conversationId,
 			senderUserId: user.id,
 			content,
 			verified: true,
-			isPublic: Boolean(user.is_owner),
-			replyToMessageId: replyToPost.id,
-			media: mediaCheck.media ? {
-				id: mediaCheck.media.id,
-				kind: mediaCheck.media.kind,
-				mime: mediaCheck.media.mime,
-				byteSize: mediaCheck.media.byteSize,
-				alt,
-				width: mediaCheck.media.width ?? null,
-				height: mediaCheck.media.height ?? null,
-				r2Key: mediaCheck.media.r2Key,
-			} : null,
+			isPublic,
+			replyToMessageId: replyToPost?.id,
+			media: media ? { ...media, alt } : null,
 			previews,
 		});
 	} catch (error) {
 		await deleteR2Keys(env, cleanupKeys);
 		throw error;
 	}
-	if (user.is_owner) {
+
+	if (isPublic) {
 		ctx.waitUntil(
 			notifyNewPublicPost(env, {
-				postId: replyId,
+				postId: messageId,
 				senderName: user.display_name,
 				content,
-				mediaKind: mediaCheck.media?.kind,
+				mediaKind: media?.kind,
 			}).catch((error) => { logError(error, { app: 'messages', operation: 'notifyNewPublicPost' }); }),
 		);
 	} else {
 		ctx.waitUntil(
 			notifyNewMessage(env, {
 				conversationId,
-				senderIsOwner: false,
+				senderIsOwner: Boolean(user.is_owner),
 				senderName: user.display_name,
-				content: content || (mediaCheck.media ? `Sent a ${mediaCheck.media.kind}` : ''),
+				content: content || (media ? `Sent a ${media.kind}` : ''),
 				verified: true,
-				url: `${paths.messages}?post=${encodeURIComponent(replyToPost.id)}`,
+				url: replyToPost ? `${paths.messages}?post=${encodeURIComponent(replyToPost.id)}` : undefined,
 			}).catch((error) => { logError(error, { app: 'messages', operation: 'notifyNewMessage' }); }),
 		);
 	}
-	const isPostReturn = returnTo === 'post' && Boolean(returnPostId);
-	const isPublicReturn = returnTo === 'public' && Boolean(user.is_owner);
-	const targetRootId = isPostReturn ? returnPostId : null;
-	const includePrivate = !isPublicReturn;
-	const parentDepth = await getReplyDepthFromRoot(env.DB, replyToPost.id, targetRootId, user, {
-		includePrivate,
-		maxDepth: MAX_REPLY_DEPTH,
-	});
-	if (parentDepth === null || parentDepth >= MAX_REPLY_DEPTH) {
-		return redirect(`${paths.messages}?post=${encodeURIComponent(replyToPost.id)}&replied=1#post-${encodeURIComponent(replyId)}`);
+	if (replyToPost) {
+		return replyRedirect(env.DB, user, replyToPost.id, messageId, draft);
 	}
-	if (isPostReturn) {
-		return redirect(`${paths.messages}?post=${encodeURIComponent(returnPostId)}&replied=1#post-${encodeURIComponent(replyId)}`);
-	}
-	if (isPublicReturn) {
-		return redirect(`${paths.messages}?view=public&replied=1#post-${encodeURIComponent(replyId)}`);
-	}
-	return redirect(`${paths.messages}?replied=1#post-${encodeURIComponent(replyId)}`);
-}
-
-/**
- * @param {Request} request
- * @param {import('../../types.js').Env} env
- * @param {ExecutionContext} ctx
- * @param {URL} url
- * @param {Map<string, string>} fields
- * @param {StreamedUploadResult | null} upload
- * @param {NonNullable<Awaited<ReturnType<typeof sessionUser>>> | null} user
- */
-async function submitOwnerPost(request, env, ctx, url, fields, upload, user) {
-	if (!user) {
-		if (upload?.storedInR2) {
-			await env.MEDIA_BUCKET.delete(upload.tmpKey).catch(() => { return undefined; });
-		}
-		return loginRedirect(paths.messages);
-	}
-	if (!user.is_owner) {
-		if (upload?.storedInR2) {
-			await env.MEDIA_BUCKET.delete(upload.tmpKey).catch(() => { return undefined; });
-		}
-		return renderMessagesPage(request, env, url, { error: 'Only the site owner can publish directly to the public feed.' }, 403, user);
-	}
-	if (user.email_verified !== 1) {
-		if (upload?.storedInR2) {
-			await env.MEDIA_BUCKET.delete(upload.tmpKey).catch(() => { return undefined; });
-		}
-		return renderMessagesPage(request, env, url, { error: 'Verify your email address before sending messages.' }, 403, user);
-	}
-	const content = (fields.get('content') ?? '').trim();
-	const alt = (fields.get('alt') ?? '').trim().slice(0, 300);
-	const postValues = { content, alt };
-	const openCompose = (fields.get('composer') ?? '') === 'modal';
-	const hasUpload = Boolean(upload && upload.byteSize > 0);
-	if ((!content && !hasUpload) || content.length > 10000) {
-		if (upload?.storedInR2) {
-			await env.MEDIA_BUCKET.delete(upload.tmpKey).catch(() => { return undefined; });
-		}
-		return renderMessagesPage(request, env, url, {
-			postValues, openCompose,
-			error: 'Write a post (up to 10,000 characters) or attach a photo or video.',
-		}, 422, user);
-	}
-
-	const mediaCheck = await processUploadedMedia(env, upload);
-	if (!mediaCheck.valid) {
-		return renderMessagesPage(request, env, url, {
-			postValues, openCompose,
-			error: mediaCheck.error,
-		}, 422, user);
-	}
-
-	const postId = crypto.randomUUID();
-	const cleanupKeys = mediaCheck.media ? [mediaCheck.media.r2Key] : [];
-	try {
-		const feedConversation = await getOrCreateConversation(env.DB, user.id);
-		const rawPreviews = content ? await fetchPostOpenGraph(content, [url.origin, env.SITE_ORIGIN]) : [];
-		const previews = await storePreviewImages(env, rawPreviews, cleanupKeys);
-		await createMessage(env.DB, {
-			id: postId,
-			conversationId: feedConversation.id,
-			senderUserId: user.id,
-			content,
-			verified: true,
-			isPublic: true,
-			media: mediaCheck.media ? {
-				id: mediaCheck.media.id,
-				kind: mediaCheck.media.kind,
-				mime: mediaCheck.media.mime,
-				byteSize: mediaCheck.media.byteSize,
-				alt,
-				width: mediaCheck.media.width ?? null,
-				height: mediaCheck.media.height ?? null,
-				r2Key: mediaCheck.media.r2Key,
-			} : null,
-			previews,
-		});
-	} catch (error) {
-		await deleteR2Keys(env, cleanupKeys);
-		throw error;
-	}
-	ctx.waitUntil(
-		notifyNewPublicPost(env, {
-			postId,
-			senderName: user.display_name,
-			content,
-			mediaKind: mediaCheck.media?.kind,
-		}).catch((error) => { logError(error, { app: 'messages', operation: 'notifyNewPublicPost' }); }),
-	);
-	return redirect(`${paths.messages}?posted=1`);
+	if (kind === 'post') { return redirect(`${paths.messages}?posted=1`); }
+	return redirect(`${paths.messages}?conversationId=${encodeURIComponent(conversationId)}&sent=1`);
 }
 
 /** @param {Request} request @param {import('../../types.js').Env} env @param {ExecutionContext} ctx @param {URL} url */
@@ -844,100 +702,22 @@ async function submitMessage(request, env, ctx, url) {
 		}
 	} catch (error) {
 		if (!(error instanceof RequestBodyError)) { throw error; }
-		const draft = error instanceof MultipartBodyError ? draftFromFields(error.fields) : {};
+		const draft = error instanceof MultipartBodyError && error.fields ? parseSubmission(error.fields).draft : {};
 		return renderMessagesPage(request, env, url, {
 			...draft,
 			error: `The upload was too large or unreadable. ${MEDIA_ERROR_DEFAULT}`,
 		}, error.status, user);
 	}
 
-	const replyToId = (fields.get('replyTo') ?? '').trim();
-	if (replyToId) {
-		return submitReply(request, env, ctx, url, fields, upload, user, replyToId);
-	}
-
-	if ((fields.get('mode') ?? '') === 'post') {
-		return submitOwnerPost(request, env, ctx, url, fields, upload, user);
-	}
-
-	const shared = ['title', 'text', 'url'].map((name) => {
-		return (fields.get(name) ?? '').trim();
-	}).filter(Boolean).join('\n');
-	const message = (fields.get('message') ?? shared).trim();
-	const alt = (fields.get('alt') ?? '').trim().slice(0, 300);
-	const values = { message, alt };
-	let conversationId = fields.get('conversationId') ?? '';
-	const draft = { values, conversationId: conversationId || undefined, openCompose: (fields.get('composer') ?? '') === 'modal' };
-
-	const hasUpload = Boolean(upload && upload.byteSize > 0);
-	if ((!message && !hasUpload) || message.length > 10000) {
-		if (upload?.storedInR2) {
-			await env.MEDIA_BUCKET.delete(upload.tmpKey).catch(() => { return undefined; });
-		}
-		return renderMessagesPage(request, env, url, { ...draft, error: 'Write a message (up to 10,000 characters) or attach a photo or video.' }, 422, user);
-	}
-	if (!user.is_owner) {
-		const own = await getOrCreateConversation(env.DB, user.id);
-		if (conversationId && conversationId !== own.id) {
-			if (upload?.storedInR2) {
-				await env.MEDIA_BUCKET.delete(upload.tmpKey).catch(() => { return undefined; });
-			}
-			return page(request, { user, origin: env.SITE_ORIGIN || url.origin, error: 'Conversation not found.' }, 404);
-		}
-		conversationId = own.id;
-	} else if (!conversationId || !(await getVisitorConversation(env.DB, conversationId))) {
-		if (upload?.storedInR2) {
-			await env.MEDIA_BUCKET.delete(upload.tmpKey).catch(() => { return undefined; });
-		}
-		return renderMessagesPage(request, env, url, { view: 'inbox', error: 'Select a conversation before sending a reply.', values }, 422, user);
-	}
-
-	const mediaCheck = await processUploadedMedia(env, upload);
-	if (!mediaCheck.valid) {
-		return renderMessagesPage(request, env, url, {
-			...draft,
-			error: mediaCheck.error,
-		}, 422, user);
-	}
-
-	const messageId = crypto.randomUUID();
-	const cleanupKeys = mediaCheck.media ? [mediaCheck.media.r2Key] : [];
 	try {
-		const rawPreviews = message ? await fetchPostOpenGraph(message, [url.origin, env.SITE_ORIGIN]) : [];
-		const previews = await storePreviewImages(env, rawPreviews, cleanupKeys);
-		await createMessage(env.DB, {
-			id: messageId,
-			conversationId,
-			senderUserId: user.id,
-			content: message,
-			verified: true,
-			isPublic: false,
-			media: mediaCheck.media ? {
-				id: mediaCheck.media.id,
-				kind: mediaCheck.media.kind,
-				mime: mediaCheck.media.mime,
-				byteSize: mediaCheck.media.byteSize,
-				alt,
-				width: mediaCheck.media.width ?? null,
-				height: mediaCheck.media.height ?? null,
-				r2Key: mediaCheck.media.r2Key,
-			} : null,
-			previews,
-		});
-	} catch (error) {
-		await deleteR2Keys(env, cleanupKeys);
-		throw error;
+		return await submitDraft(request, env, ctx, url, user, parseSubmission(fields), upload);
+	} finally {
+		if (upload?.storedInR2) {
+			await env.MEDIA_BUCKET.delete(upload.tmpKey).catch((error) => {
+				logError(error, { app: 'messages', operation: 'deleteTmpMedia', key: upload.tmpKey });
+			});
+		}
 	}
-	ctx.waitUntil(
-		notifyNewMessage(env, {
-			conversationId,
-			senderIsOwner: !!user.is_owner,
-			senderName: user.display_name,
-			content: message || (mediaCheck.media ? `Sent a ${mediaCheck.media.kind}` : ''),
-			verified: true,
-		}).catch((error) => { logError(error, { app: 'messages', operation: 'notifyNewMessage' }); }),
-	);
-	return redirect(`${paths.messages}?conversationId=${encodeURIComponent(conversationId)}&sent=1`);
 }
 
 /** Per-route handlers for the Messages / Jessages app. */
