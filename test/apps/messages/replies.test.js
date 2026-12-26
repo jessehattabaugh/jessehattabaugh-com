@@ -162,7 +162,9 @@ test('the reply icon matches share hover styling and switching between Reply and
 		const replyDialog = page.getByRole('dialog', { name: 'Reply', exact: true });
 		await expect(replyDialog).toBeVisible();
 		await expect(replyDialog.locator('[data-reply-context]')).toContainText(postA);
+		await expect(replyDialog.getByRole('form', { name: `Reply to ${owner.name}`, exact: true })).toBeVisible();
 		await expect(replyDialog.locator('input[name="replyTo"]')).toHaveValue(postAId);
+		await expect(replyDialog.getByRole('textbox', { name: 'Write your reply' })).toHaveAccessibleDescription(/publish your reply/);
 		await replyDialog.getByRole('link', { name: 'Close composer', exact: true }).click();
 		await expect(replyDialog).toBeHidden();
 
@@ -172,16 +174,23 @@ test('the reply icon matches share hover styling and switching between Reply and
 		await expect(composeDialog).toBeVisible();
 		await expect(composeDialog.locator('[data-reply-context]')).toBeHidden();
 		await expect(composeDialog.locator('input[name="replyTo"]')).toHaveValue('');
+		await expect(composeDialog.getByRole('textbox', { name: 'Send a message to Jesse' })).toHaveAccessibleDescription(/publish your message/);
 		await expect(composeDialog.getByRole('button', { name: 'Send to Jesse', exact: true })).toBeVisible();
 		await composeDialog.getByRole('link', { name: 'Close composer', exact: true }).click();
 		await expect(composeDialog).toBeHidden();
 
-		// Open Reply for Post B and verify context updates to Post B.
-		await page.locator(`article[data-post="${postBId}"]`).getByRole('link', { name: /^Reply\b/ }).click();
+		// The reply target is still valid when the card lacks an author name.
+		const cardB = page.locator(`article[data-post="${postBId}"]`);
+		await cardB.locator('header strong').evaluate((name) => { name.remove(); });
+		await cardB.getByRole('link', { name: /^Reply\b/ }).click();
 		await expect(replyDialog).toBeVisible();
+		await expect(replyDialog.getByRole('form', { name: 'Reply', exact: true })).toBeVisible();
+		await expect(replyDialog.getByRole('button', { name: 'Reply', exact: true })).toBeVisible();
 		await expect(replyDialog.locator('[data-reply-context]')).toContainText(postB);
+		await expect(replyDialog.locator('[data-replying-to]')).toHaveText('Replying to this post');
 		await expect(replyDialog.locator('[data-reply-context]')).not.toContainText(postA);
 		await expect(replyDialog.locator('input[name="replyTo"]')).toHaveValue(postBId);
+		await expect(replyDialog.getByRole('textbox', { name: 'Write your reply' })).toHaveAccessibleDescription(/publish your reply/);
 	} finally {
 		await ownerContext.close();
 	}

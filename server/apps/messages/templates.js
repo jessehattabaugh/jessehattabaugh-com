@@ -1,4 +1,5 @@
 import { html } from '../../../shared/html.js';
+import { ALLOWED_IMAGE_TYPES, ALLOWED_VIDEO_TYPES, MAX_CONTENT_LENGTH, MAX_ALT_LENGTH, composerLabels } from '../../../shared/messages/composer.js';
 import { layout } from '../../../shared/templates/layout.js';
 import { appInstall } from '../../../shared/templates/app-install.js';
 import { webCounter } from '../../../shared/templates/web-counter.js';
@@ -309,11 +310,30 @@ function visibilityControl(post, { returnTo = 'feed', returnPostId } = {}) {
 	</form>`;
 }
 
+/** @param {FeedPost} post @param {boolean} [lazy] */
+function postAvatar(post, lazy = false) {
+	if (post.senderIsOwner) {
+		return html`<img src="${paths.avatar}" alt="" width="40" height="40"${lazy && html` loading="lazy"`} />`;
+	}
+	const initial = Array.from(post.senderName.trim())[0]?.toUpperCase() ?? '?';
+	return html`<span aria-hidden="true">${initial}</span>`;
+}
+
+/** @param {FeedPost} post */
+function postAuthor(post) {
+	return html`<strong>${post.senderName}</strong>
+		${Boolean(post.senderIsOwner) && html`<span data-badge="admin">Admin</span>`}`;
+}
+
+/** @param {FeedPost} post */
+function postTime(post) {
+	const timestamp = post.publishedAt ?? post.createdAt;
+	return html`<time datetime="${timestamp}">${formatTimestamp(timestamp)}</time>`;
+}
+
 /** @param {FeedPost} post @param {{ origin: string, isOwner: boolean, isSignedIn?: boolean, single?: boolean, isReply?: boolean, returnTo?: string, returnPostId?: string, threadPrev?: boolean, threadNext?: boolean }} options */
 function postCard(post, { origin, isOwner, isSignedIn = false, single = false, isReply = false, returnTo = 'feed', returnPostId, threadPrev = false, threadNext = false }) {
-	const initial = Array.from(post.senderName.trim())[0]?.toUpperCase() ?? '?';
 	const permalink = `${paths.messages}?post=${encodeURIComponent(post.id)}`;
-	const displayTime = post.publishedAt ?? post.createdAt;
 	const isPublic = Boolean(post.isPublic);
 	const canDm = isOwner && !post.senderIsOwner && Boolean(post.conversationId);
 	const dmLabel = !isPublic && !isReply ? 'Reply' : 'Direct message';
@@ -324,17 +344,14 @@ function postCard(post, { origin, isOwner, isSignedIn = false, single = false, i
 	const excludedYouTubeIds = new Set(videos.map((video) => { return video.id; }));
 	return html`<article id="post-${post.id}" data-post="${post.id}"${threadPrev && html` data-thread-prev`}${threadNext && html` data-thread-next`}>
 		<div data-post-avatar>
-			${post.senderIsOwner
-		? html`<img src="${paths.avatar}" alt="" width="40" height="40" loading="lazy" />`
-		: html`<span aria-hidden="true">${initial}</span>`}
+			${postAvatar(post, true)}
 			${threadNext && html`<span data-thread-line aria-hidden="true"></span>`}
 		</div>
 		<div data-post-content>
 			<header>
-				<strong>${post.senderName}</strong>
-				${Boolean(post.senderIsOwner) && html`<span data-badge="admin">Admin</span>`}
+				${postAuthor(post)}
 				${!isPublic && html`<span data-badge="private">Private</span>`}
-				<a href="${permalink}" data-target="#main"><time datetime="${displayTime}">${formatTimestamp(displayTime)}</time></a>
+				<a href="${permalink}" data-target="#main">${postTime(post)}</a>
 			</header>
 			${post.content && html`<p data-post-body>${linkify(post.content)}</p>`}
 			${mediaAttachments(post.media)}
@@ -386,37 +403,45 @@ function postThreadItem(post, options) {
 
 /** @param {FeedPost | null | undefined} post */
 function replyContext(post) {
-	if (!post) {
-		return html`<div data-reply-context hidden></div>`;
-	}
-	const initial = Array.from(post.senderName.trim())[0]?.toUpperCase() ?? '?';
-	const displayTime = post.publishedAt ?? post.createdAt;
-	const firstImage = post.media?.find((item) => { return item.kind === 'image'; });
-	const firstVideo = !firstImage ? post.media?.find((item) => { return item.kind === 'video'; }) : undefined;
-	return html`<div data-reply-context>
-		<div data-reply-context-avatar>
-			${post.senderIsOwner
-		? html`<img src="${paths.avatar}" alt="" width="40" height="40" />`
-		: html`<span aria-hidden="true">${initial}</span>`}
-			<span data-reply-thread-line aria-hidden="true"></span>
-		</div>
+	const image = post?.media?.find((item) => { return item.kind === 'image'; });
+	const video = post?.media?.find((item) => { return item.kind === 'video'; });
+	const media = image
+		? html`<img src="${paths.messagesMedia}?id=${encodeURIComponent(image.id)}" alt="${image.alt}"${image.width && image.height && html` width="${image.width}" height="${image.height}"`} />`
+		: video && html`Video attachment${video.alt ? `: ${video.alt}` : ''}`;
+	return html`<div data-reply-context${!post && html` hidden`}>
+		<div data-post-avatar>${post && postAvatar(post)}</div>
 		<div data-reply-context-main>
-			<header>
-				<strong>${post.senderName}</strong>
-				${Boolean(post.senderIsOwner) && html`<span data-badge="admin">Admin</span>`}
-				<time datetime="${displayTime}">${formatTimestamp(displayTime)}</time>
-			</header>
-			${post.content && html`<p data-reply-context-body>${post.content}</p>`}
-			${firstImage && html`<div data-reply-context-media><img src="${paths.messagesMedia}?id=${encodeURIComponent(firstImage.id)}" alt="${firstImage.alt}"${firstImage.width && firstImage.height && html` width="${firstImage.width}" height="${firstImage.height}"`} /></div>`}
-			${firstVideo && html`<p data-reply-context-media>Video attachment${firstVideo.alt ? `: ${firstVideo.alt}` : ''}</p>`}
-			<p data-replying-to>Replying to <strong>${post.senderName}</strong></p>
+			<header>${post && html`${postAuthor(post)} ${postTime(post)}`}</header>
+			<p data-reply-context-body>${post?.content}</p>
+			<div data-reply-context-media>${media}</div>
+			<p data-replying-to>Replying to <strong>${post?.senderName?.trim() || 'this post'}</strong></p>
 		</div>
 	</div>`;
 }
 
 const mediaHint = 'Photos up to 20 MB (JPEG, PNG, WebP, GIF) or videos up to 90 MB (MP4, WebM, MOV). The server compresses photos over 2 MB and videos over 10 MB. Videos over 10 MB must be 1 minute or shorter.';
-const defaultNonOwnerHint = 'Only you and I can see this at first. I can publish your message and any attachment under your name on the public feed and in RSS.';
-const replyNonOwnerHint = 'Only you and I can see this reply at first. I can publish your reply and any attachment under your name on the public feed and in RSS.';
+const mediaTypes = [...ALLOWED_IMAGE_TYPES, ...ALLOWED_VIDEO_TYPES].join(',');
+
+/** @param {string} prefix @param {string} label @param {boolean} [compact] */
+function mediaPicker(prefix, label, compact = false) {
+	return html`<div ${compact ? html`data-composer-tools` : html`data-composer-fields`}>
+		<label for="${prefix}-media"${compact && html` data-media-trigger title="${label}"`}>${compact ? html`${icon('media', 20)}<span class="sr-only">${label}</span>` : label}</label>
+		<input id="${prefix}-media" name="media" type="file" accept="${mediaTypes}" aria-describedby="${prefix}-media-hint" data-media-input />
+		<p id="${prefix}-media-hint" ${compact ? html`class="sr-only"` : html`data-hint`}>${mediaHint}</p>
+	</div>`;
+}
+
+/** @param {string} prefix @param {boolean} canAttachMedia */
+function uploadFeedback(prefix, canAttachMedia) {
+	return html`${canAttachMedia && html`<div data-media-preview hidden></div>
+		<button type="button" class="btn btn--outline" data-remove-media hidden>Remove attachment</button>`}
+		<div data-upload-progress hidden>
+			<label for="${prefix}-upload-progress" data-upload-label>Uploading…</label>
+			<progress id="${prefix}-upload-progress" max="100"></progress>
+			<p role="status" data-upload-status></p>
+		</div>
+		<p id="${prefix}-client-error" role="alert" data-client-error hidden></p>`;
+}
 
 /** @param {MessagesData} data @param {'feed' | 'modal'} placement */
 function composeForm(data, placement) {
@@ -427,13 +452,7 @@ function composeForm(data, placement) {
 	const restoreDraft = isModal ? Boolean(data.openCompose) : !data.openCompose;
 	const hasError = Boolean(data.error) && restoreDraft;
 	const errorId = isModal ? 'compose-error' : 'messages-error';
-	const defaultAriaLabel = isOwner ? 'New post' : 'Send message';
-	const defaultCta = isOwner ? 'What’s happening?' : 'Send a message to Jesse';
-	const defaultSubmitLabel = isOwner ? 'Post' : 'Send to Jesse';
-	const ariaLabel = isReplying ? `Reply to ${data.replyToPost?.senderName ?? ''}` : defaultAriaLabel;
-	const cta = isReplying ? 'Write your reply' : defaultCta;
-	const submitLabel = isReplying ? 'Reply' : defaultSubmitLabel;
-	const hintText = isReplying ? replyNonOwnerHint : defaultNonOwnerHint;
+	const { ariaLabel, cta, submitLabel, hint } = composerLabels(isOwner, isReplying, data.replyToPost?.senderName);
 	const fieldName = isOwner ? 'content' : 'message';
 	const mediaLabel = isOwner ? 'Photo or video' : 'Photo or video (optional)';
 	const canAttachMedia = isOwner || data.user?.email_verified === 1;
@@ -461,7 +480,7 @@ function composeForm(data, placement) {
 	} else {
 		avatarImg = icon('account');
 	}
-	return html`<message-composer><form method="post" action="${paths.messages}" ${canAttachMedia && html`enctype="multipart/form-data" `}data-target="#main" data-no-enhance data-composer data-composer-layout="twitter" aria-label="${ariaLabel}"${isModal && html` data-default-aria-label="${defaultAriaLabel}" data-default-cta="${defaultCta}" data-default-submit="${defaultSubmitLabel}" data-default-hint="${defaultNonOwnerHint}"`}>
+	return html`<message-composer><form method="post" action="${paths.messages}" ${canAttachMedia && html`enctype="multipart/form-data" `}data-target="#main" data-no-enhance data-composer data-composer-layout="twitter" aria-label="${ariaLabel}">
 		${isOwner && html`<input type="hidden" name="mode" value="post" />`}
 		${isModal && html`<input type="hidden" name="composer" value="modal" />
 		<input type="hidden" name="replyTo" value="${isReplying ? (data.replyToPost?.id ?? '') : ''}" />
@@ -470,26 +489,15 @@ function composeForm(data, placement) {
 		<div data-composer-avatar>${avatarImg}</div>
 		<div data-composer-main>
 			<label for="${prefix}-text" class="sr-only">${cta}</label>
-			<textarea id="${prefix}-text" name="${fieldName}" rows="2" maxlength="10000" placeholder="${cta}"${hasError && html` aria-invalid="true"`}${describedBy && html` aria-describedby="${describedBy}"`}${!canAttachMedia && html` required`}>${textValue}</textarea>
+			<textarea id="${prefix}-text" name="${fieldName}" rows="2" maxlength="${MAX_CONTENT_LENGTH}" placeholder="${cta}"${hasError && html` aria-invalid="true"`}${describedBy && html` aria-describedby="${describedBy}"`}${!canAttachMedia && html` required`}>${textValue}</textarea>
 			${isOwner && html`<div data-composer-fields data-media-alt>
 				<label for="${prefix}-alt">Alt text</label>
-				<input id="${prefix}-alt" name="alt" type="text" maxlength="300" placeholder="Describe the photo or video" value="${altValue}" />
+				<input id="${prefix}-alt" name="alt" type="text" maxlength="${MAX_ALT_LENGTH}" placeholder="Describe the photo or video" value="${altValue}" />
 			</div>`}
-			<div data-media-preview hidden></div>
-			<button type="button" class="btn btn--outline" data-remove-media hidden>Remove attachment</button>
-			<div data-upload-progress hidden>
-				<label for="${prefix}-upload-progress" data-upload-label>Uploading…</label>
-				<progress id="${prefix}-upload-progress" max="100"></progress>
-				<p role="status" data-upload-status></p>
-			</div>
-			<p id="${prefix}-client-error" role="alert" data-client-error hidden></p>
-			${!isOwner && html`<p id="${prefix}-message-hint" data-hint>${hintText}</p>`}
+			${uploadFeedback(prefix, canAttachMedia)}
+			${!isOwner && html`<p id="${prefix}-message-hint" data-hint>${hint}</p>`}
 			<div data-composer-actions>
-				${canAttachMedia && html`<div data-composer-tools>
-					<label for="${prefix}-media" data-media-trigger title="${mediaLabel}">${icon('media', 20)}<span class="sr-only">${mediaLabel}</span></label>
-					<input id="${prefix}-media" name="media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" aria-describedby="${prefix}-media-hint" data-media-input />
-					<p id="${prefix}-media-hint" class="sr-only">${mediaHint}</p>
-				</div>`}
+				${canAttachMedia && mediaPicker(prefix, mediaLabel, true)}
 				<button type="submit" class="btn" data-composer-submit>${submitLabel}</button>
 			</div>
 		</div>
@@ -510,20 +518,9 @@ function replyComposer(data) {
 				${(data.conversations ?? []).map((conversation) => { return html`<option value="${conversation.id}">${conversation.display_name}</option>`; })}
 			</select>`}
 		<label for="message">Message</label>
-		<textarea id="message" name="message" rows="4" maxlength="10000"${data.error && !data.openCompose && html` aria-describedby="messages-error" aria-invalid="true"`}${!canAttachMedia && html` required`}>${data.values?.message ?? ''}</textarea>
-		${canAttachMedia && html`<div data-composer-fields>
-			<label for="${prefix}-media">Photo or video (optional)</label>
-			<input id="${prefix}-media" name="media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" aria-describedby="${prefix}-media-hint" />
-			<p id="${prefix}-media-hint" data-hint>${mediaHint}</p>
-		</div>
-		<div data-media-preview hidden></div>
-		<button type="button" class="btn btn--outline" data-remove-media hidden>Remove attachment</button>`}
-		<div data-upload-progress hidden>
-			<label for="${prefix}-upload-progress" data-upload-label>Uploading…</label>
-			<progress id="${prefix}-upload-progress" max="100"></progress>
-			<p role="status" data-upload-status></p>
-		</div>
-		<p id="${prefix}-client-error" role="alert" data-client-error hidden></p>
+		<textarea id="message" name="message" rows="4" maxlength="${MAX_CONTENT_LENGTH}"${data.error && !data.openCompose && html` aria-describedby="messages-error" aria-invalid="true"`}${!canAttachMedia && html` required`}>${data.values?.message ?? ''}</textarea>
+		${canAttachMedia && mediaPicker(prefix, 'Photo or video (optional)')}
+		${uploadFeedback(prefix, canAttachMedia)}
 		<button type="submit" class="btn">Send</button>
 	</form></message-composer>`;
 }
@@ -674,9 +671,7 @@ export function messagesFragment(data = {}) {
 		: html`${tab(paths.messages, 'Feed', view === 'feed')}${tab(inboxHref, 'My messages', view === 'inbox')}`}
 	</nav>`;
 
-	const defaultDialogTitle = isOwner ? 'New post' : 'New message';
-	const isReplyingModal = Boolean(data.replyToPost);
-	const dialogTitle = isReplyingModal ? 'Reply' : defaultDialogTitle;
+	const dialogTitle = composerLabels(isOwner, Boolean(data.replyToPost)).title;
 	const composeBody = emailUnverified
 		? html`<p>Confirm your email address first. Then you can send me a message.</p>`
 		: composeForm(data, 'modal');
@@ -747,9 +742,9 @@ export function messagesFragment(data = {}) {
 					${appInstall()}
 				</footer>
 			</aside>
-			${user && html`<compose-dialog><dialog id="compose-dialog" closedby="any" data-compose-dialog aria-labelledby="compose-dialog-title"${data.openCompose && html` open`}>
+			${user && html`<compose-dialog${isOwner && html` data-owner`}><dialog id="compose-dialog" closedby="any" data-compose-dialog aria-labelledby="compose-dialog-title"${data.openCompose && html` open`}>
 				<header>
-					<h2 id="compose-dialog-title" data-default-title="${defaultDialogTitle}">${dialogTitle}</h2>
+					<h2 id="compose-dialog-title">${dialogTitle}</h2>
 					<a href="${closeComposeHref}" aria-label="Close composer" data-dialog-close>${icon('close')}</a>
 				</header>
 				${replyContext(data.replyToPost)}

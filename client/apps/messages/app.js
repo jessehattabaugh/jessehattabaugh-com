@@ -1,18 +1,15 @@
 /** Enhance server-rendered Jessages; never remove the baseline. */
 import { parseHTML, setHTML } from '../../enhance/fragments.js';
 import { registerAppWorker } from '../../enhance/worker.js';
+import {
+	ALLOWED_IMAGE_TYPES, ALLOWED_VIDEO_TYPES, MAX_IMAGE_BYTES, MAX_RAW_IMAGE_BYTES,
+	MAX_VIDEO_BYTES, MAX_RAW_VIDEO_BYTES, MAX_CONVERTIBLE_VIDEO_SECONDS, composerLabels,
+} from '../../../shared/messages/composer.js';
 
 void registerAppWorker();
 
 const POLL_WITHOUT_PUSH_MS = 15000;
 const POLL_WITH_PUSH_MS = 60000;
-const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
-const MAX_RAW_IMAGE_BYTES = 20 * 1024 * 1024;
-const MAX_VIDEO_BYTES = 10 * 1024 * 1024;
-const MAX_RAW_VIDEO_BYTES = 90 * 1024 * 1024;
-const MAX_CONVERTIBLE_VIDEO_SECONDS = 60;
-const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
-const ALLOWED_VIDEO_TYPES = new Set(['video/mp4', 'video/webm', 'video/quicktime']);
 
 /** @param {number} bytes */
 function formatMegabytes(bytes) {
@@ -437,89 +434,37 @@ export class MessageComposer extends HTMLElement {
 	}
 }
 
-const REPLY_NON_OWNER_HINT = 'Only you and I can see this reply at first. I can publish your reply and any attachment under your name on the public feed and in RSS.';
-
 /**
- * Populate the modal reply preview box using safe DOM nodes from a rendered post card.
- * @param {HTMLElement} contextEl
- * @param {Element} article
- * @returns {string} The target post author's display name.
+ * Reuse the server-rendered preview, copying only non-interactive post content.
+ * @param {HTMLElement} context
+ * @param {Element} [article]
  */
-function populateReplyContext(contextEl, article) {
-	const senderName = article.querySelector('header strong')?.textContent?.trim() ?? '';
-	const avatarWrap = document.createElement('div');
-	avatarWrap.setAttribute('data-reply-context-avatar', '');
-	const sourceAvatar = article.querySelector('[data-post-avatar] > img, [data-post-avatar] > span:not([data-thread-line])');
-	if (sourceAvatar) {
-		const clonedAvatar = sourceAvatar.cloneNode(true);
-		if (clonedAvatar instanceof HTMLImageElement) {
-			clonedAvatar.removeAttribute('loading');
-		}
-		avatarWrap.append(clonedAvatar);
-	}
-	const threadLine = document.createElement('span');
-	threadLine.setAttribute('data-reply-thread-line', '');
-	threadLine.setAttribute('aria-hidden', 'true');
-	avatarWrap.append(threadLine);
+function updateReplyContext(context, article) {
+	context.hidden = !article;
+	const avatar = article?.querySelector('[data-post-avatar] > :first-child')?.cloneNode(true);
+	if (avatar instanceof HTMLImageElement) { avatar.removeAttribute('loading'); }
+	context.querySelector('[data-post-avatar]')?.replaceChildren(...(avatar ? [avatar] : []));
 
-	const mainWrap = document.createElement('div');
-	mainWrap.setAttribute('data-reply-context-main', '');
-	const headerEl = document.createElement('header');
-	const nameEl = document.createElement('strong');
-	nameEl.textContent = senderName;
-	headerEl.append(nameEl);
-	const adminBadge = article.querySelector('header [data-badge="admin"]');
-	if (adminBadge) {
-		headerEl.append(adminBadge.cloneNode(true));
-	}
-	const timeEl = article.querySelector('header time');
-	if (timeEl) {
-		headerEl.append(timeEl.cloneNode(true));
-	}
-	mainWrap.append(headerEl);
+	const author = article?.querySelectorAll('header strong, header [data-badge="admin"], header time') ?? [];
+	context.querySelector('header')?.replaceChildren(...Array.from(author, (node) => { return node.cloneNode(true); }));
+	const name = article?.querySelector('header strong')?.textContent?.trim();
+	context.querySelector('[data-replying-to] strong')?.replaceChildren(name || 'this post');
+	const body = article?.querySelector('[data-post-body]')?.textContent;
+	context.querySelector('[data-reply-context-body]')?.replaceChildren(body ?? '');
 
-	const bodyText = article.querySelector('[data-post-body]')?.textContent;
-	if (bodyText) {
-		const bodyEl = document.createElement('p');
-		bodyEl.setAttribute('data-reply-context-body', '');
-		bodyEl.textContent = bodyText;
-		mainWrap.append(bodyEl);
+	const media = context.querySelector('[data-reply-context-media]');
+	const image = article?.querySelector('figure[data-media="image"] img')?.cloneNode(true);
+	const video = article?.querySelector('figure[data-media="video"]');
+	if (image instanceof HTMLImageElement) {
+		image.removeAttribute('loading');
+		media?.replaceChildren(image);
+	} else if (video) {
+		const caption = video.querySelector('figcaption')?.textContent?.trim();
+		media?.replaceChildren(caption ? `Video attachment: ${caption}` : 'Video attachment');
+	} else {
+		media?.replaceChildren();
 	}
-
-	const sourceImg = article.querySelector('figure[data-media="image"] img');
-	const sourceVideo = article.querySelector('figure[data-media="video"]');
-	if (sourceImg instanceof HTMLImageElement) {
-		const mediaWrap = document.createElement('div');
-		mediaWrap.setAttribute('data-reply-context-media', '');
-		const img = document.createElement('img');
-		img.src = sourceImg.currentSrc || sourceImg.src;
-		img.alt = sourceImg.alt;
-		const width = sourceImg.getAttribute('width');
-		const height = sourceImg.getAttribute('height');
-		if (width && height) {
-			img.setAttribute('width', width);
-			img.setAttribute('height', height);
-		}
-		mediaWrap.append(img);
-		mainWrap.append(mediaWrap);
-	} else if (sourceVideo) {
-		const caption = sourceVideo.querySelector('figcaption')?.textContent?.trim();
-		const mediaNote = document.createElement('p');
-		mediaNote.setAttribute('data-reply-context-media', '');
-		mediaNote.textContent = caption ? `Video attachment: ${caption}` : 'Video attachment';
-		mainWrap.append(mediaNote);
-	}
-
-	const replyingTo = document.createElement('p');
-	replyingTo.setAttribute('data-replying-to', '');
-	const targetStrong = document.createElement('strong');
-	targetStrong.textContent = senderName;
-	replyingTo.append('Replying to ', targetStrong);
-	mainWrap.append(replyingTo);
-
-	contextEl.replaceChildren(avatarWrap, mainWrap);
-	contextEl.hidden = false;
-	return senderName;
+	return name;
 }
 
 /**
@@ -536,6 +481,9 @@ function clearDialogErrors(dialog) {
 	const textarea = dialog.querySelector('textarea');
 	if (textarea instanceof HTMLTextAreaElement) {
 		textarea.removeAttribute('aria-invalid');
+		const hint = dialog.querySelector('[data-hint]');
+		if (hint?.id) { textarea.setAttribute('aria-describedby', hint.id); }
+		else { textarea.removeAttribute('aria-describedby'); }
 	}
 }
 
@@ -565,71 +513,36 @@ export class ComposeDialog extends HTMLElement {
 		const { signal } = (this.#connection = new AbortController());
 		const scope = this.closest('[data-messages]') ?? document;
 
-		/** @param {HTMLAnchorElement} trigger @param {Element} article @param {string} postId */
-		const openReplyModal = (trigger, article, postId) => {
-			const contextEl = dialog.querySelector('[data-reply-context]');
-			const senderName = contextEl instanceof HTMLElement
-				? populateReplyContext(contextEl, article)
-				: (article.querySelector('header strong')?.textContent?.trim() ?? '');
-			const titleEl = dialog.querySelector('#compose-dialog-title');
-			if (titleEl) { titleEl.textContent = 'Reply'; }
+		/** @param {{ trigger: HTMLAnchorElement, article: Element, postId: string }} [reply] */
+		const openComposer = (reply) => {
+			const context = dialog.querySelector('[data-reply-context]');
+			const senderName = context instanceof HTMLElement ? updateReplyContext(context, reply?.article) : undefined;
+			const labels = composerLabels(this.hasAttribute('data-owner'), Boolean(reply), senderName);
+			const title = dialog.querySelector('#compose-dialog-title');
+			if (title) { title.textContent = labels.title; }
 			clearDialogErrors(dialog);
 			const form = dialog.querySelector('form[data-composer]');
 			if (form instanceof HTMLFormElement) {
-				const replyToInput = form.querySelector('input[name="replyTo"]');
-				const returnToInput = form.querySelector('input[name="returnTo"]');
-				const returnPostInput = form.querySelector('input[name="returnPostId"]');
-				if (replyToInput instanceof HTMLInputElement) { replyToInput.value = postId; }
-				if (returnToInput instanceof HTMLInputElement) { returnToInput.value = trigger.dataset.replyReturn ?? 'feed'; }
-				if (returnPostInput instanceof HTMLInputElement) { returnPostInput.value = trigger.dataset.replyReturnPost ?? ''; }
-				form.setAttribute('aria-label', `Reply to ${senderName}`);
+				const fields = {
+					replyTo: reply?.postId ?? '',
+					returnTo: reply?.trigger.dataset.replyReturn ?? 'feed',
+					returnPostId: reply?.trigger.dataset.replyReturnPost ?? '',
+				};
+				for (const [name, value] of Object.entries(fields)) {
+					const input = form.elements.namedItem(name);
+					if (input instanceof HTMLInputElement) { input.value = value; }
+				}
+				form.setAttribute('aria-label', labels.ariaLabel);
 				const textarea = form.querySelector('textarea');
-				if (textarea instanceof HTMLTextAreaElement) {
-					textarea.placeholder = 'Write your reply';
-					const label = form.querySelector(`label[for="${textarea.id}"]`);
-					if (label) { label.textContent = 'Write your reply'; }
+				if (textarea) {
+					textarea.placeholder = labels.cta;
+					const [label] = textarea.labels;
+					if (label) { label.textContent = labels.cta; }
 				}
-				const submitBtn = form.querySelector('button[data-composer-submit]');
-				if (submitBtn) { submitBtn.textContent = 'Reply'; }
-				const hintEl = form.querySelector('[data-hint]');
-				if (hintEl) { hintEl.textContent = REPLY_NON_OWNER_HINT; }
-			}
-			if (!dialog.open) { dialog.showModal(); }
-			dialog.querySelector('textarea')?.focus();
-		};
-
-		const openDefaultModal = () => {
-			const contextEl = dialog.querySelector('[data-reply-context]');
-			if (contextEl instanceof HTMLElement) {
-				contextEl.replaceChildren();
-				contextEl.hidden = true;
-			}
-			const titleEl = dialog.querySelector('#compose-dialog-title');
-			if (titleEl instanceof HTMLElement && titleEl.dataset.defaultTitle) {
-				titleEl.textContent = titleEl.dataset.defaultTitle;
-			}
-			clearDialogErrors(dialog);
-			const form = dialog.querySelector('form[data-composer]');
-			if (form instanceof HTMLFormElement) {
-				const replyToInput = form.querySelector('input[name="replyTo"]');
-				if (replyToInput instanceof HTMLInputElement) { replyToInput.value = ''; }
-				if (form.dataset.defaultAriaLabel) {
-					form.setAttribute('aria-label', form.dataset.defaultAriaLabel);
-				}
-				const textarea = form.querySelector('textarea');
-				if (textarea instanceof HTMLTextAreaElement && form.dataset.defaultCta) {
-					textarea.placeholder = form.dataset.defaultCta;
-					const label = form.querySelector(`label[for="${textarea.id}"]`);
-					if (label) { label.textContent = form.dataset.defaultCta; }
-				}
-				const submitBtn = form.querySelector('button[data-composer-submit]');
-				if (submitBtn && form.dataset.defaultSubmit) {
-					submitBtn.textContent = form.dataset.defaultSubmit;
-				}
-				const hintEl = form.querySelector('[data-hint]');
-				if (hintEl && form.dataset.defaultHint) {
-					hintEl.textContent = form.dataset.defaultHint;
-				}
+				const submit = form.querySelector('[data-composer-submit]');
+				if (submit) { submit.textContent = labels.submitLabel; }
+				const hint = form.querySelector('[data-hint]');
+				if (hint) { hint.textContent = labels.hint; }
 			}
 			if (!dialog.open) { dialog.showModal(); }
 			dialog.querySelector('textarea')?.focus();
@@ -644,13 +557,13 @@ export class ComposeDialog extends HTMLElement {
 				const postId = replyTrigger.dataset.replyTrigger;
 				if (!article || !postId) { return; }
 				event.preventDefault();
-				openReplyModal(replyTrigger, article, postId);
+				openComposer({ trigger: replyTrigger, article, postId });
 				return;
 			}
 			const opener = event.target.closest('a[data-compose-trigger]');
 			if (opener instanceof HTMLAnchorElement) {
 				event.preventDefault();
-				openDefaultModal();
+				openComposer();
 				return;
 			}
 			const closer = event.target.closest('a[data-dialog-close]');

@@ -36,6 +36,14 @@ test('the owner publishes a post with a photo, OpenGraph link preview, share lin
 	}).toBe(true);
 	await expect(item.getByRole('complementary', { name: 'Link preview', exact: true })).toContainText('Example Domain');
 
+	// A reply previews the attachment without copying interactive post controls.
+	await item.getByRole('link', { name: /^Reply\b/ }).click();
+	const reply = page.getByRole('dialog', { name: 'Reply', exact: true });
+	const context = reply.locator('[data-reply-context]');
+	await expect(context.getByRole('img', { name: altText, exact: true })).toBeVisible();
+	await expect(context.getByRole('link')).toHaveCount(0);
+	await reply.getByRole('link', { name: 'Close composer' }).click();
+
 	// Verify Share links (Bluesky, Twitter / X, Threads, Permalink, Copy link) work and link back.
 	const share = item.locator('details[data-share] > summary');
 	await expect(share.locator('svg')).toBeVisible();
