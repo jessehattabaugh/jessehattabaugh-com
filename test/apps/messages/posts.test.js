@@ -206,8 +206,8 @@ test('post visibility and owner action controls render as evenly spaced icon but
 		expect(removeBox.width).toBeGreaterThanOrEqual(44);
 		expect(removeBox.height).toBeGreaterThanOrEqual(44);
 		await removeButton.hover();
-		await expect(removeButton.locator('[data-visibility-tooltip]')).toBeVisible();
-		await expect(removeButton.locator('[data-visibility-tooltip]')).toHaveText('Remove from feed');
+		await expect(removeButton.locator('[data-action-tooltip]')).toBeVisible();
+		await expect(removeButton.locator('[data-action-tooltip]')).toHaveText('Remove from feed');
 
 		const ownerFooter = ownerArticle.locator('footer');
 		const ownerFooterBox = await ownerFooter.boundingBox();
@@ -253,7 +253,7 @@ test('post visibility and owner action controls render as evenly spaced icon but
 		await dmLink.hover();
 		await expect(dmLink.locator('[data-action-tooltip]')).toBeVisible();
 		await makePublicButton.hover();
-		await expect(makePublicButton.locator('[data-visibility-tooltip]')).toBeVisible();
+		await expect(makePublicButton.locator('[data-action-tooltip]')).toBeVisible();
 
 		// Narrow mobile viewport keeps all icons and tooltips inside the viewport without overflow.
 		await page.setViewportSize({ width: 375, height: 812 });

@@ -874,7 +874,7 @@ export class MessageThread extends HTMLElement {
  * @markup data-like-form - Child form targeting the like endpoint.
  * @markup data-like-button - Submit button reflecting pressed state.
  * @markup data-like-count - Element displaying the post's like total.
- * @markup data-like-tooltip - Hover/focus pill showing "Like" or "Unlike".
+ * @markup data-action-tooltip - Hover/focus pill showing "Like" or "Unlike".
  * @markup data-sparkle - Attribute applied briefly to trigger the CSS burst animation on like.
  */
 export class MessageLike extends HTMLElement {
@@ -899,7 +899,7 @@ export class MessageLike extends HTMLElement {
 			const button = form.querySelector('button[data-like-button]');
 			const likedInput = form.querySelector('input[name="liked"]');
 			const countEl = form.querySelector('[data-like-count]');
-			const tooltipEl = form.querySelector('[data-like-tooltip]');
+			const tooltipEl = form.querySelector('[data-action-tooltip]');
 			if (!(button instanceof HTMLButtonElement) || !(likedInput instanceof HTMLInputElement)) {
 				HTMLFormElement.prototype.submit.call(form);
 				return;
