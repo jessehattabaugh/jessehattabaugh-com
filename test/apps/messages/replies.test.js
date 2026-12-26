@@ -1,20 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect, authenticate, signIn } from '../../shared/auth.js';
 import { previewDatabase } from '../../shared/database.js';
-import { SAMPLE_PNG } from './fixtures.js';
-
-/** @param {import('@playwright/test').Page} page @param {string} marker */
-async function publishPublicPost(page, marker) {
-	await page.getByRole('link', { name: 'New post', exact: true }).click();
-	const dialog = page.getByRole('dialog', { name: 'New post', exact: true });
-	await dialog.getByLabel('What’s happening?', { exact: true }).fill(marker);
-	await dialog.getByRole('button', { name: 'Post', exact: true }).click();
-	const article = page.getByRole('list', { name: 'All messages', exact: true }).locator('article[data-post]').filter({ hasText: marker });
-	await expect(article).toBeVisible();
-	const postId = await article.getAttribute('data-post');
-	if (!postId) { throw new Error('Expected published post ID'); }
-	return postId;
-}
+import { publishPublicPost, SAMPLE_PNG } from './fixtures.js';
 
 /** @param {import('@playwright/test').Page} page @param {string} postId */
 function threadItem(page, postId) {
