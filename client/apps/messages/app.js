@@ -759,8 +759,11 @@ export class MessageThread extends HTMLElement {
 export class MessageLike extends HTMLElement {
 	/** @type {AbortController | null} */
 	#connection = null;
-	/** @type {AbortController | null} */
-	#pending = null;
+	#inFlight = false;
+	/** @type {boolean | null} */
+	#queuedLiked = null;
+	/** @type {{ liked: boolean, count: number } | null} */
+	#lastConfirmed = null;
 	#sparkleTimer = 0;
 
 	/** @internal */
@@ -768,9 +771,12 @@ export class MessageLike extends HTMLElement {
 		const form = this.querySelector('form[data-like-form]');
 		if (!(form instanceof HTMLFormElement) || !('fetch' in window) || !('FormData' in window)) { return; }
 		this.#connection?.abort();
+		this.#inFlight = false;
+		this.#queuedLiked = null;
+		this.#lastConfirmed = null;
 		const { signal } = (this.#connection = new AbortController());
 
-		form.addEventListener('submit', async (event) => {
+		form.addEventListener('submit', (event) => {
 			event.preventDefault();
 			const button = form.querySelector('button[data-like-button]');
 			const likedInput = form.querySelector('input[name="liked"]');
@@ -782,50 +788,14 @@ export class MessageLike extends HTMLElement {
 			const prevCount = Number.parseInt(countEl?.textContent ?? '0', 10) || 0;
 			const nextLiked = likedInput.value === '1';
 			const nextCount = Math.max(0, prevCount + (nextLiked ? 1 : -1));
-			const body = new FormData(form, event.submitter);
-			const action = form.getAttribute('action') ?? location.href;
 
+			if (this.#lastConfirmed === null) {
+				this.#lastConfirmed = { liked: prevLiked, count: prevCount };
+			}
 			this.#applyState(button, likedInput, countEl, tooltipEl, nextLiked, nextCount);
 			this.#setSparkle(button, nextLiked);
-
-			this.#pending?.abort();
-			const requestController = new AbortController();
-			this.#pending = requestController;
-			const requestSignal = AbortSignal.any([signal, requestController.signal]);
-			try {
-				const response = await fetch(action, {
-					method: 'POST',
-					body,
-					headers: { 'X-Fragment': 'true', Accept: 'text/html' },
-					signal: requestSignal,
-				});
-				if (requestSignal.aborted || !this.isConnected) { return; }
-				if (response.redirected) {
-					location.assign(response.url);
-					return;
-				}
-				if (!response.ok || !response.headers.get('Content-Type')?.includes('text/html')) {
-					throw new Error('Like request failed');
-				}
-				const parsed = parseHTML(await response.text());
-				if (requestSignal.aborted || !this.isConnected) { return; }
-				const nextButton = parsed.querySelector('button[data-like-button]');
-				const nextInput = parsed.querySelector('input[name="liked"]');
-				const nextCountEl = parsed.querySelector('[data-like-count]');
-				if (!(nextButton instanceof HTMLButtonElement) || !(nextInput instanceof HTMLInputElement)) {
-					throw new Error('Unexpected like response');
-				}
-				const confirmedLiked = nextButton.getAttribute('aria-pressed') === 'true';
-				const confirmedCount = Number.parseInt(nextCountEl?.textContent ?? '0', 10) || 0;
-				this.#applyState(button, likedInput, countEl, tooltipEl, confirmedLiked, confirmedCount);
-			} catch {
-				if (!requestSignal.aborted && this.isConnected) {
-					this.#applyState(button, likedInput, countEl, tooltipEl, prevLiked, prevCount);
-					this.#setSparkle(button, false);
-				}
-			} finally {
-				if (this.#pending === requestController) { this.#pending = null; }
-			}
+			this.#queuedLiked = nextLiked;
+			void this.#drain(form, button, likedInput, countEl, tooltipEl, signal);
 		}, { signal });
 	}
 
@@ -833,11 +803,81 @@ export class MessageLike extends HTMLElement {
 	disconnectedCallback() {
 		this.#connection?.abort();
 		this.#connection = null;
-		this.#pending?.abort();
-		this.#pending = null;
+		this.#inFlight = false;
+		this.#queuedLiked = null;
+		this.#lastConfirmed = null;
 		if (this.#sparkleTimer) {
 			window.clearTimeout(this.#sparkleTimer);
 			this.#sparkleTimer = 0;
+		}
+	}
+
+	/**
+	 * Send queued like mutations one at a time, coalescing rapid toggles to the latest intent
+	 * so an earlier in-flight write can never race ahead of a later one in D1.
+	 * @param {HTMLFormElement} form
+	 * @param {HTMLButtonElement} button
+	 * @param {HTMLInputElement} likedInput
+	 * @param {Element | null} countEl
+	 * @param {Element | null} tooltipEl
+	 * @param {AbortSignal} signal
+	 */
+	async #drain(form, button, likedInput, countEl, tooltipEl, signal) {
+		if (this.#inFlight || this.#queuedLiked === null || signal.aborted || !this.isConnected) { return; }
+		this.#inFlight = true;
+		const targetLiked = this.#queuedLiked;
+		this.#queuedLiked = null;
+		let shouldContinue = false;
+		try {
+			const body = new FormData(form);
+			body.set('liked', targetLiked ? '1' : '0');
+			const action = form.getAttribute('action') ?? location.href;
+			const response = await fetch(action, {
+				method: 'POST',
+				body,
+				headers: { 'X-Fragment': 'true', Accept: 'text/html' },
+				signal,
+			});
+			if (signal.aborted || !this.isConnected) { return; }
+			if (response.redirected) {
+				location.assign(response.url);
+				return;
+			}
+			if (!response.ok || !response.headers.get('Content-Type')?.includes('text/html')) {
+				throw new Error('Like request failed');
+			}
+			const parsed = parseHTML(await response.text());
+			if (signal.aborted || !this.isConnected) { return; }
+			const nextButton = parsed.querySelector('button[data-like-button]');
+			const nextInput = parsed.querySelector('input[name="liked"]');
+			const nextCountEl = parsed.querySelector('[data-like-count]');
+			if (!(nextButton instanceof HTMLButtonElement) || !(nextInput instanceof HTMLInputElement)) {
+				throw new Error('Unexpected like response');
+			}
+			const confirmedLiked = nextButton.getAttribute('aria-pressed') === 'true';
+			const confirmedCount = Number.parseInt(nextCountEl?.textContent ?? '0', 10) || 0;
+			this.#lastConfirmed = { liked: confirmedLiked, count: confirmedCount };
+			if (this.#queuedLiked === confirmedLiked) {
+				this.#queuedLiked = null;
+			}
+			if (this.#queuedLiked === null) {
+				this.#applyState(button, likedInput, countEl, tooltipEl, confirmedLiked, confirmedCount);
+			} else {
+				shouldContinue = true;
+			}
+		} catch {
+			if (!signal.aborted && this.isConnected) {
+				this.#queuedLiked = null;
+				if (this.#lastConfirmed) {
+					this.#applyState(button, likedInput, countEl, tooltipEl, this.#lastConfirmed.liked, this.#lastConfirmed.count);
+				}
+				this.#setSparkle(button, false);
+			}
+		} finally {
+			this.#inFlight = false;
+			if (shouldContinue && !signal.aborted && this.isConnected) {
+				void this.#drain(form, button, likedInput, countEl, tooltipEl, signal);
+			}
 		}
 	}
 
