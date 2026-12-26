@@ -37,7 +37,10 @@ test('the owner publishes a post with a photo, OpenGraph link preview, share lin
 	await expect(item.getByRole('complementary', { name: 'Link preview', exact: true })).toContainText('Example Domain');
 
 	// Verify Share links (Bluesky, Twitter / X, Threads, Permalink, Copy link) work and link back.
-	await item.getByText('Share', { exact: true }).click();
+	const share = item.locator('details[data-share] > summary');
+	await expect(share.locator('svg')).toBeVisible();
+	await expect(share).toHaveAccessibleName('Share');
+	await share.click();
 	await expect(item.getByRole('link', { name: /^Bluesky\b/ })).toHaveAttribute('href', /bsky\.app\/intent\/compose/);
 	await expect(item.getByRole('link', { name: /^Twitter \/ X\b/ })).toHaveAttribute('href', /twitter\.com\/intent\/tweet/);
 	await expect(item.getByRole('link', { name: /^Threads\b/ })).toHaveAttribute('href', /threads\.net\/intent\/post/);
