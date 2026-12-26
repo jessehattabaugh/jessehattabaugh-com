@@ -63,6 +63,10 @@
 			color-mix(in oklab, var(--color-like) 20%, transparent)
 		);
 		--color-like-ring: light-dark(#b66fe8, #d896ff);
+		--color-error-subtle: light-dark(
+			color-mix(in oklab, var(--color-error) 12%, transparent),
+			color-mix(in oklab, var(--color-error) 20%, transparent)
+		);
 		--radius: .75rem;
 		--radius-pill: 9999px;
 	}
@@ -609,17 +613,19 @@
 				display: flex;
 				flex-wrap: wrap;
 				align-items: center;
-				gap: var(--space-sm);
+				justify-content: space-between;
+				gap: var(--space-xs);
 
 				form { margin: 0; }
 
-				form[data-like-form] {
+				form[data-like-form],
+				form[data-visibility-form] {
 					display: inline-flex;
 					gap: 0;
 					margin: 0;
 				}
 
-				:is(a[data-reply-trigger], button[data-like-button], details[data-share] > summary) {
+				:is(a[data-reply-trigger], button[data-like-button], details[data-share] > summary, a[data-action-link], button[data-visibility-button]) {
 					position: relative;
 					display: inline-flex;
 					align-items: center;
@@ -636,7 +642,7 @@
 					cursor: pointer;
 					transition: color .15s;
 
-					:is([data-reply-icon], [data-like-icon], [data-share-icon]) {
+					:is([data-reply-icon], [data-like-icon], [data-share-icon], [data-action-icon], [data-visibility-icon]) {
 						position: relative;
 						display: inline-grid;
 						place-items: center;
@@ -651,7 +657,7 @@
 						}
 					}
 
-					:is([data-reply-tooltip], [data-like-tooltip], [data-share-tooltip]) {
+					:is([data-reply-tooltip], [data-like-tooltip], [data-share-tooltip], [data-action-tooltip], [data-visibility-tooltip]) {
 						position: absolute;
 						inset-block-start: calc(100% + .125rem);
 						z-index: 25;
@@ -670,7 +676,7 @@
 						transition: opacity .15s, visibility .15s;
 					}
 
-					&:is(:hover, :focus-visible) :is([data-reply-tooltip], [data-like-tooltip], [data-share-tooltip]) {
+					&:is(:hover, :focus-visible) :is([data-reply-tooltip], [data-like-tooltip], [data-share-tooltip], [data-action-tooltip], [data-visibility-tooltip]) {
 						opacity: 1;
 						visibility: visible;
 					}
@@ -755,16 +761,41 @@
 				}
 
 				a[data-action-link] {
-					display: inline-flex;
-					align-items: center;
-					gap: var(--space-xs);
-					min-block-size: 44px;
-					padding-inline: .75rem;
-					border: 1px solid var(--color-border-strong);
-					border-radius: var(--radius-pill);
-					font-size: .85rem;
-					font-weight: 600;
-					text-decoration: none;
+					justify-content: center;
+					padding: 0;
+
+					[data-action-tooltip] {
+						inset-inline-start: 50%;
+					}
+
+					&:is(:hover, :focus-visible) {
+						color: var(--color-accent);
+
+						[data-action-icon] { background: var(--color-accent-subtle); }
+					}
+				}
+
+				button[data-visibility-button] {
+					justify-content: center;
+					padding: 0;
+
+					[data-visibility-tooltip] {
+						inset-inline-start: auto;
+						inset-inline-end: 0;
+						transform: none;
+					}
+
+					&[data-visibility-state='private']:is(:hover, :focus-visible) {
+						color: var(--color-accent);
+
+						[data-visibility-icon] { background: var(--color-accent-subtle); }
+					}
+
+					&[data-visibility-state='public']:is(:hover, :focus-visible) {
+						color: var(--color-error);
+
+						[data-visibility-icon] { background: var(--color-error-subtle); }
+					}
 				}
 			}
 		}
@@ -1588,7 +1619,7 @@
 				color: Highlight;
 				outline: 1px solid Highlight;
 			}
-			:is(a[data-reply-trigger] [data-reply-tooltip], button[data-like-button] [data-like-tooltip], details[data-share] [data-share-tooltip]) {
+			:is(a[data-reply-trigger] [data-reply-tooltip], button[data-like-button] [data-like-tooltip], details[data-share] [data-share-tooltip], a[data-action-link] [data-action-tooltip], button[data-visibility-button] [data-visibility-tooltip]) {
 				border: 1px solid CanvasText;
 				background: Canvas;
 				color: CanvasText;
