@@ -60,7 +60,9 @@ test('YouTube video links render an inline click-to-play player in posts and con
 		await visitorDialog.getByRole('button', { name: 'Send to Jesse', exact: true }).click();
 		const threadItem = visitorPage.getByRole('list', { name: 'Messages', exact: true }).getByRole('listitem').filter({ hasText: replyMarker });
 		await expect(threadItem).toBeVisible();
+		await expect(threadItem.getByRole('link', { name: shortUrl, exact: true })).toBeVisible();
 		await expect(threadItem.locator('youtube-embed')).toHaveCount(1);
+		await expect(threadItem.getByRole('complementary', { name: 'Link preview', exact: true })).toHaveCount(0);
 		await expect(threadItem.locator('iframe')).toHaveCount(0);
 		if (javaScriptEnabled) {
 			await threadItem.getByRole('button', { name: /^Play YouTube video/ }).click();

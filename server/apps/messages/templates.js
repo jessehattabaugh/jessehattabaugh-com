@@ -295,22 +295,45 @@ export function replyControl(post, { returnTo = 'feed', returnPostId } = {}) {
 }
 
 /**
- * Render the owner visibility toggle icon button for a post in the feed.
  * @param {{ id: string, isPublic?: number }} post
  * @param {{ returnTo?: string, returnPostId?: string }} [options]
  */
 function visibilityControl(post, { returnTo = 'feed', returnPostId } = {}) {
 	const isPublic = Boolean(post.isPublic);
 	const label = isPublic ? 'Remove from feed' : 'Make public';
-	return html`<form method="post" action="${paths.messagesVisibility}" aria-label="Change post visibility" data-visibility-form data-target="#main">
+	const inConversation = returnTo === 'conversation';
+	return html`<form method="post" action="${paths.messagesVisibility}" aria-label="${inConversation ? 'Change message visibility' : 'Change post visibility'}" data-visibility-form data-target="#main">
 		<input type="hidden" name="messageId" value="${post.id}" />
 		<input type="hidden" name="public" value="${isPublic ? '0' : '1'}" />
 		<input type="hidden" name="returnTo" value="${returnTo}" />
 		${returnPostId && html`<input type="hidden" name="returnPostId" value="${returnPostId}" />`}
-		<button type="submit" data-visibility-button data-visibility-state="${isPublic ? 'public' : 'private'}">
+		${inConversation
+		? html`<button type="submit" class="btn btn--outline">${label}</button>`
+		: html`<button type="submit" data-visibility-button data-visibility-state="${isPublic ? 'public' : 'private'}">
 			${actionContent(isPublic ? 'eye-off' : 'eye', label)}
-		</button>
+		</button>`}
 	</form>`;
+}
+
+/** @param {FeedPost} message */
+function messageBody({ content, media, previews }) {
+	const videos = extractYouTubeVideos(content);
+	const excludedYouTubeIds = new Set(videos.map((video) => { return video.id; }));
+	return html`${content && html`<p data-post-body>${linkify(content)}</p>`}
+		${mediaAttachments(media)}
+		${youtubeEmbeds(videos, previews)}
+		${linkPreviewCards(previews, excludedYouTubeIds)}`;
+}
+
+/** @param {FeedPost} message @param {boolean} isOwner */
+function conversationItem(message, isOwner) {
+	const { replyTo, createdAt } = message;
+	return html`<li data-message-id="${message.id}" data-sent="${String(Boolean(message.sent))}"><article>
+		${replyTo && html`<p data-reply-ref>Replying to <a href="${paths.messages}?post=${encodeURIComponent(replyTo.id)}" data-target="#main">${replyTo.senderName}</a></p>`}
+		${messageBody(message)}
+		<p data-message-meta><strong>${message.senderName}</strong> · <span>${message.verified ? 'Verified' : 'Unverified'}</span>${Boolean(message.isPublic) && html` · <span>Public</span>`} · <time datetime="${createdAt}">${formatTimestamp(createdAt)}</time></p>
+		${isOwner && !message.sent && visibilityControl(message, { returnTo: 'conversation' })}
+	</article></li>`;
 }
 
 /** @param {FeedPost} post @param {boolean} [lazy] */
@@ -343,8 +366,6 @@ function postCard(post, { origin, isOwner, isSignedIn = false, single = false, i
 	const dmAriaLabel = !isPublic && !isReply ? `Reply to ${post.senderName}` : `Direct message ${post.senderName}`;
 	const actionReturnTo = single ? 'post' : returnTo;
 	const actionReturnPostId = single ? post.id : returnPostId;
-	const videos = extractYouTubeVideos(post.content);
-	const excludedYouTubeIds = new Set(videos.map((video) => { return video.id; }));
 	return html`<article id="post-${post.id}" data-post="${post.id}"${threadPrev && html` data-thread-prev`}${threadNext && html` data-thread-next`}>
 		<div data-post-avatar>
 			${postAvatar(post, true)}
@@ -356,10 +377,7 @@ function postCard(post, { origin, isOwner, isSignedIn = false, single = false, i
 				${!isPublic && html`<span data-badge="private">Private</span>`}
 				<a href="${permalink}" data-target="#main">${postTime(post)}</a>
 			</header>
-			${post.content && html`<p data-post-body>${linkify(post.content)}</p>`}
-			${mediaAttachments(post.media)}
-			${youtubeEmbeds(videos, post.previews)}
-			${linkPreviewCards(post.previews, excludedYouTubeIds)}
+			${messageBody(post)}
 			<footer>
 				${isPublic && replyControl(post, { returnTo: actionReturnTo, returnPostId: actionReturnPostId })}
 				${isSignedIn && likeControl(post, { returnTo: actionReturnTo })}
@@ -579,25 +597,7 @@ export function messagesFragment(data = {}) {
 					${data.messagesPagination?.latestHref && html`<a href="${data.messagesPagination.latestHref}" data-target="#main">Latest messages</a>`}
 				</div>
 				<ol class="list-plain" aria-label="Messages">
-					${(data.messages ?? []).map((message) => {
-		const videos = extractYouTubeVideos(message.content);
-		const excludedYouTubeIds = new Set(videos.map((video) => { return video.id; }));
-		return html`<li data-message-id="${message.id}" data-sent="${String(Boolean(message.sent))}"><article>
-						${message.replyTo && html`<p data-reply-ref>Replying to <a href="${paths.messages}?post=${encodeURIComponent(message.replyTo.id)}" data-target="#main">${message.replyTo.senderName}</a></p>`}
-						${message.content && html`<p>${linkify(message.content)}</p>`}
-						${mediaAttachments(message.media)}
-						${youtubeEmbeds(videos, message.previews)}
-						${linkPreviewCards(message.previews, excludedYouTubeIds)}
-						<p data-message-meta><strong>${message.senderName}</strong> · <span>${message.verified ? 'Verified' : 'Unverified'}</span>${Boolean(message.isPublic) && html` · <span>Public</span>`} · <time datetime="${message.createdAt}">${formatTimestamp(message.createdAt)}</time></p>
-						${isOwner && !message.sent && html`
-							<form method="post" action="${paths.messagesVisibility}" aria-label="Change message visibility" data-target="#main">
-								<input type="hidden" name="messageId" value="${message.id}" />
-								<input type="hidden" name="public" value="${message.isPublic ? '0' : '1'}" />
-								<input type="hidden" name="returnTo" value="conversation" />
-								<button type="submit" class="btn btn--outline">${message.isPublic ? 'Remove from feed' : 'Make public'}</button>
-							</form>`}
-					</article></li>`;
-	})}
+					${(data.messages ?? []).map((message) => { return conversationItem(message, isOwner); })}
 				</ol>
 			</message-thread>
 			${!data.messages?.length && html`<p>No messages yet.</p>`}
