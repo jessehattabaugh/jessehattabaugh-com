@@ -7,7 +7,11 @@ import {
 	getMessages,
 	getPublicPosts,
 	getAllMessagesFeed,
+	getPublicPostById,
 	getPostById,
+	hydrateRepliesForPosts,
+	getRepliesForPost,
+	hydrateReplyTargets,
 	setMessageVisibility,
 	setMessageLike,
 	createMessage,
@@ -126,34 +130,53 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 	if (!user && (url.searchParams.has('conversationId') || url.searchParams.get('view') === 'inbox')) {
 		return redirect(paths.login, {}, 302);
 	}
-	if (!user && url.searchParams.get('compose') === '1') {
+	if (!user && (url.searchParams.get('compose') === '1' || url.searchParams.has('replyTo'))) {
 		return loginRedirect(paths.messages);
 	}
 
 	const origin = env.SITE_ORIGIN || url.origin;
+	const replyToId = extra.replyToId ?? ((url.searchParams.get('replyTo') ?? '').trim() || undefined);
+	const replyToPost = extra.replyToPost ?? (replyToId ? await getPublicPostById(env.DB, replyToId, user?.id ?? null) : undefined);
+	if (replyToId && !replyToPost) {
+		return page(request, { user, origin, error: 'Post not found.' }, 404);
+	}
+	const openCompose = Boolean(extra.openCompose ?? (url.searchParams.get('compose') === '1' || Boolean(replyToPost)));
+
+	let notice;
+	if (url.searchParams.has('posted')) { notice = 'Published to Jessages.'; }
+	else if (url.searchParams.has('replied')) {
+		notice = user?.is_owner
+			? 'Reply posted.'
+			: 'Reply sent. Only you and Jesse can see it until it’s made public.';
+	} else if (url.searchParams.has('sent')) { notice = 'Message sent.'; }
+	else if (url.searchParams.get('visibility') === 'public') {
+		notice = 'Anyone can now read this post here or in the RSS feed.';
+	} else if (url.searchParams.get('visibility') === 'private') {
+		notice = 'Removed from the public feed. RSS readers may still have a copy.';
+	}
+
 	const postId = url.searchParams.get('post');
 	if (postId) {
 		const selectedPost = await getPostById(env.DB, postId, user);
 		if (!selectedPost) {
 			return page(request, { user, origin, error: 'Post not found.' }, 404);
 		}
+		const [selectedPostReplies, replyParent] = await Promise.all([
+			getRepliesForPost(env.DB, selectedPost.id, user, { includePrivate: true }),
+			selectedPost.replyToMessageId ? getPostById(env.DB, selectedPost.replyToMessageId, user) : Promise.resolve(null),
+		]);
 		return page(request, {
 			user,
 			origin,
+			notice,
 			selectedPost,
-			openCompose: extra.openCompose ?? url.searchParams.get('compose') === '1',
+			selectedPostReplies,
+			replyParent,
 			vapidPublicKey: vapidConfig(env)?.vapidPublicKey,
 			...extra,
+			replyToPost,
+			openCompose,
 		}, status);
-	}
-
-	let notice;
-	if (url.searchParams.has('posted')) { notice = 'Published to Jessages.'; }
-	else if (url.searchParams.has('sent')) { notice = 'Message sent.'; }
-	else if (url.searchParams.get('visibility') === 'public') {
-		notice = 'Anyone can now read this post here or in the RSS feed.';
-	} else if (url.searchParams.get('visibility') === 'private') {
-		notice = 'Removed from the public feed. RSS readers may still have a copy.';
 	}
 
 	/** @type {'feed' | 'public' | 'inbox'} */
@@ -181,16 +204,19 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 	let postsPromise = Promise.resolve(/** @type {import('./data.js').HydratedMessage[] | undefined} */ (undefined));
 	if (shouldLoadPosts) {
 		postsPromise = view === 'feed' && user?.is_owner
-			? getAllMessagesFeed(env.DB, 50, user.id)
-			: getPublicPosts(env.DB, 50, user?.id ?? null);
+			? getAllMessagesFeed(env.DB, 50, user.id, { topLevelOnly: true })
+			: getPublicPosts(env.DB, 50, user?.id ?? null, { topLevelOnly: true });
 	}
 
-	const [posts, allConversations, selectedConversation, ownConversation] = await Promise.all([
+	const [rawPosts, allConversations, selectedConversation, ownConversation] = await Promise.all([
 		postsPromise,
 		allConversationsPromise,
 		selectedConversationPromise,
 		userConversationPromise,
 	]);
+	const posts = rawPosts
+		? await hydrateRepliesForPosts(env.DB, rawPosts, user, { includePrivate: view !== 'public' && Boolean(user) })
+		: undefined;
 
 	/** @type {import('./templates.js').MessagesData} */
 	const data = {
@@ -198,7 +224,8 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 		origin,
 		notice,
 		view,
-		openCompose: extra.openCompose ?? url.searchParams.get('compose') === '1',
+		replyToPost,
+		openCompose,
 		vapidPublicKey: vapidConfig(env)?.vapidPublicKey,
 		posts,
 	};
@@ -245,7 +272,8 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 				const before = url.searchParams.get('before') || undefined;
 				const after = !before ? (url.searchParams.get('after') || undefined) : undefined;
 				const thread = await getMessages(env.DB, conversationId, { limit: pageSize, before, after });
-				data.messages = thread.items.map((message) => {
+				const itemsWithTargets = await hydrateReplyTargets(env.DB, thread.items, user);
+				data.messages = itemsWithTargets.map((message) => {
 					return { ...message, sent: message.sender_user_id === user.id };
 				});
 				const threadHref = (/** @type {{ before?: string, after?: string }} */ cursor = {}) => {
@@ -274,6 +302,8 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 	return page(request, {
 		...data,
 		...extra,
+		replyToPost,
+		openCompose,
 		postValues: { ...data.postValues, ...extra.postValues },
 	}, status);
 }
@@ -502,8 +532,18 @@ async function storePreviewImages(env, rawPreviews, cleanupKeys) {
  */
 function draftFromFields(fields) {
 	if (!fields) { return {}; }
-	const mode = fields.get('mode') ?? '';
 	const alt = (fields.get('alt') ?? '').trim().slice(0, 300);
+	const replyToId = (fields.get('replyTo') ?? '').trim() || undefined;
+	if (replyToId) {
+		const content = (fields.get('message') ?? fields.get('content') ?? '').trim();
+		return {
+			replyToId,
+			openCompose: true,
+			values: { message: content, alt },
+			postValues: { content, alt },
+		};
+	}
+	const mode = fields.get('mode') ?? '';
 	if (mode === 'post') {
 		return {
 			postValues: { content: (fields.get('content') ?? '').trim(), alt },
@@ -516,6 +556,115 @@ function draftFromFields(fields) {
 		conversationId: conversationId || undefined,
 		openCompose: fields.get('composer') === 'modal',
 	};
+}
+
+/**
+ * @param {Request} request
+ * @param {import('../../types.js').Env} env
+ * @param {ExecutionContext} ctx
+ * @param {URL} url
+ * @param {Map<string, string>} fields
+ * @param {StreamedUploadResult | null} upload
+ * @param {NonNullable<Awaited<ReturnType<typeof sessionUser>>>} user
+ * @param {string} replyToId
+ */
+async function submitReply(request, env, ctx, url, fields, upload, user, replyToId) {
+	const replyToPost = await getPublicPostById(env.DB, replyToId, user.id);
+	if (!replyToPost) {
+		if (upload?.storedInR2) {
+			await env.MEDIA_BUCKET.delete(upload.tmpKey).catch(() => { return undefined; });
+		}
+		return renderMessagesPage(request, env, url, { error: 'Post not found.' }, 404, user);
+	}
+	const content = (fields.get('message') ?? fields.get('content') ?? '').trim();
+	const alt = (fields.get('alt') ?? '').trim().slice(0, 300);
+	const returnTo = (fields.get('returnTo') ?? 'feed').trim();
+	const returnPostId = (fields.get('returnPostId') ?? '').trim();
+	const draft = {
+		openCompose: true,
+		replyToPost,
+		values: { message: content, alt },
+		postValues: { content, alt },
+	};
+	const hasUpload = Boolean(upload && upload.byteSize > 0);
+	if ((!content && !hasUpload) || content.length > 10000) {
+		if (upload?.storedInR2) {
+			await env.MEDIA_BUCKET.delete(upload.tmpKey).catch(() => { return undefined; });
+		}
+		return renderMessagesPage(request, env, url, {
+			...draft,
+			error: 'Write a reply (up to 10,000 characters) or attach a photo or video.',
+		}, 422, user);
+	}
+
+	const mediaCheck = await processUploadedMedia(env, upload);
+	if (!mediaCheck.valid) {
+		return renderMessagesPage(request, env, url, {
+			...draft,
+			error: mediaCheck.error,
+		}, 422, user);
+	}
+
+	const replyId = crypto.randomUUID();
+	const cleanupKeys = mediaCheck.media ? [mediaCheck.media.r2Key] : [];
+	let conversationId;
+	try {
+		const conversation = await getOrCreateConversation(env.DB, user.id);
+		conversationId = conversation.id;
+		const rawPreviews = content ? await fetchPostOpenGraph(content, [url.origin, env.SITE_ORIGIN]) : [];
+		const previews = await storePreviewImages(env, rawPreviews, cleanupKeys);
+		await createMessage(env.DB, {
+			id: replyId,
+			conversationId,
+			senderUserId: user.id,
+			content,
+			verified: true,
+			isPublic: Boolean(user.is_owner),
+			replyToMessageId: replyToPost.id,
+			media: mediaCheck.media ? {
+				id: mediaCheck.media.id,
+				kind: mediaCheck.media.kind,
+				mime: mediaCheck.media.mime,
+				byteSize: mediaCheck.media.byteSize,
+				alt,
+				width: mediaCheck.media.width ?? null,
+				height: mediaCheck.media.height ?? null,
+				r2Key: mediaCheck.media.r2Key,
+			} : null,
+			previews,
+		});
+	} catch (error) {
+		await deleteR2Keys(env, cleanupKeys);
+		throw error;
+	}
+	if (user.is_owner) {
+		ctx.waitUntil(
+			notifyNewPublicPost(env, {
+				postId: replyId,
+				senderName: user.display_name,
+				content,
+				mediaKind: mediaCheck.media?.kind,
+			}).catch((error) => { logError(error, { app: 'messages', operation: 'notifyNewPublicPost' }); }),
+		);
+	} else {
+		ctx.waitUntil(
+			notifyNewMessage(env, {
+				conversationId,
+				senderIsOwner: false,
+				senderName: user.display_name,
+				content: content || (mediaCheck.media ? `Sent a ${mediaCheck.media.kind}` : ''),
+				verified: true,
+				url: `${paths.messages}?post=${encodeURIComponent(replyToPost.id)}`,
+			}).catch((error) => { logError(error, { app: 'messages', operation: 'notifyNewMessage' }); }),
+		);
+	}
+	if (returnTo === 'post' && returnPostId) {
+		return redirect(`${paths.messages}?post=${encodeURIComponent(returnPostId)}&replied=1#post-${encodeURIComponent(replyId)}`);
+	}
+	if (returnTo === 'public') {
+		return redirect(`${paths.messages}?view=public&replied=1#post-${encodeURIComponent(replyId)}`);
+	}
+	return redirect(`${paths.messages}?replied=1#post-${encodeURIComponent(replyId)}`);
 }
 
 /**
@@ -664,6 +813,11 @@ async function submitMessage(request, env, ctx, url) {
 			...draft,
 			error: `The upload was too large or unreadable. ${MEDIA_ERROR_DEFAULT}`,
 		}, error.status, user);
+	}
+
+	const replyToId = (fields.get('replyTo') ?? '').trim();
+	if (replyToId) {
+		return submitReply(request, env, ctx, url, fields, upload, user, replyToId);
 	}
 
 	if ((fields.get('mode') ?? '') === 'post') {
@@ -817,7 +971,11 @@ export const messagesHandlers = {
 			}));
 		}
 		const returnTo = String(form.get('returnTo') ?? '');
+		const returnPostId = String(form.get('returnPostId') ?? '').trim();
 		const flag = makePublic ? 'public' : 'private';
+		if (returnTo === 'post' && returnPostId) {
+			return redirect(`${paths.messages}?post=${encodeURIComponent(returnPostId)}&visibility=${flag}`);
+		}
 		if (returnTo === 'public') {
 			return redirect(`${paths.messages}?view=public&visibility=${flag}`);
 		}
