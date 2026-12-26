@@ -15,6 +15,13 @@ async function publishPublicPost(page, marker) {
 	return postId;
 }
 
+/** @param {import('@playwright/test').Request} req */
+function readLikedField(req) {
+	const body = req.postData() ?? '';
+	const match = body.match(/name="liked"\r?\n\r?\n([01])/);
+	return match ? match[1] : new URLSearchParams(body).get('liked');
+}
+
 /** @param {import('@playwright/test').Page} page @param {import('@playwright/test').Locator} button @param {boolean} javaScriptEnabled */
 async function clickLike(page, button, javaScriptEnabled) {
 	if (!javaScriptEnabled) {
@@ -220,13 +227,6 @@ test('rapid like and unlike clicks serialize requests and persist the final stat
 	const visitor = identities.create();
 	const marker = `Like serialize ${randomUUID()}`;
 
-	/** @param {import('@playwright/test').Request} req */
-	function readLikedField(req) {
-		const body = req.postData() ?? '';
-		const match = body.match(/name="liked"\r?\n\r?\n([01])/);
-		return match ? match[1] : new URLSearchParams(body).get('liked');
-	}
-
 	const ownerContext = await browser.newContext({ ...testInfo.project.use });
 	try {
 		const ownerPage = await ownerContext.newPage();
@@ -274,6 +274,55 @@ test('rapid like and unlike clicks serialize requests and persist the final stat
 		await page.reload();
 		await expect(page.locator(`article[data-post="${postId}"]`).getByRole('button', { name: /^Like\b/ })).toHaveAttribute('aria-pressed', 'false');
 		await expect(page.locator(`article[data-post="${postId}"]`).locator('[data-like-count]')).toHaveText('0');
+	} finally {
+		await ownerContext.close();
+	}
+});
+
+test('inline like failures fall back to native form submission and show server errors', { tag: ['@js', '@once'] }, async ({ page, browser, identities }, testInfo) => {
+	const owner = await identities.owner();
+	const visitor = identities.create();
+	const marker = `Like fallback ${randomUUID()}`;
+
+	const ownerContext = await browser.newContext({ ...testInfo.project.use });
+	try {
+		const ownerPage = await ownerContext.newPage();
+		await signIn(ownerPage, owner);
+		const postId = await publishPublicPost(ownerPage, marker);
+
+		await authenticate(page, visitor);
+		await page.goto('/apps/messages/');
+		const card = page.locator(`article[data-post="${postId}"]`);
+		const button = card.getByRole('button', { name: /^Like\b/ });
+		await expect(button).toHaveAttribute('aria-pressed', 'false');
+
+		// Owner removes the post from the public feed so the visitor's inline like returns 404.
+		await ownerPage.locator(`article[data-post="${postId}"]`).getByRole('button', { name: 'Remove from feed', exact: true }).click();
+		await expect(ownerPage.locator(`article[data-post="${postId}"]`).getByText('Private', { exact: true })).toBeVisible();
+
+		/** @type {Array<{ fragment: boolean, liked: string | null }>} */
+		const requests = [];
+		/** @param {import('@playwright/test').Request} req */
+		const onRequest = (req) => {
+			if (new URL(req.url()).pathname === '/apps/messages/like' && req.method() === 'POST') {
+				requests.push({
+					fragment: req.headers()['x-fragment'] === 'true',
+					liked: readLikedField(req),
+				});
+			}
+		};
+		page.on('request', onRequest);
+		try {
+			await button.click();
+			await expect(page.getByRole('alert')).toContainText('Post not found.');
+		} finally {
+			page.off('request', onRequest);
+		}
+
+		expect(requests).toEqual([
+			{ fragment: true, liked: '1' },
+			{ fragment: false, liked: '1' },
+		]);
 	} finally {
 		await ownerContext.close();
 	}

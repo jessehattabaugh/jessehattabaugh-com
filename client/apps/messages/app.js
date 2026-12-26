@@ -762,8 +762,6 @@ export class MessageLike extends HTMLElement {
 	#inFlight = false;
 	/** @type {boolean | null} */
 	#queuedLiked = null;
-	/** @type {{ liked: boolean, count: number } | null} */
-	#lastConfirmed = null;
 	#sparkleTimer = 0;
 
 	/** @internal */
@@ -773,7 +771,6 @@ export class MessageLike extends HTMLElement {
 		this.#connection?.abort();
 		this.#inFlight = false;
 		this.#queuedLiked = null;
-		this.#lastConfirmed = null;
 		const { signal } = (this.#connection = new AbortController());
 
 		form.addEventListener('submit', (event) => {
@@ -782,16 +779,15 @@ export class MessageLike extends HTMLElement {
 			const likedInput = form.querySelector('input[name="liked"]');
 			const countEl = form.querySelector('[data-like-count]');
 			const tooltipEl = form.querySelector('[data-like-tooltip]');
-			if (!(button instanceof HTMLButtonElement) || !(likedInput instanceof HTMLInputElement)) { return; }
+			if (!(button instanceof HTMLButtonElement) || !(likedInput instanceof HTMLInputElement)) {
+				HTMLFormElement.prototype.submit.call(form);
+				return;
+			}
 
-			const prevLiked = button.getAttribute('aria-pressed') === 'true';
 			const prevCount = Number.parseInt(countEl?.textContent ?? '0', 10) || 0;
 			const nextLiked = likedInput.value === '1';
 			const nextCount = Math.max(0, prevCount + (nextLiked ? 1 : -1));
 
-			if (this.#lastConfirmed === null) {
-				this.#lastConfirmed = { liked: prevLiked, count: prevCount };
-			}
 			this.#applyState(button, likedInput, countEl, tooltipEl, nextLiked, nextCount);
 			this.#setSparkle(button, nextLiked);
 			this.#queuedLiked = nextLiked;
@@ -805,7 +801,6 @@ export class MessageLike extends HTMLElement {
 		this.#connection = null;
 		this.#inFlight = false;
 		this.#queuedLiked = null;
-		this.#lastConfirmed = null;
 		if (this.#sparkleTimer) {
 			window.clearTimeout(this.#sparkleTimer);
 			this.#sparkleTimer = 0;
@@ -815,6 +810,7 @@ export class MessageLike extends HTMLElement {
 	/**
 	 * Send queued like mutations one at a time, coalescing rapid toggles to the latest intent
 	 * so an earlier in-flight write can never race ahead of a later one in D1.
+	 * Falls back to native form submission if a fragment request fails or returns an unexpected response.
 	 * @param {HTMLFormElement} form
 	 * @param {HTMLButtonElement} button
 	 * @param {HTMLInputElement} likedInput
@@ -856,7 +852,6 @@ export class MessageLike extends HTMLElement {
 			}
 			const confirmedLiked = nextButton.getAttribute('aria-pressed') === 'true';
 			const confirmedCount = Number.parseInt(nextCountEl?.textContent ?? '0', 10) || 0;
-			this.#lastConfirmed = { liked: confirmedLiked, count: confirmedCount };
 			if (this.#queuedLiked === confirmedLiked) {
 				this.#queuedLiked = null;
 			}
@@ -867,11 +862,11 @@ export class MessageLike extends HTMLElement {
 			}
 		} catch {
 			if (!signal.aborted && this.isConnected) {
+				const fallbackLiked = this.#queuedLiked ?? targetLiked;
 				this.#queuedLiked = null;
-				if (this.#lastConfirmed) {
-					this.#applyState(button, likedInput, countEl, tooltipEl, this.#lastConfirmed.liked, this.#lastConfirmed.count);
-				}
 				this.#setSparkle(button, false);
+				likedInput.value = fallbackLiked ? '1' : '0';
+				HTMLFormElement.prototype.submit.call(form);
 			}
 		} finally {
 			this.#inFlight = false;
