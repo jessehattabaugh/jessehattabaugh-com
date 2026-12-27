@@ -5,27 +5,18 @@ import { test, expect } from '@playwright/test';
 // alert are legitimate outcomes alongside Rainbow Hour timing.
 test('initial page hides coordinate inputs and notifications until a location is provided', async ({ page, javaScriptEnabled }) => {
 	await page.goto('/apps/rainbow-hour/');
+	await expect(page.getByRole('heading', { name: 'Never miss a rainbow.', exact: true })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Sign in for alerts & photos', exact: true })).toBeVisible();
 	await expect(page.getByLabel('Latitude', { exact: true })).toBeHidden();
 	await expect(page.getByLabel('Longitude', { exact: true })).toBeHidden();
 	await expect(page.getByText('Enable Rainbow Hour Notifications', { exact: true })).toHaveCount(0);
+	await expect(page.locator('[data-rainbow-guide]')).toHaveCount(0);
 	if (javaScriptEnabled) {
-		await expect(page.getByRole('button', { name: 'Is it Rainbow Hour?', exact: true })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Check My Sky', exact: true })).toBeVisible();
 	} else {
-		await expect(page.getByRole('button', { name: 'Is it Rainbow Hour?', exact: true })).toBeHidden();
+		await expect(page.getByRole('button', { name: 'Check My Sky', exact: true })).toBeHidden();
 	}
-	const guideImages = page.locator('[data-rainbow-guide] img');
-	await expect(guideImages).toHaveCount(3);
-	/** @param {number} index */
-	async function checkGuideImage(index) {
-		const img = guideImages.nth(index);
-		await img.scrollIntoViewIfNeeded();
-		await expect.poll(() => {
-			return img.evaluate((el) => { return el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0; });
-		}).toBe(true);
-	}
-	await checkGuideImage(0);
-	await checkGuideImage(1);
-	await checkGuideImage(2);
+	await expect(page.getByRole('navigation', { name: 'Rainbow Hour sections', exact: true })).toHaveCount(0);
 });
 
 test('manual coordinates reveal hidden inputs and render a forecast with or without JavaScript', async ({ page }) => {
@@ -38,22 +29,34 @@ test('manual coordinates reveal hidden inputs and render a forecast with or with
 	const verdict = page.locator('[data-verdict]');
 	await expect(verdict).toBeVisible({ timeout: 20000 });
 	await expect(verdict).toContainText(/Rainbow Hour/);
-	await expect(page.getByRole('button', { name: 'Is it Rainbow Hour?', exact: true })).toHaveCount(0);
-	const art = page.locator('[data-sky-art]');
-	await expect(art).toBeVisible();
-	await expect.poll(() => {
-		return art.evaluate((img) => { return img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0; });
-	}).toBe(true);
+	await expect(page.getByRole('heading', { name: 'Live Sky Forecast', exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Check My Sky', exact: true })).toHaveCount(0);
+	await expect(page.locator('[data-score-value]')).toHaveText(/^\d{1,3}%$/);
+
+	const sectionNav = page.getByRole('navigation', { name: 'Rainbow Hour sections', exact: true });
+	await expect(sectionNav.getByRole('link', { name: 'Forecast', exact: true })).toBeVisible();
+	await expect(sectionNav.getByRole('link', { name: 'Alerts', exact: true })).toBeVisible();
+	await expect(sectionNav.getByRole('link', { name: 'Photos', exact: true })).toBeVisible();
+
+	// Off-hours compact mode tucks the diagram, factor breakdown, and solar note inside a disclosure.
+	const details = page.locator('details[data-sky-details]');
+	if ((await details.count()) > 0 && !(await details.evaluate((el) => { return el instanceof HTMLDetailsElement && el.open; }))) {
+		await details.locator('summary').click();
+	}
 	await expect(page.locator('[data-calculated-at]')).toContainText('sun height shifts daily with your latitude and the seasons');
 	await expect(page.locator('[data-solar-note]')).toContainText('Today’s sun peaks at');
 	await expect(page.locator('[data-solar-note]')).toContainText('20°');
-	const skyChecks = page.locator('[data-sky-checks]');
-	const isUnavailable = (await page.locator('[role="alert"]').count()) > 0;
+
+	const isUnavailable = (await page.locator('#rainbow-error[role="alert"]').count()) > 0;
 	if (!isUnavailable) {
+		await expect(page.locator('[data-sky-diagram] svg')).toBeVisible();
+		const skyChecks = page.locator('[data-sky-checks]');
 		await expect(skyChecks).toBeVisible();
-		await expect(skyChecks).toContainText('Sun side');
-		await expect(skyChecks).toContainText('Rain curtain');
-		await expect(skyChecks).toContainText('Viewpoint & Earth’s curve');
+		await expect(skyChecks.locator('meter')).toHaveCount(4);
+		await expect(skyChecks).toContainText('Sun Angle');
+		await expect(skyChecks).toContainText('Sun-Side Sky');
+		await expect(skyChecks).toContainText('Rain Curtain');
+		await expect(skyChecks).toContainText('Horizon View');
 	}
 	await expect(page.getByRole('link', { name: 'Enable Rainbow Hour Notifications', exact: true })).toBeVisible();
 	// Fragment content appears before the View Transition finishes updating history.
@@ -71,11 +74,11 @@ test('invalid coordinates keep submitted values, reveal manual inputs, and expla
 	await expect(page.getByLabel('Longitude', { exact: true })).toHaveValue('-74.006');
 });
 
-test('Is it Rainbow Hour CTA uses geolocation, hides itself, persists in localStorage, and updates location', { tag: '@js' }, async ({ page, context }) => {
+test('Check My Sky CTA uses geolocation, hides itself, persists in localStorage, and updates location', { tag: '@js' }, async ({ page, context }) => {
 	await context.grantPermissions(['geolocation']);
 	await context.setGeolocation({ latitude: 40.7128, longitude: -74.006 });
 	await page.goto('/apps/rainbow-hour/');
-	const cta = page.getByRole('button', { name: 'Is it Rainbow Hour?', exact: true });
+	const cta = page.getByRole('button', { name: 'Check My Sky', exact: true });
 	await cta.click();
 	await expect(cta).toHaveCount(0, { timeout: 20000 });
 	await expect(page.locator('[data-verdict]')).toBeVisible({ timeout: 20000 });
@@ -87,7 +90,7 @@ test('Is it Rainbow Hour CTA uses geolocation, hides itself, persists in localSt
 	// Revisit the clean URL and confirm localStorage restores the location automatically.
 	await page.goto('/apps/rainbow-hour/');
 	await expect(page.locator('[data-coords]')).toContainText('40.71°, -74.01°', { timeout: 20000 });
-	await expect(page.getByRole('button', { name: 'Is it Rainbow Hour?', exact: true })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Check My Sky', exact: true })).toHaveCount(0);
 
 	// Update location from current geolocation.
 	await context.setGeolocation({ latitude: 47.6062, longitude: -122.3321 });
@@ -105,7 +108,7 @@ test('Is it Rainbow Hour CTA uses geolocation, hides itself, persists in localSt
 test('geolocation denial reveals the manual coordinate form', { tag: '@js' }, async ({ page, context }) => {
 	await context.clearPermissions();
 	await page.goto('/apps/rainbow-hour/');
-	await page.getByRole('button', { name: 'Is it Rainbow Hour?', exact: true }).click();
+	await page.getByRole('button', { name: 'Check My Sky', exact: true }).click();
 	await expect(page.getByRole('status', { name: 'Location' })).toContainText('Location unavailable', { timeout: 15000 });
 	await expect(page.getByLabel('Latitude', { exact: true })).toBeVisible();
 	await expect(page.getByLabel('Latitude', { exact: true })).toBeEditable();

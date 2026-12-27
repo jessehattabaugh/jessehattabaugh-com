@@ -1,14 +1,68 @@
 import { test, expect } from '@playwright/test';
 
-test('maximum sun angle and radar tuning settings can be customized and persist across reloads and saved sessions', async ({ page, javaScriptEnabled }) => {
+/** @param {import('@playwright/test').Page} page */
+async function openAdvanced(page) {
+	const drawer = page.locator('details[data-advanced-tuning]');
+	if (!(await drawer.evaluate((el) => { return el instanceof HTMLDetailsElement && el.open; }))) {
+		await drawer.locator('summary').click();
+	}
+}
+
+/** @param {import('@playwright/test').Page} page */
+async function openSkyDetails(page) {
+	const details = page.locator('details[data-sky-details]');
+	if ((await details.count()) > 0 && !(await details.evaluate((el) => { return el instanceof HTMLDetailsElement && el.open; }))) {
+		await details.locator('summary').click();
+	}
+}
+
+test('alert threshold slider and quick-select presets update the reactive infographic and persist', async ({ page, javaScriptEnabled }) => {
 	await page.goto('/apps/rainbow-hour/?lat=40.7128&lon=-74.006');
+	const output = page.locator('[data-threshold-output]');
+	const tier = page.locator('[data-threshold-tier]');
+	const diagram = page.locator('[data-threshold-diagram]');
+	await expect(output).toHaveText('70%+', { timeout: 20000 });
+	await expect(tier).toHaveText('Balanced');
+	await expect(diagram.locator('svg')).toBeVisible();
+
+	await page.getByRole('link', { name: 'Vivid Only 85%', exact: true }).click();
+	await expect(page).toHaveURL(/threshold=85/, { timeout: 20000 });
+	await expect(output).toHaveText('85%+');
+	await expect(tier).toHaveText('Vivid Only');
+	const vividOpacity = await diagram.getAttribute('style');
+	expect(vividOpacity).toContain('--sim-arc-opacity');
+
+	await page.reload();
+	await expect(page.locator('[data-threshold-output]')).toHaveText('85%+');
+	await expect(page.locator('[data-threshold-tier]')).toHaveText('Vivid Only');
+
+	if (javaScriptEnabled) {
+		await page.goto('/apps/rainbow-hour/');
+		await expect(page.locator('[data-threshold-output]')).toHaveText('85%+', { timeout: 20000 });
+	}
+});
+
+test('invalid score threshold returns 422 and explains the valid range', { tag: '@once' }, async ({ page }) => {
+	const response = await page.goto('/apps/rainbow-hour/?lat=40.7128&lon=-74.006&threshold=150');
+	expect(response?.status()).toBe(422);
+	await expect(page.getByRole('alert')).toContainText('between 0% and 100%');
+	await expect(page.getByText('Enable Rainbow Hour Notifications', { exact: true })).toHaveCount(0);
+});
+
+test('advanced radar tuning settings live in a collapsed drawer, persist across reloads, and auto-open on 422', async ({ page, javaScriptEnabled }) => {
+	await page.goto('/apps/rainbow-hour/?lat=40.7128&lon=-74.006');
+	const drawer = page.locator('details[data-advanced-tuning]');
+	await expect(drawer).toBeVisible({ timeout: 20000 });
+	expect(await drawer.evaluate((el) => { return el instanceof HTMLDetailsElement && el.open; })).toBe(false);
+	await openAdvanced(page);
+
 	const angleInput = page.getByLabel('Maximum sun angle (°)', { exact: true });
 	const radiusInput = page.getByLabel('Rain search radius (miles)', { exact: true });
 	const cloudInput = page.getByLabel('Max sun-side clouds (%)', { exact: true });
 	const rainProbInput = page.getByLabel('Minimum rain chance (%)', { exact: true });
 	const altInput = page.getByLabel('Your altitude (m, optional)', { exact: true });
 
-	await expect(angleInput).toHaveValue('20', { timeout: 20000 });
+	await expect(angleInput).toHaveValue('20');
 	await expect(radiusInput).toHaveValue('15');
 	await expect(cloudInput).toHaveValue('65');
 	await expect(rainProbInput).toHaveValue('30');
@@ -26,19 +80,18 @@ test('maximum sun angle and radar tuning settings can be customized and persist 
 	await expect(page).toHaveURL(/maxCloud=45/);
 	await expect(page).toHaveURL(/minRainProb=50/);
 	await expect(page).toHaveURL(/alt=350/);
+	await openAdvanced(page);
 	await expect(angleInput).toHaveValue('42');
 	await expect(radiusInput).toHaveValue('22');
 	await expect(cloudInput).toHaveValue('45');
 	await expect(rainProbInput).toHaveValue('50');
 	await expect(altInput).toHaveValue('350');
+	await openSkyDetails(page);
 	await expect(page.locator('[data-solar-note]')).toContainText('42°');
 	await expect(page.locator('[data-angle-hint]')).toContainText('At 42°, arcs reach at least 0° high.');
-	if ((await page.locator('[data-sky-checks]').count()) > 0) {
-		await expect(page.locator('[data-sky-checks]')).toContainText('350 m');
-		await expect(page.locator('[data-sky-checks]')).toContainText('Manual height');
-	}
 
 	await page.reload();
+	await openAdvanced(page);
 	await expect(page.getByLabel('Maximum sun angle (°)', { exact: true })).toHaveValue('42');
 	await expect(page.getByLabel('Rain search radius (miles)', { exact: true })).toHaveValue('22');
 	await expect(page.getByLabel('Max sun-side clouds (%)', { exact: true })).toHaveValue('45');
@@ -47,6 +100,7 @@ test('maximum sun angle and radar tuning settings can be customized and persist 
 
 	if (javaScriptEnabled) {
 		await page.goto('/apps/rainbow-hour/');
+		await openAdvanced(page);
 		await expect(page.getByLabel('Maximum sun angle (°)', { exact: true })).toHaveValue('42', { timeout: 20000 });
 		await expect(page.getByLabel('Rain search radius (miles)', { exact: true })).toHaveValue('22');
 		await expect(page.getByLabel('Max sun-side clouds (%)', { exact: true })).toHaveValue('45');
@@ -55,9 +109,10 @@ test('maximum sun angle and radar tuning settings can be customized and persist 
 	}
 });
 
-test('invalid maximum sun angle returns 422, preserves the submitted value, and keeps saved preferences intact', { tag: '@desktop' }, async ({ page, javaScriptEnabled }) => {
+test('invalid maximum sun angle returns 422, auto-opens Advanced drawer, preserves value, and keeps saved preferences', { tag: '@desktop' }, async ({ page, javaScriptEnabled }) => {
 	if (javaScriptEnabled) {
 		await page.goto('/apps/rainbow-hour/?lat=40.7128&lon=-74.006&maxAngle=42');
+		await openAdvanced(page);
 		await expect(page.getByLabel('Maximum sun angle (°)', { exact: true })).toHaveValue('42', { timeout: 20000 });
 	}
 	/** @param {string} badAngle */
@@ -74,16 +129,18 @@ test('invalid maximum sun angle returns 422, preserves the submitted value, and 
 	await assertInvalidAngle('5');
 	if (javaScriptEnabled) {
 		await page.goto('/apps/rainbow-hour/');
+		await openAdvanced(page);
 		await expect(page.getByLabel('Maximum sun angle (°)', { exact: true })).toHaveValue('42', { timeout: 20000 });
 	}
 });
 
-test('invalid tuning parameters return 422, preserve submitted values, and hide notifications', { tag: '@once' }, async ({ page }) => {
+test('invalid tuning parameters return 422, auto-open Advanced drawer, preserve submitted values, and hide notifications', { tag: '@once' }, async ({ page }) => {
 	/** @param {string} param @param {string} label @param {string} value @param {string} text */
 	async function assertInvalidParam(param, label, value, text) {
 		const response = await page.goto(`/apps/rainbow-hour/?lat=40.7128&lon=-74.006&${param}`);
 		expect(response?.status()).toBe(422);
 		await expect(page.getByRole('alert')).toContainText(text);
+		await expect(page.getByLabel(label, { exact: true })).toBeVisible();
 		await expect(page.getByLabel(label, { exact: true })).toHaveValue(value);
 		await expect(page.getByText('Enable Rainbow Hour Notifications', { exact: true })).toHaveCount(0);
 	}
