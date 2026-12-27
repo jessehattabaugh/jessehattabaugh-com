@@ -9,7 +9,32 @@ import { componentCatalog, componentDeclarations, kitCatalog } from '../componen
 import { apiTable } from '../shared/cem-docs.js';
 import { breadcrumb } from '../shared/breadcrumb.js';
 
-const componentsHead = html`${codeBlockHead}<link rel="stylesheet" href="${paths.appInstall}styles.css" /><link rel="stylesheet" href="${paths.pushSubscription}styles.css" />`;
+const componentsHead = html`${codeBlockHead}<link rel="stylesheet" href="${paths.appInstall}styles.css" /><link rel="stylesheet" href="${paths.pushSubscription}styles.css" /><link rel="stylesheet" href="${paths.siteAccount}styles.css" />`;
+
+/** @param {{ menuId: string, navLabel: string, compact?: boolean, signedIn?: boolean }} options */
+function sampleAccount({ menuId, navLabel, compact = false, signedIn = true }) {
+	const name = signedIn ? 'Jesse Hattabaugh' : 'Signed out';
+	const ariaLabel = signedIn ? `Account menu for ${name}` : 'Account menu for signed-out visitor';
+	return html`<site-account${compact && html` compact`}><nav aria-label="${navLabel}">
+		<button type="button" popovertarget="${menuId}" aria-label="${ariaLabel}">
+			<span data-avatar>${signedIn
+				? html`<img src="${paths.avatar}" alt="" width="40" height="40" />`
+				: html`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="${paths.siteAccount}icons.svg#account" /></svg>`}</span>
+			<span data-identity>
+				<strong>${name}</strong>
+				${signedIn && html`<span>@jesse</span>`}
+			</span>
+			<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false" data-menu-indicator><use href="${paths.siteAccount}icons.svg#more" /></svg>
+		</button>
+		<div popover id="${menuId}">
+			${signedIn
+				? html`<a href="${paths.profile}?returnTo=${encodeURIComponent(paths.siteAccount)}">Your account</a>
+				<form method="post" action="${paths.logout}" aria-label="Sign out" data-no-enhance><input type="hidden" name="returnTo" value="${paths.siteAccount}" /><button type="submit">Sign out</button></form>`
+				: html`<a href="${paths.login}?returnTo=${encodeURIComponent(paths.siteAccount)}">Sign in</a>`}
+			<a href="${paths.home}">Back to jessehattabaugh.com</a>
+		</div>
+	</nav></site-account>`;
+}
 
 /** @param {string} label @param {string} language @param {string} source */
 function code(label, language, source) {
@@ -25,6 +50,9 @@ const showcases = new Map([
 	['code-block', () => { return code('Sample markup', 'HTML', '<button type="button">Save</button>'); }],
 	['push-subscription', () => {
 		return pushSubscription({ action: paths.messagePush, returnTo: paths.components, vapidPublicKey: 'demo', label: 'Enable notifications' });
+	}],
+	['site-account', () => {
+		return sampleAccount({ menuId: 'catalog-account-menu', navLabel: 'Site account example' });
 	}],
 	['web-counter', () => { return html`${webCounter(1234)}`; }],
 ]);
@@ -183,6 +211,66 @@ export function pushSubscriptionPage() {
 				${apiTable('CSS custom properties', api.cssProperties, 'push-subscription')}
 			</section>`}
 			<p><a href="${paths.pushSubscription}index.js">ES module</a> &middot; <a href="${paths.pushSubscription}styles.css">Stylesheet</a> &middot; <a href="${paths.pushSubscription}custom-elements.json">Custom Elements Manifest</a> &middot; <a href="${paths.pushSubscription}README.md">Component README</a> &middot; <a href="${paths.pushSubscription}LICENSE">MIT License</a></p>
+		</article>` });
+}
+
+export function siteAccountPage() {
+	const api = componentDeclarations.get('site-account');
+	return layout({ head: componentsHead, title: 'Site Account', path: paths.siteAccount,
+		description: 'Display a user avatar and single-line identity button that opens a native popover account menu and collapses on narrow screens.',
+		body: html`<article data-components>
+			${breadcrumb([{ label: 'All components', href: paths.components }, { label: 'Site Account', href: paths.siteAccount }])}
+			<h1>Site Account</h1>
+			<p>${api?.description ?? 'Displays a user avatar and single-line identity button that opens a native popover account menu.'}</p>
+			<section aria-labelledby="site-account-signed-in">
+				<h2 id="site-account-signed-in">Signed-in account</h2>
+				<div data-live-example>${sampleAccount({ menuId: 'account-menu-signed-in', navLabel: 'Signed-in account example' })}</div>
+				<p>Long display names and handles truncate on a single line. Below <code>48rem</code> (or inside a container narrower than <code>13rem</code>), the trigger collapses to the circular avatar.</p>
+			</section>
+			<section aria-labelledby="site-account-signed-out">
+				<h2 id="site-account-signed-out">Signed-out visitor</h2>
+				<div data-live-example>${sampleAccount({ menuId: 'account-menu-signed-out', navLabel: 'Signed-out account example', signedIn: false })}</div>
+			</section>
+			<section aria-labelledby="site-account-compact">
+				<h2 id="site-account-compact">Compact avatar-only trigger</h2>
+				<div data-live-example>${sampleAccount({ menuId: 'account-menu-compact', navLabel: 'Compact account example', compact: true })}</div>
+			</section>
+			<section aria-labelledby="site-account-usage">
+				<h2 id="site-account-usage">Usage</h2>
+				${code('Site Account HTML', 'HTML', `<link rel="stylesheet" href="./styles.css">
+<script type="module" src="./index.js"></script>
+
+<site-account>
+	<nav aria-label="Site account">
+		<button type="button" popovertarget="account-menu" aria-label="Account menu for Jesse Hattabaugh">
+			<span data-avatar><img src="/branding/avatar-96.png" alt="" width="40" height="40" /></span>
+			<span data-identity>
+				<strong>Jesse Hattabaugh</strong>
+				<span>@jesse</span>
+			</span>
+			<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false" data-menu-indicator>
+				<use href="./icons.svg#more" />
+			</svg>
+		</button>
+		<div popover id="account-menu">
+			<a href="/account">Your account</a>
+			<form method="post" action="/logout" aria-label="Sign out">
+				<button type="submit">Sign out</button>
+			</form>
+			<a href="/">Back to jessehattabaugh.com</a>
+		</div>
+	</nav>
+</site-account>`)}
+				<p>Keep <code>styles.css</code> and <code>icons.svg</code> next to <code>index.js</code>. Without JavaScript, the native <code>popovertarget</code> attribute still opens and closes the account menu, and light-dismiss and <code>Escape</code> work natively. Adding <code>index.js</code> synchronizes <code>aria-expanded</code>, dispatches <code>site-account-toggle</code>, supports <code>ArrowDown</code>/<code>ArrowUp</code> focus into the menu, and provides a coordinate fallback for browsers without CSS Anchor Positioning.</p>
+			</section>
+			${api && html`<section aria-labelledby="site-account-api">
+				<h2 id="site-account-api">API</h2>
+				${apiTable('Attributes', api.attributes, 'site-account')}
+				${apiTable('Events', api.events, 'site-account')}
+				${apiTable('Light-DOM hooks', api['x-markup'], 'site-account')}
+				${apiTable('CSS custom properties', api.cssProperties, 'site-account')}
+			</section>`}
+			<p><a href="${paths.siteAccount}index.js">ES module</a> &middot; <a href="${paths.siteAccount}styles.css">Stylesheet</a> &middot; <a href="${paths.siteAccount}icons.svg">Icons sprite</a> &middot; <a href="${paths.siteAccount}custom-elements.json">Custom Elements Manifest</a> &middot; <a href="${paths.siteAccount}README.md">Component README</a> &middot; <a href="${paths.siteAccount}LICENSE">MIT License</a></p>
 		</article>` });
 }
 

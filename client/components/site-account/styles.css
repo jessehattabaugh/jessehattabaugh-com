@@ -1,0 +1,244 @@
+/* Self-contained styling for <site-account> avatar trigger, single-line identity, and popover menu. */
+@layer site-account {
+	site-account {
+		display: block;
+		min-inline-size: 0;
+		font-family: var(--site-account-font, var(--font-sans, system-ui, sans-serif));
+		color: var(--site-account-text, var(--color-text, CanvasText));
+	}
+
+	site-account > nav {
+		min-inline-size: 0;
+		max-inline-size: 100%;
+	}
+
+	site-account [popovertarget] {
+		display: inline-flex;
+		align-items: center;
+		justify-content: flex-start;
+		gap: .625rem;
+		min-inline-size: 3rem;
+		min-block-size: 3rem;
+		max-inline-size: var(--site-account-max-inline-size, 100%);
+		padding: .25rem .75rem .25rem .25rem;
+		background: var(--site-account-surface, var(--color-surface, Canvas));
+		color: var(--site-account-text, var(--color-text, CanvasText));
+		border: 1px solid var(--site-account-border, var(--color-border, color-mix(in oklab, currentColor 18%, transparent)));
+		border-radius: var(--site-account-radius, var(--radius-pill, 9999px));
+		box-shadow: var(--site-account-trigger-shadow, none);
+		font: inherit;
+		font-size: .9375rem;
+		line-height: 1.25;
+		text-align: start;
+		cursor: pointer;
+		transition: background-color 0.15s, border-color 0.15s;
+
+		&:hover,
+		&[aria-expanded='true'],
+		&:has(+ :popover-open) {
+			background: var(--site-account-surface-hover, var(--color-surface-subtle, color-mix(in oklab, currentColor 8%, transparent)));
+		}
+
+		&:focus-visible {
+			outline: 2px solid var(--color-accent, Highlight);
+			outline-offset: 2px;
+		}
+	}
+
+	site-account [data-avatar] {
+		display: grid;
+		place-items: center;
+		flex: none;
+		inline-size: var(--site-account-avatar-size, 2.5rem);
+		block-size: var(--site-account-avatar-size, 2.5rem);
+		border-radius: 50%;
+		overflow: hidden;
+		background: var(--site-account-avatar-bg, var(--color-accent-soft, color-mix(in oklab, currentColor 10%, transparent)));
+		color: var(--site-account-avatar-color, var(--color-accent, LinkText));
+
+		> img {
+			inline-size: 100%;
+			block-size: 100%;
+			object-fit: cover;
+		}
+
+		> svg {
+			display: block;
+		}
+	}
+
+	site-account [data-identity] {
+		display: grid;
+		flex: 1 1 auto;
+		min-inline-size: 0;
+		text-align: start;
+
+		> * {
+			overflow: hidden;
+			white-space: nowrap;
+			text-overflow: ellipsis;
+		}
+
+		> strong {
+			font-weight: 600;
+		}
+
+		> span {
+			font-size: .8125rem;
+			color: var(--site-account-text-muted, var(--color-text-muted, GrayText));
+		}
+	}
+
+	site-account [data-menu-indicator] {
+		display: block;
+		flex: none;
+		color: var(--site-account-text-muted, var(--color-text-muted, GrayText));
+	}
+
+	site-account [popover] {
+		inline-size: var(--site-account-menu-width, min(18.5rem, calc(100dvw - 1rem)));
+		max-block-size: calc(100dvh - 5rem);
+		overflow-y: auto;
+		padding: .5rem;
+		border: 1px solid var(--site-account-menu-border, var(--site-account-border, var(--color-border, color-mix(in oklab, currentColor 18%, transparent))));
+		border-radius: var(--site-account-menu-radius, 1rem);
+		background: var(--site-account-menu-surface, var(--site-account-surface, var(--color-surface, Canvas)));
+		color: var(--site-account-text, var(--color-text, CanvasText));
+		box-shadow: var(--site-account-menu-shadow, 0 4px 24px rgb(0 0 0 / 0.18));
+
+		&:popover-open {
+			display: grid;
+			gap: .25rem;
+		}
+
+		form {
+			margin: 0;
+			display: block;
+		}
+
+		:is(a, button) {
+			display: flex;
+			align-items: center;
+			justify-content: flex-start;
+			inline-size: 100%;
+			min-block-size: 44px;
+			padding-block: .5rem;
+			padding-inline: .75rem;
+			border: 0;
+			border-radius: var(--radius, .75rem);
+			background: transparent;
+			color: var(--site-account-text, var(--color-text, CanvasText));
+			font: inherit;
+			font-size: .9375rem;
+			font-weight: 600;
+			line-height: 1.25;
+			text-align: start;
+			text-decoration: none;
+			box-shadow: none;
+			transform: none;
+			cursor: pointer;
+			overflow-wrap: anywhere;
+
+			&:hover {
+				background: var(--site-account-surface-hover, var(--color-surface-subtle, color-mix(in oklab, currentColor 8%, transparent)));
+				color: var(--site-account-text, var(--color-text, CanvasText));
+			}
+
+			&:focus-visible {
+				outline: 2px solid var(--color-accent, Highlight);
+				outline-offset: -2px;
+			}
+		}
+	}
+
+	@supports (position-area: block-start) {
+		site-account [popover] {
+			position-anchor: auto;
+			inset: auto;
+			margin: 0;
+			margin-block: .5rem;
+			position-area: block-start span-inline-end;
+			position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+		}
+	}
+
+	@supports not (position-area: block-start) {
+		site-account [popover][data-positioned] {
+			position: fixed;
+			inset: auto;
+			margin: 0;
+		}
+	}
+
+	/* Collapse to a circular avatar button when explicitly compact. */
+	site-account[compact] [popovertarget] {
+		justify-content: center;
+		inline-size: 3rem;
+		block-size: 3rem;
+		padding: .25rem;
+		gap: 0;
+	}
+
+	site-account[compact] :is([data-identity], [data-menu-indicator]) {
+		display: none;
+	}
+
+	@media (width < 48rem) {
+		site-account [popovertarget] {
+			justify-content: center;
+			inline-size: 3rem;
+			block-size: 3rem;
+			padding: .25rem;
+			gap: 0;
+		}
+
+		site-account :is([data-identity], [data-menu-indicator]) {
+			display: none;
+		}
+	}
+
+	@container (inline-size < 13rem) {
+		site-account [popovertarget] {
+			justify-content: center;
+			inline-size: 3rem;
+			block-size: 3rem;
+			padding: .25rem;
+			gap: 0;
+		}
+
+		site-account :is([data-identity], [data-menu-indicator]) {
+			display: none;
+		}
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		site-account [popover] {
+			opacity: 0;
+			transition: opacity, display, overlay;
+			transition-duration: .12s;
+			transition-behavior: allow-discrete;
+		}
+
+		site-account [popover]:popover-open {
+			opacity: 1;
+			transition-duration: .1s;
+
+			@starting-style {
+				opacity: 0;
+			}
+		}
+	}
+
+	@media (forced-colors: active) {
+		site-account [popovertarget],
+		site-account [popover] {
+			border-color: ButtonText;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		site-account [popovertarget] {
+			transition: none;
+		}
+	}
+}

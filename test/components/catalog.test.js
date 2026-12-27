@@ -15,6 +15,7 @@ test('catalog showcases components and links to documentation', async ({ page })
 	await expect(page.getByRole('region', { name: 'app-install', exact: true })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'code-block', exact: true })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'push-subscription', exact: true })).toBeVisible();
+	await expect(page.getByRole('region', { name: 'site-account', exact: true })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'web-counter', exact: true })).toBeVisible();
 	await page.getByRole('region', { name: 'web-counter', exact: true }).getByRole('link', { name: 'Documentation and examples for Web Counter' }).click();
 	await expect(page.getByRole('heading', { name: 'Web Counter', level: 1 })).toBeVisible();
@@ -64,12 +65,13 @@ test('published components and kits ship their manifests, modules, stylesheets, 
 	const catalogResponse = await request.get('/components/catalog.json');
 	expect(catalogResponse.ok()).toBe(true);
 	const catalog = await catalogResponse.json();
-	expect(catalog.components.map((/** @type {{ tag: string }} */ entry) => { return entry.tag; })).toEqual(['app-install', 'code-block', 'push-subscription', 'web-counter']);
+	expect(catalog.components.map((/** @type {{ tag: string }} */ entry) => { return entry.tag; })).toEqual(['app-install', 'code-block', 'push-subscription', 'site-account', 'web-counter']);
 
 	await Promise.all([
 		['app-install', paths.appInstall],
 		['code-block', paths.codeBlock],
 		['push-subscription', paths.pushSubscription],
+		['site-account', paths.siteAccount],
 		['web-counter', paths.webCounter],
 	].map(async ([tag, basePath]) => {
 		const entry = catalog.components.find((/** @type {{ tag: string }} */ item) => { return item.tag === tag; });
@@ -83,7 +85,9 @@ test('published components and kits ship their manifests, modules, stylesheets, 
 		expect(manifest.ok(), entry.manifest).toBe(true);
 		expect((await manifest.json()).modules.flatMap((/** @type {{ declarations?: unknown[] }} */ { declarations = [] }) => { return declarations; }))
 			.toContainEqual(expect.objectContaining({ tagName: tag }));
-		await expectPublished(request, [entry.module, entry.stylesheet, `${basePath}README.md`, `${basePath}LICENSE`]);
+		const files = [entry.module, entry.stylesheet, `${basePath}README.md`, `${basePath}LICENSE`];
+		if (tag === 'site-account') { files.push(`${basePath}icons.svg`); }
+		await expectPublished(request, files);
 	}));
 
 	const kit = catalog.kits.find((/** @type {{ id: string }} */ { id }) => { return id === 'game-kit'; });

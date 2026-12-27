@@ -1,0 +1,142 @@
+{
+	"schemaVersion": "1.0.0",
+	"readme": "README.md",
+	"modules": [
+		{
+			"kind": "javascript-module",
+			"path": "index.js",
+			"declarations": [
+				{
+					"kind": "class",
+					"description": "Displays a user avatar and single-line identity button that opens a native popover account menu.\nCollapses to the avatar on narrow viewports, inside narrow containers, or when `compact` is set.",
+					"name": "SiteAccount",
+					"cssProperties": [
+						{
+							"description": "Trigger button background color.",
+							"name": "--site-account-surface"
+						},
+						{
+							"description": "Trigger button and menu item hover background color.",
+							"name": "--site-account-surface-hover"
+						},
+						{
+							"description": "Primary text color for the trigger and menu items.",
+							"name": "--site-account-text"
+						},
+						{
+							"description": "Secondary text color for the optional handle line.",
+							"name": "--site-account-text-muted"
+						},
+						{
+							"description": "Border color for the trigger button.",
+							"name": "--site-account-border"
+						},
+						{
+							"description": "Corner radius for the trigger button.",
+							"name": "--site-account-radius"
+						},
+						{
+							"description": "Font family for the trigger and menu.",
+							"name": "--site-account-font"
+						},
+						{
+							"description": "Box shadow applied to the trigger button.",
+							"name": "--site-account-trigger-shadow"
+						},
+						{
+							"description": "Maximum inline size of the trigger button.",
+							"name": "--site-account-max-inline-size"
+						},
+						{
+							"description": "Diameter of the circular avatar container.",
+							"name": "--site-account-avatar-size"
+						},
+						{
+							"description": "Background color of the avatar fallback circle.",
+							"name": "--site-account-avatar-bg"
+						},
+						{
+							"description": "Icon color of the avatar fallback SVG.",
+							"name": "--site-account-avatar-color"
+						},
+						{
+							"description": "Background color of the popover menu panel.",
+							"name": "--site-account-menu-surface"
+						},
+						{
+							"description": "Border color of the popover menu panel.",
+							"name": "--site-account-menu-border"
+						},
+						{
+							"description": "Corner radius of the popover menu panel.",
+							"name": "--site-account-menu-radius"
+						},
+						{
+							"description": "Box shadow of the popover menu panel.",
+							"name": "--site-account-menu-shadow"
+						},
+						{
+							"description": "Preferred inline size of the popover menu panel.",
+							"name": "--site-account-menu-width"
+						}
+					],
+					"events": [
+						{
+							"name": "site-account-toggle",
+							"type": {
+								"text": "CustomEvent<{ open: boolean }>"
+							},
+							"description": "Dispatched when the account popover opens or closes."
+						}
+					],
+					"attributes": [
+						{
+							"type": {
+								"text": "boolean"
+							},
+							"description": "Always render as a circular avatar-only trigger regardless of viewport width.",
+							"name": "compact"
+						}
+					],
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-avatar",
+							"description": "Circular avatar container holding a user `<img>` or fallback SVG icon."
+						},
+						{
+							"name": "data-identity",
+							"description": "Single-line identity container holding display name and optional handle."
+						},
+						{
+							"name": "data-menu-indicator",
+							"description": "Decorative overflow icon hidden when collapsed to avatar-only mode."
+						}
+					],
+					"tagName": "site-account",
+					"customElement": true
+				}
+			],
+			"exports": [
+				{
+					"kind": "js",
+					"name": "SiteAccount",
+					"declaration": {
+						"name": "SiteAccount",
+						"module": "index.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "site-account",
+					"declaration": {
+						"name": "SiteAccount",
+						"module": "index.js"
+					}
+				}
+			]
+		}
+	]
+}
