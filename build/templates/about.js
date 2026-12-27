@@ -23,8 +23,7 @@ function aboutFragment() {
 					Can you get through your site without a mouse? What still works if you flip
 					JavaScript off? I got a little carried away with that last question. On
 					<a href="${paths.messages}">Jessages</a> you can sign in, send me a photo, and
-					check for my reply without a single line of client script&mdash;and yes, even my
-					faux-3D arcade game still runs.
+					check for my reply without a single line of client script.
 				</p>
 				<h2>Elsewhere</h2>
 				<ul data-link-list class="list-plain">

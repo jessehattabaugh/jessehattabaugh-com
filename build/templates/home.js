@@ -9,7 +9,7 @@ function homeFragment() {
 				<p data-eyebrow class="chip">Jesse Hattabaugh &middot; Software Engineer</p>
 				<h1>${routes.home.heading}</h1>
 				<p>
-					I build web apps, browser games, and standalone HTML components&mdash;no frameworks,
+					I build web apps and standalone HTML components&mdash;no frameworks,
 					no bundlers, and they still work with JavaScript turned off.
 				</p>
 				<p>
@@ -35,36 +35,14 @@ function homeFragment() {
 				</picture>
 				<figcaption>
 					<span class="chip">0 bundlers</span>
+					<span class="chip">0 frameworks</span>
 					<span class="chip">4 PWAs</span>
-					<span class="chip">1 HTML arcade game</span>
 				</figcaption>
 			</figure>
 		</section>
 		<section aria-labelledby="explore-heading" data-bento>
 			<h2 id="explore-heading">Start somewhere fun</h2>
 			<ul class="list-plain">
-				<li>
-					<article data-card="wide" class="card card-lift">
-						<div>
-							<p data-eyebrow class="chip">Browser Game</p>
-							<h3><a href="${paths.aetherWing}">Aether Wing</a></h3>
-							<p>
-								A faux-3D arcade shooter written in plain HTML. Fly three sectors with
-								keyboard, touch, gamepad&mdash;or radio buttons with JavaScript off.
-							</p>
-							<span data-card-action class="meta" aria-hidden="true">Play Aether Wing &rarr;</span>
-						</div>
-						<div data-card-art>
-							<img
-								src="${paths.aetherWing}cover.png"
-								alt="Aether Wing pixel-art flight over a perspective grid"
-								width="640"
-								height="400"
-								loading="lazy"
-							/>
-						</div>
-					</article>
-				</li>
 				<li>
 					<article data-card="apps" class="card card-lift">
 						<div>
@@ -91,7 +69,7 @@ function homeFragment() {
 							<h3><a href="${paths.components}">Components</a></h3>
 							<p>
 								Drop-in Web Standard Custom Elements&mdash;including the odometer in
-								the footer and the kit behind Aether Wing.
+								the footer, syntax-highlighted code blocks, and an image lightbox.
 							</p>
 						</div>
 						<span data-card-action class="meta" aria-hidden="true">Browse components &rarr;</span>
@@ -131,7 +109,7 @@ function homeFragment() {
 				<li class="card">
 					<span data-num class="chip">01</span>
 					<h3>No-JS baseline</h3>
-					<p>Every form, message thread, map, and even the arcade shooter works with plain HTML before any script loads.</p>
+					<p>Every form, message thread, lightbox, and route planner works with plain HTML before any script loads.</p>
 				</li>
 				<li class="card">
 					<span data-num class="chip">02</span>
@@ -155,7 +133,7 @@ export const home = () => {
 	return layout({
 		title: 'Home',
 		path: paths.home,
-		description: 'Jesse Hattabaugh — web apps, an HTML arcade game, and standalone Custom Elements that work even with JavaScript off.',
+		description: 'Jesse Hattabaugh — web apps and standalone Custom Elements that work even with JavaScript off.',
 		body: homeFragment(),
 	});
 };

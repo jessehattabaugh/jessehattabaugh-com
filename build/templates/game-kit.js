@@ -38,7 +38,7 @@ export function gameKit() {
 		head, scripts, title: 'Game Kit', path: paths.gameKit,
 		description: 'Build Aether Wing step by step with Game Kit. Try live HTML examples and read the reference for every element.',
 		body: html`<article data-components data-game-kit-docs>
-			${breadcrumb([{ label: 'Kits', href: `${paths.components}#kits` }, { label: 'Game Kit', href: paths.gameKit }])}
+			${breadcrumb([{ label: 'All components', href: paths.components }, { label: 'Game Kit', href: paths.gameKit }])}
 			<h1>Game Kit</h1>
 			<p>Build a single-sector slice of Aether Wing from a blank viewport up to a launch menu—one HTML element per step, with live demos and reference tables.</p>
 			<nav aria-label="Game Kit resources">
@@ -87,7 +87,7 @@ export function gameKitElement(tag, api) {
 		head, scripts, title: tag, path: gameKitReference(tag),
 		description: `${tag} reference with live examples, attributes, events, and CSS properties.`,
 		body: html`<article data-components data-game-kit-docs>
-			${breadcrumb([{ label: 'Kits', href: `${paths.components}#kits` }, { label: 'Game Kit', href: paths.gameKit }, { label: tag, href: gameKitReference(tag) }])}
+			${breadcrumb([{ label: 'All components', href: paths.components }, { label: 'Game Kit', href: paths.gameKit }, { label: tag, href: gameKitReference(tag) }])}
 			<h1>${tag}</h1>
 			<p>${api.description}</p>
 			<nav aria-label="On this page"><a href="#examples">Examples</a> <a href="#api">API</a></nav>

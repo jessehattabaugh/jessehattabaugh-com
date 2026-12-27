@@ -24,15 +24,17 @@ test('home shows the main navigation, site icon and app links', async ({ page })
 	await expect(siteIcon).toHaveAttribute('src', paths.siteIcon);
 	await expectImageLoaded(siteIcon);
 	const labels = navigationRoutes.map((route) => { return route.navigation ?? ''; });
-	expect(labels).toEqual(['About', 'Apps', 'Games', 'Components']);
+	expect(labels).toEqual(['About', 'Apps', 'Components']);
 	await expect(nav.getByRole('listitem').getByRole('link')).toHaveText(labels);
 	await expect(nav.getByRole('link', { name: 'Contact' })).toHaveCount(0);
+	await expect(nav.getByRole('link', { name: 'Games' })).toHaveCount(0);
 	await Promise.all(labels.map((name) => {
 		return expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
 	}));
 	const main = page.getByRole('main');
 	await expect(main.getByRole('link', { name: 'Explore the apps', exact: true })).toHaveAttribute('href', paths.apps);
 	await expect(main.getByRole('link', { name: 'Send me a message', exact: true })).toHaveAttribute('href', paths.messages);
+	await expect(main.locator(`a[href="${paths.games}"], a[href="${paths.aetherWing}"], a[href="${paths.gameKit}"]`)).toHaveCount(0);
 
 	const launcher = page.getByRole('complementary', { name: 'Jessages', exact: true }).getByRole('link', { name: 'Open Jessages', exact: true });
 	await expect(launcher).toBeVisible();

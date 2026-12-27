@@ -812,15 +812,8 @@
 		li {
 			display: flex;
 
-			@media (min-width: 42rem) {
-				&:has(> [data-card='wide']),
-				&:has(> [data-card='apps']) {
-					grid-column: 1 / -1;
-				}
-			}
 			@media (min-width: 60rem) {
-				&:has(> [data-card='wide']) { grid-column: span 7; }
-				&:has(> [data-card='apps']) { grid-column: span 5; }
+				&:has(> [data-card='apps']) { grid-column: 1 / -1; }
 				&:has(> [data-card='standard']) { grid-column: span 4; }
 			}
 		}
@@ -869,7 +862,7 @@
 			}
 		}
 
-		[data-card='wide'] {
+		[data-card='apps'] {
 			background:
 				radial-gradient(ellipse at top right, light-dark(color-mix(in oklab, var(--aero-cyan) 22%, transparent), color-mix(in oklab, var(--aero-cyan) 16%, transparent)), transparent 60%),
 				var(--aero-glass-sheen),
@@ -877,42 +870,39 @@
 
 			@media (min-width: 60rem) {
 				display: grid;
-				grid-template-columns: minmax(0, 1fr) minmax(12rem, 15rem);
+				grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
+				column-gap: var(--space-lg);
 				align-items: center;
+				align-content: center;
+
+				> [data-icon-dock] {
+					grid-column: 2;
+					grid-row: 1 / span 2;
+				}
+
+				> [data-card-action] {
+					grid-column: 1;
+				}
 			}
 
-			[data-card-art] {
+			[data-icon-dock] {
+				display: grid;
+				grid-template-columns: repeat(4, minmax(0, 1fr));
+				gap: 0.65rem;
+				padding: 0.75rem;
 				border-radius: var(--radius);
-				overflow: hidden;
+				background: var(--color-surface-subtle);
 				border: 1px solid var(--color-inner-border);
-				background: color-mix(in oklab, var(--aero-ink-dark) 90%, var(--color-bg));
-				box-shadow: 0 10px 26px -12px rgb(0 0 0 / 0.38);
+				box-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.08));
 
 				img {
 					inline-size: 100%;
+					max-inline-size: 3.25rem;
 					block-size: auto;
-					image-rendering: pixelated;
+					margin-inline: auto;
+					border-radius: 22%;
+					box-shadow: 0 6px 14px rgb(0 0 0 / 0.28);
 				}
-			}
-		}
-
-		[data-card='apps'] [data-icon-dock] {
-			display: grid;
-			grid-template-columns: repeat(4, minmax(0, 1fr));
-			gap: 0.65rem;
-			padding: 0.75rem;
-			border-radius: var(--radius);
-			background: var(--color-surface-subtle);
-			border: 1px solid var(--color-inner-border);
-			box-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.08));
-
-			img {
-				inline-size: 100%;
-				max-inline-size: 3.25rem;
-				block-size: auto;
-				margin-inline: auto;
-				border-radius: 22%;
-				box-shadow: 0 6px 14px rgb(0 0 0 / 0.28);
 			}
 		}
 	}

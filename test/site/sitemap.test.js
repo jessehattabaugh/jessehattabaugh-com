@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { sitemapPaths as pages } from '../../shared/routes.js';
+import { paths, sitemapPaths as pages } from '../../shared/routes.js';
 
 test('the root sitemap lists every canonical public document and robots advertises it', { tag: '@once' }, async ({ page, request }) => {
 	const response = await request.get('/sitemap.xml');
@@ -14,6 +14,9 @@ test('the root sitemap lists every canonical public document and robots advertis
 	const urls = locations.map((location) => { return new URL(location); });
 	expect(new Set(locations).size).toBe(locations.length);
 	expect(urls.map((url) => { return url.pathname; }).sort()).toEqual([...pages].sort());
+	expect(pages).not.toContain(paths.games);
+	expect(pages).not.toContain(paths.aetherWing);
+	expect(pages).not.toContain(paths.gameKit);
 	for (const url of urls) {
 		expect(url.protocol).toBe('https:');
 		expect(url.hostname.endsWith('.workers.dev')).toBe(false);
