@@ -1,0 +1,165 @@
+{
+	"schemaVersion": "1.0.0",
+	"readme": "README.md",
+	"modules": [
+		{
+			"kind": "javascript-module",
+			"path": "index.js",
+			"declarations": [
+				{
+					"kind": "class",
+					"description": "Enhances a composer form with local image/video previews, clipboard image paste,\npre-upload validation, duplicate-submit locking, and live upload/conversion progress via `<progress>`.\nFalls back to native form submission when JavaScript is unavailable.",
+					"name": "PostComposer",
+					"cssProperties": [
+						{
+							"description": "Color for the media trigger icon and focus outlines.",
+							"name": "--post-composer-accent"
+						},
+						{
+							"description": "Hover tint behind the media trigger icon.",
+							"name": "--post-composer-accent-subtle"
+						},
+						{
+							"description": "Text color for hints and upload status messages.",
+							"name": "--post-composer-muted"
+						}
+					],
+					"events": [
+						{
+							"name": "composer-file-change",
+							"type": {
+								"text": "CustomEvent<{ file: File | null, error: string | null }>"
+							},
+							"description": "Dispatched whenever the selected attachment changes, pastes, clears, or resets."
+						},
+						{
+							"name": "composer-submit-success",
+							"type": {
+								"text": "CustomEvent<{ responseUrl: string | null }>"
+							},
+							"description": "Dispatched after a successful fragment swap response."
+						}
+					],
+					"attributes": [
+						{
+							"type": {
+								"text": "string"
+							},
+							"description": "Comma-separated list of allowed MIME types. Defaults to JPEG, PNG, WebP, GIF, MP4, WebM, and QuickTime MOV.",
+							"name": "accept-types"
+						},
+						{
+							"type": {
+								"text": "number"
+							},
+							"description": "Stored image size threshold above which the server compresses the image.",
+							"name": "max-image-bytes",
+							"default": "2097152"
+						},
+						{
+							"type": {
+								"text": "number"
+							},
+							"description": "Maximum raw image upload size accepted in bytes.",
+							"name": "max-raw-image-bytes",
+							"default": "20971520"
+						},
+						{
+							"type": {
+								"text": "number"
+							},
+							"description": "Stored video size threshold above which the server transcodes the clip.",
+							"name": "max-video-bytes",
+							"default": "10485760"
+						},
+						{
+							"type": {
+								"text": "number"
+							},
+							"description": "Maximum raw video upload size accepted in bytes.",
+							"name": "max-raw-video-bytes",
+							"default": "94371840"
+						},
+						{
+							"type": {
+								"text": "number"
+							},
+							"description": "Maximum duration in seconds for videos larger than `max-video-bytes`.",
+							"name": "max-video-seconds",
+							"default": "60"
+						},
+						{
+							"type": {
+								"text": "string"
+							},
+							"description": "Selector for extracting server validation messages from 4xx HTML fragments.",
+							"name": "error-selector",
+							"default": "#compose-error, #messages-error, [data-form-error]"
+						}
+					],
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-composer",
+							"description": "Child `<form>` enhanced by the element."
+						},
+						{
+							"name": "data-media-input",
+							"description": "File `<input>` for attaching photos or videos."
+						},
+						{
+							"name": "data-media-preview",
+							"description": "Container where the local image or video preview is rendered."
+						},
+						{
+							"name": "data-media-alt",
+							"description": "Description fields shown when a valid attachment is selected."
+						},
+						{
+							"name": "data-remove-media",
+							"description": "Button clearing the selected or pasted attachment."
+						},
+						{
+							"name": "data-upload-progress",
+							"description": "Wrapper revealed while uploading or converting media."
+						},
+						{
+							"name": "data-upload-label",
+							"description": "Label associated with the `<progress>` indicator."
+						},
+						{
+							"name": "data-upload-status",
+							"description": "Polite live region reporting percentage and conversion status."
+						},
+						{
+							"name": "data-client-error",
+							"description": "Inline alert region for instant client-side or edge upload errors."
+						}
+					],
+					"tagName": "post-composer",
+					"customElement": true
+				}
+			],
+			"exports": [
+				{
+					"kind": "js",
+					"name": "PostComposer",
+					"declaration": {
+						"name": "PostComposer",
+						"module": "index.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "post-composer",
+					"declaration": {
+						"name": "PostComposer",
+						"module": "index.js"
+					}
+				}
+			]
+		}
+	]
+}

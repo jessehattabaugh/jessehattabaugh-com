@@ -1,0 +1,137 @@
+{
+	"schemaVersion": "1.0.0",
+	"readme": "README.md",
+	"modules": [
+		{
+			"kind": "javascript-module",
+			"path": "index.js",
+			"declarations": [
+				{
+					"kind": "class",
+					"description": "Upgrades a server-rendered compose `<dialog>` to a true modal and intercepts open, reply, and close links.\nDispatches `compose-open` before displaying so consumer apps can customize labels, hints, and mode-specific fields.",
+					"name": "ComposeDialog",
+					"cssProperties": [
+						{
+							"description": "Modal background color.",
+							"name": "--compose-dialog-surface"
+						},
+						{
+							"description": "Modal text color.",
+							"name": "--compose-dialog-text"
+						},
+						{
+							"description": "Modal border and header divider color.",
+							"name": "--compose-dialog-border"
+						},
+						{
+							"description": "Secondary text color for reply previews and tooltips.",
+							"name": "--compose-dialog-muted"
+						},
+						{
+							"description": "Accent color for reply triggers and focus indicators.",
+							"name": "--compose-dialog-accent"
+						},
+						{
+							"description": "Hover tint behind reply trigger icons.",
+							"name": "--compose-dialog-accent-subtle"
+						}
+					],
+					"events": [
+						{
+							"name": "compose-open",
+							"type": {
+								"text": "CustomEvent<{ mode: 'compose' | 'reply', postId: string, senderName: string | undefined, trigger: HTMLAnchorElement | null, article: Element | null, dialog: HTMLDialogElement }>"
+							},
+							"description": "Bubbles and is composed. Dispatched right before the modal opens so apps can adjust labels and mode-specific controls."
+						},
+						{
+							"name": "compose-close",
+							"type": {
+								"text": "CustomEvent<{ dialog: HTMLDialogElement }>"
+							},
+							"description": "Bubbles and is composed. Dispatched when the modal closes."
+						}
+					],
+					"attributes": [
+						{
+							"type": {
+								"text": "string"
+							},
+							"description": "Optional CSS selector for the click delegation container. Defaults to the nearest `[data-messages]`, `[data-rainbow]`, or `main` ancestor, falling back to `document`.",
+							"name": "scope"
+						},
+						{
+							"type": {
+								"text": "string"
+							},
+							"description": "Default dialog heading applied when opening in compose mode.",
+							"name": "compose-title"
+						},
+						{
+							"type": {
+								"text": "string"
+							},
+							"description": "Default dialog heading applied when opening in reply mode.",
+							"name": "reply-title"
+						},
+						{
+							"type": {
+								"text": "string"
+							},
+							"description": "Default submit button label applied when opening in compose mode.",
+							"name": "compose-submit"
+						},
+						{
+							"type": {
+								"text": "string"
+							},
+							"description": "Default submit button label applied when opening in reply mode.",
+							"name": "reply-submit"
+						}
+					],
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-compose-trigger",
+							"description": "Link opening the compose modal for a new post or message."
+						},
+						{
+							"name": "data-reply-trigger",
+							"description": "Post action link opening the compose modal prefilled with the target post context."
+						},
+						{
+							"name": "data-reply-context",
+							"description": "Container inside the dialog displaying the post being replied to."
+						},
+						{
+							"name": "data-dialog-close",
+							"description": "Link inside the dialog closing the modal and clearing `?compose=1` or `?replyTo=` from the URL."
+						}
+					],
+					"tagName": "compose-dialog",
+					"customElement": true
+				}
+			],
+			"exports": [
+				{
+					"kind": "js",
+					"name": "ComposeDialog",
+					"declaration": {
+						"name": "ComposeDialog",
+						"module": "index.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "compose-dialog",
+					"declaration": {
+						"name": "ComposeDialog",
+						"module": "index.js"
+					}
+				}
+			]
+		}
+	]
+}

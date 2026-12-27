@@ -14,6 +14,9 @@ test('catalog showcases components and links to documentation', async ({ page })
 	await page.goto(paths.components);
 	await expect(page.getByRole('region', { name: 'app-install', exact: true })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'code-block', exact: true })).toBeVisible();
+	await expect(page.getByRole('region', { name: 'compose-dialog', exact: true })).toBeVisible();
+	await expect(page.getByRole('region', { name: 'post-composer', exact: true })).toBeVisible();
+	await expect(page.getByRole('region', { name: 'post-like', exact: true })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'push-subscription', exact: true })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'site-account', exact: true })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'web-counter', exact: true })).toBeVisible();
@@ -45,8 +48,11 @@ test('catalog exposes the site-wide IDE manifest with resolvable registrations',
 			'account-settings',
 			'app-install',
 			'code-block',
+			'compose-dialog',
 			'email-sign-in',
 			'game-world',
+			'post-composer',
+			'post-like',
 			'push-subscription',
 			'site-account',
 			'web-counter',
@@ -65,11 +71,23 @@ test('published components and kits ship their manifests, modules, stylesheets, 
 	const catalogResponse = await request.get('/components/catalog.json');
 	expect(catalogResponse.ok()).toBe(true);
 	const catalog = await catalogResponse.json();
-	expect(catalog.components.map((/** @type {{ tag: string }} */ entry) => { return entry.tag; })).toEqual(['app-install', 'code-block', 'push-subscription', 'site-account', 'web-counter']);
+	expect(catalog.components.map((/** @type {{ tag: string }} */ entry) => { return entry.tag; })).toEqual([
+		'app-install',
+		'code-block',
+		'compose-dialog',
+		'post-composer',
+		'post-like',
+		'push-subscription',
+		'site-account',
+		'web-counter',
+	]);
 
 	await Promise.all([
 		['app-install', paths.appInstall],
 		['code-block', paths.codeBlock],
+		['compose-dialog', paths.composeDialog],
+		['post-composer', paths.postComposer],
+		['post-like', paths.postLike],
 		['push-subscription', paths.pushSubscription],
 		['site-account', paths.siteAccount],
 		['web-counter', paths.webCounter],
@@ -86,7 +104,9 @@ test('published components and kits ship their manifests, modules, stylesheets, 
 		expect((await manifest.json()).modules.flatMap((/** @type {{ declarations?: unknown[] }} */ { declarations = [] }) => { return declarations; }))
 			.toContainEqual(expect.objectContaining({ tagName: tag }));
 		const files = [entry.module, entry.stylesheet, `${basePath}README.md`, `${basePath}LICENSE`];
-		if (tag === 'site-account') { files.push(`${basePath}icons.svg`); }
+		if (['compose-dialog', 'post-composer', 'post-like', 'site-account'].includes(tag)) {
+			files.push(`${basePath}icons.svg`);
+		}
 		await expectPublished(request, files);
 	}));
 

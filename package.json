@@ -53,6 +53,9 @@
 		"./components/game-kit/world": "./client/components/game-kit/world.js",
 		"./custom-elements.json": "./custom-elements.json",
 		"./components/code-block": "./client/components/code-block/index.js",
+		"./components/compose-dialog": "./client/components/compose-dialog/index.js",
+		"./components/post-composer": "./client/components/post-composer/index.js",
+		"./components/post-like": "./client/components/post-like/index.js",
 		"./components/push-subscription": "./client/components/push-subscription/index.js",
 		"./components/site-account": "./client/components/site-account/index.js"
 	},

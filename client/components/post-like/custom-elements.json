@@ -1,0 +1,97 @@
+{
+	"schemaVersion": "1.0.0",
+	"readme": "README.md",
+	"modules": [
+		{
+			"kind": "javascript-module",
+			"path": "index.js",
+			"declarations": [
+				{
+					"kind": "class",
+					"description": "Enhances a post like toggle form with optimistic inline updates and a sparkle animation.\nFalls back to native form submission when JavaScript is unavailable or a fragment request fails.",
+					"name": "PostLike",
+					"cssProperties": [
+						{
+							"description": "Active and hover color for the heart icon and count.",
+							"name": "--post-like-color"
+						},
+						{
+							"description": "Hover background tint behind the heart icon.",
+							"name": "--post-like-subtle"
+						},
+						{
+							"description": "Ring burst animation color when liking a post.",
+							"name": "--post-like-ring"
+						},
+						{
+							"description": "Default idle color for the heart icon and count.",
+							"name": "--post-like-muted"
+						},
+						{
+							"description": "Background color of the hover/focus tooltip pill.",
+							"name": "--post-like-tooltip-bg"
+						},
+						{
+							"description": "Text color of the hover/focus tooltip pill.",
+							"name": "--post-like-tooltip-color"
+						}
+					],
+					"events": [
+						{
+							"name": "post-like-change",
+							"type": {
+								"text": "CustomEvent<{ liked: boolean, count: number }>"
+							},
+							"description": "Dispatched after the reflected like state or count changes."
+						}
+					],
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-like-form",
+							"description": "Child form targeting the like endpoint."
+						},
+						{
+							"name": "data-like-button",
+							"description": "Submit button reflecting pressed state."
+						},
+						{
+							"name": "data-like-count",
+							"description": "Element displaying the post's like total."
+						},
+						{
+							"name": "data-action-tooltip",
+							"description": "Hover/focus pill showing \"Like\" or \"Unlike\"."
+						},
+						{
+							"name": "data-sparkle",
+							"description": "Attribute applied briefly to trigger the CSS burst animation on like."
+						}
+					],
+					"tagName": "post-like",
+					"customElement": true
+				}
+			],
+			"exports": [
+				{
+					"kind": "js",
+					"name": "PostLike",
+					"declaration": {
+						"name": "PostLike",
+						"module": "index.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "post-like",
+					"declaration": {
+						"name": "PostLike",
+						"module": "index.js"
+					}
+				}
+			]
+		}
+	]
+}

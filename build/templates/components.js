@@ -1,8 +1,11 @@
 import { siteAccount } from '../../shared/templates/account.js';
 import { appInstall } from '../../shared/templates/app-install.js';
 import { codeBlockHead, codeExample } from '../../shared/templates/code-example.js';
+import { composeDialog, replyControl } from '../../shared/templates/compose-dialog.js';
 import { html } from '../../shared/html.js';
 import { layout } from '../../shared/templates/layout.js';
+import { mediaPicker, uploadFeedback } from '../../shared/templates/post-composer.js';
+import { postLike } from '../../shared/templates/post-like.js';
 import { pushSubscription } from '../../shared/templates/push-subscription.js';
 import { webCounter } from '../../shared/templates/web-counter.js';
 import { paths } from '../../shared/routes.js';
@@ -10,7 +13,7 @@ import { componentCatalog, componentDeclarations, kitCatalog } from '../componen
 import { apiTable } from '../shared/cem-docs.js';
 import { breadcrumb } from '../shared/breadcrumb.js';
 
-const componentsHead = html`${codeBlockHead}<link rel="stylesheet" href="${paths.appInstall}styles.css" /><link rel="stylesheet" href="${paths.pushSubscription}styles.css" /><link rel="stylesheet" href="${paths.siteAccount}styles.css" />`;
+const componentsHead = html`${codeBlockHead}<link rel="stylesheet" href="${paths.appInstall}styles.css" /><link rel="stylesheet" href="${paths.pushSubscription}styles.css" /><link rel="stylesheet" href="${paths.siteAccount}styles.css" /><link rel="stylesheet" href="${paths.postLike}styles.css" /><link rel="stylesheet" href="${paths.postComposer}styles.css" /><link rel="stylesheet" href="${paths.composeDialog}styles.css" />`;
 
 // eslint-disable-next-line camelcase
 const sampleUser = { display_name: 'Jesse Hattabaugh', email: 'jesse@jessehattabaugh.com', avatar: paths.avatar };
@@ -27,6 +30,30 @@ const showcases = new Map([
 		return html`<app-install><button type="button" data-install hidden>Install app</button><a href="${paths.install}" data-install-instructions>Install app</a></app-install>`;
 	}],
 	['code-block', () => { return code('Sample markup', 'HTML', '<button type="button">Save</button>'); }],
+	['compose-dialog', () => {
+		return html`<div data-compose-demo>
+			<a href="#catalog-compose-dialog" class="btn btn--outline" data-compose-trigger>Open composer</a>
+			${composeDialog({
+				id: 'catalog-compose-dialog',
+				titleId: 'catalog-compose-title',
+				title: 'New post',
+				closeHref: paths.components,
+				body: html`<form method="post" action="${paths.components}" data-composer aria-label="Sample composer"><label for="catalog-compose-text">Message</label><textarea id="catalog-compose-text" name="content" rows="2" placeholder="Write something…"></textarea><button type="submit" class="btn" data-composer-submit>Post</button></form>`,
+			})}
+		</div>`;
+	}],
+	['post-composer', () => {
+		return html`<post-composer><form method="post" action="${paths.components}" data-composer aria-label="Sample post composer">
+			<label for="catalog-composer-text">Message</label>
+			<textarea id="catalog-composer-text" name="content" rows="2" placeholder="What’s happening?"></textarea>
+			${mediaPicker({ prefix: 'catalog-composer', label: 'Photo or video (optional)', accept: 'image/jpeg,image/png,image/webp,image/gif', hint: 'Choose a photo to preview it locally.' })}
+			${uploadFeedback('catalog-composer', true)}
+			<button type="submit" class="btn" data-composer-submit>Post</button>
+		</form></post-composer>`;
+	}],
+	['post-like', () => {
+		return postLike({ action: paths.messagesLike, postId: 'demo-post', likeCount: 4, likedByViewer: false });
+	}],
 	['push-subscription', () => {
 		return pushSubscription({ action: paths.messagePush, returnTo: paths.components, vapidPublicKey: 'demo', label: 'Enable notifications' });
 	}],
@@ -279,6 +306,176 @@ export function webCounterPage() {
 				${apiTable('Slots', api.slots, 'web-counter')}
 			</section>`}
 			<p><a href="${paths.webCounter}index.js">ES module</a> &middot; <a href="${paths.webCounter}styles.css">Stylesheet</a> &middot; <a href="${paths.webCounter}custom-elements.json">Custom Elements Manifest</a> &middot; <a href="${paths.webCounter}README.md">Component README</a> &middot; <a href="${paths.webCounter}LICENSE">MIT License</a></p>
+		</article>` });
+}
+
+export function composeDialogPage() {
+	const api = componentDeclarations.get('compose-dialog');
+	return layout({ head: componentsHead, title: 'Compose Dialog', path: paths.composeDialog,
+		description: 'Upgrade a server-rendered compose dialog to a modal with reply context previews, light-dismiss fallback, and URL history cleanup.',
+		body: html`<article data-components>
+			${breadcrumb([{ label: 'All components', href: paths.components }, { label: 'Compose Dialog', href: paths.composeDialog }])}
+			<h1>Compose Dialog</h1>
+			<p>${api?.description ?? 'Upgrades a server-rendered compose <dialog> to a true modal and intercepts open, reply, and close links.'}</p>
+			<section aria-labelledby="compose-dialog-example">
+				<h2 id="compose-dialog-example">Interactive modal with reply context</h2>
+				<div data-live-example>
+					<article data-post="demo-1">
+						<div data-post-avatar><span aria-hidden="true">J</span></div>
+						<div data-post-content>
+							<header><strong>Jesse</strong> <time datetime="2026-12-26T12:00:00.000Z">2026-12-26 12:00:00 UTC</time></header>
+							<p data-post-body>Spotted a faint double rainbow over the river this evening.</p>
+							<footer>${replyControl({ href: `${paths.composeDialog}?replyTo=demo-1`, postId: 'demo-1', replyCount: 2 })}</footer>
+						</div>
+					</article>
+					<p><a href="${paths.composeDialog}?compose=1" class="btn" data-compose-trigger>New post</a></p>
+					${composeDialog({
+						id: 'demo-compose-dialog',
+						titleId: 'demo-compose-title',
+						title: 'New post',
+						closeHref: paths.composeDialog,
+						attrs: html` compose-title="New post" reply-title="Reply" compose-submit="Post" reply-submit="Reply"`,
+						body: html`<form method="dialog" data-composer aria-label="Sample compose dialog">
+							<input type="hidden" name="replyTo" value="" />
+							<input type="hidden" name="returnTo" value="feed" />
+							<input type="hidden" name="returnPostId" value="" />
+							<label for="demo-compose-text">Message</label>
+							<textarea id="demo-compose-text" name="content" rows="3" placeholder="Write a message…"></textarea>
+							<button type="submit" class="btn" data-composer-submit>Post</button>
+						</form>`,
+					})}
+				</div>
+			</section>
+			<section aria-labelledby="compose-dialog-usage">
+				<h2 id="compose-dialog-usage">Usage</h2>
+				${code('Compose Dialog HTML', 'HTML', `<link rel="stylesheet" href="./styles.css">
+<script type="module" src="./index.js"></script>
+
+<a href="?compose=1" data-compose-trigger>New post</a>
+<compose-dialog compose-title="New post" reply-title="Reply">
+	<dialog id="compose-dialog" closedby="any" data-compose-dialog aria-labelledby="compose-dialog-title">
+		<header>
+			<h2 id="compose-dialog-title" data-dialog-title>New post</h2>
+			<a href="./" aria-label="Close composer" data-dialog-close>Close</a>
+		</header>
+		<div data-reply-context hidden>…</div>
+		<form method="post" action="/posts" data-composer>…</form>
+	</dialog>
+</compose-dialog>`)}
+				<p>Keep <code>styles.css</code> and <code>icons.svg</code> next to <code>index.js</code>. Without JavaScript, links navigate to the server-rendered route with the dialog <code>open</code>. With JavaScript, clicks open the dialog as a true modal, copy reply context from the target post, fall back to manual outside-click dismissal where <code>closedby</code> is unavailable, and clean up <code>?compose=1</code> or <code>?replyTo=</code> on close.</p>
+			</section>
+			${api && html`<section aria-labelledby="compose-dialog-api">
+				<h2 id="compose-dialog-api">API</h2>
+				${apiTable('Attributes', api.attributes, 'compose-dialog')}
+				${apiTable('Events', api.events, 'compose-dialog')}
+				${apiTable('Light-DOM hooks', api['x-markup'], 'compose-dialog')}
+				${apiTable('CSS custom properties', api.cssProperties, 'compose-dialog')}
+			</section>`}
+			<p><a href="${paths.composeDialog}index.js">ES module</a> &middot; <a href="${paths.composeDialog}styles.css">Stylesheet</a> &middot; <a href="${paths.composeDialog}icons.svg">Icons sprite</a> &middot; <a href="${paths.composeDialog}custom-elements.json">Custom Elements Manifest</a> &middot; <a href="${paths.composeDialog}README.md">Component README</a> &middot; <a href="${paths.composeDialog}LICENSE">MIT License</a></p>
+		</article>` });
+}
+
+export function postComposerPage() {
+	const api = componentDeclarations.get('post-composer');
+	return layout({ head: componentsHead, title: 'Post Composer', path: paths.postComposer,
+		description: 'Enhance a post or reply form with local image/video previews, paste support, validation, and XHR upload progress.',
+		body: html`<article data-components>
+			${breadcrumb([{ label: 'All components', href: paths.components }, { label: 'Post Composer', href: paths.postComposer }])}
+			<h1>Post Composer</h1>
+			<p>${api?.description ?? 'Enhances a composer form with local media previews, clipboard image paste, validation, and upload progress.'}</p>
+			<section aria-labelledby="post-composer-example">
+				<h2 id="post-composer-example">Media preview and validation</h2>
+				<div data-live-example>
+					<post-composer accept-types="image/jpeg,image/png,image/webp,image/gif">
+						<form method="post" action="${paths.postComposer}" enctype="multipart/form-data" data-no-enhance data-composer aria-label="Sample media composer">
+							<label for="demo-composer-text">Short message</label>
+							<textarea id="demo-composer-text" name="content" rows="2" placeholder="Describe what you saw…"></textarea>
+							<div data-composer-fields data-media-alt>
+								<label for="demo-composer-alt">Alt text</label>
+								<input id="demo-composer-alt" name="alt" type="text" maxlength="300" placeholder="Describe the photo" />
+							</div>
+							${mediaPicker({ prefix: 'demo-composer', label: 'Photo', accept: 'image/jpeg,image/png,image/webp,image/gif', hint: 'JPEG, PNG, WebP, or GIF up to 20 MB.' })}
+							${uploadFeedback('demo-composer', true)}
+							<button type="submit" class="btn" data-composer-submit>Post</button>
+						</form>
+					</post-composer>
+				</div>
+			</section>
+			<section aria-labelledby="post-composer-usage">
+				<h2 id="post-composer-usage">Usage</h2>
+				${code('Post Composer HTML', 'HTML', `<link rel="stylesheet" href="./styles.css">
+<script type="module" src="./index.js"></script>
+
+<post-composer accept-types="image/jpeg,image/png,image/webp,image/gif">
+	<form method="post" action="/posts" enctype="multipart/form-data" data-no-enhance data-composer>
+		<textarea name="content" rows="2"></textarea>
+		<input name="media" type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-media-input>
+		<div data-media-preview hidden></div>
+		<button type="button" data-remove-media hidden>Remove attachment</button>
+		<div data-upload-progress hidden>
+			<label for="upload" data-upload-label>Uploading…</label>
+			<progress id="upload" max="100"></progress>
+			<p role="status" data-upload-status></p>
+		</div>
+		<p role="alert" data-client-error hidden></p>
+		<button type="submit" data-composer-submit>Post</button>
+	</form>
+</post-composer>`)}
+				<p>Keep <code>styles.css</code> and <code>icons.svg</code> next to <code>index.js</code>. Without JavaScript, the form submits normally via <code>multipart/form-data</code>. With JavaScript, it shows local previews, supports pasting images from the clipboard, validates file types and sizes before upload, reports live upload progress via <code>XMLHttpRequest</code>, and dispatches <code>composer-file-change</code> so apps can read image metadata or toggle extra fields.</p>
+			</section>
+			${api && html`<section aria-labelledby="post-composer-api">
+				<h2 id="post-composer-api">API</h2>
+				${apiTable('Attributes', api.attributes, 'post-composer')}
+				${apiTable('Events', api.events, 'post-composer')}
+				${apiTable('Light-DOM hooks', api['x-markup'], 'post-composer')}
+				${apiTable('CSS custom properties', api.cssProperties, 'post-composer')}
+			</section>`}
+			<p><a href="${paths.postComposer}index.js">ES module</a> &middot; <a href="${paths.postComposer}styles.css">Stylesheet</a> &middot; <a href="${paths.postComposer}icons.svg">Icons sprite</a> &middot; <a href="${paths.postComposer}custom-elements.json">Custom Elements Manifest</a> &middot; <a href="${paths.postComposer}README.md">Component README</a> &middot; <a href="${paths.postComposer}LICENSE">MIT License</a></p>
+		</article>` });
+}
+
+export function postLikePage() {
+	const api = componentDeclarations.get('post-like');
+	return layout({ head: componentsHead, title: 'Post Like', path: paths.postLike,
+		description: 'Add an optimistic inline like toggle button backed by a native HTML form with serialized requests and sparkle animation.',
+		body: html`<article data-components>
+			${breadcrumb([{ label: 'All components', href: paths.components }, { label: 'Post Like', href: paths.postLike }])}
+			<h1>Post Like</h1>
+			<p>${api?.description ?? 'Enhances a post like toggle form with optimistic inline updates and a sparkle animation.'}</p>
+			<section aria-labelledby="post-like-example">
+				<h2 id="post-like-example">Sample like buttons</h2>
+				<div data-live-example>
+					${postLike({ action: paths.messagesLike, postId: 'demo-unliked', likeCount: 3, likedByViewer: false })}
+					${postLike({ action: paths.messagesLike, postId: 'demo-liked', likeCount: 12, likedByViewer: true })}
+				</div>
+				<p>Without JavaScript, each button submits its server-backed form normally. On this static documentation page, clicking the form falls back to native submission because there is no demo like endpoint.</p>
+			</section>
+			<section aria-labelledby="post-like-usage">
+				<h2 id="post-like-usage">Usage</h2>
+				${code('Post Like HTML', 'HTML', `<link rel="stylesheet" href="./styles.css">
+<script type="module" src="./index.js"></script>
+
+<post-like>
+	<form method="post" action="/posts/like" data-like-form data-no-enhance>
+		<input type="hidden" name="postId" value="123">
+		<input type="hidden" name="liked" value="1">
+		<button type="submit" data-like-button aria-pressed="false">
+			<span data-action-icon aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><use href="./icons.svg#heart" /></svg></span>
+			<span class="sr-only">Like</span>
+			<span data-like-count>3</span>
+			<span data-action-tooltip aria-hidden="true">Like</span>
+		</button>
+	</form>
+</post-like>`)}
+				<p>Keep <code>styles.css</code> and <code>icons.svg</code> next to <code>index.js</code>. Rapid toggles are serialized so earlier writes never race past later ones, and the sparkle burst animation respects <code>prefers-reduced-motion: reduce</code>.</p>
+			</section>
+			${api && html`<section aria-labelledby="post-like-api">
+				<h2 id="post-like-api">API</h2>
+				${apiTable('Events', api.events, 'post-like')}
+				${apiTable('Light-DOM hooks', api['x-markup'], 'post-like')}
+				${apiTable('CSS custom properties', api.cssProperties, 'post-like')}
+			</section>`}
+			<p><a href="${paths.postLike}index.js">ES module</a> &middot; <a href="${paths.postLike}styles.css">Stylesheet</a> &middot; <a href="${paths.postLike}icons.svg">Icons sprite</a> &middot; <a href="${paths.postLike}custom-elements.json">Custom Elements Manifest</a> &middot; <a href="${paths.postLike}README.md">Component README</a> &middot; <a href="${paths.postLike}LICENSE">MIT License</a></p>
 		</article>` });
 }
 
