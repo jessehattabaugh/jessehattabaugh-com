@@ -246,7 +246,7 @@ test('fragment links targeting a container around an image do not open or reopen
 	await expect(dialog).toBeHidden();
 });
 
-test('rapid Back navigation while a View Transition is in progress does not leave an empty modal', { tag: '@once' }, async ({ page }) => {
+test('rapid Back and Forward navigation during View Transitions keeps modal and history consistent', { tag: '@once' }, async ({ page }) => {
 	await page.goto(paths.imageLightbox);
 	const region = page.getByRole('region', { name: 'Expandable image with EXIF caption', exact: true });
 	const trigger = region.getByRole('link', { name: 'View full image: Portrait of Jesse Hattabaugh', exact: true });
@@ -325,14 +325,70 @@ test('rapid Back navigation while a View Transition is in progress does not leav
 	await expect.poll(() => {
 		return modalImg.evaluate((el) => { return el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0; });
 	}).toBe(true);
+	await page.evaluate(async () => {
+		const vtAnimations = document.getAnimations().filter((animation) => {
+			return animation.effect instanceof KeyframeEffect
+				&& Boolean(animation.effect.pseudoElement?.startsWith('::view-transition'));
+		});
+		await Promise.allSettled(vtAnimations.map((animation) => { return animation.finished; }));
+	});
+
+	// Navigate Back (queues a closing View Transition) and immediately Forward before its callback closes the dialog.
+	const backForwardResult = await page.evaluate(async () => {
+		const result = await new Promise((resolve) => {
+			window.addEventListener('popstate', () => {
+				const d = document.querySelector('dialog[data-lightbox-dialog]');
+				const openAfterBack = d instanceof HTMLDialogElement ? d.open : false;
+				window.addEventListener('popstate', () => {
+					resolve({ openAfterBack, hashAfterForward: location.hash });
+				}, { once: true });
+				history.forward();
+			}, { once: true });
+			history.back();
+		});
+		await new Promise((resolve) => {
+			requestAnimationFrame(() => { requestAnimationFrame(resolve); });
+		});
+		const vtAnimations = document.getAnimations().filter((animation) => {
+			return animation.effect instanceof KeyframeEffect
+				&& Boolean(animation.effect.pseudoElement?.startsWith('::view-transition'));
+		});
+		await Promise.allSettled(vtAnimations.map((animation) => { return animation.finished; }));
+		const win = /** @type {Window & { __vtEvents?: Array<{ type: 'open' | 'close', id: string, open: boolean }> }} */ (window);
+		const d = document.querySelector('dialog[data-lightbox-dialog]');
+		const img = document.querySelector('img[data-lightbox-image]');
+		return {
+			...result,
+			open: d instanceof HTMLDialogElement ? d.open : null,
+			src: img instanceof HTMLImageElement ? img.getAttribute('src') : null,
+			vtCount: document.querySelectorAll('[data-lightbox-vt]').length,
+			href: location.href,
+			events: win.__vtEvents ?? [],
+		};
+	});
+	expect(backForwardResult.openAfterBack).toBe(true);
+	expect(backForwardResult.hashAfterForward).toBe('#media-demo-photo');
+	expect(backForwardResult.open).toBe(true);
+	expect(backForwardResult.src).toMatch(/portrait\.webp/);
+	expect(backForwardResult.vtCount).toBe(0);
+	expect(backForwardResult.href).toMatch(/#media-demo-photo$/);
+	expect(backForwardResult.events.length % 2).toBe(1);
+	for (let i = 0; i < backForwardResult.events.length; i += 1) {
+		expect(backForwardResult.events[i]).toEqual(
+			i % 2 === 0
+				? { type: 'open', id: 'media-demo-photo', open: true }
+				: { type: 'close', id: 'media-demo-photo', open: false },
+		);
+	}
+
 	await dialog.getByRole('button', { name: 'Close', exact: true }).click();
 	await expect(dialog).toBeHidden();
 	await expect(page).toHaveURL(new RegExp(`${paths.imageLightbox}$`));
 
-	const eventsAfterReopen = await page.evaluate(() => {
+	const eventsAfterClose = await page.evaluate(() => {
 		return /** @type {Window & { __vtEvents?: Array<{ type: 'open' | 'close', id: string, open: boolean }> }} */ (window).__vtEvents ?? [];
 	});
-	expect(eventsAfterReopen.slice(-2)).toEqual([
+	expect(eventsAfterClose.slice(-2)).toEqual([
 		{ type: 'open', id: 'media-demo-photo', open: true },
 		{ type: 'close', id: 'media-demo-photo', open: false },
 	]);

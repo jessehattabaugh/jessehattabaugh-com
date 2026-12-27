@@ -49,8 +49,9 @@ function runViewTransition({ from, to, commit, onSettled, isCurrent }) {
 	markVtTarget(from);
 	try {
 		const transition = document.startViewTransition(() => {
+			if (!isCurrent()) { return; }
 			clearVtNames(document);
-			if (!isCurrent() || !commit()) { return; }
+			if (!commit()) { return; }
 			markVtTarget(to);
 		});
 		transition.finished.finally(() => {
@@ -102,6 +103,7 @@ function createLightboxPresenter({ dialog, img, caption, isConnected, onOpen, on
 
 	const nextOp = () => {
 		pending?.abort();
+		clearVtNames(document);
 		const op = new AbortController();
 		pending = op;
 		return () => {
@@ -146,6 +148,10 @@ function createLightboxPresenter({ dialog, img, caption, isConnected, onOpen, on
 		if (!(sourceImg instanceof HTMLImageElement)) { return; }
 		const id = triggerItemId(trigger);
 		const isCurrent = nextOp();
+		if (dialog.open && presented?.trigger === trigger && presented.id === id) {
+			onReady?.(id);
+			return;
+		}
 
 		populate(trigger, sourceImg);
 		if (!img.complete && typeof img.decode === 'function') {
@@ -239,7 +245,6 @@ function createLightboxPresenter({ dialog, img, caption, isConnected, onOpen, on
 
 	return {
 		isOpen: () => { return dialog.open; },
-		activeTrigger: () => { return presented?.trigger ?? null; },
 		activeId: () => { return presented?.id ?? ''; },
 		open,
 		close,
@@ -379,9 +384,7 @@ export class ImageLightbox extends HTMLElement {
 				presenter.close({ animate: true });
 				return;
 			}
-			if (presenter.activeTrigger() !== trigger || !presenter.isOpen()) {
-				void presenter.open(trigger, { animate: true });
-			}
+			void presenter.open(trigger, { animate: true });
 		}, signal);
 
 		const initialTrigger = historyTracker.currentTrigger();
