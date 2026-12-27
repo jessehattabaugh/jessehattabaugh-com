@@ -117,10 +117,11 @@ test('Image Lightbox enlarges image with EXIF caption and dismisses via close, o
 	await expect(exifCaption).toBeHidden();
 });
 
-test('navigating Back while a Forward lightbox image is decoding cancels the pending open', { tag: '@once' }, async ({ page }) => {
+test('navigating Back while a Forward lightbox image is loading cancels the pending open', { tag: '@once' }, async ({ page }) => {
 	await page.goto(paths.imageLightbox);
 	const region = page.getByRole('region', { name: 'Expandable image with EXIF caption', exact: true });
 	const trigger = region.getByRole('link', { name: 'View full image: Portrait of Jesse Hattabaugh', exact: true });
+	const inlineImg = trigger.locator('img');
 	const dialog = page.locator('dialog[data-lightbox-dialog]');
 	const modalImg = dialog.locator('img[data-lightbox-image]');
 	await expect(region.locator('image-lightbox:defined')).toHaveCount(1);
@@ -132,74 +133,94 @@ test('navigating Back while a Forward lightbox image is decoding cancels the pen
 	await expect(dialog).toBeHidden();
 	await expect(page).toHaveURL(new RegExp(`${paths.imageLightbox}$`));
 
-	await page.evaluate(() => {
-		/** @type {string[]} */
-		const events = [];
-		const img = document.querySelector('img[data-lightbox-image]');
-		if (!(img instanceof HTMLImageElement)) { throw new Error('Expected lightbox image'); }
-		/** @type {() => void} */
-		let resolveDecode = () => {};
-		const deferred = new Promise((resolve) => {
-			resolveDecode = () => { resolve(undefined); };
-		});
-		Object.defineProperty(img, 'complete', { configurable: true, get: () => { return false; } });
-		img.decode = () => { return deferred; };
-		Object.assign(window, { __cancelEvents: events, __resolveDecode: resolveDecode });
-		document.addEventListener('lightbox-open', (event) => {
-			events.push(`open:${/** @type {CustomEvent<{ id: string }>} */ (event).detail.id}`);
-		});
-		document.addEventListener('lightbox-close', (event) => {
-			events.push(`close:${/** @type {CustomEvent<{ id: string }>} */ (event).detail.id}`);
-		});
+	const cdp = await page.context().newCDPSession(page);
+	await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
+
+	/** @type {() => void} */
+	let markRequested = () => {};
+	const imageRequested = new Promise((resolve) => {
+		markRequested = () => { resolve(undefined); };
+	});
+	/** @type {() => void} */
+	let release = () => {};
+	const releaseImage = new Promise((resolve) => {
+		release = () => { resolve(undefined); };
 	});
 
-	// Go Forward into #media-demo-photo (blocks on decode), then immediately Back before decode settles.
-	const forwardState = await page.evaluate(async () => {
-		const waited = new Promise((resolve) => {
-			window.addEventListener('popstate', () => { resolve(location.hash); }, { once: true });
+	await page.route('**/branding/portrait.webp*', async (route) => {
+		markRequested();
+		await releaseImage;
+		await route.continue();
+	});
+
+	try {
+		await page.reload({ waitUntil: 'domcontentloaded' });
+		await expect(region.locator('image-lightbox:defined')).toHaveCount(1);
+		await imageRequested;
+
+		await page.evaluate(() => {
+			/** @type {string[]} */
+			const events = [];
+			Object.assign(window, { __cancelEvents: events });
+			document.addEventListener('lightbox-open', (event) => {
+				events.push(`open:${/** @type {CustomEvent<{ id: string }>} */ (event).detail.id}`);
+			});
+			document.addEventListener('lightbox-close', (event) => {
+				events.push(`close:${/** @type {CustomEvent<{ id: string }>} */ (event).detail.id}`);
+			});
 		});
-		history.forward();
-		const hash = await waited;
-		const d = document.querySelector('dialog[data-lightbox-dialog]');
-		return { hash, open: d instanceof HTMLDialogElement ? d.open : null };
-	});
-	expect(forwardState).toEqual({ hash: '#media-demo-photo', open: false });
 
-	const backHash = await page.evaluate(async () => {
-		const waited = new Promise((resolve) => {
-			window.addEventListener('popstate', () => { resolve(location.hash); }, { once: true });
+		// Go Forward into #media-demo-photo (native decode awaits the real in-flight preview image), then Back before it finishes.
+		const forwardState = await page.evaluate(async () => {
+			const waited = new Promise((resolve) => {
+				window.addEventListener('popstate', () => { resolve(location.hash); }, { once: true });
+			});
+			history.forward();
+			const hash = await waited;
+			const d = document.querySelector('dialog[data-lightbox-dialog]');
+			return { hash, open: d instanceof HTMLDialogElement ? d.open : null };
 		});
-		history.back();
-		return waited;
-	});
-	expect(backHash).toBe('');
+		expect(forwardState).toEqual({ hash: '#media-demo-photo', open: false });
 
-	// Resolve decode after history has already left the lightbox fragment.
-	const afterDecode = await page.evaluate(async () => {
-		const win = /** @type {Window & { __resolveDecode?: () => void, __cancelEvents?: string[] }} */ (window);
-		win.__resolveDecode?.();
-		await new Promise((resolve) => { setTimeout(resolve, 50); });
-		const d = document.querySelector('dialog[data-lightbox-dialog]');
-		const img = document.querySelector('img[data-lightbox-image]');
-		return {
-			open: d instanceof HTMLDialogElement ? d.open : null,
-			hasSrc: img instanceof HTMLImageElement ? img.hasAttribute('src') : null,
-			events: win.__cancelEvents ?? [],
-			href: location.href,
-		};
-	});
-	expect(afterDecode.open).toBe(false);
-	expect(afterDecode.hasSrc).toBe(false);
-	expect(afterDecode.events).toEqual([]);
-	expect(afterDecode.href).toMatch(new RegExp(`${paths.imageLightbox}$`));
+		const backHash = await page.evaluate(async () => {
+			const waited = new Promise((resolve) => {
+				window.addEventListener('popstate', () => { resolve(location.hash); }, { once: true });
+			});
+			history.back();
+			return waited;
+		});
+		expect(backHash).toBe('');
 
-	// Restore native image behavior and verify opening + closing stays on paths.imageLightbox.
-	await page.evaluate(() => {
-		const img = document.querySelector('img[data-lightbox-image]');
-		if (!(img instanceof HTMLImageElement)) { throw new Error('Expected lightbox image'); }
-		Reflect.deleteProperty(img, 'complete');
-		Reflect.deleteProperty(img, 'decode');
-	});
+		release();
+		await expect.poll(() => {
+			return inlineImg.evaluate((el) => { return el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0; });
+		}).toBe(true);
+
+		const afterLoad = await page.evaluate(async () => {
+			await new Promise((resolve) => {
+				requestAnimationFrame(() => { requestAnimationFrame(resolve); });
+			});
+			const win = /** @type {Window & { __cancelEvents?: string[] }} */ (window);
+			const d = document.querySelector('dialog[data-lightbox-dialog]');
+			const img = document.querySelector('img[data-lightbox-image]');
+			return {
+				open: d instanceof HTMLDialogElement ? d.open : null,
+				hasSrc: img instanceof HTMLImageElement ? img.hasAttribute('src') : null,
+				events: win.__cancelEvents ?? [],
+				href: location.href,
+			};
+		});
+		expect(afterLoad.open).toBe(false);
+		expect(afterLoad.hasSrc).toBe(false);
+		expect(afterLoad.events).toEqual([]);
+		expect(afterLoad.href).toMatch(new RegExp(`${paths.imageLightbox}$`));
+	} finally {
+		release();
+		await page.unroute('**/branding/portrait.webp*');
+		await cdp.send('Network.setCacheDisabled', { cacheDisabled: false }).catch(() => {});
+		await cdp.detach().catch(() => {});
+	}
+
 	await trigger.click();
 	await expect(dialog).toBeVisible();
 	await expect(modalImg).toHaveAttribute('src', /portrait\.webp/);
@@ -225,102 +246,96 @@ test('fragment links targeting a container around an image do not open or reopen
 	await expect(dialog).toBeHidden();
 });
 
-test('rapid Back navigation while a View Transition is pending does not open an empty modal', { tag: '@once' }, async ({ page }) => {
+test('rapid Back navigation while a View Transition is in progress does not leave an empty modal', { tag: '@once' }, async ({ page }) => {
 	await page.goto(paths.imageLightbox);
 	const region = page.getByRole('region', { name: 'Expandable image with EXIF caption', exact: true });
 	const trigger = region.getByRole('link', { name: 'View full image: Portrait of Jesse Hattabaugh', exact: true });
 	const inlineImg = trigger.locator('img');
 	const dialog = page.locator('dialog[data-lightbox-dialog]');
+	const modalImg = dialog.locator('img[data-lightbox-image]');
 	await expect(region.locator('image-lightbox:defined')).toHaveCount(1);
 	await expect.poll(() => {
 		return inlineImg.evaluate((el) => { return el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0; });
 	}).toBe(true);
 
 	await page.evaluate(() => {
-		/** @type {string[]} */
+		/** @type {Array<{ type: 'open' | 'close', id: string, open: boolean }>} */
 		const events = [];
-		/** @type {Array<{ run: () => void, finish: () => void }>} */
-		const pending = [];
-		Object.assign(window, { __vtEvents: events, __vtPending: pending });
+		Object.assign(window, { __vtEvents: events });
 		document.addEventListener('lightbox-open', (event) => {
 			const { detail } = /** @type {CustomEvent<{ id: string, dialog: HTMLDialogElement }>} */ (event);
-			events.push(`open:${detail.id}:${detail.dialog.open}`);
+			events.push({ type: 'open', id: detail.id, open: detail.dialog.open });
 		});
 		document.addEventListener('lightbox-close', (event) => {
-			events.push(`close:${/** @type {CustomEvent<{ id: string }>} */ (event).detail.id}`);
-		});
-		Object.defineProperty(document, 'startViewTransition', {
-			configurable: true,
-			value: (/** @type {() => void} */ callback) => {
-				/** @type {() => void} */
-				let finish = () => {};
-				const finished = new Promise((resolve) => {
-					finish = () => { resolve(undefined); };
-				});
-				pending.push({
-					run: () => { callback(); },
-					finish,
-				});
-				return {
-					finished,
-					ready: Promise.resolve(),
-					updateCallbackDone: Promise.resolve(),
-					skipTransition: () => { finish(); },
-				};
-			},
+			const { detail } = /** @type {CustomEvent<{ id: string, dialog: HTMLDialogElement }>} */ (event);
+			events.push({ type: 'close', id: detail.id, open: detail.dialog.open });
 		});
 	});
 
-	await trigger.click();
-	await expect(page).toHaveURL(/#media-demo-photo$/);
-	await expect(dialog).toBeHidden();
-
-	const beforeBack = await page.evaluate(() => {
-		const win = /** @type {Window & { __vtEvents?: string[], __vtPending?: unknown[] }} */ (window);
-		return { events: win.__vtEvents ?? [], pendingCount: win.__vtPending?.length ?? 0 };
-	});
-	expect(beforeBack).toEqual({ events: [], pendingCount: 1 });
-
-	const backHash = await page.evaluate(async () => {
+	// Click the real trigger and immediately go Back to race the browser's native View Transition.
+	const raceResult = await page.evaluate(async () => {
+		const link = document.querySelector('#lightbox-example-scope a[data-lightbox-trigger]');
+		if (!(link instanceof HTMLAnchorElement)) { throw new Error('Expected lightbox trigger'); }
+		link.click();
+		while (location.hash !== '#media-demo-photo') {
+			// eslint-disable-next-line no-await-in-loop
+			await new Promise((resolve) => { requestAnimationFrame(resolve); });
+		}
+		const hashAfterClick = location.hash;
 		const waited = new Promise((resolve) => {
 			window.addEventListener('popstate', () => { resolve(location.hash); }, { once: true });
 		});
 		history.back();
-		return waited;
-	});
-	expect(backHash).toBe('');
-
-	const afterFlush = await page.evaluate(async () => {
-		const win = /** @type {Window & { __vtEvents?: string[], __vtPending?: Array<{ run: () => void, finish: () => void }> }} */ (window);
-		for (const item of win.__vtPending ?? []) {
-			item.run();
-			item.finish();
-		}
-		await new Promise((resolve) => { setTimeout(resolve, 20); });
+		const hashAfterBack = await waited;
+		await new Promise((resolve) => {
+			requestAnimationFrame(() => { requestAnimationFrame(resolve); });
+		});
+		const vtAnimations = document.getAnimations().filter((animation) => {
+			return animation.effect instanceof KeyframeEffect
+				&& Boolean(animation.effect.pseudoElement?.startsWith('::view-transition'));
+		});
+		await Promise.allSettled(vtAnimations.map((animation) => { return animation.finished; }));
+		const win = /** @type {Window & { __vtEvents?: Array<{ type: 'open' | 'close', id: string, open: boolean }> }} */ (window);
 		const d = document.querySelector('dialog[data-lightbox-dialog]');
 		const img = document.querySelector('img[data-lightbox-image]');
 		return {
+			hashAfterClick,
+			hashAfterBack,
 			open: d instanceof HTMLDialogElement ? d.open : null,
 			hasSrc: img instanceof HTMLImageElement ? img.hasAttribute('src') : null,
-			events: win.__vtEvents ?? [],
+			vtCount: document.querySelectorAll('[data-lightbox-vt]').length,
 			href: location.href,
+			events: win.__vtEvents ?? [],
 		};
 	});
-	expect(afterFlush.open).toBe(false);
-	expect(afterFlush.hasSrc).toBe(false);
-	expect(afterFlush.events).toEqual([]);
-	expect(afterFlush.href).toMatch(new RegExp(`${paths.imageLightbox}$`));
+	expect(raceResult.hashAfterClick).toBe('#media-demo-photo');
+	expect(raceResult.hashAfterBack).toBe('');
+	expect(raceResult.open).toBe(false);
+	expect(raceResult.hasSrc).toBe(false);
+	expect(raceResult.vtCount).toBe(0);
+	expect(raceResult.href).toMatch(new RegExp(`${paths.imageLightbox}$`));
+	expect(raceResult.events.length % 2).toBe(0);
+	for (let i = 0; i < raceResult.events.length; i += 2) {
+		expect(raceResult.events[i]).toEqual({ type: 'open', id: 'media-demo-photo', open: true });
+		expect(raceResult.events[i + 1]).toEqual({ type: 'close', id: 'media-demo-photo', open: false });
+	}
 
-	await page.evaluate(() => {
-		Reflect.deleteProperty(document, 'startViewTransition');
-	});
 	await trigger.click();
 	await expect(dialog).toBeVisible();
 	await expect.poll(() => {
-		return page.evaluate(() => {
-			return /** @type {Window & { __vtEvents?: string[] }} */ (window).__vtEvents;
-		});
-	}).toEqual(['open:media-demo-photo:true']);
+		return modalImg.evaluate((el) => { return el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0; });
+	}).toBe(true);
+	await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+	await expect(dialog).toBeHidden();
+	await expect(page).toHaveURL(new RegExp(`${paths.imageLightbox}$`));
+
+	const eventsAfterReopen = await page.evaluate(() => {
+		return /** @type {Window & { __vtEvents?: Array<{ type: 'open' | 'close', id: string, open: boolean }> }} */ (window).__vtEvents ?? [];
+	});
+	expect(eventsAfterReopen.slice(-2)).toEqual([
+		{ type: 'open', id: 'media-demo-photo', open: true },
+		{ type: 'close', id: 'media-demo-photo', open: false },
+	]);
 });
 
 test('closing a direct #media-* lightbox link hides fallback controls and preserves inline image sizing', { tag: '@js' }, async ({ page }) => {
