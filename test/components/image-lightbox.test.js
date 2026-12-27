@@ -116,3 +116,94 @@ test('Image Lightbox enlarges image with EXIF caption and dismisses via close, o
 	await page.goBack();
 	await expect(exifCaption).toBeHidden();
 });
+
+test('navigating Back while a Forward lightbox image is decoding cancels the pending open', { tag: '@once' }, async ({ page }) => {
+	await page.goto(paths.imageLightbox);
+	const region = page.getByRole('region', { name: 'Expandable image with EXIF caption', exact: true });
+	const trigger = region.getByRole('link', { name: 'View full image: Portrait of Jesse Hattabaugh', exact: true });
+	const dialog = page.locator('dialog[data-lightbox-dialog]');
+	const modalImg = dialog.locator('img[data-lightbox-image]');
+	await expect(region.locator('image-lightbox:defined')).toHaveCount(1);
+
+	// Push and pop one lightbox entry so Forward navigates back to #media-demo-photo.
+	await trigger.click();
+	await expect(dialog).toBeVisible();
+	await page.goBack();
+	await expect(dialog).toBeHidden();
+	await expect(page).toHaveURL(new RegExp(`${paths.imageLightbox}$`));
+
+	await page.evaluate(() => {
+		/** @type {string[]} */
+		const events = [];
+		const img = document.querySelector('img[data-lightbox-image]');
+		if (!(img instanceof HTMLImageElement)) { throw new Error('Expected lightbox image'); }
+		/** @type {() => void} */
+		let resolveDecode = () => {};
+		const deferred = new Promise((resolve) => {
+			resolveDecode = () => { resolve(undefined); };
+		});
+		Object.defineProperty(img, 'complete', { configurable: true, get: () => { return false; } });
+		img.decode = () => { return deferred; };
+		Object.assign(window, { __cancelEvents: events, __resolveDecode: resolveDecode });
+		document.addEventListener('lightbox-open', (event) => {
+			events.push(`open:${/** @type {CustomEvent<{ id: string }>} */ (event).detail.id}`);
+		});
+		document.addEventListener('lightbox-close', (event) => {
+			events.push(`close:${/** @type {CustomEvent<{ id: string }>} */ (event).detail.id}`);
+		});
+	});
+
+	// Go Forward into #media-demo-photo (blocks on decode), then immediately Back before decode settles.
+	const forwardState = await page.evaluate(async () => {
+		const waited = new Promise((resolve) => {
+			window.addEventListener('popstate', () => { resolve(location.hash); }, { once: true });
+		});
+		history.forward();
+		const hash = await waited;
+		const d = document.querySelector('dialog[data-lightbox-dialog]');
+		return { hash, open: d instanceof HTMLDialogElement ? d.open : null };
+	});
+	expect(forwardState).toEqual({ hash: '#media-demo-photo', open: false });
+
+	const backHash = await page.evaluate(async () => {
+		const waited = new Promise((resolve) => {
+			window.addEventListener('popstate', () => { resolve(location.hash); }, { once: true });
+		});
+		history.back();
+		return waited;
+	});
+	expect(backHash).toBe('');
+
+	// Resolve decode after history has already left the lightbox fragment.
+	const afterDecode = await page.evaluate(async () => {
+		const win = /** @type {Window & { __resolveDecode?: () => void, __cancelEvents?: string[] }} */ (window);
+		win.__resolveDecode?.();
+		await new Promise((resolve) => { setTimeout(resolve, 50); });
+		const d = document.querySelector('dialog[data-lightbox-dialog]');
+		const img = document.querySelector('img[data-lightbox-image]');
+		return {
+			open: d instanceof HTMLDialogElement ? d.open : null,
+			hasSrc: img instanceof HTMLImageElement ? img.hasAttribute('src') : null,
+			events: win.__cancelEvents ?? [],
+			href: location.href,
+		};
+	});
+	expect(afterDecode.open).toBe(false);
+	expect(afterDecode.hasSrc).toBe(false);
+	expect(afterDecode.events).toEqual([]);
+	expect(afterDecode.href).toMatch(new RegExp(`${paths.imageLightbox}$`));
+
+	// Restore native image behavior and verify opening + closing stays on paths.imageLightbox.
+	await page.evaluate(() => {
+		const img = document.querySelector('img[data-lightbox-image]');
+		if (!(img instanceof HTMLImageElement)) { throw new Error('Expected lightbox image'); }
+		Reflect.deleteProperty(img, 'complete');
+		Reflect.deleteProperty(img, 'decode');
+	});
+	await trigger.click();
+	await expect(dialog).toBeVisible();
+	await expect(modalImg).toHaveAttribute('src', /portrait\.webp/);
+	await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+	await expect(dialog).toBeHidden();
+	await expect(page).toHaveURL(new RegExp(`${paths.imageLightbox}$`));
+});

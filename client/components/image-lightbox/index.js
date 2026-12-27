@@ -215,9 +215,9 @@ export class ImageLightbox extends HTMLElement {
 
 		/**
 		 * @param {HTMLAnchorElement} trigger
-		 * @param {{ pushHistory?: boolean, animate?: boolean }} [options]
+		 * @param {{ pushHistory?: boolean, animate?: boolean, fromHistory?: boolean }} [options]
 		 */
-		const openLightbox = async (trigger, { pushHistory = true, animate = true } = {}) => {
+		const openLightbox = async (trigger, { pushHistory = true, animate = true, fromHistory = false } = {}) => {
 			const sourceImg = trigger.querySelector('img');
 			if (!(sourceImg instanceof HTMLImageElement)) { return; }
 			const id = triggerItemId(trigger);
@@ -240,6 +240,8 @@ export class ImageLightbox extends HTMLElement {
 				} catch {
 					this.#pushedHistory = false;
 				}
+			} else {
+				this.#pushedHistory = fromHistory;
 			}
 
 			this.#activeTrigger = trigger;
@@ -289,9 +291,7 @@ export class ImageLightbox extends HTMLElement {
 			this.#activeTrigger = null;
 			this.#activeId = '';
 			if (!dialog.open) {
-				if (returnTrigger) {
-					cleanupAfterClose({ restoreFocus: false, returnTrigger, closedId });
-				}
+				cleanupAfterClose({ restoreFocus: false, returnTrigger, closedId, clearDom: true, emitEvent: Boolean(returnTrigger) });
 				return;
 			}
 			const sourceImg = returnTrigger?.querySelector('img') ?? null;
@@ -394,15 +394,12 @@ export class ImageLightbox extends HTMLElement {
 		window.addEventListener('popstate', () => {
 			const match = findTriggerForHash(scope, location.hash);
 			if (!match) {
-				if (dialog.open) {
-					this.#pushedHistory = false;
-					closeDialog({ animate: true });
-				}
+				this.#pushedHistory = false;
+				closeDialog({ animate: true });
 				return;
 			}
 			if (this.#activeTrigger !== match || !dialog.open) {
-				this.#pushedHistory = true;
-				void openLightbox(match, { pushHistory: false, animate: true });
+				void openLightbox(match, { pushHistory: false, animate: true, fromHistory: true });
 			}
 		}, { signal });
 
