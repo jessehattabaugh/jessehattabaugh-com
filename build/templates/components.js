@@ -11,7 +11,7 @@ import { pushSubscription } from '../../shared/templates/push-subscription.js';
 import { relativeTime } from '../../shared/templates/relative-time.js';
 import { webCounter } from '../../shared/templates/web-counter.js';
 import { paths } from '../../shared/routes.js';
-import { componentCatalog, componentDeclarations, kitCatalog } from '../component-catalog.js';
+import { componentCatalog, componentDeclarations } from '../component-catalog.js';
 import { apiTable } from '../shared/cem-docs.js';
 import { breadcrumb } from '../shared/breadcrumb.js';
 
@@ -124,26 +124,6 @@ export function components() {
 					</section>`;
 				})}
 			</section>
-			<section aria-labelledby="kits">
-				<h2 id="kits">Kits</h2>
-				<p>
-					Larger multi-element toolkits that share a job while staying self-contained.
-					Use a whole kit or pick out individual tags—each ships its own ES module,
-					stylesheet, and manifest.
-				</p>
-				${kitCatalog.map((kit) => {
-					return html`<section aria-label="${kit.name}" data-component-card class="card">
-						<h3><a href="${kit.path}">${kit.name}</a></h3>
-						<p>${kit.description}</p>
-						<p>
-							<a href="${kit.path}" aria-label="Tutorial and element reference for ${kit.name}">Tutorial and element reference</a> &middot;
-							<a href="${kit.manifest}" aria-label="Custom Elements Manifest for ${kit.name}">Custom Elements Manifest</a> &middot;
-							<a href="${kit.module}" aria-label="ES module for ${kit.name}">ES module</a> &middot;
-							<a href="${kit.stylesheet}" aria-label="Stylesheet for ${kit.name}">Stylesheet</a>
-						</p>
-					</section>`;
-				})}
-			</section>
 			<section aria-labelledby="usage">
 				<h2 id="usage">Use them on your own site</h2>
 				<p>
@@ -157,7 +137,7 @@ export function components() {
 <web-counter value="1234"></web-counter>`,
 				)}
 				<p>
-					Every component and kit ships a
+					Every component ships a
 					<a href="https://custom-elements-manifest.open-wc.org/">Custom Elements Manifest</a>
 					(<code>custom-elements.json</code>) for editor autocomplete and API docs. Grab the
 					<a href="/custom-elements.json">site-wide Custom Elements Manifest</a>, browse the

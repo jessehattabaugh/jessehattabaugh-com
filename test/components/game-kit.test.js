@@ -4,10 +4,8 @@ import { elementPixelHash, expectImageLoaded } from '../shared/fixtures.js';
 
 const docs = paths.gameKit;
 
-test('Kits links to a tutorial with HTML and live results', async ({ page }) => {
-	await page.goto(paths.components);
-	const kits = page.getByRole('region', { name: 'Kits', exact: true });
-	await kits.getByRole('link', { name: 'Game Kit', exact: true }).click();
+test('Game Kit tutorial shows HTML and live results', async ({ page }) => {
+	await page.goto(docs);
 	await expect(page).toHaveURL(docs);
 	await expect(page.getByRole('heading', { name: 'Game Kit', level: 1 })).toBeVisible();
 	await expect(page.getByRole('navigation', { name: 'Tutorial steps' }).getByRole('link')).toHaveCount(gameKitElements.length);

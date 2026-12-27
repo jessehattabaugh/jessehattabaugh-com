@@ -13,8 +13,7 @@ Personal website, progressive web app gallery, and portable Web Component collec
 ## Explore on the live site
 
 - [Apps](/apps/) — **Crunch Time**, **Lightsfinder**, **Jessages**, and **Rainbow Hour**, each with a dedicated `/apps/<slug>/about/` documentation page.
-- [Components](/components/) — Standalone Custom Elements (**Code Block**, **Web Counter**) and **Game Kit**, with live examples and CEM-driven API tables.
-- [Games](/games/) — **Aether Wing**, a faux-3D arcade shooter authored in HTML/CSS with Game Kit.
+- [Components](/components/) — Standalone Custom Elements (**Code Block**, **Web Counter**), with live examples and CEM-driven API tables.
 - [Colophon](/colophon/) — Architectural notes and live source links.
 
 ## Project layout

@@ -22,6 +22,8 @@ test('catalog showcases components and links to documentation', async ({ page })
 	await expect(page.getByRole('region', { name: 'relative-time', exact: true })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'site-account', exact: true })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'web-counter', exact: true })).toBeVisible();
+	await expect(page.getByRole('region', { name: 'Kits' })).toHaveCount(0);
+	await expect(page.getByRole('link', { name: /Game Kit/i })).toHaveCount(0);
 	await page.getByRole('region', { name: 'web-counter', exact: true }).getByRole('link', { name: 'Documentation and examples for Web Counter' }).click();
 	await expect(page.getByRole('heading', { name: 'Web Counter', level: 1 })).toBeVisible();
 });

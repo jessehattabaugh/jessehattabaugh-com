@@ -70,7 +70,7 @@ const speculationRules = new Raw(
 export const layout = ({
 	title,
 	body,
-	description = 'Jesse Hattabaugh — web apps, browser games, and framework-free HTML components.',
+	description = 'Jesse Hattabaugh — web apps and framework-free HTML components.',
 	path = '',
 	viewTransitions = true,
 	head = html``,

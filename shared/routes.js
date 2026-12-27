@@ -147,15 +147,11 @@ export const routes = {
 		path: '/games/',
 		template: ['build/templates/games.js', 'games'],
 		heading: 'Games',
-		sitemap: true,
-		navigation: 'Games',
-		navigationOrder: 3,
 	},
 	aetherWing: {
 		path: '/games/aether-wing/',
 		template: ['build/templates/games.js', 'aetherWing'],
 		heading: 'Aether Wing',
-		sitemap: true,
 	},
 
 	// Reusable components.
@@ -165,7 +161,7 @@ export const routes = {
 		heading: 'Components',
 		sitemap: true,
 		navigation: 'Components',
-		navigationOrder: 4,
+		navigationOrder: 3,
 	},
 	appInstall: {
 		path: '/components/app-install/',
@@ -189,7 +185,6 @@ export const routes = {
 		path: '/components/game-kit/',
 		template: ['build/templates/game-kit.js', 'gameKit'],
 		heading: 'Game Kit',
-		sitemap: true,
 	},
 	imageLightbox: {
 		path: '/components/image-lightbox/',
@@ -303,7 +298,6 @@ export const routeCatalog = [
 			name: tag,
 			path: gameKitReference(tag),
 			heading: tag,
-			sitemap: true,
 			template: /** @type {[string, string]} */ ([
 				'build/game-kit-reference.js',
 				'reference',
