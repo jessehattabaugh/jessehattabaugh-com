@@ -113,7 +113,7 @@ function findTriggerForHash(scope, hash) {
 		return trigger instanceof HTMLAnchorElement ? trigger : null;
 	}
 	const byId = document.getElementById(id);
-	if (byId && scope.contains(byId)) {
+	if (byId && byId.hasAttribute('data-lightbox-item') && scope.contains(byId)) {
 		const trigger = byId.querySelector('a[data-lightbox-trigger]');
 		return trigger instanceof HTMLAnchorElement ? trigger : null;
 	}

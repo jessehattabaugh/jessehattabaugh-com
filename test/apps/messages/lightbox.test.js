@@ -196,6 +196,18 @@ test('attached Jessages photos expand in a lightbox with non-GPS EXIF caption an
 		expect(await page.evaluate(() => {
 			return Boolean(/** @type {Window & { __lightboxStay?: boolean }} */ (window).__lightboxStay);
 		})).toBe(true);
+
+		// Navigating directly to a post hash (#post-...) must not open or reopen the lightbox.
+		const postId = await item.locator('article[data-post]').getAttribute('data-post');
+		if (!postId) { throw new Error('Expected published post ID'); }
+		await page.goto(`/apps/messages/#post-${encodeURIComponent(postId)}`);
+		const postLightbox = page.locator('dialog[data-lightbox-dialog]');
+		await expect(postLightbox).toBeHidden();
+		await page.locator(`[id="post-${postId}"]`).getByRole('link', { name: `View full image: ${altText}`, exact: true }).click();
+		await expect(postLightbox).toBeVisible();
+		await page.goBack();
+		await expect(page).toHaveURL(new RegExp(`#post-${encodeURIComponent(postId)}$`));
+		await expect(postLightbox).toBeHidden();
 		return;
 	}
 
