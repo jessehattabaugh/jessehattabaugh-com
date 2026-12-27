@@ -496,6 +496,13 @@
 							"type": {
 								"text": "string"
 							},
+							"description": "Active 0–100% notification score threshold rendered by the server.",
+							"name": "data-threshold"
+						},
+						{
+							"type": {
+								"text": "string"
+							},
 							"description": "Optional manual observer altitude (meters) rendered by the server.",
 							"name": "data-alt"
 						},
@@ -513,7 +520,7 @@
 					"x-markup": [
 						{
 							"name": "data-check-rainbow",
-							"description": "Primary CTA button (\"Is it Rainbow Hour?\") that resolves geolocation and loads the forecast."
+							"description": "Primary CTA button (\"Check My Sky\") that resolves geolocation and loads the forecast."
 						},
 						{
 							"name": "data-update-location",
@@ -528,8 +535,20 @@
 							"description": "Container for the manual latitude/longitude form."
 						},
 						{
+							"name": "data-section-nav",
+							"description": "Sticky section jump navigation toolbar tracked via scroll-target-group or IntersectionObserver."
+						},
+						{
+							"name": "data-threshold-form",
+							"description": "Form wrapping the 0–100% Rainbow Score alert threshold slider and quick-select presets."
+						},
+						{
+							"name": "data-threshold-diagram",
+							"description": "Reactive sky SVG cross-section updated live as the score threshold slider moves."
+						},
+						{
 							"name": "data-tuning-form",
-							"description": "Form for customizing sun angle, rain radius, sun-side cloud cover, rain probability, and altitude."
+							"description": "Advanced radar form for customizing sun angle, rain radius, sun-side cloud cover, rain probability, and altitude."
 						},
 						{
 							"name": "data-angle-hint",

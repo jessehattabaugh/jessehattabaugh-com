@@ -727,6 +727,19 @@ test('setting a forecast location shows recent nearby sightings within the rain 
 	await expect(nearbyList).toContainText(closeMarker);
 	await expect(nearbyList).not.toContainText(midMarker);
 	await expect(moreList).toContainText(midMarker);
+
+	// Segmented tabs switch between Most Recent (chronological) and Nearby views.
+	const feedTabs = page.getByRole('navigation', { name: 'Photo feed filter', exact: true });
+	await feedTabs.getByRole('link', { name: 'Most Recent', exact: true }).click();
+	await expect(page).toHaveURL(/feed=recent/);
+	await expect(nearbyList).toHaveCount(0);
+	await expect(moreList).toContainText(closeMarker);
+	await expect(moreList).toContainText(farMarker);
+
+	await feedTabs.getByRole('link', { name: 'Nearby', exact: true }).click();
+	await expect(page).toHaveURL(/feed=nearby/);
+	await expect(nearbyList).toContainText(closeMarker);
+	await expect(moreList).toHaveCount(0);
 });
 
 test('replying from a rainbow photo permalink returns to that thread with or without JavaScript', { tag: '@desktop' }, async ({ page, baseURL, identities }) => {
@@ -784,23 +797,23 @@ test('restoring a saved forecast location preserves photo permalink, compose, an
 
 	// Seed saved forecast location in localStorage.
 	await page.goto('/apps/rainbow-hour/?lat=45.52&lon=-122.68');
-	await expect(page.getByRole('heading', { name: 'Your sky forecast', exact: true })).toBeVisible({ timeout: 20000 });
+	await expect(page.getByRole('heading', { name: 'Live Sky Forecast', exact: true })).toBeVisible({ timeout: 20000 });
 
 	// 1. Direct photo permalink without coordinates restores forecast while keeping the thread visible.
 	await page.goto(`/apps/rainbow-hour/?post=${encodeURIComponent(postId)}`);
-	await expect(page.getByRole('heading', { name: 'Your sky forecast', exact: true })).toBeVisible({ timeout: 20000 });
+	await expect(page.getByRole('heading', { name: 'Live Sky Forecast', exact: true })).toBeVisible({ timeout: 20000 });
 	await expect(page.getByRole('heading', { name: 'Rainbow Photo Thread', exact: true })).toBeVisible();
 	await expect(page.locator(`[data-post-thread] article[data-post="${postId}"]`)).toContainText(marker);
 	await expect(page).toHaveURL(new RegExp(`[?&]post=${encodeURIComponent(postId)}(?:&|$)`));
 
 	// 2. Direct ?compose=1 navigation keeps the compose modal open after restore.
 	await page.goto('/apps/rainbow-hour/?compose=1');
-	await expect(page.getByRole('heading', { name: 'Your sky forecast', exact: true })).toBeVisible({ timeout: 20000 });
+	await expect(page.getByRole('heading', { name: 'Live Sky Forecast', exact: true })).toBeVisible({ timeout: 20000 });
 	await expect(page.getByRole('dialog', { name: 'Post a Rainbow Photo', exact: true })).toBeVisible();
 
 	// 3. Direct ?post=...&replyTo=... keeps both the thread and reply modal context intact.
 	await page.goto(`/apps/rainbow-hour/?post=${encodeURIComponent(postId)}&replyTo=${encodeURIComponent(postId)}`);
-	await expect(page.getByRole('heading', { name: 'Your sky forecast', exact: true })).toBeVisible({ timeout: 20000 });
+	await expect(page.getByRole('heading', { name: 'Live Sky Forecast', exact: true })).toBeVisible({ timeout: 20000 });
 	await expect(page.getByRole('heading', { name: 'Rainbow Photo Thread', exact: true })).toBeVisible();
 	const replyDialog = page.getByRole('dialog', { name: 'Reply', exact: true });
 	await expect(replyDialog).toBeVisible();

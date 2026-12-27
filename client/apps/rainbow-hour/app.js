@@ -12,6 +12,7 @@ import {
 	RAIN_RADIUS_DEFAULT_MI,
 	MAX_SUN_CLOUD_DEFAULT_PCT,
 	MIN_RAIN_PROB_DEFAULT_PCT,
+	SCORE_THRESHOLD_DEFAULT,
 	ALTITUDE_MIN_M,
 	ALTITUDE_MAX_M,
 	parseMaxSunAngle,
@@ -22,6 +23,9 @@ import {
 	normalizeMaxSunCloudPct,
 	parseMinRainProbPct,
 	normalizeMinRainProbPct,
+	parseScoreThreshold,
+	normalizeScoreThreshold,
+	describeScoreThreshold,
 	parseOptionalAltitudeM,
 	normalizeAltitudeM,
 	formatMaxAngleHint,
@@ -36,7 +40,7 @@ void registerAppWorker();
 
 const LOCATION_STORAGE_KEY = 'rainbow-hour:location';
 const PUSH_LOCATION_STORAGE_KEY = 'rainbow-hour:push-location';
-const PRESERVED_NAV_PARAMS = ['post', 'compose', 'replyTo', 'before', 'pageSize'];
+const PRESERVED_NAV_PARAMS = ['post', 'compose', 'replyTo', 'before', 'pageSize', 'feed'];
 const PRESERVED_RESTORE_PARAMS = ['posted', 'replied', 'deleted'];
 const dateTimeFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const timeFormatter = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
@@ -51,6 +55,7 @@ const timeFormatter = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minu
  * @property {number} rainRadiusMi
  * @property {number} maxSunCloudPct
  * @property {number} minRainProbPct
+ * @property {number} scoreThreshold
  */
 
 /** @param {number} value */
@@ -83,6 +88,7 @@ function readStoredLocation(key) {
 			rainRadiusMi: normalizeRainRadiusMi(parsed?.rainRadiusMi),
 			maxSunCloudPct: normalizeMaxSunCloudPct(parsed?.maxSunCloudPct),
 			minRainProbPct: normalizeMinRainProbPct(parsed?.minRainProbPct),
+			scoreThreshold: normalizeScoreThreshold(parsed?.scoreThreshold),
 		};
 	} catch {
 		return null;
@@ -118,6 +124,7 @@ function toPushFields(state) {
 		rainRadius: String(state.rainRadiusMi),
 		maxCloud: String(state.maxSunCloudPct),
 		minRainProb: String(state.minRainProbPct),
+		threshold: String(state.scoreThreshold),
 	};
 	if (state.altitudeM !== null) {
 		fields.alt = String(state.altitudeM);
@@ -134,7 +141,8 @@ function sameState(a, b) {
 		&& a.altitudeM === b.altitudeM
 		&& a.rainRadiusMi === b.rainRadiusMi
 		&& a.maxSunCloudPct === b.maxSunCloudPct
-		&& a.minRainProbPct === b.minRainProbPct;
+		&& a.minRainProbPct === b.minRainProbPct
+		&& a.scoreThreshold === b.scoreThreshold;
 }
 
 /**
@@ -145,13 +153,17 @@ function sameState(a, b) {
  * @attribute {string} data-rain-radius - Active antisolar rain scan radius (miles) rendered by the server.
  * @attribute {string} data-max-cloud - Active maximum sun-side blocking cloud cover (%) rendered by the server.
  * @attribute {string} data-min-rain-prob - Active minimum rain probability (%) rendered by the server.
+ * @attribute {string} data-threshold - Active 0–100% notification score threshold rendered by the server.
  * @attribute {string} data-alt - Optional manual observer altitude (meters) rendered by the server.
  * @attribute {string} data-auto-elev - Auto-detected Open-Meteo ground elevation (meters) rendered by the server.
- * @markup data-check-rainbow - Primary CTA button ("Is it Rainbow Hour?") that resolves geolocation and loads the forecast.
+ * @markup data-check-rainbow - Primary CTA button ("Check My Sky") that resolves geolocation and loads the forecast.
  * @markup data-update-location - Secondary button that refreshes coordinates from browser geolocation.
  * @markup data-manual-toggle - Link toggling visibility of the manual latitude/longitude form.
  * @markup data-manual-form - Container for the manual latitude/longitude form.
- * @markup data-tuning-form - Form for customizing sun angle, rain radius, sun-side cloud cover, rain probability, and altitude.
+ * @markup data-section-nav - Sticky section jump navigation toolbar tracked via scroll-target-group or IntersectionObserver.
+ * @markup data-threshold-form - Form wrapping the 0–100% Rainbow Score alert threshold slider and quick-select presets.
+ * @markup data-threshold-diagram - Reactive sky SVG cross-section updated live as the score threshold slider moves.
+ * @markup data-tuning-form - Advanced radar form for customizing sun angle, rain radius, sun-side cloud cover, rain probability, and altitude.
  * @markup data-angle-hint - Live hint text describing window length and minimum rainbow arc height for the chosen angle.
  * @markup data-radius-hint - Live hint text describing the directional rain search radius.
  * @markup data-cloud-hint - Live hint text describing the sun-side blocking cloud threshold.
@@ -246,6 +258,8 @@ export class RainbowHour extends HTMLElement {
 		}, { signal });
 
 		this.#bindPhotoComposer(signal);
+		this.#bindThresholdSlider(signal);
+		this.#bindScrollSpy(signal);
 
 		document.addEventListener('visibilitychange', () => {
 			this.#syncTimer();
@@ -294,6 +308,7 @@ export class RainbowHour extends HTMLElement {
 			rainRadiusMi: normalizeRainRadiusMi(state.rainRadiusMi),
 			maxSunCloudPct: normalizeMaxSunCloudPct(state.maxSunCloudPct),
 			minRainProbPct: normalizeMinRainProbPct(state.minRainProbPct),
+			scoreThreshold: normalizeScoreThreshold(state.scoreThreshold),
 		};
 	}
 
@@ -364,6 +379,7 @@ export class RainbowHour extends HTMLElement {
 			rainRadiusMi: normalizeRainRadiusMi(this.dataset.rainRadius),
 			maxSunCloudPct: normalizeMaxSunCloudPct(this.dataset.maxCloud),
 			minRainProbPct: normalizeMinRainProbPct(this.dataset.minRainProb),
+			scoreThreshold: normalizeScoreThreshold(this.dataset.threshold),
 		};
 	}
 
@@ -375,6 +391,7 @@ export class RainbowHour extends HTMLElement {
 			rainRadiusMi: parseRainRadiusMi(this.dataset.rainRadius) ?? this.#readIntInput('#rain-radius', parseRainRadiusMi) ?? stored?.rainRadiusMi ?? RAIN_RADIUS_DEFAULT_MI,
 			maxSunCloudPct: parseMaxSunCloudPct(this.dataset.maxCloud) ?? this.#readIntInput('#max-cloud', parseMaxSunCloudPct) ?? stored?.maxSunCloudPct ?? MAX_SUN_CLOUD_DEFAULT_PCT,
 			minRainProbPct: parseMinRainProbPct(this.dataset.minRainProb) ?? this.#readIntInput('#min-rain-prob', parseMinRainProbPct) ?? stored?.minRainProbPct ?? MIN_RAIN_PROB_DEFAULT_PCT,
+			scoreThreshold: parseScoreThreshold(this.dataset.threshold) ?? this.#readIntInput('#score-threshold', parseScoreThreshold) ?? stored?.scoreThreshold ?? SCORE_THRESHOLD_DEFAULT,
 		};
 	}
 
@@ -466,6 +483,9 @@ export class RainbowHour extends HTMLElement {
 		}
 		if (state.minRainProbPct !== MIN_RAIN_PROB_DEFAULT_PCT) {
 			url.searchParams.set('minRainProb', String(state.minRainProbPct));
+		}
+		if (state.scoreThreshold !== SCORE_THRESHOLD_DEFAULT) {
+			url.searchParams.set('threshold', String(state.scoreThreshold));
 		}
 		const keysToPreserve = pushState
 			? PRESERVED_NAV_PARAMS
@@ -576,6 +596,128 @@ export class RainbowHour extends HTMLElement {
 		} else if (!this.#timer) {
 			this.#timer = window.setInterval(() => { this.#readout(); }, 60000);
 		}
+	}
+
+	/** @param {AbortSignal} signal */
+	#bindThresholdSlider(signal) {
+		const slider = this.querySelector('#score-threshold');
+		if (!(slider instanceof HTMLInputElement)) { return; }
+
+		const applyThreshold = (/** @type {number} */ rawValue) => {
+			const desc = describeScoreThreshold(rawValue);
+			slider.value = String(desc.threshold);
+			slider.style.setProperty('--attr-min', slider.min || '0');
+			slider.style.setProperty('--attr-max', slider.max || '100');
+			slider.style.setProperty('--control-value', String(desc.threshold));
+			slider.setAttribute('aria-valuetext', `${desc.threshold}% — ${desc.tierLabel}`);
+
+			const output = this.querySelector('[data-threshold-output]');
+			if (output) { output.textContent = `${desc.threshold}%+`; }
+			const tier = this.querySelector('[data-threshold-tier]');
+			if (tier) { tier.textContent = desc.tierLabel; }
+			const hint = this.querySelector('[data-threshold-hint]');
+			if (hint) { hint.textContent = desc.frequencyHint; }
+
+			const diagram = this.querySelector('[data-threshold-diagram]');
+			if (diagram instanceof HTMLElement) {
+				diagram.style.setProperty('--sim-sun-angle', String(desc.maxSunAngleDeg));
+				diagram.style.setProperty('--sim-cloud-cover', (desc.maxBlockingCloudPct / 100).toFixed(2));
+				diagram.style.setProperty('--sim-rain-distance', ((desc.rainDistanceMi - 8) / 14).toFixed(2));
+				diagram.style.setProperty('--sim-arc-opacity', String(desc.arcOpacity));
+			}
+			const angleText = this.querySelector('[data-sim-angle-text]');
+			if (angleText) { angleText.textContent = `${desc.maxSunAngleDeg}°`; }
+			const cloudLabel = this.querySelector('[data-sim-cloud-label]');
+			if (cloudLabel) { cloudLabel.textContent = desc.cloudLabel; cloudLabel.parentElement?.style.setProperty('--bar-pct', `${desc.cloudBarPct}%`); }
+			const sunLabel = this.querySelector('[data-sim-sun-label]');
+			if (sunLabel) { sunLabel.textContent = desc.sunLabel; sunLabel.parentElement?.style.setProperty('--bar-pct', `${desc.sunBarPct}%`); }
+			const rainLabel = this.querySelector('[data-sim-rain-label]');
+			if (rainLabel) { rainLabel.textContent = desc.rainLabel; rainLabel.parentElement?.style.setProperty('--bar-pct', `${desc.rainBarPct}%`); }
+
+			for (const preset of this.querySelectorAll('[data-threshold-presets] a[data-preset]')) {
+				const matches = Number(preset.getAttribute('data-preset')) === desc.threshold;
+				if (matches) { preset.setAttribute('aria-current', 'true'); }
+				else { preset.removeAttribute('aria-current'); }
+			}
+			this.dataset.threshold = String(desc.threshold);
+			return desc.threshold;
+		};
+
+		const commitThreshold = (/** @type {number} */ value) => {
+			const threshold = applyThreshold(value);
+			const url = new URL(location.href);
+			if (threshold === SCORE_THRESHOLD_DEFAULT) {
+				url.searchParams.delete('threshold');
+			} else {
+				url.searchParams.set('threshold', String(threshold));
+			}
+			history.replaceState(history.state, '', `${url.pathname}${url.search}${url.hash}`);
+			const state = this.#activeState();
+			if (state) {
+				const next = { ...state, scoreThreshold: threshold };
+				writeStoredLocation(LOCATION_STORAGE_KEY, next);
+				const rounded = this.#normalizeForPush(next);
+				if (readStoredLocation(PUSH_LOCATION_STORAGE_KEY)) {
+					void this.#syncPushLocation(rounded, signal);
+				}
+			}
+		};
+
+		applyThreshold(Number(slider.value));
+
+		slider.addEventListener('input', () => {
+			applyThreshold(Number(slider.value));
+		}, { signal });
+		slider.addEventListener('change', () => {
+			commitThreshold(Number(slider.value));
+		}, { signal });
+
+		for (const preset of this.querySelectorAll('[data-threshold-presets] a[data-preset]')) {
+			preset.addEventListener('click', (event) => {
+				event.preventDefault();
+				const value = Number(preset.getAttribute('data-preset'));
+				if (Number.isFinite(value)) {
+					commitThreshold(value);
+				}
+			}, { signal });
+		}
+	}
+
+	/** @param {AbortSignal} signal */
+	#bindScrollSpy(signal) {
+		const nav = this.querySelector('nav[data-section-nav]');
+		if (!(nav instanceof HTMLElement)) { return; }
+		const links = Array.from(nav.querySelectorAll('a[href^="#"]'));
+		if (!links.length) { return; }
+
+		const setActive = (/** @type {Element | null} */ current) => {
+			if (!current) { return; }
+			for (const link of links) {
+				link.setAttribute('aria-current', link === current ? 'true' : 'false');
+			}
+		};
+
+		if (CSS.supports('scroll-target-group: auto')) {
+			const sync = () => { setActive(nav.querySelector('a:target-current')); };
+			sync();
+			document.addEventListener('scrollend', sync, { signal });
+			return;
+		}
+
+		const targets = links
+			.map((link) => { return this.querySelector(link.getAttribute('href') ?? ''); })
+			.filter((el) => { return el instanceof HTMLElement; });
+		if (!targets.length || !('IntersectionObserver' in window)) { return; }
+
+		const observer = new IntersectionObserver((entries) => {
+			for (const entry of entries) {
+				if (entry.isIntersecting && entry.target.id) {
+					setActive(links.find((link) => { return link.getAttribute('href') === `#${entry.target.id}`; }) ?? null);
+				}
+			}
+		}, { rootMargin: '-40% 0px -50% 0px', threshold: 0 });
+		for (const target of targets) { observer.observe(target); }
+		signal.addEventListener('abort', () => { observer.disconnect(); }, { once: true });
 	}
 
 	/** @param {AbortSignal} signal */

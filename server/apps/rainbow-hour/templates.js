@@ -37,9 +37,13 @@ import {
 	MIN_RAIN_PROB_DEFAULT_PCT,
 	MIN_RAIN_PROB_MIN_PCT,
 	MIN_RAIN_PROB_MAX_PCT,
+	SCORE_THRESHOLD_DEFAULT,
+	SCORE_THRESHOLD_MIN,
+	SCORE_THRESHOLD_MAX,
+	SCORE_THRESHOLD_PRESETS,
 	ALTITUDE_MIN_M,
 	ALTITUDE_MAX_M,
-	METERS_TO_FEET,
+	describeScoreThreshold,
 	formatMaxAngleHint,
 	formatRainRadiusHint,
 	formatMaxSunCloudHint,
@@ -116,6 +120,26 @@ import {
 const rainbowPhotoAccept = [...RAINBOW_PHOTO_TYPES].join(',');
 const rainbowPhotoHint = 'JPEG, PNG, WebP, or GIF photo up to 20 MB. Location and date/time are read from photo metadata before the server strips EXIF tags from the published image.';
 
+const miniRainbowIcon = html`<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M3 17a9 9 0 0 1 18 0" fill="none" stroke="#f25c54" stroke-width="2.2" stroke-linecap="round"/><path d="M6 17a6 6 0 0 1 12 0" fill="none" stroke="#fbbf36" stroke-width="2.2" stroke-linecap="round"/><path d="M9 17a3 3 0 0 1 6 0" fill="none" stroke="#45a1ed" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+const compassIcon = html`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><polygon points="15.5,8.5 13.5,13.5 8.5,15.5 10.5,10.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
+const pinIcon = html`<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 1 1 13 0C18.5 15.4 12 21 12 21Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="10.5" r="2.2" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>`;
+const arrowIcon = html`<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="m3 11 18-8-8 18-2-8-8-2Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>`;
+const bellIcon = html`<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M18 16v-5a6 6 0 1 0-12 0v5l-2 2h16l-2-2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 18a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>`;
+const cameraIcon = html`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h2l1.4-2h4.2l1.4 2h2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5v-8Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="12.5" r="3.2" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>`;
+const sunFactorIcon = html`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4.8" fill="#fbbf24"/><g stroke="#f59e0b" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></g></svg>`;
+const skyFactorIcon = html`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><circle cx="9" cy="9" r="4.2" fill="#fbbf24"/><g stroke="#f59e0b" stroke-width="1.6" stroke-linecap="round"><path d="M9 2.2v1.6M2.2 9h1.6M4.2 4.2l1.2 1.2M13.8 4.2l-1.2 1.2"/></g><path d="M8.2 18.5h9.3a3.5 3.5 0 0 0 .5-6.95A4.8 4.8 0 0 0 8.9 10.4a3.6 3.6 0 0 0-.7 8.1Z" fill="#e2e8f0"/></svg>`;
+const rainFactorIcon = html`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M6.5 14h11a3.2 3.2 0 0 0 .4-6.38A4.6 4.6 0 0 0 9 6.6a3.4 3.4 0 0 0-2.5 7.4Z" fill="#cbd5e1"/><path d="M9 16.5l-1 3.2M12.7 16.5l-1 3.2M16.4 16.5l-1 3.2" stroke="#0ea5e9" stroke-width="1.9" stroke-linecap="round"/></svg>`;
+const horizonFactorIcon = html`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="m4 13.5 14-6 1.6 3.5L5.6 17 4 13.5Z" fill="#64748b"/><path d="M11.2 14.3 7.5 21M13 13.8l3.5 7.2" stroke="#475569" stroke-width="1.8" stroke-linecap="round"/><circle cx="18.6" cy="9.2" r="1.4" fill="#334155"/></svg>`;
+const sparkleIcon = html`<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false"><path d="M8 1.5 9.6 6.4 14.5 8l-4.9 1.6L8 14.5 6.4 9.6 1.5 8l4.9-1.6Z" fill="currentColor"/></svg>`;
+const sightingsIcon = html`<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="7.2" cy="8.2" r="1.3" fill="currentColor"/><path d="m3.5 14 4-4 3 3 2.5-2.5 3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+
+/** @param {string} direction */
+function formatCompassLabel(direction) {
+	const cleaned = direction.replace(/-/g, '').toLowerCase();
+	if (!cleaned) { return ''; }
+	return cleaned[0].toUpperCase() + cleaned.slice(1);
+}
+
 /**
  * Build a Rainbow Hour URL preserving any active forecast query parameters.
  * @param {RainbowValues} [values]
@@ -129,6 +153,7 @@ export function rainbowHref(values = {}, extra = {}) {
 	}
 	for (const [key, val] of Object.entries(extra)) {
 		if (val !== undefined && val !== '') { params.set(key, val); }
+		else if (val === undefined && key in extra) { params.delete(key); }
 	}
 	return params.size ? `${paths.rainbow}?${params}` : paths.rainbow;
 }
@@ -196,20 +221,6 @@ function skyTheme(state) {
 	return 'clear-sky';
 }
 
-/** @param {import('../../../shared/rainbow-hour/rainbow.js').RainbowAssessment['state']} state */
-function skyArtwork(state) {
-	if (state === 'rainbow') {
-		return html`<img src="./rainbow.svg" alt="Vibrant rainbow arching across a bright sunlit sky with rain clouds" width="480" height="280" fetchpriority="high" data-sky-art />`;
-	}
-	if (state === 'too-cloudy') {
-		return html`<img src="./too-cloudy.svg" alt="Sun peeking behind thick clouds blocking beams from reaching nearby rain, leaving only a faint dashed rainbow outline" width="480" height="280" fetchpriority="high" data-sky-art />`;
-	}
-	if (state === 'rain-soon') {
-		return html`<img src="./rain-clouds.svg" alt="Muted gray rain clouds dropping steady rain across an overcast sky" width="480" height="280" fetchpriority="high" data-sky-art />`;
-	}
-	return html`<img src="./clear-sky.svg" alt="Bright blue sky with fluffy white clouds and no rain" width="480" height="280" fetchpriority="high" data-sky-art />`;
-}
-
 /** @param {{ startMs: number, endMs: number }} win */
 function timeRange(win) {
 	return html`<time data-local-time="time" datetime="${new Date(win.startMs).toISOString()}">${utcTime(win.startMs)}</time> – <time data-local-time="time" datetime="${new Date(win.endMs).toISOString()}">${utcTime(win.endMs)}</time><span data-utc-label> UTC</span>`;
@@ -241,48 +252,177 @@ function solarWindowNote(assessment) {
 }
 
 /** @param {import('../../../shared/rainbow-hour/rainbow.js').RainbowAssessment} assessment */
+function skyCrossSectionSvg(assessment) {
+	const { sunCorridor, rainCurtain, currentSunAltitudeDeg, direction } = assessment;
+	const sunAngleClamped = Math.max(0, Math.min(42, currentSunAltitudeDeg));
+	const cloudCover = sunCorridor ? sunCorridor.blockingCloudPct / 100 : 0.3;
+	const rainDistanceRatio = rainCurtain ? Math.max(0, Math.min(1, rainCurtain.distanceMi / 25)) : 0.6;
+	const arcOpacity = Math.max(0.14, Math.min(1, assessment.score / 100 || (assessment.upcomingScore ?? 0) / 100 || 0.25));
+	const shortDir = direction.split('-').map((part) => { return part[0]?.toUpperCase() ?? ''; }).join('');
+	let rainLabel = 'No rain data';
+	if (rainCurtain) {
+		rainLabel = rainCurtain.sourceRole === 'observer' ? 'Overhead rain' : `${rainCurtain.distanceMi} mi ${shortDir}`;
+	}
+	const ariaLabel = `Sky cross-section: sun at ${Math.round(currentSunAltitudeDeg)} degrees, ${sunCorridor ? `${sunCorridor.blockingCloudPct}% sun-side clouds` : 'clouds unknown'}, rain curtain ${rainLabel}.`;
+
+	return html`<figure data-sky-diagram style="--sun-angle: ${sunAngleClamped}; --cloud-cover: ${cloudCover.toFixed(2)}; --rain-distance: ${rainDistanceRatio.toFixed(2)}; --arc-opacity: ${arcOpacity.toFixed(2)};">
+		<svg viewBox="0 0 560 210" width="560" height="210" role="img" aria-label="${ariaLabel}">
+			<defs>
+				<linearGradient id="rh-sky-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+					<stop offset="0%" stop-color="#fff4d6"/>
+					<stop offset="46%" stop-color="#e3f1fc"/>
+					<stop offset="100%" stop-color="#c3d4e3"/>
+				</linearGradient>
+				<radialGradient id="rh-sky-sun-halo" cx="50%" cy="50%" r="50%">
+					<stop offset="0%" stop-color="#fde047" stop-opacity="0.7"/>
+					<stop offset="48%" stop-color="#fbbf24" stop-opacity="0.22"/>
+					<stop offset="100%" stop-color="#fbbf24" stop-opacity="0"/>
+				</radialGradient>
+				<radialGradient id="rh-sky-sun" cx="44%" cy="38%" r="60%">
+					<stop offset="0%" stop-color="#fff7b2"/>
+					<stop offset="52%" stop-color="#fcc737"/>
+					<stop offset="100%" stop-color="#f59e0b"/>
+				</radialGradient>
+				<linearGradient id="rh-sky-beams" x1="0%" y1="0%" x2="100%" y2="85%">
+					<stop offset="0%" stop-color="#fef08a" stop-opacity="0.46"/>
+					<stop offset="70%" stop-color="#fef3c7" stop-opacity="0.16"/>
+					<stop offset="100%" stop-color="#fef3c7" stop-opacity="0"/>
+				</linearGradient>
+				<linearGradient id="rh-sky-rain-mist" x1="0%" y1="0%" x2="0%" y2="100%">
+					<stop offset="0%" stop-color="#64748b" stop-opacity="0.34"/>
+					<stop offset="100%" stop-color="#94a3b8" stop-opacity="0.08"/>
+				</linearGradient>
+				<linearGradient id="rh-sky-cloud-light" x1="0%" y1="0%" x2="0%" y2="100%">
+					<stop offset="0%" stop-color="#ffffff"/>
+					<stop offset="100%" stop-color="#e2e8f0"/>
+				</linearGradient>
+				<linearGradient id="rh-sky-cloud-storm" x1="0%" y1="0%" x2="0%" y2="100%">
+					<stop offset="0%" stop-color="#dbe4ee"/>
+					<stop offset="55%" stop-color="#b6c6d6"/>
+					<stop offset="100%" stop-color="#8fa3b8"/>
+				</linearGradient>
+				<linearGradient id="rh-sky-hill-back" x1="0%" y1="0%" x2="100%" y2="0%">
+					<stop offset="0%" stop-color="#bae097"/>
+					<stop offset="58%" stop-color="#9cc99b"/>
+					<stop offset="100%" stop-color="#8da7b5"/>
+				</linearGradient>
+				<linearGradient id="rh-sky-hill-front" x1="0%" y1="0%" x2="100%" y2="0%">
+					<stop offset="0%" stop-color="#a7d288"/>
+					<stop offset="60%" stop-color="#85b58d"/>
+					<stop offset="100%" stop-color="#7695a8"/>
+				</linearGradient>
+				<filter id="rh-sky-arc-soft" x="-12%" y="-20%" width="124%" height="140%">
+					<feGaussianBlur stdDeviation="2.6"/>
+				</filter>
+				<clipPath id="rh-sky-clip">
+					<rect width="560" height="210" rx="18"/>
+				</clipPath>
+			</defs>
+			<g clip-path="url(#rh-sky-clip)">
+				<rect width="560" height="210" fill="url(#rh-sky-bg)"/>
+				<!-- Soft sunlit beam cone -->
+				<polygon points="82,92 380,185 112,208 28,150" fill="url(#rh-sky-beams)" data-sky-layer="beams"/>
+				<!-- Sun halo, disc, and subtle rays -->
+				<g data-sky-layer="sun">
+					<circle cx="82" cy="92" r="54" fill="url(#rh-sky-sun-halo)"/>
+					<g stroke="#f59e0b" stroke-width="2.4" stroke-linecap="round" opacity="0.58">
+						<path d="M82 48v8M82 128v8M38 92h8M118 92h8M51 61l6 6M107 117l6 6M113 61l-6 6M57 117l-6 6"/>
+					</g>
+					<circle cx="82" cy="92" r="24" fill="url(#rh-sky-sun)"/>
+				</g>
+				<!-- Feathered translucent 5-band rainbow arc -->
+				<g fill="none" stroke-linecap="round" data-sky-layer="arc" filter="url(#rh-sky-arc-soft)">
+					<path d="M116 184a164 128 0 0 1 328 0" stroke="#f25c54" stroke-width="8" opacity="0.78"/>
+					<path d="M124 184a156 121 0 0 1 312 0" stroke="#fbbf36" stroke-width="8" opacity="0.78"/>
+					<path d="M132 184a148 114 0 0 1 296 0" stroke="#47c99b" stroke-width="8" opacity="0.78"/>
+					<path d="M140 184a140 107 0 0 1 280 0" stroke="#45a1ed" stroke-width="8" opacity="0.78"/>
+					<path d="M148 184a132 100 0 0 1 264 0" stroke="#9e68f0" stroke-width="8" opacity="0.78"/>
+				</g>
+				<!-- Soft sunlit clouds (no harsh outline) -->
+				<g data-sky-layer="clouds" fill="url(#rh-sky-cloud-light)">
+					<path d="M-6 124h76a16 16 0 0 0 2-31.8 22 22 0 0 0-43-2 18 18 0 0 0-35 33.8Z" opacity="0.96"/>
+					<path d="M142 66h46a10 10 0 0 0 1-19.8 14 14 0 0 0-27-2 11 11 0 0 0-20 21.8Z" opacity="0.88"/>
+					<path d="M352 62h44a9.5 9.5 0 0 0 1-18.8 13 13 0 0 0-25-2 10.5 10.5 0 0 0-20 20.8Z" opacity="0.85"/>
+				</g>
+				<!-- Misty rain shaft, soft streaks & dimensional storm clouds -->
+				<g data-sky-layer="rain">
+					<polygon points="418,116 556,116 532,198 386,198" fill="url(#rh-sky-rain-mist)"/>
+					<g stroke="#0284c7" stroke-width="1.35" stroke-linecap="round" opacity="0.45">
+						<path d="M424 120l-16 62M440 124l-15 58M456 118l-16 66M472 122l-16 62M488 119l-16 65M504 123l-16 60M520 120l-16 64M536 122l-15 58"/>
+					</g>
+					<path d="M402 122h140a21 21 0 0 0 3-41.8 29 29 0 0 0-56-6 25 25 0 0 0-46 11 19 19 0 0 0-41 36.8Z" fill="url(#rh-sky-cloud-storm)"/>
+				</g>
+				<!-- Two-layer atmospheric rolling horizon -->
+				<path d="M0 176 Q 160 144 335 166 T 560 174 V 210 H 0 Z" fill="url(#rh-sky-hill-back)" opacity="0.62"/>
+				<path d="M0 186 Q 195 148 395 178 T 560 182 V 210 H 0 Z" fill="url(#rh-sky-hill-front)"/>
+				<!-- Crisp airy diagram labels -->
+				<text x="26" y="34" fill="#334155" font-size="15" font-weight="600">Sun (${Math.round(currentSunAltitudeDeg)}°)</text>
+				<text x="280" y="138" fill="#334155" font-size="14.5" font-weight="600" text-anchor="middle">Rainbow arc</text>
+				<text x="478" y="32" fill="#1e293b" font-size="14" font-weight="600" text-anchor="middle">Rain curtain</text>
+				<text x="478" y="50" fill="#334155" font-size="13" font-weight="500" text-anchor="middle">(${rainLabel})</text>
+			</g>
+		</svg>
+	</figure>`;
+}
+
+/** @param {import('../../../shared/rainbow-hour/rainbow.js').RainbowAssessment} assessment */
 function skyChecksSummary(assessment) {
-	const { sunCorridor, rainCurtain, viewpoint } = assessment;
-	if (!sunCorridor || !rainCurtain || !viewpoint) {
+	const { factors, sunCorridor, rainCurtain, viewpoint } = assessment;
+	if (!factors) {
 		return html``;
 	}
-	const cloudBaseFt = Math.round(rainCurtain.cloudBaseM * METERS_TO_FEET);
-	const elevFt = Math.round(viewpoint.observerElevationM * METERS_TO_FEET);
+	const rows = [
+		{
+			key: 'sun',
+			icon: sunFactorIcon,
+			title: 'Sun Angle',
+			factor: factors.sunAngle,
+			detail: factors.sunAngle.headline,
+		},
+		{
+			key: 'sky',
+			icon: skyFactorIcon,
+			title: 'Sun-Side Sky',
+			factor: factors.sunSideSky,
+			detail: sunCorridor ? `${sunCorridor.blockingCloudPct}% clouds · ${factors.sunSideSky.status}` : factors.sunSideSky.headline,
+		},
+		{
+			key: 'rain',
+			icon: rainFactorIcon,
+			title: 'Rain Curtain',
+			factor: factors.rainCurtain,
+			detail: rainCurtain && rainCurtain.hasVisibleRain
+				? `${rainCurtain.sourceRole === 'observer' ? 'Overhead' : `${rainCurtain.distanceMi} mi ${assessment.direction.split('-').map((p) => { return p[0]?.toUpperCase() ?? ''; }).join('')}`} · ${factors.rainCurtain.status}`
+				: factors.rainCurtain.headline,
+		},
+		{
+			key: 'horizon',
+			icon: horizonFactorIcon,
+			title: 'Horizon View',
+			factor: factors.horizonView,
+			detail: viewpoint && !rainCurtain?.hiddenByCurvature
+				? `${viewpoint.horizonMi} mi reach`
+				: factors.horizonView.headline,
+		},
+	];
 
-	let rainLocationText = `No rain detected out to ~${rainCurtain.distanceMi} mi.`;
-	if (rainCurtain.hasVisibleRain || rainCurtain.hiddenByCurvature) {
-		rainLocationText = rainCurtain.sourceRole === 'observer'
-			? `Rain near your spot (${rainCurtain.maxProbability}% chance, ${rainCurtain.precipitationMm} mm/h).`
-			: `Rain ~${rainCurtain.distanceMi} mi ${assessment.direction} (${rainCurtain.maxProbability}% chance, ${rainCurtain.precipitationMm} mm/h).`;
-	}
-
-	let curveNote = `Horizon reach for rainclouds: ~${viewpoint.horizonMi} mi (${viewpoint.horizonKm} km).`;
-	if (rainCurtain.hiddenByCurvature) {
-		curveNote = `That distant rain under ~${rainCurtain.cloudBaseM} m clouds sits too low behind Earth’s curve; try a higher spot or higher sun (${rainCurtain.minSunForFullArchDeg}°+).`;
-	} else if (rainCurtain.hasVisibleRain && !rainCurtain.fullArcFits) {
-		curveNote = `A partial arc (~${rainCurtain.visibleArcHeightDeg}° tall) peeks out — a sun angle near ${rainCurtain.minSunForFullArchDeg}°+ fits a full arch under ~${rainCurtain.cloudBaseM} m clouds.`;
-	} else if (rainCurtain.hasVisibleRain) {
-		curveNote = `Full rainbow arch clears the curve! Horizon reach: ~${viewpoint.horizonMi} mi (${viewpoint.horizonKm} km).`;
-	}
-
-	return html`<dl data-sky-checks aria-label="Your sky check">
-		<div data-pass="${sunCorridor.isClear ? 'true' : 'false'}">
-			<dt>Sun side (${assessment.sunDirection}) <span data-pill>${sunCorridor.isClear ? 'Sunbeams pass!' : 'Too cloudy'}</span></dt>
-			<dd>Checked ~${sunCorridor.distanceMi} mi toward the sun: <strong>${sunCorridor.blockingCloudPct}%</strong> blocking clouds (limit ${sunCorridor.maxSunCloudPct}%)${sunCorridor.directRadiationWm2 !== null ? `, ~${sunCorridor.directRadiationWm2} W/m² direct sun` : ''}.</dd>
-		</div>
-		<div data-pass="${rainCurtain.hasVisibleRain ? 'true' : 'false'}">
-			<dt>Rain curtain (${assessment.direction}) <span data-pill>${rainCurtain.hasVisibleRain ? 'Drops ready!' : 'No visible rain'}</span></dt>
-			<dd>${rainLocationText} Estimated cloud base: ~${rainCurtain.cloudBaseM} m (${cloudBaseFt.toLocaleString('en-US')} ft).</dd>
-		</div>
-		<div data-pass="${rainCurtain.hiddenByCurvature ? 'false' : 'true'}">
-			<dt>Viewpoint &amp; Earth’s curve <span data-pill>${viewpoint.isManualAltitude ? 'Manual height' : 'Auto height'}</span></dt>
-			<dd>Elevation: <strong>${viewpoint.observerElevationM} m</strong> (${elevFt.toLocaleString('en-US')} ft). ${curveNote}</dd>
-		</div>
+	return html`<dl data-sky-checks aria-label="Sky factor breakdown">
+		${rows.map((row) => {
+		return html`<div data-factor="${row.key}" data-tone="${row.factor.tone}">
+			<span data-factor-icon>${row.icon}</span>
+			<div>
+				<dt>${row.title}</dt>
+				<dd>${row.detail}</dd>
+			</div>
+			<span data-factor-bar style="--pct: ${row.factor.score}%;" aria-hidden="true"></span>
+			<meter class="sr-only" min="0" max="100" value="${row.factor.score}" aria-label="${row.title} score">${row.factor.score}%</meter>
+		</div>`;
+	})}
 	</dl>`;
 }
 
 /** @param {RainbowData} data @param {string} submitLabel */
-function manualLocationForm({ values = {}, openManual = false, maxAngle, altitudeM, rainRadiusMi, maxSunCloudPct, minRainProbPct }, submitLabel) {
+function manualLocationForm({ values = {}, openManual = false, maxAngle, altitudeM, rainRadiusMi, maxSunCloudPct, minRainProbPct, scoreThreshold }, submitLabel) {
 	return html`<div id="manual-location" data-manual-form${openManual ? html` data-open="true"` : html``}>
 		<search><form method="get" action="${paths.rainbow}" data-target="#main" aria-label="Manual location">
 			<label for="lat">Latitude</label>
@@ -294,13 +434,14 @@ function manualLocationForm({ values = {}, openManual = false, maxAngle, altitud
 			${values.rainRadius && rainRadiusMi !== undefined ? html`<input type="hidden" name="rainRadius" value="${String(rainRadiusMi)}" />` : html``}
 			${values.maxCloud && maxSunCloudPct !== undefined ? html`<input type="hidden" name="maxCloud" value="${String(maxSunCloudPct)}" />` : html``}
 			${values.minRainProb && minRainProbPct !== undefined ? html`<input type="hidden" name="minRainProb" value="${String(minRainProbPct)}" />` : html``}
+			${values.threshold && scoreThreshold !== undefined ? html`<input type="hidden" name="threshold" value="${String(scoreThreshold)}" />` : html``}
 			<button type="submit" class="btn">${submitLabel}</button>
 		</form></search>
 	</div>`;
 }
 
 /** @param {RainbowData & { coords: { latitude: number, longitude: number } }} data */
-function tuningForm({ coords, values = {}, maxAngle, altitudeM, rainRadiusMi, maxSunCloudPct, minRainProbPct, assessment }) {
+function tuningForm({ coords, values = {}, maxAngle, altitudeM, rainRadiusMi, maxSunCloudPct, minRainProbPct, scoreThreshold, assessment }) {
 	const autoElevationM = assessment?.viewpoint?.autoElevationM ?? null;
 	const resolvedAngle = maxAngle ?? assessment?.maxAltitudeDeg;
 	const resolvedRadius = rainRadiusMi ?? assessment?.preferences?.rainRadiusMi;
@@ -317,6 +458,7 @@ function tuningForm({ coords, values = {}, maxAngle, altitudeM, rainRadiusMi, ma
 	return html`<search><form method="get" action="${paths.rainbow}" data-target="#main" aria-label="Rainbow forecast settings" data-tuning-form>
 		<input type="hidden" name="lat" value="${values.lat || String(coords.latitude)}" />
 		<input type="hidden" name="lon" value="${values.lon || String(coords.longitude)}" />
+		${values.threshold && scoreThreshold !== undefined ? html`<input type="hidden" name="threshold" value="${String(scoreThreshold)}" />` : html``}
 		<fieldset><legend>Tune your rainbow radar</legend>
 		<div data-tuning-grid>
 			<div data-tuning-field>
@@ -353,92 +495,343 @@ function tuningForm({ coords, values = {}, maxAngle, altitudeM, rainRadiusMi, ma
 
 /** @param {RainbowData & { coords: { latitude: number, longitude: number } }} data */
 function locationControls(data) {
-	const { coords, values = {} } = data;
-	return html`<div data-location-controls>
-		<p data-coords>Location: ${values.lat || String(coords.latitude)}°, ${values.lon || String(coords.longitude)}°</p>
-		<div data-location-actions>
-			<button type="button" class="btn btn--outline" data-update-location>Update from my location</button>
-			<a href="#manual-location" data-manual-toggle>Manually input latitude/longitude</a>
+	const { coords, values = {}, advancedError = false, assessment } = data;
+	return html`<div id="location-controls" data-location-controls>
+		<div data-location-row>
+			<p data-location-summary>${pinIcon} <span>${values.lat || String(coords.latitude)}°, ${values.lon || String(coords.longitude)}°</span></p>
+			<div data-location-actions>
+				<button type="button" class="btn btn--outline" data-update-location>Update from my location</button>
+				<a href="#manual-location" data-manual-toggle>Manually input latitude/longitude</a>
+			</div>
 		</div>
 		<p role="status" aria-label="Location" data-location></p>
 		${manualLocationForm(data, 'Update location')}
+		<details data-advanced-tuning${advancedError || !assessment ? html` open` : html``}>
+			<summary>Advanced radar settings</summary>
+			${tuningForm(data)}
+		</details>
 	</div>`;
 }
 
 /** @param {RainbowData} data */
+function sectionNav({ coords, assessment, vapidPublicKey }) {
+	if (!coords || !assessment) {
+		return html``;
+	}
+	return html`<div data-section-nav-shell>
+		<nav aria-label="Rainbow Hour sections" data-section-nav>
+			<a href="#forecast" aria-current="true">Forecast</a>
+			${vapidPublicKey ? html`<a href="#alerts">Alerts</a>` : html``}
+			<a href="#photos">Photos</a>
+		</nav>
+	</div>`;
+}
+
+/** @param {number} score */
+function heroGaugeSvg(score) {
+	const clamped = Math.max(0, Math.min(100, score));
+	return html`<svg viewBox="0 0 300 175" width="300" height="175" aria-hidden="true" focusable="false" data-score-gauge style="--score-pct: ${clamped};">
+		<defs>
+			<linearGradient id="rh-gauge-grad" x1="0%" y1="100%" x2="100%" y2="0%">
+				<stop offset="0%" stop-color="#ff5e62"/>
+				<stop offset="28%" stop-color="#ffb800"/>
+				<stop offset="56%" stop-color="#22c55e"/>
+				<stop offset="78%" stop-color="#0ea5e9"/>
+				<stop offset="100%" stop-color="#8b5cf6"/>
+			</linearGradient>
+			<filter id="rh-gauge-glow" x="-15%" y="-15%" width="130%" height="130%">
+				<feGaussianBlur stdDeviation="5" result="blur"/>
+				<feMerge>
+					<feMergeNode in="blur"/>
+					<feMergeNode in="SourceGraphic"/>
+				</feMerge>
+			</filter>
+		</defs>
+		<path d="M 32 152 A 118 118 0 0 1 268 152" fill="none" stroke="rgb(15 23 42 / 0.1)" stroke-width="18" stroke-linecap="round"/>
+		<path d="M 32 152 A 118 118 0 0 1 268 152" fill="none" stroke="url(#rh-gauge-grad)" stroke-width="18" stroke-linecap="round" pathLength="100" filter="url(#rh-gauge-glow)" opacity="0.45" data-gauge-arc/>
+		<path d="M 32 152 A 118 118 0 0 1 268 152" fill="none" stroke="url(#rh-gauge-grad)" stroke-width="16" stroke-linecap="round" pathLength="100" data-gauge-arc/>
+	</svg>`;
+}
+
+/** @param {RainbowData} data */
 function forecastSection(data) {
-	const { assessment, coords, values = {}, error, openManual = false } = data;
+	const { assessment, coords, values = {}, error, openManual = false, user } = data;
 	if (!coords) {
-		return html`<section aria-label="Rainbow Hour forecast" data-forecast class="card">
-			<h2>Check your sky</h2>
-			<p>Rainbow Hour checks distant rain opposite the sun, cloud breaks toward the sun, cloud height, your altitude, and Earth’s curve to spot real rainbow chances.</p>
-			${error && html`<p role="alert">${error}</p>`}
-			<button type="button" class="btn" data-check-rainbow>Is it Rainbow Hour?</button>
-			<p role="status" aria-label="Location" data-location></p>
-			<p><a href="#manual-location" data-manual-toggle>Manually input latitude/longitude</a></p>
-			${manualLocationForm({ ...data, values, openManual }, 'Check this location')}
+		return html`<section id="forecast" tabindex="-1" aria-labelledby="forecast-heading" data-forecast data-mode="onboarding">
+			<div data-hero-intro>
+				<h2 id="forecast-heading">Never miss a rainbow.</h2>
+				<p data-hero-lead>Real-time alerts when sunlight and distant rain align in your sky.</p>
+			</div>
+			<div class="card" data-onboarding-card>
+				<p data-eyebrow>${miniRainbowIcon} <span>Rainbow Alert System</span></p>
+				${error && html`<p role="alert">${error}</p>`}
+				<button type="button" class="btn" data-primary-cta data-check-rainbow>${pinIcon} <span>Check My Sky</span></button>
+				<p data-manual-link><a href="#manual-location" data-manual-toggle>Manually input latitude/longitude</a></p>
+				${!user && html`<p data-signin-link><a href="${paths.login}?returnTo=${encodeURIComponent(paths.rainbow)}" data-onboarding-signin>Sign in for alerts &amp; photos</a></p>`}
+				<p data-helper-copy>Requires location access to calculate sun angle &amp; rain direction.</p>
+				<p role="status" aria-label="Location" data-location></p>
+				${manualLocationForm({ ...data, values, openManual }, 'Check this location')}
+			</div>
 		</section>`;
 	}
 
 	if (!assessment) {
-		return html`<section aria-labelledby="forecast-heading" data-forecast class="card">
-			<h2 id="forecast-heading">Your sky forecast</h2>
-			${error && html`<p id="rainbow-error" role="alert">${error}</p>`}
-			${tuningForm({ ...data, coords })}
-			${locationControls({ ...data, coords })}
+		return html`<section id="forecast" tabindex="-1" aria-labelledby="forecast-heading" data-forecast data-mode="error">
+			<div data-hero-intro>
+				<h2 id="forecast-heading">Live Sky Forecast</h2>
+				<p data-hero-lead>Real-time alignment of sunlight and rain in your sky</p>
+			</div>
+			<div class="card" data-forecast-card>
+				${error && html`<p id="rainbow-error" role="alert">${error}</p>`}
+				${locationControls({ ...data, coords })}
+			</div>
 		</section>`;
 	}
 
 	const calculatedIso = new Date(assessment.calculatedAtMs).toISOString();
-	return html`<section aria-labelledby="forecast-heading" data-forecast class="card">
-		<h2 id="forecast-heading">Your sky forecast</h2>
-		${skyArtwork(assessment.state)}
-		<p role="status" data-verdict>${assessment.message}</p>
-		${error && html`<p id="rainbow-error" role="alert">${error}</p>`}
-		${assessment.state === 'rainbow' && html`<p data-direction>Turn your back to the sun (${assessment.sunDirection}) and look <strong>${assessment.direction}</strong> for a rainbow!</p>`}
-		${assessment.bestMomentMs && html`<p data-best-moment>Best rainbow chance around <time data-local-time="time" datetime="${new Date(assessment.bestMomentMs).toISOString()}">${utcTime(assessment.bestMomentMs)}</time><span data-utc-label> UTC</span> — look <strong>${assessment.direction}</strong>!</p>`}
-		${assessment.window && html`<p data-window>
-			${assessment.isActive ? 'Current' : 'Next'} Rainbow Hour:
-			${timeRange(assessment.window)}
-		</p>`}
-		${skyChecksSummary(assessment)}
-		<p data-solar-note>${solarWindowNote(assessment)}</p>
-		${assessment.state !== 'unavailable' && assessment.state !== 'no-window' && html`<p data-precip-summary>
-			${assessment.hasRain
-				? `Rain signal opposite the sun: up to ${assessment.maxProbability}% chance (${assessment.totalPrecipitationMm} mm/h expected).`
-				: 'No visible rain signal is lining up opposite the sun during this window.'}
-		</p>`}
-		<p data-calculated-at>
-			Calculated for <time data-local-time="datetime" datetime="${calculatedIso}">${utcDateTime(assessment.calculatedAtMs)} UTC</time> — sun height shifts daily with your latitude and the seasons.
-		</p>
-		<p role="status" aria-label="Sun position" data-sun></p>
-		${tuningForm({ ...data, coords, assessment })}
-		${locationControls({ ...data, coords })}
+	if (assessment.isOffHours) {
+		return html`<section id="forecast" tabindex="-1" aria-labelledby="forecast-heading" data-forecast data-mode="compact">
+			<div data-hero-intro>
+				<h2 id="forecast-heading">Live Sky Forecast</h2>
+				<p data-hero-lead>Next Rainbow Hour window &amp; current sky conditions</p>
+			</div>
+			<div class="card" data-forecast-card>
+				${error && html`<p id="rainbow-error" role="alert">${error}</p>`}
+				<div data-compact-strip>
+					<div data-mini-gauge>
+						<strong data-score-value>${assessment.score}%</strong>
+						<span data-score-label>${assessment.scoreLabel}</span>
+					</div>
+					<div data-compact-copy>
+						<p role="status" data-verdict>${assessment.message}</p>
+						${assessment.window && html`<p data-window>
+							Next Rainbow Hour: ${timeRange(assessment.window)}
+						</p>`}
+						<div data-compact-badges>
+							<span data-compass-cue>${arrowIcon} <span>Look ${formatCompassLabel(assessment.direction)}</span></span>
+							${assessment.upcomingScore !== null && html`<span data-upcoming-badge>Next window up to ${assessment.upcomingScore}%</span>`}
+						</div>
+					</div>
+				</div>
+				<p role="status" aria-label="Sun position" data-sun></p>
+				<details data-sky-details>
+					<summary>Inspect sky diagram &amp; factor breakdown</summary>
+					<div data-sky-details-body>
+						${assessment.factors && skyCrossSectionSvg(assessment)}
+						${skyChecksSummary(assessment)}
+						<p data-solar-note>${solarWindowNote(assessment)}</p>
+						<p data-calculated-at>
+							Calculated for <time data-local-time="datetime" datetime="${calculatedIso}">${utcDateTime(assessment.calculatedAtMs)} UTC</time> — sun height shifts daily with your latitude and the seasons.
+						</p>
+					</div>
+				</details>
+				${locationControls({ ...data, coords, assessment })}
+			</div>
+		</section>`;
+	}
+
+	return html`<section id="forecast" tabindex="-1" aria-labelledby="forecast-heading" data-forecast data-mode="live">
+		<div data-hero-intro>
+			<h2 id="forecast-heading">Live Sky Forecast</h2>
+			<p data-hero-lead>Real-time alignment of sunlight and rain in your sky</p>
+		</div>
+		<div class="card" data-forecast-card>
+			<p data-eyebrow>${miniRainbowIcon} <span>Rainbow Alert System</span></p>
+			${error && html`<p id="rainbow-error" role="alert">${error}</p>`}
+			<div data-score-hero>
+				${heroGaugeSvg(assessment.score)}
+				<div data-score-readout>
+					<strong data-score-value>${assessment.score}%</strong>
+					<span data-score-label>${assessment.scoreLabel}</span>
+				</div>
+			</div>
+			<p data-compass-cue>${arrowIcon} <span>Look ${formatCompassLabel(assessment.direction)}${assessment.window ? html` · Until <time data-local-time="time" datetime="${new Date(assessment.window.endMs).toISOString()}">${utcTime(assessment.window.endMs)}</time><span data-utc-label> UTC</span>` : html``}</span></p>
+			<p role="status" data-verdict>${assessment.message}</p>
+			${assessment.factors && skyCrossSectionSvg(assessment)}
+			${skyChecksSummary(assessment)}
+			<p role="status" aria-label="Sun position" data-sun></p>
+			<details data-sky-details>
+				<summary>Sky timing &amp; solar details</summary>
+				<div data-sky-details-body>
+					${assessment.window && html`<p data-window>
+						${assessment.isActive ? 'Current' : 'Next'} Rainbow Hour:
+						${timeRange(assessment.window)}
+					</p>`}
+					<p data-solar-note>${solarWindowNote(assessment)}</p>
+					<p data-calculated-at>
+						Calculated for <time data-local-time="datetime" datetime="${calculatedIso}">${utcDateTime(assessment.calculatedAtMs)} UTC</time> — sun height shifts daily with your latitude and the seasons.
+					</p>
+				</div>
+			</details>
+			${locationControls({ ...data, coords, assessment })}
+		</div>
 	</section>`;
 }
 
+/** @param {ReturnType<typeof describeScoreThreshold>} desc */
+function thresholdDiagramSvg(desc) {
+	return html`<div data-threshold-frame>
+		<div data-threshold-diagram style="--sim-sun-angle: ${desc.maxSunAngleDeg}; --sim-cloud-cover: ${(desc.maxBlockingCloudPct / 100).toFixed(2)}; --sim-rain-distance: ${((desc.rainDistanceMi - 8) / 14).toFixed(2)}; --sim-arc-opacity: ${desc.arcOpacity};">
+			<svg viewBox="0 0 560 185" width="560" height="185" role="img" aria-label="Preview of minimum conditions for a ${desc.threshold}% alert threshold">
+				<defs>
+					<linearGradient id="rh-sim-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+						<stop offset="0%" stop-color="#e3f1fc"/>
+						<stop offset="48%" stop-color="#fff4d6"/>
+						<stop offset="100%" stop-color="#c3d4e3"/>
+					</linearGradient>
+					<radialGradient id="rh-sim-sun-halo" cx="50%" cy="50%" r="50%">
+						<stop offset="0%" stop-color="#fde047" stop-opacity="0.72"/>
+						<stop offset="50%" stop-color="#fbbf24" stop-opacity="0.24"/>
+						<stop offset="100%" stop-color="#fbbf24" stop-opacity="0"/>
+					</radialGradient>
+					<radialGradient id="rh-sim-sun" cx="44%" cy="38%" r="60%">
+						<stop offset="0%" stop-color="#fff7b2"/>
+						<stop offset="52%" stop-color="#fcc737"/>
+						<stop offset="100%" stop-color="#f59e0b"/>
+					</radialGradient>
+					<linearGradient id="rh-sim-beams" x1="0%" y1="0%" x2="100%" y2="85%">
+						<stop offset="0%" stop-color="#fef08a" stop-opacity="0.46"/>
+						<stop offset="68%" stop-color="#fef3c7" stop-opacity="0.16"/>
+						<stop offset="100%" stop-color="#fef3c7" stop-opacity="0"/>
+					</linearGradient>
+					<linearGradient id="rh-sim-cloud-light" x1="0%" y1="0%" x2="0%" y2="100%">
+						<stop offset="0%" stop-color="#ffffff"/>
+						<stop offset="100%" stop-color="#e2e8f0"/>
+					</linearGradient>
+					<linearGradient id="rh-sim-cloud-storm" x1="0%" y1="0%" x2="0%" y2="100%">
+						<stop offset="0%" stop-color="#dbe4ee"/>
+						<stop offset="58%" stop-color="#b2c2d4"/>
+						<stop offset="100%" stop-color="#879db5"/>
+					</linearGradient>
+					<linearGradient id="rh-sim-rain-mist" x1="0%" y1="0%" x2="0%" y2="100%">
+						<stop offset="0%" stop-color="#64748b" stop-opacity="0.34"/>
+						<stop offset="100%" stop-color="#94a3b8" stop-opacity="0.08"/>
+					</linearGradient>
+					<linearGradient id="rh-sim-hill-back" x1="0%" y1="0%" x2="100%" y2="0%">
+						<stop offset="0%" stop-color="#b8dc98"/>
+						<stop offset="55%" stop-color="#96c29d"/>
+						<stop offset="100%" stop-color="#809dad"/>
+					</linearGradient>
+					<linearGradient id="rh-sim-hill-front" x1="0%" y1="0%" x2="100%" y2="0%">
+						<stop offset="0%" stop-color="#a2ce84"/>
+						<stop offset="58%" stop-color="#7faf8b"/>
+						<stop offset="100%" stop-color="#6f8da1"/>
+					</linearGradient>
+					<filter id="rh-sim-arc-soft" x="-12%" y="-20%" width="124%" height="140%">
+						<feGaussianBlur stdDeviation="2.4"/>
+					</filter>
+					<clipPath id="rh-sim-clip">
+						<rect width="560" height="185"/>
+					</clipPath>
+				</defs>
+				<g clip-path="url(#rh-sim-clip)">
+					<rect width="560" height="185" fill="url(#rh-sim-bg)"/>
+					<polygon points="104,64 432,158 188,180" fill="url(#rh-sim-beams)" data-sim-layer="beams"/>
+					<g data-sim-layer="sun">
+						<circle cx="104" cy="64" r="52" fill="url(#rh-sim-sun-halo)"/>
+						<circle cx="104" cy="64" r="24" fill="url(#rh-sim-sun)"/>
+						<line x1="122" y1="69" x2="424" y2="148" stroke="#d97706" stroke-width="2" stroke-dasharray="7 6" opacity="0.78"/>
+					</g>
+					<g fill="none" stroke-linecap="round" data-sim-layer="arc" filter="url(#rh-sim-arc-soft)">
+						<path d="M236 168a165 130 0 0 1 286 -20" stroke="#f25c54" stroke-width="8" opacity="0.88"/>
+						<path d="M244 168a157 123 0 0 1 270 -20" stroke="#fbbf36" stroke-width="8" opacity="0.88"/>
+						<path d="M252 168a149 116 0 0 1 254 -20" stroke="#47c99b" stroke-width="8" opacity="0.88"/>
+						<path d="M260 168a141 109 0 0 1 238 -20" stroke="#45a1ed" stroke-width="8" opacity="0.88"/>
+						<path d="M268 168a133 102 0 0 1 222 -20" stroke="#9e68f0" stroke-width="8" opacity="0.88"/>
+					</g>
+					<g data-sim-layer="clouds" fill="url(#rh-sim-cloud-light)">
+						<path d="M18 106h88a18 18 0 0 0 2-35.8 24 24 0 0 0-47-3 19 19 0 0 0-43 38.8Z" opacity="0.96"/>
+						<path d="M174 52h46a9.5 9.5 0 0 0 1-18.8 13.5 13.5 0 0 0-26-2 10.5 10.5 0 0 0-21 20.8Z" opacity="0.88"/>
+					</g>
+					<g data-sim-layer="rain">
+						<polygon points="390,82 558,82 536,178 360,178" fill="url(#rh-sim-rain-mist)"/>
+						<g stroke="#0284c7" stroke-width="1.3" stroke-linecap="round" opacity="0.48">
+							<path d="M398 86l-18 76M416 88l-18 76M434 84l-18 80M452 87l-18 76M470 85l-18 78M488 88l-18 74M506 86l-18 76M524 88l-16 70"/>
+						</g>
+						<path d="M366 86h166a24 24 0 0 0 3-47.8 32 32 0 0 0-62-6 27 27 0 0 0-52 11 21 21 0 0 0-55 42.8Z" fill="url(#rh-sim-cloud-storm)"/>
+						<line x1="424" y1="148" x2="466" y2="52" stroke="#0284c7" stroke-width="2" stroke-dasharray="6 5" opacity="0.72"/>
+					</g>
+					<path d="M0 160 Q 170 132 355 154 T 560 152 V 185 H 0 Z" fill="url(#rh-sim-hill-back)" opacity="0.62"/>
+					<path d="M0 172 Q 190 144 410 164 T 560 166 V 185 H 0 Z" fill="url(#rh-sim-hill-front)"/>
+					<path d="M236 164 A 46 46 0 0 1 250 108" fill="none" stroke="#ea580c" stroke-width="2" opacity="0.88"/>
+					<text x="226" y="138" fill="#b45309" font-size="16" font-weight="700" text-anchor="end" data-sim-angle-text>${desc.maxSunAngleDeg}°</text>
+				</g>
+			</svg>
+		</div>
+		<dl data-threshold-bars>
+			<div style="--bar-pct: ${desc.cloudBarPct}%; --bar-color: #d99b38;">
+				<dt>Sun Clear</dt>
+				<dd data-sim-cloud-label>${desc.cloudLabel}</dd>
+			</div>
+			<div style="--bar-pct: ${desc.sunBarPct}%; --bar-color: #f59e0b;">
+				<dt>Sun Low</dt>
+				<dd data-sim-sun-label>${desc.sunLabel}</dd>
+			</div>
+			<div style="--bar-pct: ${desc.rainBarPct}%; --bar-color: #0ea5e9;">
+				<dt>Rain Range</dt>
+				<dd data-sim-rain-label>${desc.rainLabel}</dd>
+			</div>
+		</dl>
+	</div>`;
+}
+
 /** @param {RainbowData} data */
-function notificationsSection({ coords, assessment, user, vapidPublicKey, maxAngle = RAINBOW_SUN_ALT_DEFAULT_MAX_DEG }) {
+function notificationsSection({ coords, assessment, user, vapidPublicKey, values = {}, scoreThreshold = SCORE_THRESHOLD_DEFAULT, maxAngle, altitudeM, rainRadiusMi, maxSunCloudPct, minRainProbPct }) {
 	if (!coords || !assessment || !vapidPublicKey) {
 		return html``;
 	}
-	return html`<section aria-labelledby="rainbow-notifications-heading" data-notifications class="card">
-		<h2 id="rainbow-notifications-heading">Rainbow Hour notifications</h2>
-		${user
-			? html`
-				<p>Every <strong>5 minutes</strong> during your Rainbow Hour (sun ${RAINBOW_SUN_ALT_MIN_DEG}°–${maxAngle}°), the server checks both distant rain opposite the sun and cloud breaks toward the sun. You’ll only get a ping when they line up for your altitude and radar settings above!</p>
-				${pushSubscription({
-					action: paths.rainbowPush,
-					returnTo: paths.rainbow,
-					vapidPublicKey,
-					label: 'Enable Rainbow Hour Notifications',
-				})}
-				<p role="status" aria-label="Browser features" data-browser-status></p>
-			`
-			: html`
-				<p>Sign in so the server can check the sky every 5 minutes during your Rainbow Hour (sun ${RAINBOW_SUN_ALT_MIN_DEG}°–${maxAngle}°) and alert you only when rain and sunbreaks actually line up.</p>
-				<p><a href="${paths.login}?returnTo=${encodeURIComponent(paths.rainbow)}" class="btn btn--outline">Enable Rainbow Hour Notifications</a></p>
-			`}
+	const desc = describeScoreThreshold(scoreThreshold);
+	return html`<section id="alerts" tabindex="-1" aria-labelledby="rainbow-notifications-heading" data-notifications>
+		<div class="card" data-alerts-bar>
+			<div data-alerts-copy>
+				<span data-alerts-icon>${bellIcon}</span>
+				<div>
+					<h2 id="rainbow-notifications-heading">Push Notifications</h2>
+					<p>Scanning your sky every 5 min during Rainbow Hour</p>
+				</div>
+			</div>
+			${user
+		? pushSubscription({
+			action: paths.rainbowPush,
+			returnTo: paths.rainbow,
+			vapidPublicKey,
+			label: 'Enable Rainbow Hour Notifications',
+		})
+		: html`<a href="${paths.login}?returnTo=${encodeURIComponent(paths.rainbow)}" class="btn btn--outline">Enable Rainbow Hour Notifications</a>`}
+		</div>
+		${user && html`<p role="status" aria-label="Browser features" data-browser-status></p>`}
+
+		<div class="card" data-sensitivity-card>
+			<form method="get" action="${paths.rainbow}" data-target="#main" data-threshold-form aria-label="Alert sensitivity">
+				<input type="hidden" name="lat" value="${values.lat || String(coords.latitude)}" />
+				<input type="hidden" name="lon" value="${values.lon || String(coords.longitude)}" />
+				${values.maxAngle && maxAngle !== undefined ? html`<input type="hidden" name="maxAngle" value="${String(maxAngle)}" />` : html``}
+				${values.alt && altitudeM !== null && altitudeM !== undefined ? html`<input type="hidden" name="alt" value="${String(altitudeM)}" />` : html``}
+				${values.rainRadius && rainRadiusMi !== undefined ? html`<input type="hidden" name="rainRadius" value="${String(rainRadiusMi)}" />` : html``}
+				${values.maxCloud && maxSunCloudPct !== undefined ? html`<input type="hidden" name="maxCloud" value="${String(maxSunCloudPct)}" />` : html``}
+				${values.minRainProb && minRainProbPct !== undefined ? html`<input type="hidden" name="minRainProb" value="${String(minRainProbPct)}" />` : html``}
+				<p data-eyebrow>Alert Sensitivity</p>
+				<h3>Notify me at Rainbow Score</h3>
+				<div data-threshold-readout>
+					<output for="score-threshold" data-threshold-output>${scoreThreshold}%+</output>
+					<span data-threshold-tier>${sparkleIcon} <span>${desc.tierLabel}</span></span>
+				</div>
+				<p data-threshold-hint>${desc.frequencyHint}</p>
+				${thresholdDiagramSvg(desc)}
+				<div data-slider-wrap>
+					<label for="score-threshold" class="sr-only">Minimum rainbow score for alerts</label>
+					<input id="score-threshold" name="threshold" type="range" min="${SCORE_THRESHOLD_MIN}" max="${SCORE_THRESHOLD_MAX}" step="5" value="${scoreThreshold}" aria-valuetext="${scoreThreshold}% — ${desc.tierLabel}" style="--control-value: ${scoreThreshold}; --attr-min: ${SCORE_THRESHOLD_MIN}; --attr-max: ${SCORE_THRESHOLD_MAX};" />
+					<div data-slider-scale aria-hidden="true"><span>0%</span><span>100%</span></div>
+				</div>
+				<div data-threshold-presets role="group" aria-label="Score presets">
+					${SCORE_THRESHOLD_PRESETS.map((preset) => {
+		const isCurrent = scoreThreshold === preset.value;
+		return html`<a href="${rainbowHref(values, { threshold: String(preset.value) })}" data-preset="${preset.value}" data-target="#main"${isCurrent ? html` aria-current="true"` : html``}>${preset.label} ${preset.value}%</a>`;
+	})}
+				</div>
+				<button type="submit" class="btn btn--outline" data-nojs-only>Save alert threshold</button>
+			</form>
+		</div>
 	</section>`;
 }
 
@@ -453,13 +846,11 @@ function formatDistanceLabel(distanceMi) {
 function photoMetadataList(post) {
 	const hasLocation = post.latitude !== null && post.longitude !== null;
 	const hasTakenAt = Boolean(post.takenAt);
-	const hasDistance = typeof post.distanceMi === 'number';
-	if (!hasLocation && !hasTakenAt && !hasDistance) { return html``; }
+	if (!hasLocation && !hasTakenAt) { return html``; }
 	const lat = post.latitude ?? 0;
 	const lon = post.longitude ?? 0;
 	const coordsHref = `${paths.rainbow}?lat=${encodeURIComponent(String(lat))}&lon=${encodeURIComponent(String(lon))}`;
 	return html`<ul class="list-plain" data-photo-meta aria-label="Photo details">
-		${hasDistance && post.distanceMi !== undefined && html`<li data-distance>${formatDistanceLabel(post.distanceMi)}</li>`}
 		${hasLocation && html`<li>Location: <a href="${coordsHref}" data-target="#main">${lat.toFixed(4)}°, ${lon.toFixed(4)}°</a></li>`}
 		${hasTakenAt && post.takenAt && html`<li>Taken <time${hasTimezoneOffset(post.takenAt) && html` data-local-time="datetime"`} datetime="${post.takenAt}">${formatTakenAtDisplay(post.takenAt)}</time></li>`}
 	</ul>`;
@@ -467,9 +858,9 @@ function photoMetadataList(post) {
 
 /**
  * @param {RainbowPost} post
- * @param {{ values: RainbowValues, viewer: RainbowData['user'], single?: boolean, returnTo?: 'feed' | 'post', returnPostId?: string, feedBefore?: string, feedPageSize?: string, threadPrev?: boolean, threadNext?: boolean, timeOptions?: import('../../../shared/templates/relative-time.js').RelativeTimeOptions }} options
+ * @param {{ values: RainbowValues, viewer: RainbowData['user'], single?: boolean, returnTo?: 'feed' | 'post', returnPostId?: string, feedBefore?: string, feedPageSize?: string, threadPrev?: boolean, threadNext?: boolean, masonryCard?: boolean, timeOptions?: import('../../../shared/templates/relative-time.js').RelativeTimeOptions }} options
  */
-function rainbowPostCard(post, { values, viewer, single = false, returnTo = 'feed', returnPostId, feedBefore, feedPageSize, threadPrev = false, threadNext = false, timeOptions }) {
+function rainbowPostCard(post, { values, viewer, single = false, returnTo = 'feed', returnPostId, feedBefore, feedPageSize, threadPrev = false, threadNext = false, masonryCard = false, timeOptions }) {
 	const isSignedIn = Boolean(viewer);
 	const canDelete = Boolean(viewer && (viewer.id === post.userId || viewer.is_owner === 1));
 	const actionReturnTo = single ? 'post' : returnTo;
@@ -485,6 +876,7 @@ function rainbowPostCard(post, { values, viewer, single = false, returnTo = 'fee
 	replyParams.set('replyTo', post.id);
 	const replyHref = rainbowHref(values, Object.fromEntries(replyParams));
 	const sunBadge = assessPhotoSunAngle(post);
+	const hasDistance = typeof post.distanceMi === 'number';
 	const lightboxExif = post.photoExif || post.takenAt
 		? { ...post.photoExif, ...(post.takenAt ? { takenAt: post.takenAt } : {}) }
 		: null;
@@ -495,41 +887,52 @@ function rainbowPostCard(post, { values, viewer, single = false, returnTo = 'fee
 	if (actionReturnTo === 'post' && actionReturnPostId) {
 		returnHref = rainbowHref(values, { post: actionReturnPostId });
 	}
-	return html`<article id="post-${post.id}" data-post="${post.id}"${threadPrev && html` data-thread-prev`}${threadNext && html` data-thread-next`}>
+	return html`<article id="post-${post.id}" data-post="${post.id}"${threadPrev && html` data-thread-prev`}${threadNext && html` data-thread-next`}${masonryCard && html` data-masonry-card`}>
 		<div data-post-avatar>
 			${postAvatar({ senderName: post.senderName, senderIsOwner: post.senderIsOwner, lazy: true })}
 			${threadNext && html`<span data-thread-line aria-hidden="true"></span>`}
 		</div>
 		<div data-post-content>
 			<header>
-				${postAuthor({ senderName: post.senderName, senderIsOwner: post.senderIsOwner })}
-				<a href="${permalink}" data-target="#main">${postTime(post.createdAt, timeOptions)}</a>
+				<div data-post-byline>
+					${postAuthor({ senderName: post.senderName, senderIsOwner: post.senderIsOwner })}
+					<div data-post-submeta>
+						<a href="${permalink}" data-target="#main">${postTime(post.createdAt, timeOptions)}</a>
+						${hasDistance && post.distanceMi !== undefined && html`<span data-distance>${formatDistanceLabel(post.distanceMi)}</span>`}
+					</div>
+				</div>
+				${canDelete && rainbowDeleteControl(post, { returnHref })}
 			</header>
 			${post.content && html`<p data-post-body>${linkify(post.content)}</p>`}
-			${post.photoMime && imageLightboxFigure({
-				id: post.id,
-				src: rainbowMediaSrc(post.id),
-				alt: post.photoAlt,
-				width: post.photoWidth,
-				height: post.photoHeight,
-				exif: lightboxExif,
-				closeHref: `#post-${post.id}`,
-			})}
-			${sunBadge && html`<p data-rainbow-badge>
+			${post.photoMime && html`<div data-photo-stage>
+				${imageLightboxFigure({
+		id: post.id,
+		src: rainbowMediaSrc(post.id),
+		alt: post.photoAlt,
+		width: post.photoWidth,
+		height: post.photoHeight,
+		exif: lightboxExif,
+		closeHref: `#post-${post.id}`,
+	})}
+				${sunBadge && html`<p data-rainbow-badge>
+					<strong>${sunBadge.label}</strong>
+					<span>${sunBadge.detail}</span>
+				</p>`}
+			</div>`}
+			${!post.photoMime && sunBadge && html`<p data-rainbow-badge>
 				<strong>${sunBadge.label}</strong>
 				<span>${sunBadge.detail}</span>
 			</p>`}
 			${photoMetadataList(post)}
 			<footer>
 				${replyControl({
-					href: replyHref,
-					postId: post.id,
-					replyCount: post.replyCount,
-					returnTo: actionReturnTo,
-					returnPostId: actionReturnPostId,
-				})}
+		href: replyHref,
+		postId: post.id,
+		replyCount: post.replyCount,
+		returnTo: actionReturnTo,
+		returnPostId: actionReturnPostId,
+	})}
 				${isSignedIn && rainbowLikeControl(post, { returnHref })}
-				${canDelete && rainbowDeleteControl(post, { returnHref })}
 			</footer>
 		</div>
 	</article>`;
@@ -537,7 +940,7 @@ function rainbowPostCard(post, { values, viewer, single = false, returnTo = 'fee
 
 /**
  * @param {RainbowPost} post
- * @param {{ values: RainbowValues, viewer: RainbowData['user'], isReply?: boolean, returnTo?: 'feed' | 'post', returnPostId?: string, feedBefore?: string, feedPageSize?: string, hasNextSibling?: boolean, timeOptions?: import('../../../shared/templates/relative-time.js').RelativeTimeOptions }} options
+ * @param {{ values: RainbowValues, viewer: RainbowData['user'], isReply?: boolean, returnTo?: 'feed' | 'post', returnPostId?: string, feedBefore?: string, feedPageSize?: string, hasNextSibling?: boolean, masonryCard?: boolean, timeOptions?: import('../../../shared/templates/relative-time.js').RelativeTimeOptions }} options
  * @returns {import('../../../shared/html.js').Raw}
  */
 function rainbowThreadItem(post, options) {
@@ -545,13 +948,16 @@ function rainbowThreadItem(post, options) {
 	const hasMoreReplies = Boolean(post.hasMoreReplies) && replies.length === 0;
 	const threadPrev = Boolean(options.isReply);
 	const threadNext = replies.length > 0 || hasMoreReplies || Boolean(options.hasNextSibling);
+	const isThreaded = Boolean((post.replies?.length ?? 0) > 0 || post.hasMoreReplies);
+	const useMasonryCard = Boolean(options.masonryCard && !isThreaded);
 	return html`<li>
-		${rainbowPostCard(post, { ...options, threadPrev, threadNext })}
+		${rainbowPostCard(post, { ...options, masonryCard: useMasonryCard, threadPrev, threadNext })}
 		${replies.length ? html`<ol class="list-plain" aria-label="Replies to ${post.senderName}" data-post-replies>
 			${replies.map((reply, index) => {
 		return rainbowThreadItem(reply, {
 			...options,
 			isReply: true,
+			masonryCard: false,
 			hasNextSibling: index < replies.length - 1 || Boolean(options.hasNextSibling),
 		});
 	})}
@@ -667,7 +1073,7 @@ function photoComposeForm(data) {
 
 /** @param {RainbowData} data */
 function photosSection(data) {
-	const { user, values = {}, notice, postError } = data;
+	const { user, values = {}, coords, notice, postError, feedFilter } = data;
 	const timeOptions = { timeZone: data.timeZone, nowMs: data.nowMs };
 	const isSignedIn = Boolean(user);
 	const canPost = Boolean(user && user.email_verified === 1);
@@ -683,17 +1089,17 @@ function photosSection(data) {
 		const selected = data.selectedPost;
 		const ancestors = data.replyAncestors ?? [];
 		const replies = data.selectedPostReplies ?? [];
-		return html`<section aria-labelledby="rainbow-photos-heading" data-rainbow-photos class="card">
-			<div data-photos-header>
+		return html`<section id="photos" tabindex="-1" aria-labelledby="rainbow-photos-heading" data-rainbow-photos>
+			<div class="card" data-photos-header>
 				<div>
 					<h2 id="rainbow-photos-heading">Rainbow Photo Thread</h2>
 					<p><a href="${backHref}" data-target="#main">Back to Rainbow Hour</a></p>
 				</div>
-				${canPost && html`<a href="${composeHref}" class="btn" data-compose-trigger>Post a Rainbow Photo</a>`}
+				${canPost && html`<a href="${composeHref}" class="btn" data-primary-cta data-compose-trigger>${cameraIcon} <span>Post a Rainbow Photo</span></a>`}
 			</div>
-			${notice && html`<p role="status">${notice}</p>`}
+			${notice && html`<p role="status" data-photos-notice>${notice}</p>`}
 			${postError && !data.openCompose && html`<p id="rainbow-photos-error" role="alert" data-form-error>${postError}</p>`}
-			<div data-post-thread>
+			<div class="card" data-post-thread>
 				${ancestors.map((ancestor, index) => {
 		return rainbowPostCard(ancestor, {
 			values,
@@ -733,19 +1139,34 @@ function photosSection(data) {
 	const posts = data.posts ?? [];
 	const nearbyPosts = data.nearbyPosts ?? [];
 	const nearbyIds = new Set(nearbyPosts.map((post) => { return post.id; }));
-	const otherPosts = nearbyPosts.length ? posts.filter((post) => { return !nearbyIds.has(post.id); }) : posts;
+	const showOnlyNearby = feedFilter === 'nearby' && Boolean(coords);
+	const showOnlyRecent = feedFilter === 'recent' && Boolean(coords);
+	const activeTab = showOnlyRecent || (!showOnlyNearby && nearbyPosts.length === 0) ? 'recent' : 'nearby';
+	const otherPosts = !showOnlyRecent && nearbyPosts.length ? posts.filter((post) => { return !nearbyIds.has(post.id); }) : posts;
+	const isOnboardingMasonry = !coords;
 	const pagination = data.photosPagination;
 	let unverifiedNotice = html``;
 	if (user && user.email_verified !== 1) {
 		unverifiedNotice = user.email
-			? html`<p role="status">Confirm the email code sent to ${user.email} before posting rainbow photos or replies. <a href="${paths.login}?checkEmail=1&amp;returnTo=${encodeURIComponent(paths.rainbow)}">Enter email code</a></p>`
-			: html`<p role="status">Add and verify an email address before posting rainbow photos or replies. <a href="${paths.profile}?returnTo=${encodeURIComponent(paths.rainbow)}">Verify an email address</a></p>`;
+			? html`<p role="status" data-photos-notice>Confirm the email code sent to ${user.email} before posting rainbow photos or replies. <a href="${paths.login}?checkEmail=1&amp;returnTo=${encodeURIComponent(paths.rainbow)}">Enter email code</a></p>`
+			: html`<p role="status" data-photos-notice>Add and verify an email address before posting rainbow photos or replies. <a href="${paths.profile}?returnTo=${encodeURIComponent(paths.rainbow)}">Verify an email address</a></p>`;
 	}
 	const emptyFeed = pagination?.newestHref
-		? html`<p>No older rainbow photos found.</p>`
-		: html`<p>No rainbow photos yet. ${canPost ? 'Be the first to share one!' : 'Check back after the next shower.'}</p>`;
+		? html`<p class="card" data-empty-feed>No older rainbow photos found.</p>`
+		: html`<p class="card" data-empty-feed>No rainbow photos yet. ${canPost ? 'Be the first to share one!' : 'Check back after the next shower.'}</p>`;
+
 	let feedMarkup = emptyFeed;
-	if (nearbyPosts.length > 0 && otherPosts.length > 0) {
+	if (showOnlyRecent) {
+		feedMarkup = posts.length > 0
+			? html`<ol class="list-plain" aria-label="Rainbow photos" data-feed-list>
+				${posts.map((post) => { return rainbowThreadItem(post, { values, viewer: user ?? null, returnTo: 'feed', feedBefore: data.feedBefore, feedPageSize: data.feedPageSize, timeOptions }); })}
+			</ol>`
+			: emptyFeed;
+	} else if (showOnlyNearby) {
+		feedMarkup = nearbyPosts.length > 0
+			? html``
+			: html`<p class="card" data-empty-feed>No sightings within ${data.nearbyRadiusMi ?? RAIN_RADIUS_DEFAULT_MI} mi in the last 7 days. <a href="${rainbowHref(values, { feed: 'recent', before: undefined })}" data-target="#main">View most recent sightings</a></p>`;
+	} else if (nearbyPosts.length > 0 && otherPosts.length > 0) {
 		feedMarkup = html`<div data-all-sightings>
 			<h3>More rainbow photos</h3>
 			<ol class="list-plain" aria-label="Rainbow photos" data-feed-list>
@@ -756,85 +1177,77 @@ function photosSection(data) {
 		feedMarkup = html``;
 	} else if (posts.length > 0) {
 		feedMarkup = html`<ol class="list-plain" aria-label="Rainbow photos" data-feed-list>
-			${posts.map((post) => { return rainbowThreadItem(post, { values, viewer: user ?? null, returnTo: 'feed', feedBefore: data.feedBefore, feedPageSize: data.feedPageSize, timeOptions }); })}
+			${posts.map((post) => { return rainbowThreadItem(post, { values, viewer: user ?? null, returnTo: 'feed', feedBefore: data.feedBefore, feedPageSize: data.feedPageSize, masonryCard: isOnboardingMasonry, timeOptions }); })}
 		</ol>`;
 	}
 
-	return html`<section aria-labelledby="rainbow-photos-heading" data-rainbow-photos class="card">
-		<div data-photos-header>
+	const nearbyTabHref = rainbowHref(values, { feed: 'nearby', before: undefined });
+	const recentTabHref = rainbowHref(values, { feed: 'recent', before: undefined });
+
+	return html`<section id="photos" tabindex="-1" aria-labelledby="rainbow-photos-heading" data-rainbow-photos${isOnboardingMasonry ? html` data-masonry="true"` : html``}>
+		<div${coords ? html` class="card"` : html``} data-photos-header>
 			<div>
-				<h2 id="rainbow-photos-heading">Rainbow Photos</h2>
-				<p>${canPost
-		? 'Spotted a rainbow? Share a photo with your sky location and capture time so others can admire it.'
-		: 'See rainbow sightings shared by the community.'}</p>
+				<h2 id="rainbow-photos-heading">${isOnboardingMasonry ? html`${sightingsIcon} <span>Recent Sky Sightings</span>` : 'Community Sightings'}</h2>
+				${coords ? html`<p>${canPost ? 'Spotted a rainbow?' : 'Recent sightings shared by the community.'}</p>` : html``}
 			</div>
-			${canPost && html`<a href="${composeHref}" class="btn" data-compose-trigger>Post a Rainbow Photo</a>`}
+			${canPost ? html`<a href="${composeHref}" class="btn" data-primary-cta data-compose-trigger>${cameraIcon} <span>Post a Rainbow Photo</span></a>` : html``}
+			${!isSignedIn && coords ? html`<a href="${paths.login}?returnTo=${encodeURIComponent(backHref)}" class="btn btn--outline">Sign in to share</a>` : html``}
 		</div>
-		${!isSignedIn && html`<p><a href="${paths.login}?returnTo=${encodeURIComponent(backHref)}">Sign in</a> to post a rainbow photo, like sightings, or reply.</p>`}
+		${coords && !data.feedBefore && html`<nav aria-label="Photo feed filter" data-feed-tabs>
+			<a href="${nearbyTabHref}" data-target="#main"${activeTab === 'nearby' ? html` aria-current="page"` : html``}>Nearby</a>
+			<a href="${recentTabHref}" data-target="#main"${activeTab === 'recent' ? html` aria-current="page"` : html``}>Most Recent</a>
+		</nav>`}
+		${!isSignedIn && !coords && html`<p data-signin-hint><a href="${paths.login}?returnTo=${encodeURIComponent(backHref)}">Sign in</a> to post a rainbow photo, like sightings, or reply.</p>`}
 		${unverifiedNotice}
-		${notice && html`<p role="status">${notice}</p>`}
+		${notice && html`<p role="status" data-photos-notice>${notice}</p>`}
 		${postError && !data.openCompose && html`<p id="rainbow-photos-error" role="alert" data-form-error>${postError}</p>`}
-		${nearbyPosts.length > 0 && html`<div data-nearby-sightings>
+		${!showOnlyRecent && nearbyPosts.length > 0 && html`<div data-nearby-sightings>
 			<h3>Nearby sightings${data.nearbyRadiusMi ? ` (within ${data.nearbyRadiusMi} mi)` : ''}</h3>
 			<ol class="list-plain" aria-label="Nearby rainbow photos" data-nearby-list>
 				${nearbyPosts.map((post) => { return rainbowThreadItem(post, { values, viewer: user ?? null, returnTo: 'feed', feedBefore: data.feedBefore, feedPageSize: data.feedPageSize, timeOptions }); })}
 			</ol>
 		</div>`}
 		${feedMarkup}
-		${(pagination?.newestHref || pagination?.olderHref) && html`<nav aria-label="Photo pages" data-pagination>
+		${!showOnlyNearby && (pagination?.newestHref || pagination?.olderHref) && html`<nav aria-label="Photo pages" data-pagination>
 			${pagination.newestHref && html`<a href="${pagination.newestHref}" data-target="#main">Newest photos</a>`}
 			${pagination.olderHref && html`<a href="${pagination.olderHref}" data-target="#main">Older photos</a>`}
 		</nav>`}
 	</section>`;
 }
 
-function visualGuideSection() {
-	return html`<section aria-labelledby="rainbow-guide-heading" data-rainbow-guide class="card">
-		<h2 id="rainbow-guide-heading">How Rainbow Spotting Works</h2>
-		<p>Rainbows are picky little light shows! Checking just rain at your feet misses half the magic — and sends alerts on gloomy, overcast days. Here’s how Rainbow Hour gets smarter:</p>
-		<div data-guide-grid>
-			<figure class="card">
-				<img src="./diagram-sun-rain.svg" alt="Sun shining behind a dry observer through partly cloudy skies toward a rainbow inside a shower up to 20 miles away" width="480" height="260" loading="lazy" />
-				<figcaption><strong>1. Sun behind, rain ahead!</strong> You don’t need to get wet! Rainbows pop up in showers up to ~20 miles away — as long as the sky behind you toward the sun lets golden sunbeams sneak through.</figcaption>
-			</figure>
-			<figure class="card">
-				<img src="./diagram-earth-curve.svg" alt="Earth's curved horizon dropping low distant rain clouds down so a slightly higher sun angle fits the 42-degree rainbow arc inside them" width="480" height="260" loading="lazy" />
-				<figcaption><strong>2. Earth’s curve &amp; cloud height.</strong> Faraway rain beneath low clouds curves down toward the horizon. A super-low sun aims its 42° rainbow cone over those clouds, while a slightly higher sun tucks the arch right inside the rain!</figcaption>
-			</figure>
-			<figure class="card">
-				<img src="./diagram-altitude.svg" alt="Comparing a hilltop lookout seeing far over Earth's curve into a distant rainbow versus a shorter view from a valley floor" width="480" height="260" loading="lazy" />
-				<figcaption><strong>3. Higher up = farther view!</strong> Standing on a hill, rooftop, or mountain lookout pushes the horizon back, reveals more distant rain curtains, and even lets you spot rainbows slightly below eye level.</figcaption>
-			</figure>
-		</div>
-	</section>`;
-}
-
 /** @param {RainbowData} [data] */
 export function rainbowHourFragment(data = {}) {
-	const { coords, assessment } = data;
+	const { coords, assessment, values = {} } = data;
 	const accepted = Boolean(coords && assessment);
 	const maxAngle = data.maxAngle ?? assessment?.maxAltitudeDeg;
 	const altitudeM = data.altitudeM !== undefined ? data.altitudeM : (assessment?.preferences?.altitudeM ?? null);
 	const rainRadiusMi = data.rainRadiusMi ?? assessment?.preferences?.rainRadiusMi ?? RAIN_RADIUS_DEFAULT_MI;
 	const maxSunCloudPct = data.maxSunCloudPct ?? assessment?.preferences?.maxSunCloudPct ?? MAX_SUN_CLOUD_DEFAULT_PCT;
 	const minRainProbPct = data.minRainProbPct ?? assessment?.preferences?.minRainProbPct ?? MIN_RAIN_PROB_DEFAULT_PCT;
+	const scoreThreshold = data.scoreThreshold ?? SCORE_THRESHOLD_DEFAULT;
 	const autoElevationM = assessment?.viewpoint?.autoElevationM ?? null;
 	const skyState = assessment ? skyTheme(assessment.state) : 'default';
 
 	return html`<rainbow-hour${accepted && coords && maxAngle !== undefined
-		? html` data-lat="${String(coords.latitude)}" data-lon="${String(coords.longitude)}" data-max-angle="${String(maxAngle)}" data-rain-radius="${String(rainRadiusMi)}" data-max-cloud="${String(maxSunCloudPct)}" data-min-rain-prob="${String(minRainProbPct)}"${altitudeM !== null ? html` data-alt="${String(altitudeM)}"` : html``}${autoElevationM !== null ? html` data-auto-elev="${String(autoElevationM)}"` : html``}`
+		? html` data-lat="${String(coords.latitude)}" data-lon="${String(coords.longitude)}" data-max-angle="${String(maxAngle)}" data-rain-radius="${String(rainRadiusMi)}" data-max-cloud="${String(maxSunCloudPct)}" data-min-rain-prob="${String(minRainProbPct)}" data-threshold="${String(scoreThreshold)}"${altitudeM !== null ? html` data-alt="${String(altitudeM)}"` : html``}${autoElevationM !== null ? html` data-auto-elev="${String(autoElevationM)}"` : html``}`
 		: html``}><article data-rainbow data-sky="${skyState}">
-		<header>
-			<img src="./icon.svg" alt="" width="112" height="112" />
-			<div><p>Chasing sunbeams &amp; distant showers?</p><h1>Rainbow Hour</h1>
-			<p>Put the sun at your back and watch where rain and light collide.</p></div>
+		<header data-app-header>
+			<a href="${paths.rainbow}" data-brand-lockup>
+				<img src="./icon.svg" alt="" width="52" height="44" />
+				<h1>Rainbow Hour</h1>
+			</a>
+			${coords
+		? html`<a href="#location-controls" data-coords>${pinIcon} <span>${values.lat || String(coords.latitude)}°, ${values.lon || String(coords.longitude)}°</span></a>`
+		: html`<a href="#forecast" data-header-compass aria-label="Check your sky">${compassIcon}</a>`}
 		</header>
+		${sectionNav(data)}
 		${forecastSection(data)}
-		${notificationsSection({ ...data, maxAngle: maxAngle ?? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG })}
+		${notificationsSection({ ...data, maxAngle: maxAngle ?? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG, scoreThreshold })}
 		${photosSection(data)}
-		${visualGuideSection()}
-		<p>Forecasts come from Open-Meteo using 15-minute and hourly data across directional points along the sun and antisolar bearings swept during your Rainbow Hour window. Saved alert locations are rounded to about 1 km and stored with your account while notifications are enabled.</p>
-		<p><a href="${paths.apps}">All apps</a> · <a href="${paths.rainbowDocs}">About Rainbow Hour</a></p>
+		<footer data-app-notes>
+			<p>Forecasts come from Open-Meteo across directional sun and antisolar bearings during your Rainbow Hour window. Alert locations are rounded to ~1 km and stored only while notifications are enabled.</p>
+			<p><a href="${paths.apps}">All apps</a> · <a href="${paths.rainbowDocs}">About Rainbow Hour</a></p>
+		</footer>
 	</article>
 	${data.user && data.user.email_verified === 1 && composeDialog({
 		title: data.replyToPost ? 'Reply' : 'Post a Rainbow Photo',
@@ -863,7 +1276,7 @@ export function rainbowHourPage(data = {}) {
 		path: paths.rainbow,
 		app: 'rainbow-hour',
 		user: data.user,
-		description: 'Spot real rainbow chances using directional rain forecasts, sun-side cloud breaks, cloud height, altitude, and Earth’s curve.',
+		description: 'Spot real rainbow chances using a 0–100% sky score, directional rain & sun-side cloud forecasts, reactive push alert thresholds, and community sightings.',
 		body: rainbowHourFragment(data),
 		head: html`
 			<link rel="preload" as="font" type="font/woff2" href="${paths.fontDisplay}" crossorigin />
