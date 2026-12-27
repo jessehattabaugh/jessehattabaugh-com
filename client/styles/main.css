@@ -1324,7 +1324,7 @@
 
 			> :is(figure, p):first-child { margin-block-start: 0; }
 			> :is(figure, p):last-child { margin-block-end: 0; }
-			figure[data-lightbox-item]:not(:target) img {
+			figure[data-lightbox-item] img {
 				max-inline-size: 16rem;
 				block-size: auto;
 				border-radius: var(--radius);
