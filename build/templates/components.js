@@ -1,7 +1,7 @@
 import { siteAccount } from '../../shared/templates/account.js';
 import { appInstall } from '../../shared/templates/app-install.js';
 import { codeBlockHead, codeExample } from '../../shared/templates/code-example.js';
-import { composeDialog, replyControl } from '../../shared/templates/compose-dialog.js';
+import { composeDialog, postTime, replyControl } from '../../shared/templates/compose-dialog.js';
 import { imageLightbox, imageLightboxFigure } from '../../shared/templates/image-lightbox.js';
 import { html } from '../../shared/html.js';
 import { layout } from '../../shared/templates/layout.js';
@@ -353,7 +353,7 @@ export function composeDialogPage() {
 					<article data-post="demo-1">
 						<div data-post-avatar><span aria-hidden="true">J</span></div>
 						<div data-post-content>
-							<header><strong>Jesse</strong> <time datetime="2026-12-26T12:00:00.000Z">2026-12-26 12:00:00 UTC</time></header>
+							<header><strong>Jesse</strong> ${postTime('2026-12-26T12:00:00.000Z')}</header>
 							<p data-post-body>Spotted a faint double rainbow over the river this evening.</p>
 							<footer>${replyControl({ href: `${paths.composeDialog}?replyTo=demo-1`, postId: 'demo-1', replyCount: 2 })}</footer>
 						</div>

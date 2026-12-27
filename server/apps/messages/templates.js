@@ -12,7 +12,6 @@ import { pushSubscription } from '../../../shared/templates/push-subscription.js
 import { postLike } from '../../../shared/templates/post-like.js';
 import { mediaPicker, uploadFeedback } from '../../../shared/templates/post-composer.js';
 import {
-	formatTimestamp,
 	linkify,
 	actionContent as sharedActionContent,
 	postAvatar as sharedPostAvatar,
@@ -76,6 +75,8 @@ import { extractYouTubeVideos, parseYouTubeUrl } from './youtube.js';
  * @typedef {object} MessagesData
  * @property {{ id: string, display_name: string, is_owner: number, email?: string | null, email_verified?: number, avatar?: string } | null} [user]
  * @property {string} [origin]
+ * @property {string} [timeZone]
+ * @property {number} [nowMs]
  * @property {FeedPost[]} [posts]
  * @property {FeedPost} [selectedPost]
  * @property {FeedPost[]} [selectedPostReplies]
@@ -316,13 +317,13 @@ function messageBody({ content, media, previews }, closeHref) {
 		${linkPreviewCards(previews, excludedYouTubeIds)}`;
 }
 
-/** @param {FeedPost} message @param {boolean} isOwner */
-function conversationItem(message, isOwner) {
+/** @param {FeedPost} message @param {boolean} isOwner @param {import('../../../shared/templates/relative-time.js').RelativeTimeOptions} [timeOptions] */
+function conversationItem(message, isOwner, timeOptions) {
 	const { replyTo, createdAt } = message;
 	return html`<li data-message-id="${message.id}" data-sent="${String(Boolean(message.sent))}"><article id="msg-${message.id}">
 		${replyTo && html`<p data-reply-ref>Replying to <a href="${messagePostPath(replyTo.slug)}" data-target="#main">${replyTo.senderName}</a></p>`}
 		${messageBody(message, `#msg-${message.id}`)}
-		<p data-message-meta><strong>${message.senderName}</strong> · <span>${message.verified ? 'Verified' : 'Unverified'}</span>${Boolean(message.isPublic) && html` · <span>Public</span>`} · <time datetime="${createdAt}">${formatTimestamp(createdAt)}</time></p>
+		<p data-message-meta><strong>${message.senderName}</strong> · <span>${message.verified ? 'Verified' : 'Unverified'}</span>${Boolean(message.isPublic) && html` · <span>Public</span>`} · ${sharedPostTime(createdAt, timeOptions)}</p>
 		${isOwner && !message.sent && visibilityControl(message, { returnTo: 'conversation' })}
 	</article></li>`;
 }
@@ -337,13 +338,13 @@ function postAuthor(post) {
 	return sharedPostAuthor({ senderName: post.senderName, senderIsOwner: post.senderIsOwner });
 }
 
-/** @param {FeedPost} post */
-function postTime(post) {
-	return sharedPostTime(post.publishedAt ?? post.createdAt);
+/** @param {FeedPost} post @param {import('../../../shared/templates/relative-time.js').RelativeTimeOptions} [timeOptions] */
+function postTime(post, timeOptions) {
+	return sharedPostTime(post.publishedAt ?? post.createdAt, timeOptions);
 }
 
-/** @param {FeedPost} post @param {{ origin: string, isOwner: boolean, isSignedIn?: boolean, single?: boolean, isReply?: boolean, returnTo?: string, returnPostId?: string, returnPostSlug?: string, threadPrev?: boolean, threadNext?: boolean }} options */
-function postCard(post, { origin, isOwner, isSignedIn = false, single = false, isReply = false, returnTo = 'feed', returnPostId, returnPostSlug, threadPrev = false, threadNext = false }) {
+/** @param {FeedPost} post @param {{ origin: string, isOwner: boolean, isSignedIn?: boolean, single?: boolean, isReply?: boolean, returnTo?: string, returnPostId?: string, returnPostSlug?: string, threadPrev?: boolean, threadNext?: boolean, timeOptions?: import('../../../shared/templates/relative-time.js').RelativeTimeOptions }} options */
+function postCard(post, { origin, isOwner, isSignedIn = false, single = false, isReply = false, returnTo = 'feed', returnPostId, returnPostSlug, threadPrev = false, threadNext = false, timeOptions }) {
 	const permalink = messagePostPath(post.slug);
 	const isPublic = Boolean(post.isPublic);
 	const canDm = isOwner && !post.senderIsOwner && Boolean(post.conversationId);
@@ -361,7 +362,7 @@ function postCard(post, { origin, isOwner, isSignedIn = false, single = false, i
 			<header>
 				${postAuthor(post)}
 				${!isPublic && html`<span data-badge="private">Private</span>`}
-				<a href="${permalink}" data-target="#main">${postTime(post)}</a>
+				<a href="${permalink}" data-target="#main">${postTime(post, timeOptions)}</a>
 			</header>
 			${messageBody(post, `#post-${post.id}`)}
 			<footer>
@@ -381,7 +382,7 @@ function postCard(post, { origin, isOwner, isSignedIn = false, single = false, i
  * Render a post list item and any nested replies beneath it as a sibling list so
  * parent article selectors remain scoped to the parent post.
  * @param {FeedPost} post
- * @param {{ origin: string, isOwner: boolean, isSignedIn?: boolean, isReply?: boolean, returnTo?: string, returnPostId?: string, returnPostSlug?: string, hasNextSibling?: boolean }} options
+ * @param {{ origin: string, isOwner: boolean, isSignedIn?: boolean, isReply?: boolean, returnTo?: string, returnPostId?: string, returnPostSlug?: string, hasNextSibling?: boolean, timeOptions?: import('../../../shared/templates/relative-time.js').RelativeTimeOptions }} options
  * @returns {import('../../../shared/html.js').Raw}
  */
 function postThreadItem(post, options) {
@@ -515,6 +516,7 @@ function replyComposer(data) {
 /** @param {MessagesData} data */
 export function messagesFragment(data = {}) {
 	const { user, error, notice, origin = '' } = data;
+	const timeOptions = { timeZone: data.timeZone, nowMs: data.nowMs };
 	const isOwner = Boolean(user?.is_owner);
 	const view = data.view ?? 'feed';
 	const emailUnverified = Boolean(user) && user?.email_verified !== 1;
@@ -551,7 +553,7 @@ export function messagesFragment(data = {}) {
 					${data.messagesPagination?.latestHref && html`<a href="${data.messagesPagination.latestHref}" data-target="#main">Latest messages</a>`}
 				</div>
 				<ol class="list-plain" aria-label="Messages">
-					${(data.messages ?? []).map((message) => { return conversationItem(message, isOwner); })}
+					${(data.messages ?? []).map((message) => { return conversationItem(message, isOwner, timeOptions); })}
 				</ol>
 			</message-thread>
 			${!data.messages?.length && html`<p>No messages yet.</p>`}
@@ -576,6 +578,7 @@ export function messagesFragment(data = {}) {
 			returnPostSlug: selected.slug,
 			threadPrev: index > 0,
 			threadNext: true,
+			timeOptions,
 		});
 	})}
 				${postCard(selected, {
@@ -585,6 +588,7 @@ export function messagesFragment(data = {}) {
 		single: true,
 		threadPrev: ancestors.length > 0,
 		threadNext: replies.length > 0,
+		timeOptions,
 	})}
 			</section>
 			${replies.length ? html`<section aria-label="Replies" data-replies>
@@ -600,6 +604,7 @@ export function messagesFragment(data = {}) {
 			returnPostId: selected.id,
 			returnPostSlug: selected.slug,
 			hasNextSibling: index < replies.length - 1,
+			timeOptions,
 		});
 	})}
 				</ol>
@@ -618,7 +623,7 @@ export function messagesFragment(data = {}) {
 		timeline = html`<section aria-label="${showingAll ? 'All messages feed' : 'Public feed'}" data-feed>
 			${data.posts?.length ? html`
 				<ol class="list-plain" aria-label="${label}" data-feed-list>
-					${data.posts.map((post) => { return postThreadItem(post, { origin, isOwner, isSignedIn: Boolean(user), returnTo: feedReturnTo }); })}
+					${data.posts.map((post) => { return postThreadItem(post, { origin, isOwner, isSignedIn: Boolean(user), returnTo: feedReturnTo, timeOptions }); })}
 				</ol>` : html`<p>${showingAll ? 'No messages yet.' : 'There’s nothing in the public feed yet.'}</p>`}
 		</section>`;
 	}
@@ -711,6 +716,7 @@ export function messagesFragment(data = {}) {
 				closeHref: closeComposeHref,
 				open: Boolean(data.openCompose),
 				replyToPost: data.replyToPost,
+				timeOptions,
 				error,
 				body: composeBody,
 			})}</messages-compose-bridge>`}
@@ -745,6 +751,7 @@ export function messagesPage(data = {}) {
 			<link rel="stylesheet" href="${paths.postComposer}styles.css" />
 			<link rel="stylesheet" href="${paths.composeDialog}styles.css" />
 			<link rel="stylesheet" href="${paths.imageLightbox}styles.css" />
+			<link rel="stylesheet" href="${paths.relativeTime}styles.css" />
 			<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
 			<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
 			<link rel="alternate" type="application/rss+xml" title="Jessages RSS Feed" href="${paths.messagesFeed}" />

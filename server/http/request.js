@@ -117,6 +117,14 @@ export async function readJson(request, options) {
 	}
 }
 
+/** Extract the visitor's Cloudflare edge IANA timezone when available.
+ * @param {Request} request
+ * @returns {string | undefined} */
+export function requestTimeZone(request) {
+	const { cf } = /** @type {Request & { cf?: { timezone?: unknown } }} */ (request);
+	return typeof cf?.timezone === 'string' && cf.timezone ? cf.timezone : undefined;
+}
+
 /** A fixed public diagnostic code; the underlying error stays server-side. */
 export class ServiceError extends Error {
 	/** @param {string} code @param {unknown} [cause] */

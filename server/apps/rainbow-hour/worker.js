@@ -34,7 +34,7 @@ import {
 } from './data.js';
 import { loadPostsContext, createRainbowPostHandlers } from './posts.js';
 import { paths } from '../../../shared/routes.js';
-import { readForm } from '../../http/request.js';
+import { readForm, requestTimeZone } from '../../http/request.js';
 import { createPageRenderer, json, redirect } from '../../http/responses.js';
 import { validPushEndpoint, validPushKeys, vapidConfig } from '../../push/vapid.js';
 import { loginRedirect, sessionUser } from '../../auth/service.js';
@@ -298,8 +298,10 @@ async function renderRainbowPage({
 	else if (url.searchParams.has('replied')) { notice = 'Reply posted.'; }
 	else if (url.searchParams.has('deleted')) { notice = 'Post deleted.'; }
 
+	const nowMs = Date.now();
+	const timeZone = requestTimeZone(request);
 	const [forecast, postsData] = await Promise.all([
-		loadForecastContext({ ctx, origin: url.origin, params: forecastParams, nowMs: Date.now() }),
+		loadForecastContext({ ctx, origin: url.origin, params: forecastParams, nowMs }),
 		loadPostsContext({
 			db: env.DB,
 			viewerUserId: user?.id ?? null,
@@ -318,6 +320,8 @@ async function renderRainbowPage({
 		return page(request, {
 			user,
 			...forecast,
+			timeZone,
+			nowMs,
 			vapidPublicKey,
 			posts: postsData.posts,
 			postError: 'Post not found.',
@@ -336,6 +340,8 @@ async function renderRainbowPage({
 		return page(request, {
 			user,
 			...forecast,
+			timeZone,
+			nowMs,
 			vapidPublicKey,
 			notice,
 			selectedPost: postsData.selectedPost,
@@ -359,6 +365,8 @@ async function renderRainbowPage({
 	return page(request, {
 		user,
 		...forecast,
+		timeZone,
+		nowMs,
 		vapidPublicKey,
 		notice,
 		posts: postsData.posts,

@@ -58,7 +58,7 @@ import { renderRssFeed } from './rss.js';
 import { createPageRenderer, json, redirect } from '../../http/responses.js';
 import { messagesPage, messagesFragment, likeControl } from './templates.js';
 import { paths, messagePostPath } from '../../../shared/routes.js';
-import { readForm, RequestBodyError } from '../../http/request.js';
+import { readForm, requestTimeZone, RequestBodyError } from '../../http/request.js';
 import { MultipartBodyError } from '../../http/multipart.js';
 import { r2Key, copyR2Object } from '../../media/r2.js';
 import { readFormOrUpload, processImageUpload, readRawExifMetadata, deleteR2Keys as removeR2Keys, cleanupTempUpload } from '../../media/upload.js';
@@ -138,6 +138,8 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 	}
 
 	const origin = env.SITE_ORIGIN || url.origin;
+	const timeZone = requestTimeZone(request);
+	const nowMs = Date.now();
 	const replyToId = extra.replyToId ?? ((url.searchParams.get('replyTo') ?? '').trim() || undefined);
 	const replyToPost = extra.replyToPost ?? (replyToId ? await getPublicPostById(env.DB, replyToId, user?.id ?? null) : undefined);
 	if (replyToId && !replyToPost) {
@@ -195,6 +197,8 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 			return page(request, {
 				user,
 				origin,
+				timeZone,
+				nowMs,
 				notice,
 				selectedPost,
 				selectedPostReplies,
@@ -330,6 +334,8 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 	return page(request, {
 		...data,
 		...extra,
+		timeZone,
+		nowMs,
 		replyToPost,
 		openCompose,
 		postValues: { ...data.postValues, ...extra.postValues },
