@@ -140,7 +140,9 @@ test('likes aggregate across users, sync with permalink, and enforce auth and pr
 		await clickLike(visitorBPage, cardB.getByRole('button', { name: /^Like\b/ }), javaScriptEnabled);
 		await expect(cardB.locator('[data-like-count]')).toHaveText('2');
 
-		await visitorBPage.goto(`/apps/messages/?post=${encodeURIComponent(postId)}`);
+		const postPermalink = await cardB.locator('header > a').getAttribute('href');
+		if (!postPermalink) { throw new Error('Expected post permalink'); }
+		await visitorBPage.goto(postPermalink);
 		await expect(visitorBPage.getByRole('button', { name: /^Like\b/ })).toHaveAttribute('aria-pressed', 'true');
 		await expect(visitorBPage.locator('[data-like-count]')).toHaveText('2');
 

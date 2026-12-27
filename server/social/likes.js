@@ -11,15 +11,16 @@ import { redirect } from '../http/responses.js';
 /**
  * Authorize, toggle a like, and respond with either a bare `<post-like>` fragment
  * (for `X-Fragment: true`) or a `303` redirect back to the app.
+ * @template {{ id: string, likeCount: number, liked: boolean }} T
  * @param {{
  *   request: Request,
  *   env: Env,
  *   idField?: string,
  *   loginReturnTo: string,
- *   toggleLike: (db: D1Database, id: string, user: SessionUser, liked: boolean) => Promise<{ id: string, likeCount: number, liked: boolean } | null>,
- *   renderLike: (result: { id: string, likeCount: number, liked: boolean }, options: { returnTo: string, form: FormData }) => Raw,
+ *   toggleLike: (db: D1Database, id: string, user: SessionUser, liked: boolean) => Promise<T | null>,
+ *   renderLike: (result: T, options: { returnTo: string, form: FormData }) => Raw,
  *   onNotFound: (user: SessionUser, form: FormData) => Promise<Response> | Response,
- *   redirectUrl: (result: { id: string, likeCount: number, liked: boolean }, options: { returnTo: string, form: FormData }) => string,
+ *   redirectUrl: (result: T, options: { returnTo: string, form: FormData }) => string,
  * }} options
  * @returns {Promise<Response>}
  */

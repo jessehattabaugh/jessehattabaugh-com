@@ -1,5 +1,5 @@
 /** RSS 2.0 feed renderer for public Jessages posts. */
-import { paths } from '../../../shared/routes.js';
+import { paths, messagePostPath } from '../../../shared/routes.js';
 
 /** @param {string} value */
 function escapeXml(value) {
@@ -14,6 +14,7 @@ function escapeXml(value) {
 /**
  * @typedef {object} RssPost
  * @property {string} id
+ * @property {string} slug
  * @property {string} content
  * @property {string} senderName
  * @property {string} createdAt
@@ -34,7 +35,9 @@ export function renderRssFeed(posts, origin) {
 	const lastBuild = lastBuildSource ? new Date(lastBuildSource).toUTCString() : new Date().toUTCString();
 
 	const items = posts.map((post) => {
-		const postUrl = `${siteUrl}?post=${encodeURIComponent(post.id)}`;
+		const postUrl = `${origin}${messagePostPath(post.slug)}`;
+		// Keep the legacy ID-based URL as the GUID so existing RSS readers do not re-deliver posts.
+		const guidUrl = `${siteUrl}?post=${encodeURIComponent(post.id)}`;
 		const pubDate = new Date(post.publishedAt ?? post.createdAt).toUTCString();
 		const firstLine = post.content.split(/\r?\n/).find((line) => { return line.trim().length > 0; }) ?? '';
 		const firstLineChars = Array.from(firstLine);
@@ -65,7 +68,7 @@ export function renderRssFeed(posts, origin) {
 		return `\t\t<item>
 			<title>${escapeXml(title)}</title>
 			<link>${escapeXml(postUrl)}</link>
-			<guid isPermaLink="true">${escapeXml(postUrl)}</guid>
+			<guid isPermaLink="true">${escapeXml(guidUrl)}</guid>
 			<pubDate>${escapeXml(pubDate)}</pubDate>
 			<dc:creator>${escapeXml(post.senderName)}</dc:creator>
 			<description>${escapeXml(descriptionParts.join(''))}</description>${enclosure}

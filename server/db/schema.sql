@@ -56,6 +56,7 @@ CREATE TABLE IF NOT EXISTS messages (
   conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
   sender_user_id  TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   content         TEXT NOT NULL,
+  slug            TEXT,
   verified_at     TEXT, -- NULL until the sender proves ownership
   verification_id TEXT, -- anonymous submission's email proof (not an identity)
   is_public       INTEGER DEFAULT 0,
@@ -141,6 +142,8 @@ CREATE INDEX IF NOT EXISTS idx_email_verifications_expires
 
 CREATE INDEX IF NOT EXISTS idx_messages_conversation
   ON messages(conversation_id, created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_messages_slug
+  ON messages(slug) WHERE slug IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_messages_verification ON messages(verification_id);
 CREATE INDEX IF NOT EXISTS idx_messages_public
   ON messages(is_public, published_at DESC, created_at DESC);

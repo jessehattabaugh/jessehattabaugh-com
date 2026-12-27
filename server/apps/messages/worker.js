@@ -8,6 +8,7 @@ import {
 	getAllMessagesFeed,
 	getPublicPostById,
 	getPostById,
+	getPostBySlug,
 	getPostAncestors,
 	hydrateRepliesForPosts,
 	getRepliesForPost,
@@ -56,7 +57,7 @@ import { fetchPostOpenGraph } from './opengraph.js';
 import { renderRssFeed } from './rss.js';
 import { createPageRenderer, json, redirect } from '../../http/responses.js';
 import { messagesPage, messagesFragment, likeControl } from './templates.js';
-import { paths } from '../../../shared/routes.js';
+import { paths, messagePostPath } from '../../../shared/routes.js';
 import { readForm, RequestBodyError } from '../../http/request.js';
 import { MultipartBodyError } from '../../http/multipart.js';
 import { r2Key, copyR2Object } from '../../media/r2.js';
@@ -125,8 +126,8 @@ function streamMediaRange(db, mediaId, start, end) {
 	});
 }
 
-/** @param {Request} request @param {import('../../types.js').Env} env @param {URL} url @param {import('./templates.js').MessagesData} [extra] @param {number} [status] @param {Awaited<ReturnType<typeof sessionUser>>} [resolvedUser] */
-async function renderMessagesPage(request, env, url, extra = {}, status = 200, resolvedUser = undefined) {
+/** @param {Request} request @param {import('../../types.js').Env} env @param {URL} url @param {import('./templates.js').MessagesData} [extra] @param {number} [status] @param {Awaited<ReturnType<typeof sessionUser>>} [resolvedUser] @param {string} [postSlug] */
+async function renderMessagesPage(request, env, url, extra = {}, status = 200, resolvedUser = undefined, postSlug = undefined) {
 	const user = resolvedUser === undefined ? await sessionUser(request, env) : resolvedUser;
 	if (!user && (url.searchParams.has('conversationId') || url.searchParams.get('view') === 'inbox')) {
 		return redirect(paths.login, {}, 302);
@@ -156,14 +157,33 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 		notice = 'Removed from the public feed. RSS readers may still have a copy.';
 	}
 
-	const queryPostId = url.searchParams.get('post');
-	const draftPostId = !queryPostId && extra.replyReturnTo === 'post' && extra.replyReturnPostId
+	const queryPostId = postSlug ? null : url.searchParams.get('post');
+	if (queryPostId) {
+		const legacyPost = await getPostById(env.DB, queryPostId, user) ?? await getPostBySlug(env.DB, queryPostId, user);
+		if (!legacyPost) {
+			return page(request, { user, origin, error: 'Post not found.' }, 404);
+		}
+		const forwarded = new URLSearchParams();
+		for (const key of ['compose', 'replyTo', 'visibility', 'replied', 'posted', 'sent']) {
+			const value = url.searchParams.get(key);
+			if (value !== null) { forwarded.set(key, value); }
+		}
+		const destination = forwarded.size
+			? `${messagePostPath(legacyPost.slug)}?${forwarded}`
+			: messagePostPath(legacyPost.slug);
+		return legacyPost.isPublic === 1
+			? redirect(destination, {}, 301)
+			: redirect(destination, { 'Cache-Control': 'no-store' }, 302);
+	}
+
+	const draftPostId = !postSlug && extra.replyReturnTo === 'post' && extra.replyReturnPostId
 		? extra.replyReturnPostId
 		: null;
-	const candidatePostId = queryPostId ?? draftPostId;
-	if (candidatePostId) {
-		const selectedPost = await getPostById(env.DB, candidatePostId, user);
-		if (!selectedPost && queryPostId) {
+	if (postSlug || draftPostId) {
+		const selectedPost = postSlug
+			? await getPostBySlug(env.DB, postSlug, user)
+			: await getPostById(env.DB, draftPostId ?? '', user);
+		if (!selectedPost && postSlug) {
 			return page(request, { user, origin, error: 'Post not found.' }, 404);
 		}
 		if (selectedPost) {
@@ -519,27 +539,37 @@ function parseSubmission(fields) {
 /**
  * @param {D1Database} db
  * @param {Sender} user
- * @param {string} parentId
+ * @param {{ id: string, slug: string }} parentPost
  * @param {string} replyId
  * @param {import('./templates.js').MessagesData} draft
  */
-async function replyRedirect(db, user, parentId, replyId, { replyReturnTo: returnTo, replyReturnPostId: returnPostId = '' }) {
+async function replyRedirect(db, user, parentPost, replyId, { replyReturnTo: returnTo, replyReturnPostId: returnPostId = '' }) {
 	const isPostReturn = returnTo === 'post' && Boolean(returnPostId);
 	const isPublicReturn = returnTo === 'public' && Boolean(user.is_owner);
-	const parentDepth = await getReplyDepthFromRoot(db, parentId, isPostReturn ? returnPostId : null, user, {
+	const parentDepth = await getReplyDepthFromRoot(db, parentPost.id, isPostReturn ? returnPostId : null, user, {
 		includePrivate: !isPublicReturn,
 		maxDepth: MAX_REPLY_DEPTH,
 	});
+	/** @type {Map<string, string>} */
+	const slugs = new Map([[parentPost.id, parentPost.slug]]);
+	if (isPostReturn && returnPostId !== parentPost.id) {
+		const returnPost = await getPostById(db, returnPostId, user);
+		if (returnPost) { slugs.set(returnPost.id, returnPost.slug); }
+	}
 	let resolvedReturnTo;
 	if (isPublicReturn) { resolvedReturnTo = 'public'; }
-	else if (isPostReturn) { resolvedReturnTo = 'post'; }
+	else if (isPostReturn && slugs.has(returnPostId)) { resolvedReturnTo = 'post'; }
 	return redirect(resolveReplyRedirectPath({
 		basePath: paths.messages,
-		parentId,
+		parentId: parentPost.id,
 		replyId,
 		parentDepth,
 		returnTo: resolvedReturnTo,
-		returnPostId: isPostReturn ? returnPostId : '',
+		returnPostId: isPostReturn && slugs.has(returnPostId) ? returnPostId : '',
+		postPath: (postId) => {
+			const slug = slugs.get(postId);
+			return slug ? messagePostPath(slug) : paths.messages;
+		},
 		maxDepth: MAX_REPLY_DEPTH,
 	}));
 }
@@ -588,11 +618,12 @@ async function submitDraft({ request, env, ctx, url, user, submission, upload })
 	const messageId = crypto.randomUUID();
 	const isPublic = kind !== 'message' && Boolean(user.is_owner);
 	const cleanupKeys = media ? [media.r2Key] : [];
+	let messageSlug;
 	try {
 		conversationId ??= (await getOrCreateConversation(env.DB, user.id)).id;
 		const rawPreviews = content ? await fetchPostOpenGraph(content, [url.origin, env.SITE_ORIGIN]) : [];
 		const previews = await storePreviewImages(env, rawPreviews, cleanupKeys);
-		await createMessage(env.DB, {
+		({ slug: messageSlug } = await createMessage(env.DB, {
 			id: messageId,
 			conversationId,
 			senderUserId: user.id,
@@ -602,7 +633,7 @@ async function submitDraft({ request, env, ctx, url, user, submission, upload })
 			replyToMessageId: replyToPost?.id,
 			media: media ? { ...media, alt } : null,
 			previews,
-		});
+		}));
 	} catch (error) {
 		await deleteR2Keys(env, cleanupKeys);
 		throw error;
@@ -611,7 +642,7 @@ async function submitDraft({ request, env, ctx, url, user, submission, upload })
 	if (isPublic) {
 		ctx.waitUntil(
 			notifyNewPublicPost(env, {
-				postId: messageId,
+				postSlug: messageSlug,
 				senderName: user.display_name,
 				content,
 				mediaKind: media?.kind,
@@ -625,12 +656,12 @@ async function submitDraft({ request, env, ctx, url, user, submission, upload })
 				senderName: user.display_name,
 				content: content || (media ? `Sent a ${media.kind}` : ''),
 				verified: true,
-				url: replyToPost ? `${paths.messages}?post=${encodeURIComponent(replyToPost.id)}` : undefined,
+				url: replyToPost ? messagePostPath(replyToPost.slug) : undefined,
 			}).catch((error) => { logError(error, { app: 'messages', operation: 'notifyNewMessage' }); }),
 		);
 	}
 	if (replyToPost) {
-		return replyRedirect(env.DB, user, replyToPost.id, messageId, draft);
+		return replyRedirect(env.DB, user, replyToPost, messageId, draft);
 	}
 	if (kind === 'post') { return redirect(`${paths.messages}?posted=1`); }
 	return redirect(`${paths.messages}?conversationId=${encodeURIComponent(conversationId)}&sent=1`);
@@ -683,6 +714,21 @@ export const messagesHandlers = {
 	messages(context) {
 		const { request, env, url } = context;
 		return request.method === 'GET' ? renderMessagesPage(request, env, url) : submitMessage(context);
+	},
+	/** @param {RouteContext} context */
+	async messagePost({ request, env, url }) {
+		const prefix = `${paths.messages}posts/`;
+		const rawSegment = url.pathname.slice(prefix.length);
+		let slug;
+		try {
+			slug = decodeURIComponent(rawSegment);
+		} catch {
+			return page(request, { user: await sessionUser(request, env), origin: env.SITE_ORIGIN || url.origin, error: 'Post not found.' }, 404);
+		}
+		if (!slug) {
+			return page(request, { user: await sessionUser(request, env), origin: env.SITE_ORIGIN || url.origin, error: 'Post not found.' }, 404);
+		}
+		return renderMessagesPage(request, env, url, {}, 200, undefined, slug);
 	},
 	/** @param {RouteContext} context */
 	async messagePush({ request, env, url }) {
@@ -748,7 +794,13 @@ export const messagesHandlers = {
 		const returnPostId = String(form.get('returnPostId') ?? '').trim();
 		const flag = makePublic ? 'public' : 'private';
 		if (returnTo === 'post' && returnPostId) {
-			return redirect(`${paths.messages}?post=${encodeURIComponent(returnPostId)}&visibility=${flag}`);
+			const target = returnPostId === updated.id && updated.slug
+				? { slug: updated.slug }
+				: await getPostById(env.DB, returnPostId, user);
+			if (target?.slug) {
+				return redirect(`${messagePostPath(target.slug)}?visibility=${flag}`);
+			}
+			return redirect(`${paths.messages}?visibility=${flag}`);
 		}
 		if (returnTo === 'public') {
 			return redirect(`${paths.messages}?view=public&visibility=${flag}`);
@@ -776,7 +828,7 @@ export const messagesHandlers = {
 			},
 			redirectUrl: (result, { returnTo }) => {
 				if (returnTo === 'post') {
-					return `${paths.messages}?post=${encodeURIComponent(result.id)}`;
+					return messagePostPath(result.slug);
 				}
 				if (returnTo === 'public') {
 					return `${paths.messages}?view=public#post-${encodeURIComponent(result.id)}`;

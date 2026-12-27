@@ -6,7 +6,7 @@ import {
 import { layout } from '../../../shared/templates/layout.js';
 import { appInstall } from '../../../shared/templates/app-install.js';
 import { webCounter } from '../../../shared/templates/web-counter.js';
-import { paths } from '../../../shared/routes.js';
+import { paths, messagePostPath } from '../../../shared/routes.js';
 import { signInLink, siteAccount } from '../../../shared/templates/account.js';
 import { pushSubscription } from '../../../shared/templates/push-subscription.js';
 import { postLike } from '../../../shared/templates/post-like.js';
@@ -49,6 +49,7 @@ import { extractYouTubeVideos, parseYouTubeUrl } from './youtube.js';
 /**
  * @typedef {object} FeedPost
  * @property {string} id
+ * @property {string} slug
  * @property {string} [conversationId]
  * @property {string} content
  * @property {string} senderName
@@ -66,7 +67,7 @@ import { extractYouTubeVideos, parseYouTubeUrl } from './youtube.js';
  * @property {number} [replyCount]
  * @property {FeedPost[]} [replies]
  * @property {boolean} [hasMoreReplies]
- * @property {{ id: string, senderName: string, content: string, isPublic: number } | null} [replyTo]
+ * @property {{ id: string, slug: string, senderName: string, content: string, isPublic: number } | null} [replyTo]
  */
 
 /**
@@ -116,7 +117,7 @@ function mediaAttachments(media) {
 
 /** @param {string} name Symbol id in `icons.svg`. @param {number} [size] */
 function icon(name, size = 22) {
-	return html`<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" focusable="false"><use href="./icons.svg#${name}" /></svg>`;
+	return html`<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" focusable="false"><use href="${paths.messages}icons.svg#${name}" /></svg>`;
 }
 
 function profileHeader() {
@@ -211,7 +212,7 @@ function actionContent(symbol, label, options) {
 
 /** @param {FeedPost} post @param {string} origin */
 function shareControls(post, origin) {
-	const postUrl = `${origin}${paths.messages}?post=${encodeURIComponent(post.id)}`;
+	const postUrl = `${origin}${messagePostPath(post.slug)}`;
 	const snippet = Array.from(post.content || `${post.senderName} on Jessages`).slice(0, 200).join('');
 	const bskyText = `${snippet} ${postUrl}`;
 	const bskyHref = `https://bsky.app/intent/compose?text=${encodeURIComponent(bskyText)}`;
@@ -256,18 +257,19 @@ export function likeControl(post, { returnTo = 'feed' } = {}) {
 /**
  * Render the reply link and public reply count for a public post.
  * @param {{ id: string, replyCount?: number }} post
- * @param {{ returnTo?: string, returnPostId?: string }} [options]
+ * @param {{ returnTo?: string, returnPostId?: string, returnPostSlug?: string }} [options]
  */
-export function replyControl(post, { returnTo = 'feed', returnPostId } = {}) {
+export function replyControl(post, { returnTo = 'feed', returnPostId, returnPostSlug } = {}) {
 	const params = new URLSearchParams();
-	if (returnTo === 'post' && returnPostId) {
-		params.set('post', returnPostId);
+	let basePath = paths.messages;
+	if (returnTo === 'post' && returnPostSlug) {
+		basePath = messagePostPath(returnPostSlug);
 	} else if (returnTo === 'public') {
 		params.set('view', 'public');
 	}
 	params.set('replyTo', post.id);
 	return sharedReplyControl({
-		href: `${paths.messages}?${params}`,
+		href: `${basePath}?${params}`,
 		postId: post.id,
 		replyCount: post.replyCount,
 		returnTo,
@@ -310,7 +312,7 @@ function messageBody({ content, media, previews }) {
 function conversationItem(message, isOwner) {
 	const { replyTo, createdAt } = message;
 	return html`<li data-message-id="${message.id}" data-sent="${String(Boolean(message.sent))}"><article>
-		${replyTo && html`<p data-reply-ref>Replying to <a href="${paths.messages}?post=${encodeURIComponent(replyTo.id)}" data-target="#main">${replyTo.senderName}</a></p>`}
+		${replyTo && html`<p data-reply-ref>Replying to <a href="${messagePostPath(replyTo.slug)}" data-target="#main">${replyTo.senderName}</a></p>`}
 		${messageBody(message)}
 		<p data-message-meta><strong>${message.senderName}</strong> · <span>${message.verified ? 'Verified' : 'Unverified'}</span>${Boolean(message.isPublic) && html` · <span>Public</span>`} · <time datetime="${createdAt}">${formatTimestamp(createdAt)}</time></p>
 		${isOwner && !message.sent && visibilityControl(message, { returnTo: 'conversation' })}
@@ -332,15 +334,16 @@ function postTime(post) {
 	return sharedPostTime(post.publishedAt ?? post.createdAt);
 }
 
-/** @param {FeedPost} post @param {{ origin: string, isOwner: boolean, isSignedIn?: boolean, single?: boolean, isReply?: boolean, returnTo?: string, returnPostId?: string, threadPrev?: boolean, threadNext?: boolean }} options */
-function postCard(post, { origin, isOwner, isSignedIn = false, single = false, isReply = false, returnTo = 'feed', returnPostId, threadPrev = false, threadNext = false }) {
-	const permalink = `${paths.messages}?post=${encodeURIComponent(post.id)}`;
+/** @param {FeedPost} post @param {{ origin: string, isOwner: boolean, isSignedIn?: boolean, single?: boolean, isReply?: boolean, returnTo?: string, returnPostId?: string, returnPostSlug?: string, threadPrev?: boolean, threadNext?: boolean }} options */
+function postCard(post, { origin, isOwner, isSignedIn = false, single = false, isReply = false, returnTo = 'feed', returnPostId, returnPostSlug, threadPrev = false, threadNext = false }) {
+	const permalink = messagePostPath(post.slug);
 	const isPublic = Boolean(post.isPublic);
 	const canDm = isOwner && !post.senderIsOwner && Boolean(post.conversationId);
 	const dmLabel = !isPublic && !isReply ? 'Reply' : 'Direct message';
 	const dmAriaLabel = !isPublic && !isReply ? `Reply to ${post.senderName}` : `Direct message ${post.senderName}`;
 	const actionReturnTo = single ? 'post' : returnTo;
 	const actionReturnPostId = single ? post.id : returnPostId;
+	const actionReturnPostSlug = single ? post.slug : returnPostSlug;
 	return html`<article id="post-${post.id}" data-post="${post.id}"${threadPrev && html` data-thread-prev`}${threadNext && html` data-thread-next`}>
 		<div data-post-avatar>
 			${postAvatar(post, true)}
@@ -354,7 +357,7 @@ function postCard(post, { origin, isOwner, isSignedIn = false, single = false, i
 			</header>
 			${messageBody(post)}
 			<footer>
-				${isPublic && replyControl(post, { returnTo: actionReturnTo, returnPostId: actionReturnPostId })}
+				${isPublic && replyControl(post, { returnTo: actionReturnTo, returnPostId: actionReturnPostId, returnPostSlug: actionReturnPostSlug })}
 				${isSignedIn && likeControl(post, { returnTo: actionReturnTo })}
 				${isPublic && shareControls(post, origin)}
 				${canDm && html`<a href="${paths.messages}?conversationId=${encodeURIComponent(post.conversationId ?? '')}" data-target="#main" data-action-link aria-label="${dmAriaLabel}">
@@ -370,7 +373,7 @@ function postCard(post, { origin, isOwner, isSignedIn = false, single = false, i
  * Render a post list item and any nested replies beneath it as a sibling list so
  * parent article selectors remain scoped to the parent post.
  * @param {FeedPost} post
- * @param {{ origin: string, isOwner: boolean, isSignedIn?: boolean, isReply?: boolean, returnTo?: string, returnPostId?: string, hasNextSibling?: boolean }} options
+ * @param {{ origin: string, isOwner: boolean, isSignedIn?: boolean, isReply?: boolean, returnTo?: string, returnPostId?: string, returnPostSlug?: string, hasNextSibling?: boolean }} options
  * @returns {import('../../../shared/html.js').Raw}
  */
 function postThreadItem(post, options) {
@@ -391,7 +394,7 @@ function postThreadItem(post, options) {
 		</ol>` : html``}
 		${hasMoreReplies && html`<div data-thread-continue${options.hasNextSibling && html` data-thread-next`}>
 			<div data-thread-continue-rail aria-hidden="true"><span data-thread-line></span></div>
-			<a href="${paths.messages}?post=${encodeURIComponent(post.id)}" data-target="#main">Continue this thread</a>
+			<a href="${messagePostPath(post.slug)}" data-target="#main">Continue this thread</a>
 		</div>`}
 	</li>`;
 }
@@ -541,6 +544,7 @@ export function messagesFragment(data = {}) {
 			isSignedIn: Boolean(user),
 			returnTo: 'post',
 			returnPostId: selected.id,
+			returnPostSlug: selected.slug,
 			threadPrev: index > 0,
 			threadNext: true,
 		});
@@ -565,6 +569,7 @@ export function messagesFragment(data = {}) {
 			isReply: true,
 			returnTo: 'post',
 			returnPostId: selected.id,
+			returnPostSlug: selected.slug,
 			hasNextSibling: index < replies.length - 1,
 		});
 	})}
@@ -600,21 +605,27 @@ export function messagesFragment(data = {}) {
 		? html`<p>Confirm your email address first. Then you can send me a message.</p>`
 		: composeForm(data, 'modal');
 
-	const baseParams = new URLSearchParams();
-	if (data.selectedPost) { baseParams.set('post', data.selectedPost.id); }
-	else if (view === 'inbox' && data.conversationId) { baseParams.set('conversationId', data.conversationId); }
-	else if (view === 'inbox') { baseParams.set('view', 'inbox'); }
-	else if (view === 'public') { baseParams.set('view', 'public'); }
-	const closeComposeHref = baseParams.size ? `${paths.messages}?${baseParams}` : paths.messages;
-	const composeParams = new URLSearchParams(baseParams);
-	composeParams.set('compose', '1');
-	const composeHref = `${paths.messages}?${composeParams}`;
+	let closeComposeHref;
+	let composeHref;
+	if (data.selectedPost) {
+		closeComposeHref = messagePostPath(data.selectedPost.slug);
+		composeHref = `${closeComposeHref}?compose=1`;
+	} else {
+		const baseParams = new URLSearchParams();
+		if (view === 'inbox' && data.conversationId) { baseParams.set('conversationId', data.conversationId); }
+		else if (view === 'inbox') { baseParams.set('view', 'inbox'); }
+		else if (view === 'public') { baseParams.set('view', 'public'); }
+		closeComposeHref = baseParams.size ? `${paths.messages}?${baseParams}` : paths.messages;
+		const composeParams = new URLSearchParams(baseParams);
+		composeParams.set('compose', '1');
+		composeHref = `${paths.messages}?${composeParams}`;
+	}
 	const loginHref = `${paths.login}?returnTo=${encodeURIComponent(closeComposeHref)}`;
 
 	return html`
 		<article data-messages>
 			<aside data-toolbar aria-label="Jessages toolbar">
-				<a href="${paths.messages}" data-target="#main" data-brand aria-label="Jessages home"><img src="./icon.svg" alt="" width="32" height="32" /></a>
+				<a href="${paths.messages}" data-target="#main" data-brand aria-label="Jessages home"><img src="${paths.messages}icon.svg" alt="" width="32" height="32" /></a>
 				<div data-toolbar-items>
 					<nav aria-label="Jessages links">
 						<a href="${paths.messages}" data-target="#main"${!data.selectedPost && view !== 'inbox' && html` aria-current="page"`}>${icon('home')}<span>Home</span></a>
@@ -686,14 +697,16 @@ export function messagesPage(data = {}) {
 	const description = post
 		? Array.from(post.content || `${post.senderName} shared a post on Jessages.`).slice(0, 200).join('')
 		: 'Read my posts, subscribe to the RSS feed or send me a message.';
-	const canonicalUrl = post ? `${origin}${paths.messages}?post=${encodeURIComponent(post.id)}` : `${origin}${paths.messages}`;
+	const postPath = post ? messagePostPath(post.slug) : paths.messages;
+	const canonicalUrl = `${origin}${postPath}`;
 	const postImage = post?.media?.find((item) => { return item.kind === 'image'; });
 	const ogImage = postImage ? `${origin}${paths.messagesMedia}?id=${encodeURIComponent(postImage.id)}` : `${origin}${paths.avatar}`;
 
 	return layout({
 		title: pageTitle,
-		path: paths.messages,
+		path: postPath,
 		app: 'messages',
+		appScope: paths.messages,
 		sidebarControls: true,
 		description,
 		body: messagesFragment(data),
@@ -710,6 +723,6 @@ export function messagesPage(data = {}) {
 			${origin && html`<meta property="og:url" content="${canonicalUrl}" />`}
 			${origin && html`<meta property="og:image" content="${ogImage}" />`}
 			<meta name="twitter:card" content="${postImage ? 'summary_large_image' : 'summary'}" />`,
-		scripts: html`<script type="module" src="./app.js" data-service-worker="./sw.js"></script>`,
+		scripts: html`<script type="module" src="${paths.messages}app.js" data-service-worker="${paths.messages}sw.js" data-scope="${paths.messages}"></script>`,
 	});
 }

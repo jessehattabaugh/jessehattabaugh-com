@@ -78,6 +78,7 @@ export async function walkAncestors(startParentId, fetchById, parentIdOf, maxDep
  *   parentDepth: number | null,
  *   returnTo?: string,
  *   returnPostId?: string,
+ *   postPath?: (postId: string) => string,
  *   extraParams?: Record<string, string | undefined>,
  *   maxDepth?: number,
  * }} options
@@ -90,6 +91,7 @@ export function resolveReplyRedirectPath({
 	parentDepth,
 	returnTo,
 	returnPostId = '',
+	postPath,
 	extraParams = {},
 	maxDepth = MAX_REPLY_DEPTH,
 }) {
@@ -97,13 +99,16 @@ export function resolveReplyRedirectPath({
 	for (const [key, value] of Object.entries(extraParams)) {
 		if (value !== undefined && value !== '') { params.set(key, value); }
 	}
+	let pathname = basePath;
 	if (parentDepth === null || parentDepth >= maxDepth) {
-		params.set('post', parentId);
+		if (postPath) { pathname = postPath(parentId); }
+		else { params.set('post', parentId); }
 	} else if (returnTo === 'post' && returnPostId) {
-		params.set('post', returnPostId);
+		if (postPath) { pathname = postPath(returnPostId); }
+		else { params.set('post', returnPostId); }
 	} else if (returnTo === 'public') {
 		params.set('view', 'public');
 	}
 	params.set('replied', '1');
-	return `${basePath}?${params}#post-${encodeURIComponent(replyId)}`;
+	return `${pathname}?${params}#post-${encodeURIComponent(replyId)}`;
 }

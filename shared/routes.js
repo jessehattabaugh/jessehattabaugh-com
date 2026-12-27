@@ -79,6 +79,7 @@ export const routes = {
 	messagesMedia: { path: '/apps/messages/media', handler: 'messages', methods: ['GET'] },
 	messagesVisibility: { path: '/apps/messages/visibility', handler: 'messages', methods: ['POST'] },
 	messagesLike: { path: '/apps/messages/like', handler: 'messages', methods: ['POST'] },
+	messagePost: { path: '/apps/messages/posts/:slug', handler: 'messages', methods: ['GET'] },
 	rainbow: {
 		path: '/apps/rainbow-hour/',
 		handler: 'rainbow',
@@ -269,6 +270,11 @@ export const paths = /** @type {{ [K in RouteName]: string }} */ (
 		}),
 	)
 );
+
+/** @param {string} slug */
+export function messagePostPath(slug) {
+	return `${paths.messages}posts/${encodeURIComponent(slug)}`;
+}
 
 /** @param {typeof gameKitElements[number]} tag */
 export function gameKitReference(tag) {
