@@ -244,13 +244,19 @@ export class ImageLightbox extends HTMLElement {
 				this.#pushedHistory = fromHistory;
 			}
 
-			this.#activeTrigger = trigger;
-			this.#activeId = id;
-
 			const show = () => {
+				if (seq !== this.#openSeq || signal.aborted || !this.isConnected) { return false; }
+				this.#activeTrigger = trigger;
+				this.#activeId = id;
 				if (!dialog.open) {
 					dialog.showModal();
 				}
+				this.dispatchEvent(new CustomEvent('lightbox-open', {
+					detail: { id, trigger, dialog },
+					bubbles: true,
+					composed: true,
+				}));
+				return true;
 			};
 
 			if (animate && canAnimateViewTransition() && isInViewport(sourceImg)) {
@@ -259,8 +265,8 @@ export class ImageLightbox extends HTMLElement {
 				try {
 					const transition = document.startViewTransition(() => {
 						clearVtNames(document);
+						if (!show()) { return; }
 						markVtTarget(lightboxImg);
-						show();
 					});
 					transition.finished.finally(() => {
 						if (seq === this.#openSeq) {
@@ -274,12 +280,6 @@ export class ImageLightbox extends HTMLElement {
 			} else {
 				show();
 			}
-
-			this.dispatchEvent(new CustomEvent('lightbox-open', {
-				detail: { id, trigger, dialog },
-				bubbles: true,
-				composed: true,
-			}));
 		};
 
 		/** @param {{ animate?: boolean }} [options] */
@@ -299,14 +299,19 @@ export class ImageLightbox extends HTMLElement {
 				clearVtNames(document);
 				markVtTarget(lightboxImg);
 				try {
+					let didClose = false;
 					const transition = document.startViewTransition(() => {
+						if (closeSeq !== this.#openSeq || signal.aborted || !this.isConnected) { return; }
 						clearVtNames(document);
-						dialog.close();
+						if (dialog.open) {
+							dialog.close();
+							didClose = true;
+						}
 						markVtTarget(sourceImg);
 					});
 					const finishClose = () => {
 						const current = closeSeq === this.#openSeq;
-						cleanupAfterClose({ restoreFocus: current, returnTrigger, closedId, clearDom: current, emitEvent: true });
+						cleanupAfterClose({ restoreFocus: current && didClose, returnTrigger, closedId, clearDom: current, emitEvent: didClose });
 					};
 					transition.finished.finally(finishClose).catch(() => {});
 					return;
