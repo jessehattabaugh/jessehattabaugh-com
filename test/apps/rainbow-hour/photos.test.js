@@ -1,115 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import sharp from 'sharp';
 import { test, expect, authenticate } from '../../shared/auth.js';
-
-// Generate a real valid 1x1 JPEG so server magic-byte and EOI checks pass.
-const BASE_JPEG_BODY = await sharp({
-	create: { width: 1, height: 1, channels: 3, background: '#38bdf8' },
-}).jpeg().toBuffer();
-
-/**
- * Convert decimal degrees into unsigned integer `[deg, min, sec]` rationals (×1000 precision on seconds).
- * @param {number} degrees
- */
-function toDmsRationals(degrees) {
-	const abs = Math.abs(degrees);
-	const d = Math.floor(abs);
-	const minFull = (abs - d) * 60;
-	const m = Math.floor(minFull);
-	const s = Math.round((minFull - m) * 60 * 1000);
-	return [
-		[d, 1],
-		[m, 1],
-		[s, 1000],
-	];
-}
-
-/**
- * Write a 12-byte little-endian TIFF IFD entry.
- * @param {Buffer} buf
- * @param {number} offset
- * @param {number} tag
- * @param {number} type
- * @param {number} count
- * @param {number} valueOrOffset
- */
-function writeIfdEntry(buf, offset, tag, type, count, valueOrOffset) {
-	buf.writeUInt16LE(tag, offset);
-	buf.writeUInt16LE(type, offset + 2);
-	buf.writeUInt32LE(count, offset + 4);
-	buf.writeUInt32LE(valueOrOffset, offset + 8);
-}
-
-/**
- * Build a minimal valid JPEG containing an APP1 EXIF segment with `DateTimeOriginal`, optional `OffsetTimeOriginal`, and GPS coordinates.
- * @param {{ latitude: number, longitude: number, dateTimeOriginal: string, offsetTimeOriginal?: string }} meta
- * @returns {Buffer}
- */
-function buildExifJpeg({ latitude, longitude, dateTimeOriginal, offsetTimeOriginal }) {
-	const dateBytes = Buffer.from(`${dateTimeOriginal}\0`, 'ascii'); // 20 bytes
-	const offsetBytes = offsetTimeOriginal ? Buffer.from(`${offsetTimeOriginal}\0`, 'ascii') : null;
-	const latRef = latitude >= 0 ? 'N\0\0\0' : 'S\0\0\0';
-	const lonRef = longitude >= 0 ? 'E\0\0\0' : 'W\0\0\0';
-
-	const exifEntryCount = offsetBytes ? 2 : 1;
-	const gpsOffset = 38 + 2 + exifEntryCount * 12 + 4;
-	const dateOffset = gpsOffset + 54;
-	const latOffset = dateOffset + dateBytes.length;
-	const lonOffset = latOffset + 24;
-	const offsetTimeOffset = lonOffset + 24;
-	const tiffLength = offsetTimeOffset + (offsetBytes ? offsetBytes.length : 0);
-
-	const tiff = Buffer.alloc(tiffLength);
-	tiff.write('II', 0, 'ascii');
-	tiff.writeUInt16LE(42, 2);
-	tiff.writeUInt32LE(8, 4);
-
-	// IFD0
-	tiff.writeUInt16LE(2, 8);
-	writeIfdEntry(tiff, 10, 0x8769, 4, 1, 38);
-	writeIfdEntry(tiff, 22, 0x8825, 4, 1, gpsOffset);
-	tiff.writeUInt32LE(0, 34);
-
-	// ExifIFD
-	tiff.writeUInt16LE(exifEntryCount, 38);
-	writeIfdEntry(tiff, 40, 0x9003, 2, dateBytes.length, dateOffset);
-	if (offsetBytes) {
-		writeIfdEntry(tiff, 52, 0x9011, 2, offsetBytes.length, offsetTimeOffset);
-	}
-	tiff.writeUInt32LE(0, 40 + exifEntryCount * 12);
-
-	// GPSIFD
-	tiff.writeUInt16LE(4, gpsOffset);
-	writeIfdEntry(tiff, gpsOffset + 2, 0x0001, 2, 2, Buffer.from(latRef, 'ascii').readUInt32LE(0));
-	writeIfdEntry(tiff, gpsOffset + 14, 0x0002, 5, 3, latOffset);
-	writeIfdEntry(tiff, gpsOffset + 26, 0x0003, 2, 2, Buffer.from(lonRef, 'ascii').readUInt32LE(0));
-	writeIfdEntry(tiff, gpsOffset + 38, 0x0004, 5, 3, lonOffset);
-	tiff.writeUInt32LE(0, gpsOffset + 50);
-
-	dateBytes.copy(tiff, dateOffset);
-	const latDms = toDmsRationals(latitude);
-	const lonDms = toDmsRationals(longitude);
-	for (let i = 0; i < 3; i += 1) {
-		tiff.writeUInt32LE(latDms[i][0], latOffset + i * 8);
-		tiff.writeUInt32LE(latDms[i][1], latOffset + i * 8 + 4);
-		tiff.writeUInt32LE(lonDms[i][0], lonOffset + i * 8);
-		tiff.writeUInt32LE(lonDms[i][1], lonOffset + i * 8 + 4);
-	}
-	if (offsetBytes) {
-		offsetBytes.copy(tiff, offsetTimeOffset);
-	}
-
-	const exifHeader = Buffer.from('Exif\0\0', 'ascii');
-	const app1Payload = Buffer.concat([exifHeader, tiff]);
-	const app1 = Buffer.alloc(4 + app1Payload.length);
-	app1[0] = 0xff;
-	app1[1] = 0xe1;
-	app1.writeUInt16BE(app1Payload.length + 2, 2);
-	app1Payload.copy(app1, 4);
-
-	// Insert APP1 right after JPEG SOI (0xFF 0xD8).
-	return Buffer.concat([BASE_JPEG_BODY.subarray(0, 2), app1, BASE_JPEG_BODY.subarray(2)]);
-}
+import { buildExifJpeg } from '../../shared/exif-jpeg.js';
 
 /** @param {import('@playwright/test').Page} page @param {import('@playwright/test').Locator} button @param {boolean} javaScriptEnabled */
 async function clickLike(page, button, javaScriptEnabled) {
@@ -735,6 +626,7 @@ test('rainbow photo badge reflects prime rainbow sun angles and hides midday sho
 	const primeMarker = `Prime sun ${randomUUID()}`;
 	const middayMarker = `Midday sun ${randomUUID()}`;
 	const primeJpeg = buildExifJpeg({
+		byteOrder: 'BE',
 		latitude: 45.5152,
 		longitude: -122.6784,
 		dateTimeOriginal: '2026:07:14 19:30:00',
@@ -971,44 +863,13 @@ test('rainbow photo lightbox shows camera EXIF while respecting cleared capture 
 	const author = identities.create();
 	await authenticate(page, author);
 
-	const makeBytes = Buffer.from('Canon\0', 'ascii');
-	const modelBytes = Buffer.from('EOS R6\0', 'ascii');
-	const dateBytes = Buffer.from('2026:06:15 19:45:00\0', 'ascii');
-	const ifd0Offset = 8;
-	const exifOffset = ifd0Offset + 2 + 3 * 12 + 4;
-	let cursor = exifOffset + 2 + 3 * 12 + 4;
-	const makePos = cursor; cursor += makeBytes.length;
-	const modelPos = cursor; cursor += modelBytes.length;
-	const datePos = cursor; cursor += dateBytes.length;
-	const fNumPos = cursor; cursor += 8;
-
-	const tiff = Buffer.alloc(cursor);
-	tiff.write('II', 0, 'ascii');
-	tiff.writeUInt16LE(42, 2);
-	tiff.writeUInt32LE(ifd0Offset, 4);
-	tiff.writeUInt16LE(3, ifd0Offset);
-	writeIfdEntry(tiff, ifd0Offset + 2, 0x010f, 2, makeBytes.length, makePos);
-	writeIfdEntry(tiff, ifd0Offset + 14, 0x0110, 2, modelBytes.length, modelPos);
-	writeIfdEntry(tiff, ifd0Offset + 26, 0x8769, 4, 1, exifOffset);
-	tiff.writeUInt32LE(0, ifd0Offset + 38);
-	tiff.writeUInt16LE(3, exifOffset);
-	writeIfdEntry(tiff, exifOffset + 2, 0x9003, 2, dateBytes.length, datePos);
-	writeIfdEntry(tiff, exifOffset + 14, 0x829d, 5, 1, fNumPos);
-	writeIfdEntry(tiff, exifOffset + 26, 0x8827, 3, 1, 200);
-	tiff.writeUInt32LE(0, exifOffset + 38);
-	makeBytes.copy(tiff, makePos);
-	modelBytes.copy(tiff, modelPos);
-	dateBytes.copy(tiff, datePos);
-	tiff.writeUInt32LE(56, fNumPos);
-	tiff.writeUInt32LE(10, fNumPos + 4);
-
-	const payload = Buffer.concat([Buffer.from('Exif\0\0', 'ascii'), tiff]);
-	const app1 = Buffer.alloc(4 + payload.length);
-	app1[0] = 0xff;
-	app1[1] = 0xe1;
-	app1.writeUInt16BE(payload.length + 2, 2);
-	payload.copy(app1, 4);
-	const jpeg = Buffer.concat([BASE_JPEG_BODY.subarray(0, 2), app1, BASE_JPEG_BODY.subarray(2)]);
+	const jpeg = buildExifJpeg({
+		make: 'Canon',
+		model: 'EOS R6',
+		dateTimeOriginal: '2026:06:15 19:45:00',
+		fNumber: [56, 10],
+		iso: 200,
+	});
 
 	const marker = `Rainbow lightbox ${randomUUID()}`;
 	const altText = `Double arc ${randomUUID()}`;
