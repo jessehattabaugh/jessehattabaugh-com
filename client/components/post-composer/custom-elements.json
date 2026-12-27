@@ -118,6 +118,10 @@
 							"description": "Description fields shown when a valid attachment is selected."
 						},
 						{
+							"name": "data-media-image-options",
+							"description": "Image-only option fields (such as EXIF publication controls) shown when a valid image is selected."
+						},
+						{
 							"name": "data-remove-media",
 							"description": "Button clearing the selected or pasted attachment."
 						},

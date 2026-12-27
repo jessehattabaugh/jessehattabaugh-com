@@ -1041,4 +1041,29 @@ test('rainbow photo lightbox shows camera EXIF while respecting cleared capture 
 
 	await page.goBack();
 	await expect(lightbox).toBeHidden();
+
+	// Unchecking the EXIF option omits camera and exposure details from the lightbox.
+	const optOutMarker = `Rainbow no EXIF ${randomUUID()}`;
+	const optOutAlt = `Faint arc ${randomUUID()}`;
+	await page.getByRole('link', { name: 'Post a Rainbow Photo', exact: true }).click();
+	await dialog.getByLabel('Rainbow photo', { exact: true }).setInputFiles({
+		name: 'arc-no-exif.jpg',
+		mimeType: 'image/jpeg',
+		buffer: jpeg,
+	});
+	const exifOption = dialog.getByLabel('Include camera & exposure details in photo viewer', { exact: true });
+	await expect(exifOption).toBeChecked();
+	await exifOption.uncheck();
+	await dialog.getByLabel('Alt text', { exact: true }).fill(optOutAlt);
+	await dialog.getByLabel('Short message', { exact: true }).fill(optOutMarker);
+	await dialog.getByRole('button', { name: 'Post rainbow photo', exact: true }).click();
+
+	const optOutCard = page.locator('[data-feed-list] article[data-post]').filter({ hasText: optOutMarker });
+	await expect(optOutCard).toBeVisible();
+	await optOutCard.getByRole('link', { name: `View full image: ${optOutAlt}`, exact: true }).click();
+	await expect(lightbox).toBeVisible();
+	await expect(lightbox).toContainText(optOutAlt);
+	await expect(lightbox).not.toContainText('Canon EOS R6');
+	await expect(lightbox).not.toContainText('f/5.6');
+	await expect(lightbox).not.toContainText('ISO 200');
 });

@@ -143,6 +143,15 @@ test('attached Jessages photos expand in a lightbox with non-GPS EXIF caption an
 		mimeType: 'image/jpeg',
 		buffer: RICH_EXIF_JPEG,
 	});
+	const exifCheckbox = dialog.getByLabel('Include camera & date info in photo viewer', { exact: true });
+	await expect(exifCheckbox).toBeVisible();
+	await expect(exifCheckbox).toBeChecked();
+	if (javaScriptEnabled) {
+		await expect(dialog.locator('[data-exif-preview]')).toContainText('Fujifilm X-T5');
+		await expect(dialog.locator('[data-exif-preview]')).toContainText('f/2');
+		await expect(dialog.locator('[data-exif-preview]')).toContainText('ISO 400');
+		await expect(dialog.locator('[data-exif-preview]')).not.toContainText('45.523');
+	}
 	await dialog.getByLabel('Alt text', { exact: true }).fill(altText);
 	await dialog.getByRole('button', { name: 'Post', exact: true }).click();
 
@@ -222,4 +231,109 @@ test('attached Jessages photos expand in a lightbox with non-GPS EXIF caption an
 	await expect(caption).not.toContainText('45.523');
 	await figure.getByRole('link', { name: 'Close image', exact: true }).click();
 	await expect(caption).toBeHidden();
+});
+
+test('users control whether photo EXIF metadata is retained on owner posts and private messages', { tag: '@desktop' }, async ({ page, browser, identities, javaScriptEnabled }, testInfo) => {
+	const owner = await identities.owner();
+	const visitor = identities.create();
+
+	// 1. Owner unchecking EXIF on a public post excludes camera/exposure metadata.
+	await signIn(page, owner);
+	const ownerMarker = `No EXIF owner ${randomUUID()}`;
+	const ownerAlt = `Owner photo ${randomUUID()}`;
+	await page.getByRole('link', { name: 'New post', exact: true }).click();
+	const postDialog = page.getByRole('dialog', { name: 'New post', exact: true });
+	await postDialog.getByLabel('What’s happening?', { exact: true }).fill(ownerMarker);
+	await postDialog.getByLabel('Photo or video', { exact: true }).setInputFiles({
+		name: 'no-exif.jpg',
+		mimeType: 'image/jpeg',
+		buffer: RICH_EXIF_JPEG,
+	});
+	const ownerExifBox = postDialog.getByLabel('Include camera & date info in photo viewer', { exact: true });
+	await expect(ownerExifBox).toBeChecked();
+	await ownerExifBox.uncheck();
+	await postDialog.getByLabel('Alt text', { exact: true }).fill(ownerAlt);
+	await postDialog.getByRole('button', { name: 'Post', exact: true }).click();
+
+	const ownerItem = page.getByRole('list', { name: 'All messages', exact: true }).getByRole('listitem').filter({ hasText: ownerMarker });
+	await expect(ownerItem).toBeVisible();
+	await ownerItem.getByRole('link', { name: `View full image: ${ownerAlt}`, exact: true }).click();
+	const ownerOverlay = page.locator('dialog[data-lightbox-dialog][open], figure[data-lightbox-item]:target [data-lightbox-exif]');
+	await expect(ownerOverlay).toBeVisible();
+	await expect(ownerOverlay).toContainText(ownerAlt);
+	await expect(ownerOverlay).not.toContainText('Fujifilm X-T5');
+	await expect(ownerOverlay).not.toContainText('f/2');
+	await expect(ownerOverlay).not.toContainText('ISO 400');
+	await page.goto('/apps/messages/');
+
+	// 2. Visitor private message leaves EXIF unchecked by default, then a second opts in.
+	const visitorDefaultMarker = `Private default ${randomUUID()}`;
+	const visitorOptInMarker = `Private opt-in ${randomUUID()}`;
+	const visitorContext = await browser.newContext({ ...testInfo.project.use });
+	try {
+		const visitorPage = await visitorContext.newPage();
+		await signIn(visitorPage, visitor);
+
+		// Default unchecked.
+		await visitorPage.getByRole('link', { name: 'New message', exact: true }).click();
+		const msgDialog = visitorPage.getByRole('dialog', { name: 'New message', exact: true });
+		await msgDialog.getByLabel('Send a message to Jesse', { exact: true }).fill(visitorDefaultMarker);
+		await msgDialog.getByLabel('Photo or video (optional)', { exact: true }).setInputFiles({
+			name: 'private-default.jpg',
+			mimeType: 'image/jpeg',
+			buffer: RICH_EXIF_JPEG,
+		});
+		const visitorExifBox = msgDialog.getByLabel('Include camera & date info in photo viewer', { exact: true });
+		await expect(msgDialog.getByText(/GPS location is always stripped\./)).toBeVisible();
+		await expect(visitorExifBox).not.toBeChecked();
+		await msgDialog.getByRole('button', { name: 'Send to Jesse', exact: true }).click();
+		await expect(visitorPage.getByRole('list', { name: 'Messages', exact: true }).getByText(visitorDefaultMarker)).toBeVisible();
+
+		// Explicit opt-in.
+		await visitorPage.getByRole('link', { name: 'New message', exact: true }).click();
+		await msgDialog.getByLabel('Send a message to Jesse', { exact: true }).fill(visitorOptInMarker);
+		await msgDialog.getByLabel('Photo or video (optional)', { exact: true }).setInputFiles({
+			name: 'private-opt-in.jpg',
+			mimeType: 'image/jpeg',
+			buffer: RICH_EXIF_JPEG,
+		});
+		await expect(msgDialog.getByText(/GPS location is always stripped\./)).toBeVisible();
+		await expect(visitorExifBox).not.toBeChecked();
+		await visitorExifBox.check();
+		await msgDialog.getByRole('button', { name: 'Send to Jesse', exact: true }).click();
+		await expect(visitorPage.getByRole('list', { name: 'Messages', exact: true }).getByText(visitorOptInMarker)).toBeVisible();
+	} finally {
+		await visitorContext.close();
+	}
+
+	// Owner publishes both and verifies the lightbox matches each sender's choice.
+	await page.goto('/apps/messages/');
+	const feed = page.getByRole('list', { name: 'All messages', exact: true });
+	const defaultItem = feed.getByRole('listitem').filter({ hasText: visitorDefaultMarker });
+	await expect(defaultItem).toBeVisible();
+	await defaultItem.getByRole('button', { name: 'Make public', exact: true }).click();
+	await expect(defaultItem.getByRole('button', { name: 'Remove from feed', exact: true })).toBeVisible();
+	await defaultItem.getByRole('link', { name: 'View full image', exact: true }).click();
+	const defaultCaption = page.locator('dialog[data-lightbox-dialog][open] [data-lightbox-caption], figure[data-lightbox-item]:target [data-lightbox-exif]');
+	if (javaScriptEnabled) {
+		await expect(page.locator('dialog[data-lightbox-dialog][open]')).toBeVisible();
+		await expect(defaultCaption).toBeHidden();
+	} else {
+		await expect(page.locator('figure[data-lightbox-item]:target')).toBeVisible();
+		await expect(defaultCaption).toHaveCount(0);
+	}
+
+	await page.goto('/apps/messages/');
+	const optInItem = feed.getByRole('listitem').filter({ hasText: visitorOptInMarker });
+	await expect(optInItem).toBeVisible();
+	await optInItem.getByRole('button', { name: 'Make public', exact: true }).click();
+	await expect(optInItem.getByRole('button', { name: 'Remove from feed', exact: true })).toBeVisible();
+	await optInItem.getByRole('link', { name: 'View full image', exact: true }).click();
+	const optInOverlay = page.locator('dialog[data-lightbox-dialog][open], figure[data-lightbox-item]:target [data-lightbox-exif]');
+	await expect(optInOverlay).toBeVisible();
+	await expect(optInOverlay).toContainText('Fujifilm X-T5');
+	await expect(optInOverlay).toContainText('f/2');
+	await expect(optInOverlay).toContainText('ISO 400');
+	await expect(optInOverlay).not.toContainText('45.523');
+	await expect(optInOverlay).not.toContainText('122.676');
 });

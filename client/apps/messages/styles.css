@@ -88,7 +88,7 @@
 		}
 	}
 
-	message-share, messages-compose-bridge { display: contents; }
+	message-share, message-exif-control, messages-compose-bridge { display: contents; }
 	message-thread, youtube-embed { display: block; }
 
 	[data-messages] {

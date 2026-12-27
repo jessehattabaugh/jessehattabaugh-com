@@ -334,6 +334,28 @@
 					],
 					"tagName": "message-thread",
 					"customElement": true
+				},
+				{
+					"kind": "class",
+					"description": "Previews non-GPS camera and capture-date EXIF fields extracted from a selected photo before submission.",
+					"name": "MessageExifControl",
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-exif-preview",
+							"description": "Status region displaying the detected non-GPS photo metadata summary."
+						}
+					],
+					"x-listens": [
+						{
+							"name": "composer-file-change",
+							"description": "Inspects the selected image header and updates the EXIF preview status text."
+						}
+					],
+					"tagName": "message-exif-control",
+					"customElement": true
 				}
 			],
 			"exports": [
@@ -370,10 +392,26 @@
 					}
 				},
 				{
+					"kind": "js",
+					"name": "MessageExifControl",
+					"declaration": {
+						"name": "MessageExifControl",
+						"module": "client/apps/messages/app.js"
+					}
+				},
+				{
 					"kind": "custom-element-definition",
 					"name": "message-share",
 					"declaration": {
 						"name": "MessageShare",
+						"module": "client/apps/messages/app.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "message-exif-control",
+					"declaration": {
+						"name": "MessageExifControl",
 						"module": "client/apps/messages/app.js"
 					}
 				},
@@ -2683,6 +2721,10 @@
 						{
 							"name": "data-media-alt",
 							"description": "Description fields shown when a valid attachment is selected."
+						},
+						{
+							"name": "data-media-image-options",
+							"description": "Image-only option fields (such as EXIF publication controls) shown when a valid image is selected."
 						},
 						{
 							"name": "data-remove-media",

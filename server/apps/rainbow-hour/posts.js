@@ -218,6 +218,7 @@ function parsePostSubmission(fields, origin, { allowPageSize = false } = {}) {
 	const metadataMode = (fields.get('metadataMode') ?? '').trim() === 'client' ? 'client' : 'server';
 	const usePhotoLocation = fields.get('usePhotoLocation') === '1';
 	const usePhotoDate = fields.get('usePhotoDate') === '1';
+	const includeExif = fields.get('includeExif') === '1';
 	const forecastTarget = parseRainbowReturnTo(fields.get('forecastUrl'), origin, { allowPageSize });
 	const forecastValues = forecastTarget.values;
 	/** @type {RainbowPostValues} */
@@ -231,6 +232,7 @@ function parsePostSubmission(fields, origin, { allowPageSize = false } = {}) {
 		metadataMode,
 		usePhotoLocation,
 		usePhotoDate,
+		includeExif,
 	};
 	return {
 		isReply: Boolean(replyToId),
@@ -246,6 +248,7 @@ function parsePostSubmission(fields, origin, { allowPageSize = false } = {}) {
 		metadataMode,
 		usePhotoLocation,
 		usePhotoDate,
+		includeExif,
 		forecastValues,
 		feedBefore: forecastTarget.before,
 		pageSize: forecastTarget.pageSize,
@@ -446,7 +449,7 @@ export function createRainbowPostHandlers(renderRainbowPage) {
 			}
 			const { media } = mediaCheck;
 			// Omit takenAt from stored EXIF JSON so the user-controlled taken_at column remains the source of truth.
-			const exifJson = serializePhotoExif(rawExif?.exif, { includeTakenAt: false });
+			const exifJson = submission.includeExif ? serializePhotoExif(rawExif?.exif, { includeTakenAt: false }) : null;
 			const postId = crypto.randomUUID();
 			/** @type {boolean} */
 			let created;

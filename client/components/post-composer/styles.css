@@ -5,7 +5,7 @@
 	}
 
 	@media (scripting: enabled) {
-		post-composer:not(:defined) [data-media-alt] {
+		post-composer:not(:defined) :is([data-media-alt], [data-media-image-options]) {
 			display: none;
 		}
 	}
@@ -17,6 +17,30 @@
 		[data-composer-fields] {
 			display: grid;
 			gap: var(--space-xs, .25rem);
+		}
+
+		[data-exif-option] {
+			display: flex;
+			align-items: center;
+			gap: .5rem;
+			min-block-size: 44px;
+			font-weight: 500;
+			font-size: .9rem;
+			cursor: pointer;
+
+			input[type='checkbox'] {
+				flex: none;
+				inline-size: 1.25rem;
+				min-block-size: 1.25rem;
+				padding: 0;
+			}
+		}
+
+		[data-exif-preview] {
+			margin: 0;
+			font-size: .85rem;
+			color: var(--post-composer-muted, var(--color-text-muted, GrayText));
+			font-variant-numeric: tabular-nums;
 		}
 
 		[data-hint] {

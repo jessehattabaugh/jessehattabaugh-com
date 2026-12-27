@@ -47,7 +47,7 @@ function clearDialogErrors(dialog) {
 	const textarea = dialog.querySelector('textarea');
 	if (textarea instanceof HTMLTextAreaElement) {
 		textarea.removeAttribute('aria-invalid');
-		const hint = dialog.querySelector('[data-hint]');
+		const hint = dialog.querySelector('[data-hint][id]');
 		if (hint?.id) { textarea.setAttribute('aria-describedby', hint.id); }
 		else { textarea.removeAttribute('aria-describedby'); }
 	}

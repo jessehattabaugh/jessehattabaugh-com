@@ -340,9 +340,10 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
  * Validate, sanitize, or transcode an uploaded photo/video and store it at a permanent R2 key.
  * @param {import('../../types.js').Env} env
  * @param {StreamedUploadResult | null} upload
+ * @param {{ includeExif?: boolean }} [options]
  * @returns {Promise<{ valid: true, media: { id: string, kind: 'image' | 'video', mime: string, byteSize: number, width: number | null, height: number | null, r2Key: string, exifJson?: string | null } | null } | { valid: false, error: string }>}
  */
-async function processUploadedMedia(env, upload) {
+async function processUploadedMedia(env, upload, { includeExif = false } = {}) {
 	if (!upload || upload.byteSize === 0) {
 		return { valid: true, media: null };
 	}
@@ -351,7 +352,7 @@ async function processUploadedMedia(env, upload) {
 		return { valid: false, error: MEDIA_ERROR_DEFAULT };
 	}
 	if (sniffed.kind === 'image') {
-		const rawExif = await readRawExifMetadata(env, upload);
+		const rawExif = includeExif ? await readRawExifMetadata(env, upload) : null;
 		const result = await processImageUpload(env, upload, {
 			r2Segments: ['messages', 'media'],
 			maxStoredBytes: MAX_IMAGE_BYTES,
@@ -362,7 +363,7 @@ async function processUploadedMedia(env, upload) {
 			typeError: MEDIA_ERROR_DEFAULT,
 		});
 		if (!result.valid || !result.media) { return result; }
-		const exifJson = serializePhotoExif(rawExif.exif, { includeTakenAt: true });
+		const exifJson = includeExif ? serializePhotoExif(rawExif?.exif, { includeTakenAt: true }) : null;
 		return { valid: true, media: { ...result.media, exifJson } };
 	}
 
@@ -503,10 +504,11 @@ async function storePreviewImages(env, rawPreviews, cleanupKeys) {
 /**
  * Use the same draft for body parsing errors and validation failures.
  * @param {Map<string, string>} fields
- * @returns {{ kind: import('../../../shared/messages/composer.js').ComposerKind, content: string, alt: string, draft: import('./templates.js').MessagesData }}
+ * @returns {{ kind: import('../../../shared/messages/composer.js').ComposerKind, content: string, alt: string, includeExif: boolean, draft: import('./templates.js').MessagesData }}
  */
 function parseSubmission(fields) {
 	const alt = (fields.get('alt') ?? '').trim().slice(0, MAX_ALT_LENGTH);
+	const includeExif = fields.get('includeExif') === '1';
 	const replyToId = (fields.get('replyTo') ?? '').trim();
 	const openCompose = fields.get('composer') === 'modal';
 	// Owner replies also carry mode=post.
@@ -514,28 +516,28 @@ function parseSubmission(fields) {
 		const content = (fields.get('message') ?? fields.get('content') ?? '').trim();
 		const returnTo = fields.get('returnTo')?.trim();
 		return {
-			kind: 'reply', content, alt,
+			kind: 'reply', content, alt, includeExif,
 			draft: {
 				replyToId,
 				replyReturnTo: returnTo === 'public' || returnTo === 'post' ? returnTo : 'feed',
 				replyReturnPostId: (fields.get('returnPostId') ?? '').trim(),
 				openCompose: true,
-				values: { message: content, alt },
-				postValues: { content, alt },
+				values: { message: content, alt, includeExif },
+				postValues: { content, alt, includeExif },
 			},
 		};
 	}
 	if (fields.get('mode') === 'post') {
 		const content = (fields.get('content') ?? '').trim();
-		return { kind: 'post', content, alt, draft: { postValues: { content, alt }, openCompose } };
+		return { kind: 'post', content, alt, includeExif, draft: { postValues: { content, alt, includeExif }, openCompose } };
 	}
 	const shared = ['title', 'text', 'url'].map((name) => {
 		return (fields.get(name) ?? '').trim();
 	}).filter(Boolean).join('\n');
 	const content = (fields.get('message') ?? shared).trim();
 	return {
-		kind: 'message', content, alt,
-		draft: { values: { message: content, alt }, conversationId: fields.get('conversationId') || undefined, openCompose },
+		kind: 'message', content, alt, includeExif,
+		draft: { values: { message: content, alt, includeExif }, conversationId: fields.get('conversationId') || undefined, openCompose },
 	};
 }
 
@@ -617,7 +619,7 @@ async function submitDraft({ request, env, ctx, url, user, submission, upload })
 		}
 	}
 
-	const mediaCheck = await processUploadedMedia(env, upload);
+	const mediaCheck = await processUploadedMedia(env, upload, { includeExif: submission.includeExif });
 	if (!mediaCheck.valid) { return invalid(mediaCheck.error); }
 	const { media } = mediaCheck;
 	const messageId = crypto.randomUUID();

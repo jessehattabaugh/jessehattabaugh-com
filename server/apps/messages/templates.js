@@ -95,8 +95,8 @@ import { extractYouTubeVideos, parseYouTubeUrl } from './youtube.js';
  * @property {string} [error]
  * @property {string} [notice]
  * @property {string} [vapidPublicKey]
- * @property {{ message?: string, alt?: string }} [values]
- * @property {{ content?: string, alt?: string }} [postValues]
+ * @property {{ message?: string, alt?: string, includeExif?: boolean }} [values]
+ * @property {{ content?: string, alt?: string, includeExif?: boolean }} [postValues]
  */
 
 /** @param {MediaItem[] | undefined} media @param {string} closeHref */
@@ -409,6 +409,20 @@ function postThreadItem(post, options) {
 
 const mediaTypes = [...ALLOWED_IMAGE_TYPES, ...ALLOWED_VIDEO_TYPES].join(',');
 
+/** @param {{ prefix: string, isPrivate: boolean, checked: boolean }} opts */
+function exifOptionControl({ prefix, isPrivate, checked }) {
+	return html`<div data-composer-fields data-media-image-options>
+		<label data-exif-option>
+			<input id="${prefix}-include-exif" type="checkbox" name="includeExif" value="1"${checked && html` checked`} />
+			<span>Include camera &amp; date info in photo viewer</span>
+		</label>
+		<p data-hint>${isPrivate
+			? 'GPS location is always stripped. Camera, lens, exposure, and capture date are excluded by default—check this to include them in the photo viewer and if this message is published.'
+			: 'Shows camera, lens, exposure, and capture date when viewers open the photo (GPS location is always stripped). Uncheck to exclude.'}</p>
+		<p role="status" data-exif-preview hidden></p>
+	</div>`;
+}
+
 /** @param {MessagesData} data @param {'feed' | 'modal'} placement */
 function composeForm(data, placement) {
 	const isOwner = Boolean(data.user?.is_owner);
@@ -422,6 +436,11 @@ function composeForm(data, placement) {
 	const fieldName = isOwner ? 'content' : 'message';
 	const mediaLabel = isOwner ? 'Photo or video' : 'Photo or video (optional)';
 	const canAttachMedia = isOwner || data.user?.email_verified === 1;
+	let includeExifChecked = isOwner;
+	if (restoreDraft) {
+		const saved = isOwner ? data.postValues?.includeExif : data.values?.includeExif;
+		if (typeof saved === 'boolean') { includeExifChecked = saved; }
+	}
 	let modalReturnTo = 'feed';
 	if (isReplying && data.replyReturnTo) { modalReturnTo = data.replyReturnTo; }
 	else if (data.selectedPost) { modalReturnTo = 'post'; }
@@ -446,7 +465,7 @@ function composeForm(data, placement) {
 	} else {
 		avatarImg = icon('account');
 	}
-	return html`<post-composer><form method="post" action="${paths.messages}" ${canAttachMedia && html`enctype="multipart/form-data" `}data-target="#main" data-no-enhance data-composer data-composer-layout="twitter" aria-label="${ariaLabel}">
+	return html`<message-exif-control><post-composer><form method="post" action="${paths.messages}" ${canAttachMedia && html`enctype="multipart/form-data" `}data-target="#main" data-no-enhance data-composer data-composer-layout="twitter" aria-label="${ariaLabel}">
 		${isOwner && html`<input type="hidden" name="mode" value="post" />`}
 		${isModal && html`<input type="hidden" name="composer" value="modal" />
 		<input type="hidden" name="replyTo" value="${isReplying ? (data.replyToPost?.id ?? '') : ''}" />
@@ -460,6 +479,7 @@ function composeForm(data, placement) {
 				<label for="${prefix}-alt">Alt text</label>
 				<input id="${prefix}-alt" name="alt" type="text" maxlength="${MAX_ALT_LENGTH}" placeholder="Describe the photo or video" value="${altValue}" />
 			</div>`}
+			${canAttachMedia && exifOptionControl({ prefix, isPrivate: !isOwner, checked: includeExifChecked })}
 			${uploadFeedback(prefix, canAttachMedia)}
 			${!isOwner && html`<p id="${prefix}-message-hint" data-hint>${hint}</p>`}
 			<div data-composer-actions>
@@ -467,7 +487,7 @@ function composeForm(data, placement) {
 				<button type="submit" class="btn" data-composer-submit>${submitLabel}</button>
 			</div>
 		</div>
-	</form></post-composer>`;
+	</form></post-composer></message-exif-control>`;
 }
 
 /** @param {MessagesData} data */
@@ -475,7 +495,7 @@ function replyComposer(data) {
 	const canAttachMedia = data.user?.email_verified === 1;
 	const pickConversation = !data.conversationId;
 	const prefix = 'reply';
-	return html`<post-composer><form method="post" action="${paths.messages}" ${canAttachMedia && html`enctype="multipart/form-data" `}data-target="#main" data-no-enhance data-composer aria-label="Send message">
+	return html`<message-exif-control><post-composer><form method="post" action="${paths.messages}" ${canAttachMedia && html`enctype="multipart/form-data" `}data-target="#main" data-no-enhance data-composer aria-label="Send message">
 		${data.conversationId && html`<input type="hidden" name="conversationId" value="${data.conversationId}" />`}
 		${pickConversation && html`
 			<label for="recipient">Conversation</label>
@@ -486,9 +506,10 @@ function replyComposer(data) {
 		<label for="message">Message</label>
 		<textarea id="message" name="message" rows="4" maxlength="${MAX_CONTENT_LENGTH}"${data.error && !data.openCompose && html` aria-describedby="messages-error" aria-invalid="true"`}${!canAttachMedia && html` required`}>${data.values?.message ?? ''}</textarea>
 		${canAttachMedia && mediaPicker({ prefix, label: 'Photo or video (optional)', accept: mediaTypes, hint: mediaHint })}
+		${canAttachMedia && exifOptionControl({ prefix, isPrivate: true, checked: Boolean(data.values?.includeExif) })}
 		${uploadFeedback(prefix, canAttachMedia)}
 		<button type="submit" class="btn">Send</button>
-	</form></post-composer>`;
+	</form></post-composer></message-exif-control>`;
 }
 
 /** @param {MessagesData} data */
