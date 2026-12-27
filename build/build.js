@@ -81,6 +81,7 @@ const copyPromise = Promise.all([
 	}),
 	copyAsset(join(ROOT, 'node_modules/@highlightjs/cdn-assets/LICENSE'), 'vendor/highlightjs/LICENSE'),
 	copyAsset(join(ROOT, 'shared/code-highlight.js'), 'shared/code-highlight.js'),
+	copyAsset(join(ROOT, 'shared/media/exif.js'), 'shared/media/exif.js'),
 	copyAsset(join(ROOT, 'shared/messages/composer.js'), 'shared/messages/composer.js'),
 ]);
 

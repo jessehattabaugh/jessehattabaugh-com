@@ -12,7 +12,7 @@ export const CSP_DIRECTIVES = {
 		"'self'",
 		"'inline-speculation-rules'",
 		"'sha256-JHQ+pdqx4lgcP0eKDNsKvrndjO1USuOfeuFj9UJ+h2U='",
-		"'sha256-z7aAs1FQHRXe2D3omTkfgHpbCtnNG9DCLkR714Vk6r4='",
+		"'sha256-D/4VP7UZ1fKqnBOu3I3DCZcWXOqeiexqP36rNLILPm8='",
 		'https://static.cloudflareinsights.com',
 	],
 	'style-src': ["'self'", "'unsafe-inline'"],

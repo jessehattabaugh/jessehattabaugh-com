@@ -166,14 +166,17 @@ export function rainbowHourDocs() {
 		`,
 		baseline: html`
 			<p>Even with JavaScript off you can click “Manually input latitude/longitude”, enter your coordinates, tune all five radar settings (maximum sun angle, rain search radius, max sun-side clouds, minimum rain chance, and optional altitude), read the sky-check breakdown and illustrated guide, and sign in to manage notifications.</p>
+			<p>Signed-in verified users can also open the “Post a Rainbow Photo” modal, attach a photo and short message, enter coordinates or date/time manually or opt in to attaching location from photo metadata, like sightings, and post replies.</p>
 		`,
 		enhancements: html`
 			<p>With JavaScript on, click “Is it Rainbow Hour?” to use browser geolocation (capturing optional GPS altitude when available), remember your location and tuning settings in <code>localStorage</code> across visits, format window times in your local timezone, update tuning hints live, and subscribe to Web Push alerts once signed in.</p>
+			<p>When posting a rainbow photo with JavaScript on, the shared composer reads GPS coordinates and capture date/time from your photo’s EXIF metadata right in the browser, pre-fills the modal fields so you can edit or remove them before posting, previews the image with live upload progress, and lets signed-in users like posts inline with a sparkle animation.</p>
 			<p>Browsers cannot reliably schedule timed future background notifications inside a service worker, so my server runs a <strong>5-minute</strong> cron schedule and sends a Web Push alert only when visible rain opposite the sun AND clear-enough skies toward the sun line up right now (at most once per 3-hour window).</p>
 		`,
 		privacyAndLimits: html`
 			<p>Your chosen location and tuning settings stay in your browser’s <code>localStorage</code> so the app remembers your preferences without an account. Forecast checks send your coordinates and directional sample points to Open-Meteo from the server (cached for 5 minutes per rounded location, sun-angle bucket, and scan radius).</p>
 			<p>If you sign in and enable notifications, your coordinates are rounded to 2 decimal places (roughly 1 km) and saved alongside your tuning preferences (maximum sun angle, optional altitude, rain radius, max sun-side clouds, and minimum rain chance) in D1 until you turn notifications off.</p>
+			<p>Rainbow photo posts accept JPEG, PNG, WebP, or GIF images up to 20 MB (stored in Cloudflare R2; images over 2 MB are compressed to WebP via Cloudflare Images) and short messages up to 500 characters. Verified accounts can share up to 5 rainbow photos or replies per day. When a photo includes both location and a timezone-aware capture time, Rainbow Hour calculates the sun’s altitude and shows a “Taken during Rainbow Hour” badge if it was captured in the 2°–42° rainbow sun band. Once you set a forecast location, recent sightings within your rain search radius appear first with approximate distance. The server strips EXIF, XMP, and IPTC metadata from published JPEG, PNG, and WebP files so only the location and capture time you choose to keep are shown on the post. Authors can delete their own posts and replies (and the site owner can remove posts for moderation), which deletes the stored photo from R2 and purges its cache.</p>
 		`,
 	});
 }

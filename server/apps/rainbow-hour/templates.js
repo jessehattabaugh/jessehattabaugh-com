@@ -2,6 +2,26 @@ import { html } from '../../../shared/html.js';
 import { layout } from '../../../shared/templates/layout.js';
 import { paths } from '../../../shared/routes.js';
 import { pushSubscription } from '../../../shared/templates/push-subscription.js';
+import { postLike } from '../../../shared/templates/post-like.js';
+import { mediaPicker, uploadFeedback } from '../../../shared/templates/post-composer.js';
+import {
+	composeDialog,
+	linkify,
+	postAvatar,
+	postAuthor,
+	postTime,
+	replyControl,
+} from '../../../shared/templates/compose-dialog.js';
+import {
+	RAINBOW_MAX_MESSAGE_LENGTH,
+	RAINBOW_MAX_ALT_LENGTH,
+	RAINBOW_PHOTO_TYPES,
+	assessPhotoSunAngle,
+} from '../../../shared/rainbow-hour/posts.js';
+import {
+	formatTakenAtDisplay,
+	hasTimezoneOffset,
+} from '../../../shared/media/exif.js';
 import {
 	RAINBOW_SUN_ALT_DEFAULT_MAX_DEG,
 	RAINBOW_SUN_ALT_MIN_DEG,
@@ -25,6 +45,7 @@ import {
 	formatMinRainProbHint,
 	formatAltitudeHint,
 } from '../../../shared/rainbow-hour/rainbow.js';
+/** @import { RainbowPost } from './data.js' */
 
 /**
  * @typedef {object} RainbowValues
@@ -38,10 +59,26 @@ import {
  */
 
 /**
+ * @typedef {object} RainbowPostValues
+ * @property {string} [content]
+ * @property {string} [alt]
+ * @property {string} [latitude]
+ * @property {string} [longitude]
+ * @property {string} [takenAt]
+ * @property {string} [takenAtOffset]
+ * @property {string} [metadataMode]
+ * @property {boolean} [usePhotoLocation]
+ * @property {boolean} [usePhotoDate]
+ */
+
+/**
  * @typedef {object} RainbowData
- * @property {{ display_name: string, email?: string | null, avatar?: string } | null} [user]
+ * @property {{ id?: string, display_name: string, email?: string | null, email_verified?: number, is_owner?: number, avatar?: string } | null} [user]
  * @property {string} [error]
+ * @property {string} [notice]
+ * @property {string} [postError]
  * @property {RainbowValues} [values]
+ * @property {RainbowPostValues} [postValues]
  * @property {{ latitude: number, longitude: number }} [coords]
  * @property {import('../../../shared/rainbow-hour/rainbow.js').RainbowAssessment} [assessment]
  * @property {number} [maxAngle]
@@ -50,8 +87,79 @@ import {
  * @property {number} [maxSunCloudPct]
  * @property {number} [minRainProbPct]
  * @property {boolean} [openManual]
+ * @property {boolean} [openCompose]
  * @property {string} [vapidPublicKey]
+ * @property {RainbowPost[]} [posts]
+ * @property {RainbowPost[]} [nearbyPosts]
+ * @property {number} [nearbyRadiusMi]
+ * @property {{ olderHref?: string, newestHref?: string }} [photosPagination]
+ * @property {string} [feedBefore]
+ * @property {string} [feedPageSize]
+ * @property {RainbowPost} [selectedPost]
+ * @property {RainbowPost[]} [selectedPostReplies]
+ * @property {RainbowPost[]} [replyAncestors]
+ * @property {RainbowPost | null} [replyToPost]
+ * @property {string} [replyToId]
+ * @property {'feed' | 'post'} [replyReturnTo]
+ * @property {string} [replyReturnPostId]
  */
+
+const rainbowPhotoAccept = [...RAINBOW_PHOTO_TYPES].join(',');
+const rainbowPhotoHint = 'JPEG, PNG, WebP, or GIF photo up to 20 MB. Location and date/time are read from photo metadata before the server strips EXIF tags from the published image.';
+
+/**
+ * Build a Rainbow Hour URL preserving any active forecast query parameters.
+ * @param {RainbowValues} [values]
+ * @param {Record<string, string | undefined>} [extra]
+ */
+export function rainbowHref(values = {}, extra = {}) {
+	const params = new URLSearchParams();
+	for (const key of /** @type {const} */ (['lat', 'lon', 'maxAngle', 'alt', 'rainRadius', 'maxCloud', 'minRainProb'])) {
+		const val = values[key];
+		if (val) { params.set(key, val); }
+	}
+	for (const [key, val] of Object.entries(extra)) {
+		if (val !== undefined && val !== '') { params.set(key, val); }
+	}
+	return params.size ? `${paths.rainbow}?${params}` : paths.rainbow;
+}
+
+/** @param {string} id */
+function rainbowMediaSrc(id) {
+	return `${paths.rainbowMedia}?id=${encodeURIComponent(id)}`;
+}
+
+/**
+ * Render the `<post-like>` control for a signed-in Rainbow Hour user.
+ * @param {{ id: string, likeCount?: number, likedByViewer?: boolean }} post
+ * @param {{ returnHref?: string }} [options]
+ */
+export function rainbowLikeControl(post, { returnHref = paths.rainbow } = {}) {
+	return postLike({
+		action: paths.rainbowLike,
+		fieldName: 'postId',
+		postId: post.id,
+		likeCount: post.likeCount,
+		likedByViewer: post.likedByViewer,
+		returnTo: returnHref,
+	});
+}
+
+/**
+ * Render a progressive-enhancement confirmation control for deleting a rainbow post or reply.
+ * @param {{ id: string }} post
+ * @param {{ returnHref?: string }} [options]
+ */
+function rainbowDeleteControl(post, { returnHref = paths.rainbow } = {}) {
+	return html`<details data-delete-post>
+		<summary>Delete</summary>
+		<form method="post" action="${paths.rainbowDelete}" data-target="#main" aria-label="Confirm deleting post">
+			<input type="hidden" name="postId" value="${post.id}" />
+			<input type="hidden" name="returnTo" value="${returnHref}" />
+			<button type="submit" class="btn" data-confirm-delete>Confirm delete</button>
+		</form>
+	</details>`;
+}
 
 /** @param {number} ms */
 const utcTime = (ms) => {
@@ -325,6 +433,332 @@ function notificationsSection({ coords, assessment, user, vapidPublicKey, maxAng
 	</section>`;
 }
 
+/** @param {number} distanceMi */
+function formatDistanceLabel(distanceMi) {
+	if (distanceMi < 0.5) { return 'Within 1 mi'; }
+	const rounded = distanceMi < 10 ? distanceMi.toFixed(1) : String(Math.round(distanceMi));
+	return `~${rounded} mi away`;
+}
+
+/** @param {RainbowPost} post */
+function photoMetadataList(post) {
+	const hasLocation = post.latitude !== null && post.longitude !== null;
+	const hasTakenAt = Boolean(post.takenAt);
+	const hasDistance = typeof post.distanceMi === 'number';
+	if (!hasLocation && !hasTakenAt && !hasDistance) { return html``; }
+	const lat = post.latitude ?? 0;
+	const lon = post.longitude ?? 0;
+	const coordsHref = `${paths.rainbow}?lat=${encodeURIComponent(String(lat))}&lon=${encodeURIComponent(String(lon))}`;
+	return html`<ul class="list-plain" data-photo-meta aria-label="Photo details">
+		${hasDistance && post.distanceMi !== undefined && html`<li data-distance>${formatDistanceLabel(post.distanceMi)}</li>`}
+		${hasLocation && html`<li>Location: <a href="${coordsHref}" data-target="#main">${lat.toFixed(4)}°, ${lon.toFixed(4)}°</a></li>`}
+		${hasTakenAt && post.takenAt && html`<li>Taken <time${hasTimezoneOffset(post.takenAt) && html` data-local-time="datetime"`} datetime="${post.takenAt}">${formatTakenAtDisplay(post.takenAt)}</time></li>`}
+	</ul>`;
+}
+
+/**
+ * @param {RainbowPost} post
+ * @param {{ values: RainbowValues, viewer: RainbowData['user'], single?: boolean, returnTo?: 'feed' | 'post', returnPostId?: string, feedBefore?: string, feedPageSize?: string, threadPrev?: boolean, threadNext?: boolean }} options
+ */
+function rainbowPostCard(post, { values, viewer, single = false, returnTo = 'feed', returnPostId, feedBefore, feedPageSize, threadPrev = false, threadNext = false }) {
+	const isSignedIn = Boolean(viewer);
+	const canDelete = Boolean(viewer && (viewer.id === post.userId || viewer.is_owner === 1));
+	const actionReturnTo = single ? 'post' : returnTo;
+	const actionReturnPostId = single ? post.id : returnPostId;
+	const permalink = rainbowHref(values, { post: post.id });
+	const replyParams = new URLSearchParams();
+	if (actionReturnTo === 'post' && actionReturnPostId) {
+		replyParams.set('post', actionReturnPostId);
+	} else {
+		if (feedBefore) { replyParams.set('before', feedBefore); }
+		if (feedPageSize) { replyParams.set('pageSize', feedPageSize); }
+	}
+	replyParams.set('replyTo', post.id);
+	const replyHref = rainbowHref(values, Object.fromEntries(replyParams));
+	const hasDims = Boolean(post.photoWidth && post.photoHeight);
+	const sunBadge = assessPhotoSunAngle(post);
+	let returnHref = rainbowHref(values, {
+		...(feedBefore ? { before: feedBefore } : {}),
+		...(feedPageSize ? { pageSize: feedPageSize } : {}),
+	});
+	if (actionReturnTo === 'post' && actionReturnPostId) {
+		returnHref = rainbowHref(values, { post: actionReturnPostId });
+	}
+	return html`<article id="post-${post.id}" data-post="${post.id}"${threadPrev && html` data-thread-prev`}${threadNext && html` data-thread-next`}>
+		<div data-post-avatar>
+			${postAvatar({ senderName: post.senderName, senderIsOwner: post.senderIsOwner, lazy: true })}
+			${threadNext && html`<span data-thread-line aria-hidden="true"></span>`}
+		</div>
+		<div data-post-content>
+			<header>
+				${postAuthor({ senderName: post.senderName, senderIsOwner: post.senderIsOwner })}
+				<a href="${permalink}" data-target="#main">${postTime(post.createdAt)}</a>
+			</header>
+			${post.content && html`<p data-post-body>${linkify(post.content)}</p>`}
+			${post.photoMime && html`<figure data-media="image">
+				<img src="${rainbowMediaSrc(post.id)}" alt="${post.photoAlt}"${hasDims && html` width="${post.photoWidth}" height="${post.photoHeight}"`} loading="lazy" />
+			</figure>`}
+			${sunBadge && html`<p data-rainbow-badge>
+				<strong>${sunBadge.label}</strong>
+				<span>${sunBadge.detail}</span>
+			</p>`}
+			${photoMetadataList(post)}
+			<footer>
+				${replyControl({
+					href: replyHref,
+					postId: post.id,
+					replyCount: post.replyCount,
+					returnTo: actionReturnTo,
+					returnPostId: actionReturnPostId,
+				})}
+				${isSignedIn && rainbowLikeControl(post, { returnHref })}
+				${canDelete && rainbowDeleteControl(post, { returnHref })}
+			</footer>
+		</div>
+	</article>`;
+}
+
+/**
+ * @param {RainbowPost} post
+ * @param {{ values: RainbowValues, viewer: RainbowData['user'], isReply?: boolean, returnTo?: 'feed' | 'post', returnPostId?: string, feedBefore?: string, feedPageSize?: string, hasNextSibling?: boolean }} options
+ * @returns {import('../../../shared/html.js').Raw}
+ */
+function rainbowThreadItem(post, options) {
+	const replies = post.replies ?? [];
+	const hasMoreReplies = Boolean(post.hasMoreReplies) && replies.length === 0;
+	const threadPrev = Boolean(options.isReply);
+	const threadNext = replies.length > 0 || hasMoreReplies || Boolean(options.hasNextSibling);
+	return html`<li>
+		${rainbowPostCard(post, { ...options, threadPrev, threadNext })}
+		${replies.length ? html`<ol class="list-plain" aria-label="Replies to ${post.senderName}" data-post-replies>
+			${replies.map((reply, index) => {
+		return rainbowThreadItem(reply, {
+			...options,
+			isReply: true,
+			hasNextSibling: index < replies.length - 1 || Boolean(options.hasNextSibling),
+		});
+	})}
+		</ol>` : html``}
+		${hasMoreReplies && html`<div data-thread-continue${options.hasNextSibling && html` data-thread-next`}>
+			<div data-thread-continue-rail aria-hidden="true"><span data-thread-line></span></div>
+			<a href="${rainbowHref(options.values, { post: post.id })}" data-target="#main">Continue this thread</a>
+		</div>`}
+	</li>`;
+}
+
+/** @param {RainbowData} data */
+function photoComposeForm(data) {
+	const values = data.values ?? {};
+	const postValues = data.postValues ?? {};
+	const isReplying = Boolean(data.replyToPost);
+	const defaultReturnTo = data.selectedPost ? 'post' : 'feed';
+	const defaultReturnPostId = data.selectedPost?.id ?? '';
+	const returnTo = isReplying
+		? (data.replyReturnTo ?? defaultReturnTo)
+		: defaultReturnTo;
+	const returnPostId = isReplying
+		? (data.replyReturnPostId ?? defaultReturnPostId)
+		: defaultReturnPostId;
+	const hasLocation = Boolean(postValues.latitude || postValues.longitude);
+	const hasTakenAt = Boolean(postValues.takenAt);
+	const usePhotoLocationChecked = Boolean(postValues.usePhotoLocation);
+	const usePhotoDateChecked = postValues.usePhotoDate ?? true;
+	let formLabel = 'Post a Rainbow Photo';
+	if (isReplying) {
+		formLabel = data.replyToPost?.senderName ? `Reply to ${data.replyToPost.senderName}` : 'Reply';
+	}
+	const messageLabel = isReplying ? 'Write your reply' : 'Short message';
+	const submitLabel = isReplying ? 'Reply' : 'Post rainbow photo';
+	const mediaLabel = isReplying ? 'Photo (optional)' : 'Rainbow photo';
+	const hasError = Boolean(data.postError && data.openCompose);
+	const prefix = 'rainbow-photo';
+
+	return html`<post-composer accept-types="${rainbowPhotoAccept}" error-selector="#compose-error, #rainbow-photos-error, [data-form-error]">
+		<form method="post" action="${paths.rainbow}" enctype="multipart/form-data" data-target="#main" data-no-enhance data-composer aria-label="${formLabel}">
+			<input type="hidden" name="composer" value="modal" />
+			<input type="hidden" name="replyTo" value="${isReplying ? (data.replyToPost?.id ?? '') : ''}" />
+			<input type="hidden" name="returnTo" value="${returnTo}" />
+			<input type="hidden" name="returnPostId" value="${returnPostId}" />
+			<input type="hidden" name="metadataMode" value="${postValues.metadataMode ?? 'server'}" />
+			<input type="hidden" name="forecastUrl" value="${rainbowHref(values, {
+		...(!data.selectedPost && data.feedBefore ? { before: data.feedBefore } : {}),
+		...(data.feedPageSize ? { pageSize: data.feedPageSize } : {}),
+	})}" />
+
+			${mediaPicker({ prefix, label: mediaLabel, accept: rainbowPhotoAccept, hint: rainbowPhotoHint })}
+			<div data-composer-fields data-media-alt>
+				<label for="${prefix}-alt">Alt text</label>
+				<input id="${prefix}-alt" name="alt" type="text" maxlength="${RAINBOW_MAX_ALT_LENGTH}" placeholder="Describe the rainbow photo" value="${postValues.alt ?? ''}" />
+			</div>
+			${uploadFeedback(prefix, true)}
+
+			<div data-composer-fields>
+				<label for="${prefix}-message">${messageLabel}</label>
+				<textarea id="${prefix}-message" name="content" rows="3" maxlength="${RAINBOW_MAX_MESSAGE_LENGTH}" placeholder="${isReplying ? 'Write your reply…' : 'Where and how bright was it?'}"${hasError && html` aria-describedby="compose-error" aria-invalid="true"`}>${postValues.content ?? ''}</textarea>
+			</div>
+
+			<div data-photo-metadata${isReplying && html` hidden`}>
+				<p role="status" data-exif-status></p>
+				<fieldset data-post-location>
+					<legend>Location (optional)</legend>
+					<p data-hint data-js-only>Auto-filled from your photo’s metadata when available. Edit either coordinate or remove location below.</p>
+					<p data-hint data-nojs-only>Enter coordinates manually, or opt in below to attach your photo’s GPS location.</p>
+					<div data-coord-inputs>
+						<div>
+							<label for="rainbow-post-lat">Photo latitude</label>
+							<input id="rainbow-post-lat" name="latitude" type="number" step="any" min="-90" max="90" inputmode="decimal" value="${postValues.latitude ?? ''}" />
+						</div>
+						<div>
+							<label for="rainbow-post-lon">Photo longitude</label>
+							<input id="rainbow-post-lon" name="longitude" type="number" step="any" min="-180" max="180" inputmode="decimal" value="${postValues.longitude ?? ''}" />
+						</div>
+					</div>
+					<div data-metadata-actions data-js-only>
+						<button type="button" class="btn btn--outline" data-use-current-location>Use my location</button>
+						<button type="button" class="btn btn--outline" data-remove-location${!hasLocation && html` hidden`}>Remove location</button>
+					</div>
+					<label data-nojs-only data-nojs-metadata-option>
+						<input type="checkbox" name="usePhotoLocation" value="1"${usePhotoLocationChecked && html` checked`} />
+						Attach location from photo metadata
+					</label>
+				</fieldset>
+
+				<div data-post-datetime>
+					<label for="rainbow-post-taken">Date and time taken (optional)</label>
+					<input id="rainbow-post-taken" name="takenAt" type="datetime-local" value="${postValues.takenAt ?? ''}" />
+					<input type="hidden" name="takenAtOffset" value="${postValues.takenAtOffset ?? ''}" />
+					<button type="button" class="btn btn--outline" data-clear-taken-at data-js-only${!hasTakenAt && html` hidden`}>Clear date and time</button>
+					<label data-nojs-only data-nojs-metadata-option>
+						<input type="checkbox" name="usePhotoDate" value="1"${usePhotoDateChecked && html` checked`} />
+						Attach date and time from photo metadata
+					</label>
+				</div>
+			</div>
+
+			<button type="submit" class="btn" data-composer-submit>${submitLabel}</button>
+		</form>
+	</post-composer>`;
+}
+
+/** @param {RainbowData} data */
+function photosSection(data) {
+	const { user, values = {}, notice, postError } = data;
+	const isSignedIn = Boolean(user);
+	const canPost = Boolean(user && user.email_verified === 1);
+	const backHref = rainbowHref(values);
+	const composeHref = rainbowHref(values, {
+		...(data.selectedPost ? { post: data.selectedPost.id } : {}),
+		...(!data.selectedPost && data.feedBefore ? { before: data.feedBefore } : {}),
+		...(data.feedPageSize ? { pageSize: data.feedPageSize } : {}),
+		compose: '1',
+	});
+
+	if (data.selectedPost) {
+		const selected = data.selectedPost;
+		const ancestors = data.replyAncestors ?? [];
+		const replies = data.selectedPostReplies ?? [];
+		return html`<section aria-labelledby="rainbow-photos-heading" data-rainbow-photos class="card">
+			<div data-photos-header>
+				<div>
+					<h2 id="rainbow-photos-heading">Rainbow Photo Thread</h2>
+					<p><a href="${backHref}" data-target="#main">Back to Rainbow Hour</a></p>
+				</div>
+				${canPost && html`<a href="${composeHref}" class="btn" data-compose-trigger>Post a Rainbow Photo</a>`}
+			</div>
+			${notice && html`<p role="status">${notice}</p>`}
+			${postError && !data.openCompose && html`<p id="rainbow-photos-error" role="alert" data-form-error>${postError}</p>`}
+			<div data-post-thread>
+				${ancestors.map((ancestor, index) => {
+		return rainbowPostCard(ancestor, {
+			values,
+			viewer: user ?? null,
+			returnTo: 'post',
+			returnPostId: selected.id,
+			threadPrev: index > 0,
+			threadNext: true,
+		});
+	})}
+				${rainbowPostCard(selected, {
+		values,
+		viewer: user ?? null,
+		single: true,
+		threadPrev: ancestors.length > 0,
+		threadNext: replies.length > 0,
+	})}
+				${replies.length ? html`<ol class="list-plain" aria-label="Replies" data-post-replies>
+					${replies.map((reply, index) => {
+		return rainbowThreadItem(reply, {
+			values,
+			viewer: user ?? null,
+			isReply: true,
+			returnTo: 'post',
+			returnPostId: selected.id,
+			hasNextSibling: index < replies.length - 1,
+		});
+	})}
+				</ol>` : html``}
+			</div>
+		</section>`;
+	}
+
+	const posts = data.posts ?? [];
+	const nearbyPosts = data.nearbyPosts ?? [];
+	const nearbyIds = new Set(nearbyPosts.map((post) => { return post.id; }));
+	const otherPosts = nearbyPosts.length ? posts.filter((post) => { return !nearbyIds.has(post.id); }) : posts;
+	const pagination = data.photosPagination;
+	let unverifiedNotice = html``;
+	if (user && user.email_verified !== 1) {
+		unverifiedNotice = user.email
+			? html`<p role="status">Confirm the email code sent to ${user.email} before posting rainbow photos or replies. <a href="${paths.login}?checkEmail=1&amp;returnTo=${encodeURIComponent(paths.rainbow)}">Enter email code</a></p>`
+			: html`<p role="status">Add and verify an email address before posting rainbow photos or replies. <a href="${paths.profile}?returnTo=${encodeURIComponent(paths.rainbow)}">Verify an email address</a></p>`;
+	}
+	const emptyFeed = pagination?.newestHref
+		? html`<p>No older rainbow photos found.</p>`
+		: html`<p>No rainbow photos yet. ${canPost ? 'Be the first to share one!' : 'Check back after the next shower.'}</p>`;
+	let feedMarkup = emptyFeed;
+	if (nearbyPosts.length > 0 && otherPosts.length > 0) {
+		feedMarkup = html`<div data-all-sightings>
+			<h3>More rainbow photos</h3>
+			<ol class="list-plain" aria-label="Rainbow photos" data-feed-list>
+				${otherPosts.map((post) => { return rainbowThreadItem(post, { values, viewer: user ?? null, returnTo: 'feed', feedBefore: data.feedBefore, feedPageSize: data.feedPageSize }); })}
+			</ol>
+		</div>`;
+	} else if (nearbyPosts.length > 0) {
+		feedMarkup = html``;
+	} else if (posts.length > 0) {
+		feedMarkup = html`<ol class="list-plain" aria-label="Rainbow photos" data-feed-list>
+			${posts.map((post) => { return rainbowThreadItem(post, { values, viewer: user ?? null, returnTo: 'feed', feedBefore: data.feedBefore, feedPageSize: data.feedPageSize }); })}
+		</ol>`;
+	}
+
+	return html`<section aria-labelledby="rainbow-photos-heading" data-rainbow-photos class="card">
+		<div data-photos-header>
+			<div>
+				<h2 id="rainbow-photos-heading">Rainbow Photos</h2>
+				<p>${canPost
+		? 'Spotted a rainbow? Share a photo with your sky location and capture time so others can admire it.'
+		: 'See rainbow sightings shared by the community.'}</p>
+			</div>
+			${canPost && html`<a href="${composeHref}" class="btn" data-compose-trigger>Post a Rainbow Photo</a>`}
+		</div>
+		${!isSignedIn && html`<p><a href="${paths.login}?returnTo=${encodeURIComponent(backHref)}">Sign in</a> to post a rainbow photo, like sightings, or reply.</p>`}
+		${unverifiedNotice}
+		${notice && html`<p role="status">${notice}</p>`}
+		${postError && !data.openCompose && html`<p id="rainbow-photos-error" role="alert" data-form-error>${postError}</p>`}
+		${nearbyPosts.length > 0 && html`<div data-nearby-sightings>
+			<h3>Nearby sightings${data.nearbyRadiusMi ? ` (within ${data.nearbyRadiusMi} mi)` : ''}</h3>
+			<ol class="list-plain" aria-label="Nearby rainbow photos" data-nearby-list>
+				${nearbyPosts.map((post) => { return rainbowThreadItem(post, { values, viewer: user ?? null, returnTo: 'feed', feedBefore: data.feedBefore, feedPageSize: data.feedPageSize }); })}
+			</ol>
+		</div>`}
+		${feedMarkup}
+		${(pagination?.newestHref || pagination?.olderHref) && html`<nav aria-label="Photo pages" data-pagination>
+			${pagination.newestHref && html`<a href="${pagination.newestHref}" data-target="#main">Newest photos</a>`}
+			${pagination.olderHref && html`<a href="${pagination.olderHref}" data-target="#main">Older photos</a>`}
+		</nav>`}
+	</section>`;
+}
+
 function visualGuideSection() {
 	return html`<section aria-labelledby="rainbow-guide-heading" data-rainbow-guide class="card">
 		<h2 id="rainbow-guide-heading">How Rainbow Spotting Works</h2>
@@ -368,10 +802,27 @@ export function rainbowHourFragment(data = {}) {
 		</header>
 		${forecastSection(data)}
 		${notificationsSection({ ...data, maxAngle: maxAngle ?? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG })}
+		${photosSection(data)}
 		${visualGuideSection()}
 		<p>Forecasts come from Open-Meteo using 15-minute and hourly data across directional points along the sun and antisolar bearings swept during your Rainbow Hour window. Saved alert locations are rounded to about 1 km and stored with your account while notifications are enabled.</p>
 		<p><a href="${paths.apps}">All apps</a> · <a href="${paths.rainbowDocs}">About Rainbow Hour</a></p>
-	</article></rainbow-hour>`;
+	</article>
+	${data.user && data.user.email_verified === 1 && composeDialog({
+		title: data.replyToPost ? 'Reply' : 'Post a Rainbow Photo',
+		closeHref: data.selectedPost
+			? rainbowHref(data.values, { post: data.selectedPost.id })
+			: rainbowHref(data.values, {
+				...(data.feedBefore ? { before: data.feedBefore } : {}),
+				...(data.feedPageSize ? { pageSize: data.feedPageSize } : {}),
+			}),
+		open: Boolean(data.openCompose),
+		replyToPost: data.replyToPost,
+		mediaSrcFor: rainbowMediaSrc,
+		error: data.postError,
+		body: photoComposeForm(data),
+		attrs: html` compose-title="Post a Rainbow Photo" reply-title="Reply" compose-submit="Post rainbow photo" reply-submit="Reply"`,
+	})}
+	</rainbow-hour>`;
 }
 
 /** @param {RainbowData} [data] */
@@ -383,7 +834,11 @@ export function rainbowHourPage(data = {}) {
 		user: data.user,
 		description: 'Spot real rainbow chances using directional rain forecasts, sun-side cloud breaks, cloud height, altitude, and Earth’s curve.',
 		body: rainbowHourFragment(data),
-		head: html`<meta name="theme-color" content="#38bdf8" />`,
+		head: html`
+			<link rel="stylesheet" href="${paths.postLike}styles.css" />
+			<link rel="stylesheet" href="${paths.postComposer}styles.css" />
+			<link rel="stylesheet" href="${paths.composeDialog}styles.css" />
+			<meta name="theme-color" content="#38bdf8" />`,
 		scripts: html`<script type="module" src="./app.js" data-service-worker="./sw.js"></script>`,
 	});
 }

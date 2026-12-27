@@ -28,6 +28,7 @@ const speculationRules = new Raw(
 									'/apps/*/push',
 									'/apps/*/setup',
 									'/apps/*/visibility',
+									'/apps/*/like',
 									'/apps/*/media',
 									'/apps/*/feed.xml',
 									'/*\\?(.+)',

@@ -82,9 +82,13 @@ export const routes = {
 	rainbow: {
 		path: '/apps/rainbow-hour/',
 		handler: 'rainbow',
+		methods: ['GET', 'POST'],
 		heading: 'Rainbow Hour',
 		sitemap: true,
 	},
+	rainbowMedia: { path: '/apps/rainbow-hour/media', handler: 'rainbow', methods: ['GET'] },
+	rainbowLike: { path: '/apps/rainbow-hour/like', handler: 'rainbow', methods: ['POST'] },
+	rainbowDelete: { path: '/apps/rainbow-hour/delete', handler: 'rainbow', methods: ['POST'] },
 	rainbowPush: { path: '/apps/rainbow-hour/push', handler: 'rainbow', methods: ['POST'] },
 	lightsfinder: {
 		path: '/apps/lightsfinder/',
