@@ -103,18 +103,44 @@ test('Relative Time uses local timezone calendar boundaries, handles DST, ticks 
 		await expect(laTime).toHaveAttribute('title', /Dec 26, 2026/);
 		await expect(laTime).toHaveAttribute('title', /UTC/);
 
-		// 3. Live clock tick advances "now" -> "1 minute ago".
+		// 3. Future countdown ticks toward each decreasing unit/value boundary.
 		await page.evaluate(() => {
 			const el = document.querySelector('#la-test');
 			el?.removeAttribute('format-style');
 			el?.removeAttribute('time-zone');
-			el?.setAttribute('datetime', '2026-12-27T16:00:00.000Z');
+			el?.setAttribute('datetime', new Date(Date.now() + 61 * 60_000).toISOString());
+		});
+		await expect(laTime).toHaveText('in 1 hour');
+		await page.clock.fastForward(61_000);
+		await expect(laTime).toHaveText('in 59 minutes');
+		await page.clock.fastForward(60_000);
+		await expect(laTime).toHaveText('in 58 minutes');
+
+		await page.evaluate(() => {
+			document.querySelector('#la-test')?.setAttribute('datetime', new Date(Date.now() + 65_000).toISOString());
+		});
+		await expect(laTime).toHaveText('in 1 minute');
+		await page.clock.fastForward(6_000);
+		await expect(laTime).toHaveText('now');
+		await page.clock.fastForward(120_000);
+		await expect(laTime).toHaveText('1 minute ago');
+
+		await page.evaluate(() => {
+			document.querySelector('#la-test')?.setAttribute('datetime', new Date(Date.now() + 86_460_000).toISOString());
+		});
+		await expect(laTime).toHaveText('tomorrow');
+		await page.clock.fastForward(61_000);
+		await expect(laTime).toHaveText('in 23 hours');
+
+		// 4. Live clock tick advances "now" -> "1 minute ago".
+		await page.evaluate(() => {
+			document.querySelector('#la-test')?.setAttribute('datetime', new Date(Date.now()).toISOString());
 		});
 		await expect(laTime).toHaveText('now');
 		await page.clock.fastForward(61_000);
 		await expect(laTime).toHaveText('1 minute ago');
 
-		// 4. DST 25-hour fall-back day (2026-11-01 in America/Los_Angeles):
+		// 5. DST 25-hour fall-back day (2026-11-01 in America/Los_Angeles):
 		//    00:15 PDT (07:15 UTC) to 23:45 PST (Nov 2 07:45 UTC) is 24.5h on the same calendar date.
 		await page.clock.setFixedTime(new Date('2026-11-02T07:45:00.000Z'));
 		await page.evaluate(() => {
