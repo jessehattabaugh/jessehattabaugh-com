@@ -39,6 +39,10 @@ import {
 	MAX_RAW_VIDEO_BYTES,
 	MAX_CONTENT_LENGTH,
 	MAX_ALT_LENGTH,
+	mediaChoice,
+	mediaLimits,
+	photoChoice,
+	videoDurationRule,
 } from '../../../shared/messages/composer.js';
 import {
 	MEDIA_CHUNK_BYTES,
@@ -63,12 +67,12 @@ import { logError } from '../../log.js';
 import { validPushEndpoint, validPushKeys, vapidConfig } from '../../push/vapid.js';
 /** @import { RouteContext } from '../../types.js' */
 
-const MAX_MULTIPART_BYTES = MAX_RAW_VIDEO_BYTES + 2 * 1024 * 1024; // 90 MiB video + multipart overhead
+const MAX_MULTIPART_BYTES = MAX_RAW_VIDEO_BYTES + 2 * 1024 * 1024; // Allow for multipart overhead.
 const MAX_URLENCODED_BYTES = 131_072; // 128 KiB for plain text forms
 const MAX_STREAM_RANGE_BYTES = 2 * 1024 * 1024; // Cap single-range video slices to keep Worker RAM bounded
 const STREAM_CHUNK_BATCH = 4; // 4 × 512 KiB = 2 MiB per pull
 const CONVERSATIONS_PAGE_SIZE = 100;
-const MEDIA_ERROR_DEFAULT = 'Choose a JPEG, PNG, WebP, or GIF photo up to 20 MB or an MP4, WebM, or MOV video up to 90 MB. Videos over 10 MB must be 1 minute or shorter.';
+const MEDIA_ERROR_DEFAULT = `${mediaChoice} ${videoDurationRule}.`;
 
 /** @param {string} origin @param {'id' | 'preview'} kind @param {string} assetId */
 function mediaCacheKey(origin, kind, assetId) {
@@ -358,7 +362,7 @@ async function processUploadedMedia(env, upload) {
 
 	if (sniffed.kind === 'image') {
 		if (upload.byteSize > MAX_RAW_IMAGE_BYTES) {
-			return { valid: false, error: 'Choose a JPEG, PNG, WebP, or GIF photo up to 20 MB.' };
+			return { valid: false, error: `Choose ${photoChoice}.` };
 		}
 		const cleaned = upload.byteSize <= MAX_IMAGE_BYTES && upload.smallBytes
 			? cleanRasterImage(/** @type {ArrayBuffer} */ (upload.smallBytes.buffer))
@@ -378,7 +382,7 @@ async function processUploadedMedia(env, upload) {
 			}
 			return store(validated);
 		}
-		// 5 MiB < size <= 10 MiB already streamed to tmpKey: copy directly inside R2 without buffering.
+		// Already streamed to tmpKey. Copy directly inside R2 without buffering.
 		const copiedSize = await copyR2Object(env.MEDIA_BUCKET, upload.tmpKey, finalKey, {
 			contentType: sniffed.mime,
 		});
@@ -407,7 +411,6 @@ async function processUploadedMedia(env, upload) {
 		};
 	}
 
-	// Large video (> 10 MiB and <= 90 MiB): attempt server-side conversion via env.MEDIA.
 	if (!upload.storedInR2) {
 		return { valid: false, error: MEDIA_ERROR_DEFAULT };
 	}
@@ -415,11 +418,13 @@ async function processUploadedMedia(env, upload) {
 	if (!transcoded.ok) {
 		let error;
 		if (transcoded.reason === 'too-long') {
-			error = `This video is ${Math.ceil(transcoded.durationSeconds ?? 61)} seconds long. Videos over 10 MB must be 1 minute or shorter so the server can compress them without trimming.`;
+			const duration = transcoded.durationSeconds;
+			const detail = duration === undefined ? '' : `This video is ${Math.ceil(duration)} seconds long. `;
+			error = `${detail}${videoDurationRule} so the server can compress them without trimming.`;
 		} else if (transcoded.reason === 'too-large') {
-			error = 'This video is still over 10 MB after compression. Try trimming it to under 1 minute or lowering the resolution.';
+			error = `This video is still over ${mediaLimits.video} after compression. Try trimming it to under ${mediaLimits.duration} or lowering the resolution.`;
 		} else {
-			error = 'Could not convert this video on the server. Videos over 10 MB must be H.264 MP4 clips up to 1 minute long with readable duration metadata so they can be compressed under 10 MB.';
+			error = `Could not convert this video on the server. Videos over ${mediaLimits.video} must be H.264 MP4 clips up to ${mediaLimits.duration} long with readable duration metadata so they can be compressed under ${mediaLimits.video}.`;
 		}
 		return { valid: false, error };
 	}
@@ -586,7 +591,7 @@ async function submitDraft(request, env, ctx, url, user, { kind, content, alt, d
 		return renderMessagesPage(request, env, url, { ...draft, replyToPost, error }, 422, user);
 	};
 	if ((!content && !upload?.byteSize) || content.length > MAX_CONTENT_LENGTH) {
-		return invalid(`Write a ${kind} (up to 10,000 characters) or attach a photo or video.`);
+		return invalid(`Write a ${kind} (up to ${MAX_CONTENT_LENGTH.toLocaleString('en-US')} characters) or attach a photo or video.`);
 	}
 
 	let { conversationId } = draft;

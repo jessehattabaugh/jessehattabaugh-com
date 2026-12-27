@@ -18,7 +18,9 @@ test('the owner can publish a video post', { tag: '@desktop' }, async ({ page, i
 	await page.getByRole('link', { name: 'New post', exact: true }).click();
 	const dialog = page.getByRole('dialog', { name: 'New post', exact: true });
 	await dialog.getByLabel('What’s happening?', { exact: true }).fill(marker);
-	await dialog.getByLabel('Photo or video', { exact: true }).setInputFiles({
+	const media = dialog.getByLabel('Photo or video', { exact: true });
+	await expect(media).toHaveAccessibleDescription(/Photos up to 20 MB .*videos up to 90 MB .*photos over 2 MB and videos over 10 MB\. Videos over 10 MB must be 1 minute or shorter\./);
+	await media.setInputFiles({
 		name: 'clip.mp4',
 		mimeType: 'video/mp4',
 		buffer: SAMPLE_MP4,
@@ -305,7 +307,7 @@ test('post-file multipart failures after >=5 MiB uploads reject cleanly', { tag:
 		data: oversizedBody,
 	});
 	expect(oversizedResponse.status()).toBe(413);
-	expect(await oversizedResponse.text()).toContain('The upload was too large or unreadable.');
+	expect(await oversizedResponse.text()).toMatch(/The upload was too large or unreadable\. Choose .*photo up to 20 MB .*video up to 90 MB\. Videos over 10 MB must be 1 minute or shorter\./);
 
 	// 2. Malformed boundary trailer after completed >=5 MiB file part -> 400
 	const boundary2 = `----malformed-${randomUUID()}`;

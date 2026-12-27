@@ -9,6 +9,33 @@ export const MAX_CONVERTIBLE_VIDEO_SECONDS = 60;
 export const MAX_CONTENT_LENGTH = 10000;
 export const MAX_ALT_LENGTH = 300;
 
+/** @param {number} bytes @param {number} [digits] */
+export function formatMegabytes(bytes, digits) {
+	const size = bytes / (1024 * 1024);
+	return `${digits === undefined ? size : size.toFixed(digits)} MB`;
+}
+
+/** @param {number} seconds */
+function formatDuration(seconds) {
+	const minutes = seconds / 60;
+	if (Number.isInteger(minutes)) { return `${minutes} minute${minutes === 1 ? '' : 's'}`; }
+	return `${seconds} second${seconds === 1 ? '' : 's'}`;
+}
+
+export const mediaLimits = {
+	photoUpload: formatMegabytes(MAX_RAW_IMAGE_BYTES),
+	videoUpload: formatMegabytes(MAX_RAW_VIDEO_BYTES),
+	photo: formatMegabytes(MAX_IMAGE_BYTES),
+	video: formatMegabytes(MAX_VIDEO_BYTES),
+	duration: formatDuration(MAX_CONVERTIBLE_VIDEO_SECONDS),
+};
+
+export const photoChoice = `a JPEG, PNG, WebP, or GIF photo up to ${mediaLimits.photoUpload}`;
+export const videoChoice = `an MP4, WebM, or MOV video up to ${mediaLimits.videoUpload}`;
+export const mediaChoice = `Choose ${photoChoice} or ${videoChoice}.`;
+export const videoDurationRule = `Videos over ${mediaLimits.video} must be ${mediaLimits.duration} or shorter`;
+export const mediaHint = `Photos up to ${mediaLimits.photoUpload} (JPEG, PNG, WebP, GIF) or videos up to ${mediaLimits.videoUpload} (MP4, WebM, MOV). The server compresses photos over ${mediaLimits.photo} and videos over ${mediaLimits.video}. ${videoDurationRule}.`;
+
 /** @param {boolean} owner @param {boolean} isReplying @param {string} [senderName] */
 export function composerLabels(owner, isReplying, senderName) {
 	if (isReplying) {
