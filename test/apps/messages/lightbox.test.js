@@ -1,133 +1,26 @@
 import { randomUUID } from 'node:crypto';
-import sharp from 'sharp';
 import { test, expect, signIn } from '../../shared/auth.js';
+import { createBaseJpeg, buildExifJpeg } from '../../shared/exif-jpeg.js';
 
-const BASE_JPEG = await sharp({
-	create: { width: 640, height: 480, channels: 3, background: '#0ea5e9' },
-}).jpeg().toBuffer();
+const BASE_JPEG = await createBaseJpeg({ width: 640, height: 480, background: '#0ea5e9' });
 
-/**
- * Write a 12-byte little-endian TIFF IFD entry.
- * @param {Buffer} buf
- * @param {number} offset
- * @param {number} tag
- * @param {number} type
- * @param {number} count
- * @param {number} valueOrOffset
- */
-function writeIfdEntry(buf, offset, tag, type, count, valueOrOffset) {
-	buf.writeUInt16LE(tag, offset);
-	buf.writeUInt16LE(type, offset + 2);
-	buf.writeUInt32LE(count, offset + 4);
-	buf.writeUInt32LE(valueOrOffset, offset + 8);
-}
-
-/**
- * Build a minimal JPEG containing camera, lens, exposure, capture date, and GPS EXIF tags.
- * @returns {Buffer}
- */
-function buildRichExifJpeg() {
-	const makeBytes = Buffer.from('Fujifilm\0', 'ascii');
-	const modelBytes = Buffer.from('X-T5\0', 'ascii');
-	const lensBytes = Buffer.from('XF35mmF1.4 R\0', 'ascii');
-	const dateBytes = Buffer.from('2026:10:12 18:30:00\0', 'ascii');
-	const offsetBytes = Buffer.from('-07:00\0', 'ascii');
-
-	const ifd0Offset = 8;
-	const ifd0Size = 2 + 4 * 12 + 4; // Make, Model, ExifIFD, GPSIFD
-	const exifIfdOffset = ifd0Offset + ifd0Size;
-	const exifIfdSize = 2 + 9 * 12 + 4; // DateTimeOriginal, OffsetTimeOriginal, LensModel, FocalLength, FocalLength35, FNumber, ExposureTime, ISO, ExposureBias
-	const gpsIfdOffset = exifIfdOffset + exifIfdSize;
-	const gpsIfdSize = 2 + 4 * 12 + 4;
-
-	let cursor = gpsIfdOffset + gpsIfdSize;
-	const alloc = (/** @type {number} */ len) => {
-		const pos = cursor;
-		cursor += len;
-		return pos;
-	};
-
-	const makePos = alloc(makeBytes.length);
-	const modelPos = alloc(modelBytes.length);
-	const lensPos = alloc(lensBytes.length);
-	const datePos = alloc(dateBytes.length);
-	const offsetPos = alloc(offsetBytes.length);
-	const focalPos = alloc(8);
-	const fNumberPos = alloc(8);
-	const exposurePos = alloc(8);
-	const biasPos = alloc(8);
-	const latPos = alloc(24);
-	const lonPos = alloc(24);
-
-	const tiff = Buffer.alloc(cursor);
-	tiff.write('II', 0, 'ascii');
-	tiff.writeUInt16LE(42, 2);
-	tiff.writeUInt32LE(ifd0Offset, 4);
-
-	// IFD0
-	tiff.writeUInt16LE(4, ifd0Offset);
-	writeIfdEntry(tiff, ifd0Offset + 2, 0x010f, 2, makeBytes.length, makePos);
-	writeIfdEntry(tiff, ifd0Offset + 14, 0x0110, 2, modelBytes.length, modelPos);
-	writeIfdEntry(tiff, ifd0Offset + 26, 0x8769, 4, 1, exifIfdOffset);
-	writeIfdEntry(tiff, ifd0Offset + 38, 0x8825, 4, 1, gpsIfdOffset);
-	tiff.writeUInt32LE(0, ifd0Offset + 50);
-
-	// ExifIFD
-	tiff.writeUInt16LE(9, exifIfdOffset);
-	writeIfdEntry(tiff, exifIfdOffset + 2, 0x9003, 2, dateBytes.length, datePos);
-	writeIfdEntry(tiff, exifIfdOffset + 14, 0x9011, 2, offsetBytes.length, offsetPos);
-	writeIfdEntry(tiff, exifIfdOffset + 26, 0xa434, 2, lensBytes.length, lensPos);
-	writeIfdEntry(tiff, exifIfdOffset + 38, 0x920a, 5, 1, focalPos);
-	writeIfdEntry(tiff, exifIfdOffset + 50, 0xa405, 3, 1, 53);
-	writeIfdEntry(tiff, exifIfdOffset + 62, 0x829d, 5, 1, fNumberPos);
-	writeIfdEntry(tiff, exifIfdOffset + 74, 0x829a, 5, 1, exposurePos);
-	writeIfdEntry(tiff, exifIfdOffset + 86, 0x8827, 3, 1, 400);
-	writeIfdEntry(tiff, exifIfdOffset + 98, 0x9204, 10, 1, biasPos);
-	tiff.writeUInt32LE(0, exifIfdOffset + 110);
-
-	// GPSIFD (45.5231 N, 122.6765 W — must NEVER appear in served bytes or lightbox caption)
-	tiff.writeUInt16LE(4, gpsIfdOffset);
-	writeIfdEntry(tiff, gpsIfdOffset + 2, 0x0001, 2, 2, Buffer.from('N\0\0\0', 'ascii').readUInt32LE(0));
-	writeIfdEntry(tiff, gpsIfdOffset + 14, 0x0002, 5, 3, latPos);
-	writeIfdEntry(tiff, gpsIfdOffset + 26, 0x0003, 2, 2, Buffer.from('W\0\0\0', 'ascii').readUInt32LE(0));
-	writeIfdEntry(tiff, gpsIfdOffset + 38, 0x0004, 5, 3, lonPos);
-	tiff.writeUInt32LE(0, gpsIfdOffset + 50);
-
-	makeBytes.copy(tiff, makePos);
-	modelBytes.copy(tiff, modelPos);
-	lensBytes.copy(tiff, lensPos);
-	dateBytes.copy(tiff, datePos);
-	offsetBytes.copy(tiff, offsetPos);
-
-	tiff.writeUInt32LE(350, focalPos);
-	tiff.writeUInt32LE(10, focalPos + 4);
-	tiff.writeUInt32LE(20, fNumberPos);
-	tiff.writeUInt32LE(10, fNumberPos + 4);
-	tiff.writeUInt32LE(1, exposurePos);
-	tiff.writeUInt32LE(250, exposurePos + 4);
-	tiff.writeInt32LE(7, biasPos);
-	tiff.writeInt32LE(10, biasPos + 4);
-
-	// 45° 31' 23.16" N
-	tiff.writeUInt32LE(45, latPos); tiff.writeUInt32LE(1, latPos + 4);
-	tiff.writeUInt32LE(31, latPos + 8); tiff.writeUInt32LE(1, latPos + 12);
-	tiff.writeUInt32LE(2316, latPos + 16); tiff.writeUInt32LE(100, latPos + 20);
-	// 122° 40' 35.4" W
-	tiff.writeUInt32LE(122, lonPos); tiff.writeUInt32LE(1, lonPos + 4);
-	tiff.writeUInt32LE(40, lonPos + 8); tiff.writeUInt32LE(1, lonPos + 12);
-	tiff.writeUInt32LE(3540, lonPos + 16); tiff.writeUInt32LE(100, lonPos + 20);
-
-	const payload = Buffer.concat([Buffer.from('Exif\0\0', 'ascii'), tiff]);
-	const app1 = Buffer.alloc(4 + payload.length);
-	app1[0] = 0xff;
-	app1[1] = 0xe1;
-	app1.writeUInt16BE(payload.length + 2, 2);
-	payload.copy(app1, 4);
-
-	return Buffer.concat([BASE_JPEG.subarray(0, 2), app1, BASE_JPEG.subarray(2)]);
-}
-
-const RICH_EXIF_JPEG = buildRichExifJpeg();
+// GPS (45.5231 N, 122.6765 W) must never appear in served bytes or lightbox captions.
+const RICH_EXIF_JPEG = buildExifJpeg({
+	baseJpeg: BASE_JPEG,
+	make: 'Fujifilm',
+	model: 'X-T5',
+	lens: 'XF35mmF1.4 R',
+	focalLength: [350, 10],
+	focalLength35mm: 53,
+	fNumber: [20, 10],
+	exposureTime: [1, 250],
+	iso: 400,
+	exposureBias: [7, 10],
+	dateTimeOriginal: '2026:10:12 18:30:00',
+	offsetTimeOriginal: '-07:00',
+	latitude: 45.5231,
+	longitude: -122.6765,
+});
 
 test('attached Jessages photos expand in a lightbox with non-GPS EXIF caption and strip raw EXIF bytes', { tag: '@desktop' }, async ({ page, request, identities, javaScriptEnabled }) => {
 	const owner = await identities.owner();
@@ -336,4 +229,129 @@ test('users control whether photo EXIF metadata is retained on owner posts and p
 	await expect(optInOverlay).toContainText('ISO 400');
 	await expect(optInOverlay).not.toContainText('45.523');
 	await expect(optInOverlay).not.toContainText('122.676');
+});
+
+test('big-endian and malformed EXIF JPEGs are handled cleanly', { tag: '@once' }, async ({ page, identities }) => {
+	const owner = await identities.owner();
+	await signIn(page, owner);
+
+	const bigEndianJpeg = buildExifJpeg({
+		byteOrder: 'BE',
+		make: 'Nikon',
+		model: 'Z8',
+		lens: 'NIKKOR Z 28mm f/2.8',
+		focalLength: [28, 1],
+		focalLength35mm: 42,
+		fNumber: [28, 10],
+		exposureTime: [1, 500],
+		iso: 100,
+		exposureBias: [-3, 10],
+		dateTimeOriginal: '2026:11:02 09:15:00',
+		offsetTimeOriginal: '+02:00',
+		latitude: 48.8566,
+		longitude: 2.3522,
+	});
+	const corruptHeaderJpeg = buildExifJpeg({
+		rawTiff: Buffer.from('MM\x00\x2a\x00\x00\xff\xff', 'latin1'),
+	});
+	const partialMalformedJpeg = buildExifJpeg({
+		byteOrder: 'BE',
+		make: 'Sony',
+		model: 'A7 IV',
+		fNumber: [28, 0],
+		exposureTime: [1, 0],
+		focalLength: [50, 0],
+		dateTimeOriginal: '2026:99:99 99:99:99',
+		offsetTimeOriginal: '+99:00',
+		latitude: 95,
+		longitude: -200,
+	});
+
+	const feed = page.getByRole('list', { name: 'All messages', exact: true });
+	const postDialog = page.getByRole('dialog', { name: 'New post', exact: true });
+	const lightbox = page.getByRole('dialog', { name: 'Image viewer', exact: true });
+
+	// 1. Big-endian (MM) TIFF EXIF parses inline ASCII, SHORT, RATIONAL, SRATIONAL, and strips GPS.
+	const beMarker = `BE EXIF ${randomUUID()}`;
+	const beAlt = `Paris street ${randomUUID()}`;
+	await page.getByRole('link', { name: 'New post', exact: true }).click();
+	await postDialog.getByLabel('What’s happening?', { exact: true }).fill(beMarker);
+	await postDialog.getByLabel('Photo or video', { exact: true }).setInputFiles({
+		name: 'nikon-be.jpg',
+		mimeType: 'image/jpeg',
+		buffer: bigEndianJpeg,
+	});
+	const bePreview = postDialog.locator('[data-exif-preview]');
+	await expect(bePreview).toContainText('Nikon Z8');
+	await expect(bePreview).toContainText('NIKKOR Z 28mm f/2.8');
+	await expect(bePreview).toContainText('28mm (42mm eq.)');
+	await expect(bePreview).toContainText('f/2.8');
+	await expect(bePreview).toContainText('1/500s');
+	await expect(bePreview).toContainText('ISO 100');
+	await expect(bePreview).toContainText('-0.3 EV');
+	await expect(bePreview).not.toContainText('48.856');
+	await expect(bePreview).not.toContainText('2.352');
+	await postDialog.getByLabel('Alt text', { exact: true }).fill(beAlt);
+	await postDialog.getByRole('button', { name: 'Post', exact: true }).click();
+
+	const beItem = feed.getByRole('listitem').filter({ hasText: beMarker });
+	await expect(beItem).toBeVisible();
+	await beItem.getByRole('link', { name: `View full image: ${beAlt}`, exact: true }).click();
+	await expect(lightbox).toBeVisible();
+	await expect(lightbox).toContainText('Nikon Z8');
+	await expect(lightbox).toContainText('NIKKOR Z 28mm f/2.8');
+	await expect(lightbox).toContainText('28mm (42mm eq.)');
+	await expect(lightbox).toContainText('f/2.8');
+	await expect(lightbox).toContainText('1/500s');
+	await expect(lightbox).toContainText('ISO 100');
+	await expect(lightbox).toContainText('-0.3 EV');
+	await expect(lightbox).not.toContainText('48.856');
+	await expect(lightbox).not.toContainText('2.352');
+	await lightbox.getByRole('button', { name: 'Close', exact: true }).click();
+	await expect(lightbox).toBeHidden();
+
+	// 2. Corrupt out-of-bounds TIFF header falls back cleanly without breaking upload or lightbox.
+	const corruptMarker = `Corrupt EXIF ${randomUUID()}`;
+	const corruptAlt = `Corrupt header ${randomUUID()}`;
+	await page.getByRole('link', { name: 'New post', exact: true }).click();
+	await postDialog.getByLabel('What’s happening?', { exact: true }).fill(corruptMarker);
+	await postDialog.getByLabel('Photo or video', { exact: true }).setInputFiles({
+		name: 'corrupt.jpg',
+		mimeType: 'image/jpeg',
+		buffer: corruptHeaderJpeg,
+	});
+	await expect(postDialog.locator('[data-exif-preview]')).toContainText('No camera or capture-date details found in this photo.');
+	await postDialog.getByLabel('Alt text', { exact: true }).fill(corruptAlt);
+	await postDialog.getByRole('button', { name: 'Post', exact: true }).click();
+
+	const corruptItem = feed.getByRole('listitem').filter({ hasText: corruptMarker });
+	await expect(corruptItem).toBeVisible();
+	await corruptItem.getByRole('link', { name: `View full image: ${corruptAlt}`, exact: true }).click();
+	await expect(lightbox).toBeVisible();
+	await expect(lightbox).toContainText(corruptAlt);
+	await expect(lightbox.locator('[data-lightbox-exif-list]')).toHaveCount(0);
+	await lightbox.getByRole('button', { name: 'Close', exact: true }).click();
+	await expect(lightbox).toBeHidden();
+
+	// 3. Partially malformed tags (zero denominators, invalid date/offset, out-of-range GPS) drop bad fields while keeping valid ones.
+	const partialMarker = `Partial EXIF ${randomUUID()}`;
+	const partialAlt = `Sony body ${randomUUID()}`;
+	await page.getByRole('link', { name: 'New post', exact: true }).click();
+	await postDialog.getByLabel('What’s happening?', { exact: true }).fill(partialMarker);
+	await postDialog.getByLabel('Photo or video', { exact: true }).setInputFiles({
+		name: 'partial.jpg',
+		mimeType: 'image/jpeg',
+		buffer: partialMalformedJpeg,
+	});
+	await expect(postDialog.locator('[data-exif-preview]')).toHaveText('Detected photo details: Sony A7 IV');
+	await postDialog.getByLabel('Alt text', { exact: true }).fill(partialAlt);
+	await postDialog.getByRole('button', { name: 'Post', exact: true }).click();
+
+	const partialItem = feed.getByRole('listitem').filter({ hasText: partialMarker });
+	await expect(partialItem).toBeVisible();
+	await partialItem.getByRole('link', { name: `View full image: ${partialAlt}`, exact: true }).click();
+	await expect(lightbox).toBeVisible();
+	await expect(lightbox.locator('[data-lightbox-exif-list] li')).toHaveText(['Sony A7 IV']);
+	await lightbox.getByRole('button', { name: 'Close', exact: true }).click();
+	await expect(lightbox).toBeHidden();
 });
