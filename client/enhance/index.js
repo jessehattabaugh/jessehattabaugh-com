@@ -9,8 +9,11 @@ function upgradeElements() {
 	if (!customElements.get('web-counter') && document.querySelector('web-counter')) {
 		import('../components/web-counter/index.js').catch((error) => { console.error('Web Counter unavailable', error); });
 	}
-	if ((!customElements.get('site-account') || !customElements.get('account-settings') || !customElements.get('email-sign-in'))
-		&& document.querySelector('site-account, account-settings, email-sign-in')) {
+	if (!customElements.get('site-account') && document.querySelector('site-account')) {
+		import('../components/site-account/index.js').catch((error) => { console.error('Account menu enhancement unavailable', error); });
+	}
+	if ((!customElements.get('account-settings') || !customElements.get('email-sign-in'))
+		&& document.querySelector('account-settings, email-sign-in')) {
 		import('./auth.js').catch((error) => { console.error('Account enhancement unavailable', error); });
 	}
 	if (!customElements.get('push-subscription') && document.querySelector('push-subscription')) {

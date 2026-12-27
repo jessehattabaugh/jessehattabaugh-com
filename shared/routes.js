@@ -186,6 +186,12 @@ export const routes = {
 		heading: 'Push Subscription',
 		sitemap: true,
 	},
+	siteAccount: {
+		path: '/components/site-account/',
+		template: ['build/templates/components.js', 'siteAccountPage'],
+		heading: 'Site Account',
+		sitemap: true,
+	},
 	webCounter: {
 		path: '/components/web-counter/',
 		template: ['build/templates/components.js', 'webCounterPage'],

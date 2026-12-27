@@ -224,9 +224,6 @@ export class AccountControl extends HTMLElement {
 		}
 	};
 }
-/** Hosts the site account navigation and its signed-in or signed-out links. */
-class SiteAccount extends AccountControl {}
-
 /**
  * Hosts account and sign-out controls. Reveals passkey registration when the browser supports it.
  * @markup data-passkey - Mark the registration form with register.
@@ -244,6 +241,5 @@ class AccountSettings extends AccountControl {}
  */
 class EmailSignIn extends AccountControl {}
 
-if (!customElements.get('site-account')) { customElements.define('site-account', SiteAccount); }
 if (!customElements.get('account-settings')) { customElements.define('account-settings', AccountSettings); }
 if (!customElements.get('email-sign-in')) { customElements.define('email-sign-in', EmailSignIn); }

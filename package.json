@@ -53,7 +53,8 @@
 		"./components/game-kit/world": "./client/components/game-kit/world.js",
 		"./custom-elements.json": "./custom-elements.json",
 		"./components/code-block": "./client/components/code-block/index.js",
-		"./components/push-subscription": "./client/components/push-subscription/index.js"
+		"./components/push-subscription": "./client/components/push-subscription/index.js",
+		"./components/site-account": "./client/components/site-account/index.js"
 	},
 	"dependencies": {
 		"@highlightjs/cdn-assets": "11.12.0",

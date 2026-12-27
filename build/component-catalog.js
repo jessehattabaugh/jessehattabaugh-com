@@ -2,6 +2,7 @@ import appInstallManifest from '../client/components/app-install/custom-elements
 import codeBlockManifest from '../client/components/code-block/custom-elements.json' with { type: 'json' };
 import gameKitPackage from '../client/components/game-kit/package.json' with { type: 'json' };
 import pushSubscriptionManifest from '../client/components/push-subscription/custom-elements.json' with { type: 'json' };
+import siteAccountManifest from '../client/components/site-account/custom-elements.json' with { type: 'json' };
 import webCounterManifest from '../client/components/web-counter/custom-elements.json' with { type: 'json' };
 import { paths } from '../shared/routes.js';
 import { declarationFor } from './shared/cem-docs.js';
@@ -11,6 +12,7 @@ export const componentDeclarations = new Map([
 	['app-install', declarationFor(appInstallManifest, 'app-install')],
 	['code-block', declarationFor(codeBlockManifest, 'code-block')],
 	['push-subscription', declarationFor(pushSubscriptionManifest, 'push-subscription')],
+	['site-account', declarationFor(siteAccountManifest, 'site-account')],
 	['web-counter', declarationFor(webCounterManifest, 'web-counter')],
 ]);
 
@@ -42,6 +44,15 @@ export const componentCatalog = [{
 	manifest: `${paths.pushSubscription}custom-elements.json`,
 	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/push-subscription',
 	description: 'Progressive Web Push opt-in wrapping a server-backed form, PushManager sync, and a browser-tailored fallback link.',
+}, {
+	tag: 'site-account',
+	name: 'Site Account',
+	path: paths.siteAccount,
+	module: `${paths.siteAccount}index.js`,
+	stylesheet: `${paths.siteAccount}styles.css`,
+	manifest: `${paths.siteAccount}custom-elements.json`,
+	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/site-account',
+	description: 'Avatar trigger button with single-line identity and a native popover account menu that collapses to the avatar on narrow screens.',
 }, {
 	tag: 'web-counter',
 	name: 'Web Counter',
