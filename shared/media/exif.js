@@ -1,9 +1,70 @@
-/** Zero-dependency EXIF GPS & capture-date parser for browser and Worker. */
+/** Zero-dependency EXIF GPS, capture-date, and camera/exposure parser for browser and Worker. */
 
 export const EXIF_HEADER_READ_BYTES = 131_072;
 
 const MAX_IFD_ENTRIES = 256;
 const decoder = new TextDecoder('ascii');
+
+/**
+ * @typedef {object} PhotoExif
+ * @property {string} [camera]
+ * @property {string} [lens]
+ * @property {number} [focalLengthMm]
+ * @property {number} [focalLength35mm]
+ * @property {number} [fNumber]
+ * @property {string} [exposureTime]
+ * @property {number} [iso]
+ * @property {number} [exposureBias]
+ * @property {string} [takenAt]
+ */
+
+/**
+ * Clean an EXIF text field by stripping ASCII control characters and collapsing whitespace.
+ * @param {string | null | undefined} raw
+ * @param {number} [maxLen]
+ * @returns {string | null}
+ */
+export function cleanExifText(raw, maxLen = 128) {
+	if (typeof raw !== 'string') { return null; }
+	let cleaned = '';
+	for (let i = 0; i < raw.length; i += 1) {
+		const code = raw.charCodeAt(i);
+		cleaned += code < 0x20 || code === 0x7f ? ' ' : raw[i];
+	}
+	const collapsed = cleaned.trim().replace(/\s+/g, ' ').slice(0, maxLen).trim();
+	return collapsed || null;
+}
+
+/**
+ * Format a finite number rounded to one decimal place without a trailing `.0`.
+ * @param {number} value
+ * @returns {string}
+ */
+export function formatDecimal(value) {
+	const rounded = Math.round(value * 10) / 10;
+	return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+}
+
+/**
+ * Combine EXIF camera make and model without duplicating the brand name.
+ * @param {string | null | undefined} make
+ * @param {string | null | undefined} model
+ * @returns {string | null}
+ */
+export function formatCameraName(make, model) {
+	const cleanMake = cleanExifText(make, 64);
+	const cleanModel = cleanExifText(model, 96);
+	if (!cleanMake && !cleanModel) { return null; }
+	if (!cleanMake) { return cleanModel; }
+	if (!cleanModel) { return cleanMake; }
+	const lowerMake = cleanMake.toLowerCase();
+	const lowerModel = cleanModel.toLowerCase();
+	const [firstWord] = lowerMake.split(' ');
+	if (lowerModel.startsWith(lowerMake) || (firstWord && lowerModel.startsWith(firstWord))) {
+		return cleanModel;
+	}
+	return `${cleanMake} ${cleanModel}`;
+}
 
 /**
  * Validate calendar date components and format as `YYYY-MM-DDTHH:MM` for `<input type="datetime-local">`.
@@ -235,6 +296,188 @@ function visitIfd(view, ifdOffset, littleEndian, visitor) {
 }
 
 /**
+ * Read a single unsigned or signed TIFF RATIONAL value.
+ * @param {DataView} view
+ * @param {number} offset
+ * @param {number} type 5 = RATIONAL, 10 = SRATIONAL
+ * @param {boolean} littleEndian
+ * @returns {{ num: number, den: number, value: number } | null}
+ */
+function readRational(view, offset, type, littleEndian) {
+	if ((type !== 5 && type !== 10) || offset < 0 || offset + 8 > view.byteLength) { return null; }
+	const num = type === 10 ? view.getInt32(offset, littleEndian) : view.getUint32(offset, littleEndian);
+	const den = type === 10 ? view.getInt32(offset + 4, littleEndian) : view.getUint32(offset + 4, littleEndian);
+	if (den === 0) { return null; }
+	const value = num / den;
+	return Number.isFinite(value) ? { num, den, value } : null;
+}
+
+/**
+ * Read the first unsigned SHORT (type 3) or LONG (type 4) value from a TIFF entry.
+ * @param {DataView} view
+ * @param {number} type
+ * @param {number} count
+ * @param {number} rawOffset
+ * @param {boolean} littleEndian
+ * @returns {number | null}
+ */
+function readShortOrLong(view, type, count, rawOffset, littleEndian) {
+	if (count <= 0) { return null; }
+	if (type === 3) {
+		const dataOffset = count <= 2 ? rawOffset : view.getUint32(rawOffset, littleEndian);
+		if (dataOffset < 0 || dataOffset + 2 > view.byteLength) { return null; }
+		return view.getUint16(dataOffset, littleEndian);
+	}
+	if (type === 4) {
+		const dataOffset = count === 1 ? rawOffset : view.getUint32(rawOffset, littleEndian);
+		if (dataOffset < 0 || dataOffset + 4 > view.byteLength) { return null; }
+		return view.getUint32(dataOffset, littleEndian);
+	}
+	return null;
+}
+
+/**
+ * Format an exposure duration in seconds as a human-readable shutter speed string.
+ * @param {number} value
+ * @returns {string | null}
+ */
+function formatExposureTime(value) {
+	if (!Number.isFinite(value) || value <= 0 || value > 3600) { return null; }
+	if (value <= 0.5) {
+		const denom = Math.round(1 / value);
+		if (denom <= 0 || denom > 1_000_000) { return null; }
+		return `1/${denom}s`;
+	}
+	return `${formatDecimal(value)}s`;
+}
+
+/**
+ * Validate and normalize an arbitrary EXIF metadata object.
+ * @param {unknown} raw
+ * @returns {PhotoExif | null}
+ */
+function normalizePhotoExif(raw) {
+	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) { return null; }
+	const record = /** @type {Record<string, unknown>} */ (raw);
+	/** @type {PhotoExif} */
+	const result = {};
+
+	const camera = cleanExifText(typeof record.camera === 'string' ? record.camera : null, 128);
+	if (camera) { result.camera = camera; }
+
+	const lens = cleanExifText(typeof record.lens === 'string' ? record.lens : null, 128);
+	if (lens) { result.lens = lens; }
+
+	if (typeof record.focalLengthMm === 'number' && Number.isFinite(record.focalLengthMm) && record.focalLengthMm > 0 && record.focalLengthMm <= 10_000) {
+		result.focalLengthMm = Math.round(record.focalLengthMm * 10) / 10;
+	}
+	if (typeof record.focalLength35mm === 'number' && Number.isInteger(record.focalLength35mm) && record.focalLength35mm > 0 && record.focalLength35mm <= 10_000) {
+		result.focalLength35mm = record.focalLength35mm;
+	}
+	if (typeof record.fNumber === 'number' && Number.isFinite(record.fNumber) && record.fNumber > 0 && record.fNumber <= 256) {
+		result.fNumber = Math.round(record.fNumber * 10) / 10;
+	}
+	if (typeof record.exposureTime === 'string') {
+		const exposure = cleanExifText(record.exposureTime, 24);
+		if (exposure && /^(?:1\/\d+s|\d+(?:\.\d+)?s)$/.test(exposure)) {
+			result.exposureTime = exposure;
+		}
+	}
+	if (typeof record.iso === 'number' && Number.isInteger(record.iso) && record.iso > 0 && record.iso <= 10_000_000) {
+		result.iso = record.iso;
+	}
+	if (typeof record.exposureBias === 'number' && Number.isFinite(record.exposureBias) && Math.abs(record.exposureBias) >= 0.05 && Math.abs(record.exposureBias) <= 10) {
+		result.exposureBias = Math.round(record.exposureBias * 10) / 10;
+	}
+	if (typeof record.takenAt === 'string') {
+		const takenAt = parseTakenAtInput(record.takenAt);
+		if (takenAt) { result.takenAt = takenAt; }
+	}
+
+	return Object.keys(result).length > 0 ? result : null;
+}
+
+/**
+ * Serialize whitelisted non-GPS photography EXIF metadata for storage in D1.
+ * @param {PhotoExif | null | undefined} exif
+ * @param {{ includeTakenAt?: boolean }} [options]
+ * @returns {string | null}
+ */
+export function serializePhotoExif(exif, { includeTakenAt = true } = {}) {
+	const normalized = normalizePhotoExif(exif);
+	if (!normalized) { return null; }
+	if (!includeTakenAt) {
+		delete normalized.takenAt;
+		if (Object.keys(normalized).length === 0) { return null; }
+	}
+	return JSON.stringify(normalized);
+}
+
+/**
+ * Parse a stored JSON string or object into validated non-GPS photography EXIF metadata.
+ * @param {unknown} raw
+ * @returns {PhotoExif | null}
+ */
+export function parsePhotoExif(raw) {
+	if (!raw) { return null; }
+	if (typeof raw === 'string') {
+		try {
+			return normalizePhotoExif(JSON.parse(raw));
+		} catch {
+			return null;
+		}
+	}
+	return normalizePhotoExif(raw);
+}
+
+/**
+ * Format photography EXIF metadata into ordered display items for a lightbox caption.
+ * @param {PhotoExif | null | undefined} exif
+ * @returns {Array<{ kind: 'text' | 'time', text: string, datetime?: string, hasOffset?: boolean }>}
+ */
+export function formatPhotoExifItems(exif) {
+	const normalized = normalizePhotoExif(exif);
+	if (!normalized) { return []; }
+	/** @type {Array<{ kind: 'text' | 'time', text: string, datetime?: string, hasOffset?: boolean }>} */
+	const items = [];
+	if (normalized.camera) {
+		items.push({ kind: 'text', text: normalized.camera });
+	}
+	if (normalized.lens && normalized.lens.toLowerCase() !== normalized.camera?.toLowerCase()) {
+		items.push({ kind: 'text', text: normalized.lens });
+	}
+	if (normalized.focalLengthMm && normalized.focalLength35mm && Math.round(normalized.focalLengthMm) !== normalized.focalLength35mm) {
+		items.push({ kind: 'text', text: `${formatDecimal(normalized.focalLengthMm)}mm (${normalized.focalLength35mm}mm eq.)` });
+	} else if (normalized.focalLengthMm) {
+		items.push({ kind: 'text', text: `${formatDecimal(normalized.focalLengthMm)}mm` });
+	} else if (normalized.focalLength35mm) {
+		items.push({ kind: 'text', text: `${normalized.focalLength35mm}mm` });
+	}
+	if (normalized.fNumber) {
+		items.push({ kind: 'text', text: `f/${formatDecimal(normalized.fNumber)}` });
+	}
+	if (normalized.exposureTime) {
+		items.push({ kind: 'text', text: normalized.exposureTime });
+	}
+	if (normalized.iso) {
+		items.push({ kind: 'text', text: `ISO ${normalized.iso}` });
+	}
+	if (normalized.exposureBias !== undefined) {
+		const sign = normalized.exposureBias > 0 ? '+' : '';
+		items.push({ kind: 'text', text: `${sign}${formatDecimal(normalized.exposureBias)} EV` });
+	}
+	if (normalized.takenAt) {
+		items.push({
+			kind: 'time',
+			text: formatTakenAtDisplay(normalized.takenAt),
+			datetime: normalized.takenAt,
+			hasOffset: hasTimezoneOffset(normalized.takenAt),
+		});
+	}
+	return items;
+}
+
+/**
  * Resolve a TIFF ASCII string field (inline when <= 4 bytes, offset otherwise).
  * @param {Uint8Array} tiff
  * @param {DataView} view
@@ -242,21 +485,23 @@ function visitIfd(view, ifdOffset, littleEndian, visitor) {
  * @param {number} count
  * @param {number} rawOffset
  * @param {boolean} littleEndian
+ * @param {number} [maxLength]
  * @returns {string | null}
  */
-function readAsciiField(tiff, view, type, count, rawOffset, littleEndian) {
-	if (type !== 2 || count <= 0 || count > 64) { return null; }
+function readAsciiField(tiff, view, type, count, rawOffset, littleEndian, maxLength = 128) {
+	if (type !== 2 || count <= 0 || count > maxLength) { return null; }
 	const dataOffset = count <= 4 ? rawOffset : view.getUint32(rawOffset, littleEndian);
 	return readAscii(tiff, dataOffset, count);
 }
 
 /**
- * Parse GPS coordinates and capture date/time (with optional EXIF 2.31 timezone offset) from a TIFF payload.
+ * Parse GPS coordinates, capture date/time (with optional EXIF 2.31 timezone offset),
+ * and non-GPS camera/exposure metadata from a TIFF payload.
  * @param {Uint8Array} tiff
- * @returns {{ latitude: number | null, longitude: number | null, takenAt: string | null, takenAtLocal: string | null, takenAtOffset: string | null }}
+ * @returns {{ latitude: number | null, longitude: number | null, takenAt: string | null, takenAtLocal: string | null, takenAtOffset: string | null, exif: PhotoExif | null }}
  */
 function parseTiffExif(tiff) {
-	const empty = { latitude: null, longitude: null, takenAt: null, takenAtLocal: null, takenAtOffset: null };
+	const empty = { latitude: null, longitude: null, takenAt: null, takenAtLocal: null, takenAtOffset: null, exif: null };
 	if (tiff.byteLength < 8) { return empty; }
 	let littleEndian;
 	if (tiff[0] === 0x49 && tiff[1] === 0x49) { littleEndian = true; }
@@ -283,6 +528,24 @@ function parseTiffExif(tiff) {
 	let offsetTimeOriginal = null;
 	/** @type {string | null} */
 	let offsetTimeDigitized = null;
+	/** @type {string | null} */
+	let make = null;
+	/** @type {string | null} */
+	let model = null;
+	/** @type {string | null} */
+	let lens = null;
+	/** @type {number | null} */
+	let focalLengthMm = null;
+	/** @type {number | null} */
+	let focalLength35mm = null;
+	/** @type {number | null} */
+	let fNumber = null;
+	/** @type {string | null} */
+	let exposureTime = null;
+	/** @type {number | null} */
+	let iso = null;
+	/** @type {number | null} */
+	let exposureBias = null;
 
 	visitIfd(view, ifd0Offset, littleEndian, (tag, type, count, rawOffset) => {
 		if (tag === 0x8769 && type === 4 && count === 1) {
@@ -292,6 +555,10 @@ function parseTiffExif(tiff) {
 		} else if (tag === 0x0132) {
 			const parsed = readAsciiField(tiff, view, type, count, rawOffset, littleEndian);
 			if (parsed) { dateTime = parseExifDate(parsed); }
+		} else if (tag === 0x010f) {
+			make = cleanExifText(readAsciiField(tiff, view, type, count, rawOffset, littleEndian), 64);
+		} else if (tag === 0x0110) {
+			model = cleanExifText(readAsciiField(tiff, view, type, count, rawOffset, littleEndian), 96);
 		}
 	});
 
@@ -309,6 +576,38 @@ function parseTiffExif(tiff) {
 				offsetTimeOriginal = parseTimezoneOffset(readAsciiField(tiff, view, type, count, rawOffset, littleEndian));
 			} else if (tag === 0x9012) {
 				offsetTimeDigitized = parseTimezoneOffset(readAsciiField(tiff, view, type, count, rawOffset, littleEndian));
+			} else if (tag === 0xa434) {
+				lens = cleanExifText(readAsciiField(tiff, view, type, count, rawOffset, littleEndian), 128);
+			} else if (tag === 0x920a && count === 1) {
+				const parsed = readRational(view, view.getUint32(rawOffset, littleEndian), type, littleEndian);
+				if (parsed && parsed.value > 0 && parsed.value <= 10_000) {
+					focalLengthMm = Math.round(parsed.value * 10) / 10;
+				}
+			} else if (tag === 0xa405 && count === 1) {
+				const parsed = readShortOrLong(view, type, count, rawOffset, littleEndian);
+				if (parsed !== null && parsed > 0 && parsed <= 10_000) {
+					focalLength35mm = parsed;
+				}
+			} else if (tag === 0x829d && count === 1) {
+				const parsed = readRational(view, view.getUint32(rawOffset, littleEndian), type, littleEndian);
+				if (parsed && parsed.value > 0 && parsed.value <= 256) {
+					fNumber = Math.round(parsed.value * 10) / 10;
+				}
+			} else if (tag === 0x829a && count === 1) {
+				const parsed = readRational(view, view.getUint32(rawOffset, littleEndian), type, littleEndian);
+				if (parsed) {
+					exposureTime = formatExposureTime(parsed.value);
+				}
+			} else if (tag === 0x8827) {
+				const parsed = readShortOrLong(view, type, count, rawOffset, littleEndian);
+				if (parsed !== null && parsed > 0 && parsed <= 10_000_000) {
+					iso = parsed;
+				}
+			} else if (tag === 0x9204 && count === 1) {
+				const parsed = readRational(view, view.getUint32(rawOffset, littleEndian), type, littleEndian);
+				if (parsed && Math.abs(parsed.value) >= 0.05 && Math.abs(parsed.value) <= 10) {
+					exposureBias = Math.round(parsed.value * 10) / 10;
+				}
 			}
 		});
 	}
@@ -364,12 +663,27 @@ function parseTiffExif(tiff) {
 		takenAtOffset = offsetTime ?? offsetTimeOriginal ?? offsetTimeDigitized;
 	}
 
+	const takenAt = takenAtLocal ? `${takenAtLocal}${takenAtOffset ?? ''}` : null;
+	const camera = formatCameraName(make, model);
+	const exif = normalizePhotoExif({
+		...(camera ? { camera } : {}),
+		...(lens ? { lens } : {}),
+		...(focalLengthMm !== null ? { focalLengthMm } : {}),
+		...(focalLength35mm !== null ? { focalLength35mm } : {}),
+		...(fNumber !== null ? { fNumber } : {}),
+		...(exposureTime ? { exposureTime } : {}),
+		...(iso !== null ? { iso } : {}),
+		...(exposureBias !== null ? { exposureBias } : {}),
+		...(takenAt ? { takenAt } : {}),
+	});
+
 	return {
 		latitude,
 		longitude,
-		takenAt: takenAtLocal ? `${takenAtLocal}${takenAtOffset ?? ''}` : null,
+		takenAt,
 		takenAtLocal,
 		takenAtOffset,
+		exif,
 	};
 }
 
@@ -448,13 +762,14 @@ function findTiffPayload(bytes) {
 }
 
 /**
- * Extract GPS latitude/longitude and capture date/time from JPEG, PNG, or WebP EXIF metadata.
+ * Extract GPS latitude/longitude, capture date/time, and non-GPS camera/exposure metadata
+ * from JPEG, PNG, or WebP EXIF metadata.
  * Returns nulls for missing, malformed, or unsupported metadata.
  * @param {ArrayBuffer | Uint8Array} input
- * @returns {{ latitude: number | null, longitude: number | null, takenAt: string | null, takenAtLocal: string | null, takenAtOffset: string | null }}
+ * @returns {{ latitude: number | null, longitude: number | null, takenAt: string | null, takenAtLocal: string | null, takenAtOffset: string | null, exif: PhotoExif | null }}
  */
 export function extractImageMetadata(input) {
-	const empty = { latitude: null, longitude: null, takenAt: null, takenAtLocal: null, takenAtOffset: null };
+	const empty = { latitude: null, longitude: null, takenAt: null, takenAtLocal: null, takenAtOffset: null, exif: null };
 	try {
 		const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
 		const tiff = findTiffPayload(bytes);

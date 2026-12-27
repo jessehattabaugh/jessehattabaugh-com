@@ -1,6 +1,7 @@
 /** @import { D1Database } from '@cloudflare/workers-types' */
 import { MAX_REPLY_DEPTH, chunkIds, attachRepliesByParent, walkAncestors } from '../../social/threads.js';
 import { baseSlugForPost, pickAvailableSlug } from './slug.js';
+import { parsePhotoExif } from '../../../shared/media/exif.js';
 
 export { MAX_REPLY_DEPTH };
 
@@ -14,6 +15,7 @@ export { MAX_REPLY_DEPTH };
  * @property {string} alt
  * @property {number | null} [width]
  * @property {number | null} [height]
+ * @property {import('../../../shared/media/exif.js').PhotoExif | null} [exif]
  */
 
 /**
@@ -188,7 +190,7 @@ async function hydrateMessages(db, rows, viewerUserId = null) {
 		const placeholders = chunk.map(() => { return '?'; }).join(', ');
 		statements.push(
 			db.prepare(
-				`SELECT id, message_id AS messageId, kind, mime, byte_size AS byteSize, alt, width, height
+				`SELECT id, message_id AS messageId, kind, mime, byte_size AS byteSize, alt, width, height, exif_json AS exifJson
 				 FROM message_media
 				 WHERE message_id IN (${placeholders})
 				 ORDER BY created_at ASC, rowid ASC`,
@@ -228,10 +230,11 @@ async function hydrateMessages(db, rows, viewerUserId = null) {
 	/** @type {Map<string, number>} */
 	const replyCountsByMessage = new Map();
 	for (let i = 0; i < results.length; i += 4) {
-		for (const raw of /** @type {MessageMediaItem[]} */ (results[i].results)) {
-			const list = mediaByMessage.get(raw.messageId) ?? [];
-			list.push(raw);
-			mediaByMessage.set(raw.messageId, list);
+		for (const raw of /** @type {Array<Omit<MessageMediaItem, 'exif'> & { exifJson?: string | null }>} */ (results[i].results)) {
+			const { exifJson, ...item } = raw;
+			const list = mediaByMessage.get(item.messageId) ?? [];
+			list.push({ ...item, exif: parsePhotoExif(exifJson) });
+			mediaByMessage.set(item.messageId, list);
 		}
 		for (const raw of /** @type {Array<Omit<MessageLinkPreview, 'hasImage'> & { hasImage: number }>} */ (results[i + 1].results)) {
 			const list = previewsByMessage.get(raw.messageId) ?? [];
@@ -924,7 +927,7 @@ export function getUserConversation(db, userId) {
  *   verificationId?: string | null,
  *   isPublic?: boolean,
  *   replyToMessageId?: string | null,
- *   media?: { id: string, kind: 'image' | 'video', mime: string, byteSize: number, alt: string, width?: number | null, height?: number | null, r2Key?: string | null, chunks?: Uint8Array[] } | null,
+ *   media?: { id: string, kind: 'image' | 'video', mime: string, byteSize: number, alt: string, width?: number | null, height?: number | null, r2Key?: string | null, exifJson?: string | null, chunks?: Uint8Array[] } | null,
  *   previews?: Array<{ id?: string, url: string, title: string, description: string, siteName: string, imageMime: string | null, imageBlob: Uint8Array | null, imageR2Key?: string | null, imageWidth?: number | null, imageHeight?: number | null }>,
  * }} opts
  */
@@ -935,8 +938,8 @@ export async function createMessage(db, { id, conversationId, senderUserId, cont
 	if (media) {
 		childStatements.push(
 			db.prepare(
-				'INSERT INTO message_media (id, message_id, kind, mime, byte_size, alt, width, height, r2_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-			).bind(media.id, id, media.kind, media.mime, media.byteSize, media.alt, media.width ?? null, media.height ?? null, media.r2Key ?? null),
+				'INSERT INTO message_media (id, message_id, kind, mime, byte_size, alt, width, height, r2_key, exif_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+			).bind(media.id, id, media.kind, media.mime, media.byteSize, media.alt, media.width ?? null, media.height ?? null, media.r2Key ?? null, media.exifJson ?? null),
 		);
 		if (!media.r2Key && media.chunks?.length) {
 			childStatements.push(

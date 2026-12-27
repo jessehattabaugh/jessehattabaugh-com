@@ -61,7 +61,8 @@ import { paths, messagePostPath } from '../../../shared/routes.js';
 import { readForm, RequestBodyError } from '../../http/request.js';
 import { MultipartBodyError } from '../../http/multipart.js';
 import { r2Key, copyR2Object } from '../../media/r2.js';
-import { readFormOrUpload, processImageUpload, deleteR2Keys as removeR2Keys, cleanupTempUpload } from '../../media/upload.js';
+import { readFormOrUpload, processImageUpload, readRawExifMetadata, deleteR2Keys as removeR2Keys, cleanupTempUpload } from '../../media/upload.js';
+import { serializePhotoExif } from '../../../shared/media/exif.js';
 import { serveR2Media } from '../../media/serve.js';
 import { handleLikeRequest } from '../../social/likes.js';
 import { resolveReplyRedirectPath } from '../../social/threads.js';
@@ -339,7 +340,7 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
  * Validate, sanitize, or transcode an uploaded photo/video and store it at a permanent R2 key.
  * @param {import('../../types.js').Env} env
  * @param {StreamedUploadResult | null} upload
- * @returns {Promise<{ valid: true, media: { id: string, kind: 'image' | 'video', mime: string, byteSize: number, width: number | null, height: number | null, r2Key: string } | null } | { valid: false, error: string }>}
+ * @returns {Promise<{ valid: true, media: { id: string, kind: 'image' | 'video', mime: string, byteSize: number, width: number | null, height: number | null, r2Key: string, exifJson?: string | null } | null } | { valid: false, error: string }>}
  */
 async function processUploadedMedia(env, upload) {
 	if (!upload || upload.byteSize === 0) {
@@ -350,7 +351,8 @@ async function processUploadedMedia(env, upload) {
 		return { valid: false, error: MEDIA_ERROR_DEFAULT };
 	}
 	if (sniffed.kind === 'image') {
-		return processImageUpload(env, upload, {
+		const rawExif = await readRawExifMetadata(env, upload);
+		const result = await processImageUpload(env, upload, {
 			r2Segments: ['messages', 'media'],
 			maxStoredBytes: MAX_IMAGE_BYTES,
 			maxRawBytes: MAX_RAW_IMAGE_BYTES,
@@ -359,6 +361,9 @@ async function processUploadedMedia(env, upload) {
 			sizeError: `Choose ${photoChoice}.`,
 			typeError: MEDIA_ERROR_DEFAULT,
 		});
+		if (!result.valid || !result.media) { return result; }
+		const exifJson = serializePhotoExif(rawExif.exif, { includeTakenAt: true });
+		return { valid: true, media: { ...result.media, exifJson } };
 	}
 
 	const mediaId = crypto.randomUUID();
