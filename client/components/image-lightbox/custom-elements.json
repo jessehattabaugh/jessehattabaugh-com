@@ -1,0 +1,121 @@
+{
+	"schemaVersion": "1.0.0",
+	"readme": "README.md",
+	"modules": [
+		{
+			"kind": "javascript-module",
+			"path": "index.js",
+			"declarations": [
+				{
+					"kind": "class",
+					"description": "Upgrades linked images inside its scope into a full-screen modal lightbox with EXIF captions,\nlight-dismiss, a visible Close button, Back-button dismissal, and View Transition zoom.",
+					"name": "ImageLightbox",
+					"cssProperties": [
+						{
+							"description": "Translucent backdrop color behind the enlarged image.",
+							"name": "--image-lightbox-backdrop"
+						},
+						{
+							"description": "Background color for the caption panel and Close button.",
+							"name": "--image-lightbox-surface"
+						},
+						{
+							"description": "Primary text color inside the lightbox overlay.",
+							"name": "--image-lightbox-text"
+						},
+						{
+							"description": "Secondary text color for EXIF metadata items.",
+							"name": "--image-lightbox-muted"
+						},
+						{
+							"description": "Border color for the caption panel and Close button.",
+							"name": "--image-lightbox-border"
+						},
+						{
+							"description": "Focus indicator color inside the lightbox overlay.",
+							"name": "--image-lightbox-accent"
+						}
+					],
+					"events": [
+						{
+							"name": "lightbox-close",
+							"type": {
+								"text": "CustomEvent<{ id: string, dialog: HTMLDialogElement }>"
+							},
+							"description": "Bubbles and is composed. Dispatched when the lightbox closes."
+						},
+						{
+							"name": "lightbox-open",
+							"type": {
+								"text": "CustomEvent<{ id: string, trigger: HTMLAnchorElement, dialog: HTMLDialogElement }>"
+							},
+							"description": "Bubbles and is composed. Dispatched when the lightbox opens."
+						}
+					],
+					"attributes": [
+						{
+							"type": {
+								"text": "string"
+							},
+							"description": "Optional CSS selector for the click delegation container. Defaults to the nearest `[data-messages]`, `[data-rainbow]`, or `main` ancestor, falling back to `document`.",
+							"name": "scope"
+						}
+					],
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-lightbox-item",
+							"description": "Figure wrapper identifying an expandable image and matching its URL hash target."
+						},
+						{
+							"name": "data-lightbox-trigger",
+							"description": "Anchor wrapping the inline image; links to the figure ID for zero-JS `:target` fallback."
+						},
+						{
+							"name": "data-lightbox-exif",
+							"description": "Optional caption inside the figure copied into the modal lightbox when opened."
+						},
+						{
+							"name": "data-lightbox-dialog",
+							"description": "Native modal `<dialog>` element rendering the enlarged image and backdrop."
+						},
+						{
+							"name": "data-lightbox-image",
+							"description": "Target `<img>` element inside the modal dialog."
+						},
+						{
+							"name": "data-lightbox-caption",
+							"description": "Target `<figcaption>` element inside the modal dialog."
+						},
+						{
+							"name": "data-lightbox-close",
+							"description": "Button closing the modal dialog (or fallback link inside `:target` figures)."
+						}
+					],
+					"tagName": "image-lightbox",
+					"customElement": true
+				}
+			],
+			"exports": [
+				{
+					"kind": "js",
+					"name": "ImageLightbox",
+					"declaration": {
+						"name": "ImageLightbox",
+						"module": "index.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "image-lightbox",
+					"declaration": {
+						"name": "ImageLightbox",
+						"module": "index.js"
+					}
+				}
+			]
+		}
+	]
+}

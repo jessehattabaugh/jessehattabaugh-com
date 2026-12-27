@@ -191,6 +191,12 @@ export const routes = {
 		heading: 'Game Kit',
 		sitemap: true,
 	},
+	imageLightbox: {
+		path: '/components/image-lightbox/',
+		template: ['build/templates/components.js', 'imageLightboxPage'],
+		heading: 'Image Lightbox',
+		sitemap: true,
+	},
 	postComposer: {
 		path: '/components/post-composer/',
 		template: ['build/templates/components.js', 'postComposerPage'],

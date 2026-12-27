@@ -1,0 +1,261 @@
+/* Self-contained styling for <image-lightbox> modal, no-JS :target fallback, and View Transition zoom. */
+@layer image-lightbox {
+	image-lightbox {
+		display: contents;
+	}
+
+	figure[data-lightbox-item] {
+		a[data-lightbox-trigger] {
+			display: block;
+			cursor: zoom-in;
+			border-radius: 1rem;
+			text-decoration: none;
+
+			&:focus-visible {
+				outline: 2px solid var(--image-lightbox-accent, var(--color-accent, LinkText));
+				outline-offset: 3px;
+			}
+		}
+
+		> :is([data-lightbox-exif], [data-lightbox-backdrop], [data-lightbox-close]) {
+			display: none;
+		}
+	}
+
+	dialog[data-lightbox-dialog] {
+		&[open] {
+			position: fixed;
+			inset: 0;
+			inline-size: 100%;
+			block-size: 100%;
+			max-inline-size: none;
+			max-block-size: none;
+			margin: 0;
+			padding: clamp(0.75rem, 2.5vw, 1.5rem);
+			border: 0;
+			background: transparent;
+			color: var(--image-lightbox-text, #f8fafc);
+			display: grid;
+			grid-template-rows: auto minmax(0, 1fr);
+			place-items: center;
+			gap: 0.75rem;
+			overflow: auto;
+			overscroll-behavior: contain;
+		}
+
+		&::backdrop {
+			overflow: hidden;
+			overscroll-behavior: contain;
+			background: var(--image-lightbox-backdrop, rgb(0 0 0 / 0.84));
+			backdrop-filter: blur(10px);
+		}
+	}
+
+	:is(dialog[data-lightbox-dialog], figure[data-lightbox-item]:target) {
+		[data-lightbox-close] {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			gap: 0.35rem;
+			justify-self: end;
+			min-inline-size: 2.75rem;
+			min-block-size: 2.75rem;
+			padding: 0.5rem 0.95rem;
+			border: 1px solid var(--image-lightbox-border, rgb(255 255 255 / 0.24));
+			border-radius: 9999px;
+			background: var(--image-lightbox-surface, rgb(15 23 42 / 0.82));
+			color: var(--image-lightbox-text, #f8fafc);
+			font: inherit;
+			font-size: 0.9375rem;
+			font-weight: 600;
+			line-height: 1;
+			text-decoration: none;
+			cursor: pointer;
+			transition: background-color 0.15s, border-color 0.15s;
+
+			&:hover {
+				background: color-mix(in oklab, var(--image-lightbox-surface, rgb(15 23 42 / 0.82)) 85%, #ffffff);
+				color: var(--image-lightbox-text, #f8fafc);
+			}
+
+			&:focus-visible {
+				outline: 2px solid var(--image-lightbox-accent, #7dd3fc);
+				outline-offset: 2px;
+			}
+
+			> svg {
+				flex: none;
+				inline-size: 1.125rem;
+				block-size: 1.125rem;
+			}
+		}
+
+		:is([data-lightbox-caption], [data-lightbox-exif]) {
+			display: grid;
+			gap: 0.25rem;
+			max-inline-size: min(46rem, 92dvw);
+			padding: 0.55rem 0.95rem;
+			border: 1px solid var(--image-lightbox-border, rgb(255 255 255 / 0.18));
+			border-radius: 0.75rem;
+			background: var(--image-lightbox-surface, rgb(15 23 42 / 0.82));
+			color: var(--image-lightbox-text, #f8fafc);
+			font-size: 0.875rem;
+			line-height: 1.45;
+			font-variant-numeric: tabular-nums;
+			text-align: center;
+			overflow-wrap: anywhere;
+
+			[data-lightbox-alt] {
+				margin: 0;
+				max-inline-size: none;
+			}
+
+			ul[data-lightbox-exif-list] {
+				display: flex;
+				flex-wrap: wrap;
+				justify-content: center;
+				gap: 0.2rem 0.75rem;
+				list-style: none;
+				padding: 0;
+				margin: 0;
+				max-inline-size: none;
+				color: var(--image-lightbox-muted, #cbd5e1);
+
+				> li {
+					margin: 0;
+				}
+
+				> li + li::before {
+					content: '·';
+					content: '·' / '';
+					margin-inline-end: 0.75rem;
+					opacity: 0.6;
+				}
+			}
+		}
+	}
+
+	figure[data-lightbox-figure] {
+		display: grid;
+		justify-items: center;
+		align-content: center;
+		gap: 0.75rem;
+		max-inline-size: 100%;
+		max-block-size: 100%;
+		margin: 0;
+
+		[data-lightbox-caption][hidden] {
+			display: none;
+		}
+	}
+
+	img[data-lightbox-image] {
+		display: block;
+		inline-size: min(92dvw, calc((100dvh - 10rem) * var(--img-ratio, 1.5)));
+		max-inline-size: 92dvw;
+		max-block-size: calc(100dvh - 10rem);
+		block-size: auto;
+		object-fit: contain;
+		border-radius: 0.5rem;
+		box-shadow: 0 20px 60px rgb(0 0 0 / 0.55);
+	}
+
+	@media (scripting: none) {
+		figure[data-lightbox-item]:target {
+			position: fixed;
+			inset: 0;
+			z-index: 80;
+			display: grid;
+			grid-template-rows: auto minmax(0, 1fr) auto;
+			place-items: center;
+			gap: 0.75rem;
+			margin: 0;
+			padding: clamp(0.75rem, 2.5vw, 1.5rem);
+			background: var(--image-lightbox-backdrop, rgb(0 0 0 / 0.84));
+			backdrop-filter: blur(10px);
+			color: var(--image-lightbox-text, #f8fafc);
+			overflow: auto;
+
+			> [data-lightbox-backdrop] {
+				display: block;
+				position: fixed;
+				inset: 0;
+				z-index: 0;
+			}
+
+			> [data-lightbox-close] {
+				position: relative;
+				z-index: 2;
+			}
+
+			> a[data-lightbox-trigger] {
+				position: relative;
+				z-index: 1;
+				cursor: default;
+				pointer-events: none;
+
+				img {
+					display: block;
+					inline-size: min(92dvw, calc((100dvh - 10rem) * var(--img-ratio, 1.5)));
+					max-inline-size: 92dvw;
+					max-block-size: calc(100dvh - 10rem);
+					block-size: auto;
+					object-fit: contain;
+					border: 0;
+					border-radius: 0.5rem;
+					box-shadow: 0 20px 60px rgb(0 0 0 / 0.55);
+					pointer-events: auto;
+				}
+			}
+
+			> [data-lightbox-exif] {
+				position: relative;
+				z-index: 1;
+			}
+		}
+	}
+
+	::view-transition-group(lightbox-image) {
+		animation-duration: 320ms;
+		animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
+
+	::view-transition-old(lightbox-image),
+	::view-transition-new(lightbox-image) {
+		inline-size: 100%;
+		block-size: 100%;
+		object-fit: contain;
+	}
+
+	@media (forced-colors: active) {
+		:is(dialog[data-lightbox-dialog], figure[data-lightbox-item]:target) {
+			[data-lightbox-close] {
+				border: 1px solid ButtonText;
+				background: ButtonFace;
+				color: ButtonText;
+			}
+
+			:is([data-lightbox-caption], [data-lightbox-exif]) {
+				border: 1px solid CanvasText;
+				background: Canvas;
+				color: CanvasText;
+			}
+		}
+
+		figure[data-lightbox-item] a[data-lightbox-trigger]:focus-visible {
+			outline: 2px solid Highlight;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		:is(dialog[data-lightbox-dialog], figure[data-lightbox-item]:target) [data-lightbox-close] {
+			transition: none;
+		}
+
+		::view-transition-group(lightbox-image),
+		::view-transition-old(lightbox-image),
+		::view-transition-new(lightbox-image) {
+			animation: none !important;
+		}
+	}
+}

@@ -1,6 +1,7 @@
 import appInstallManifest from '../client/components/app-install/custom-elements.json' with { type: 'json' };
 import codeBlockManifest from '../client/components/code-block/custom-elements.json' with { type: 'json' };
 import composeDialogManifest from '../client/components/compose-dialog/custom-elements.json' with { type: 'json' };
+import imageLightboxManifest from '../client/components/image-lightbox/custom-elements.json' with { type: 'json' };
 import gameKitPackage from '../client/components/game-kit/package.json' with { type: 'json' };
 import postComposerManifest from '../client/components/post-composer/custom-elements.json' with { type: 'json' };
 import postLikeManifest from '../client/components/post-like/custom-elements.json' with { type: 'json' };
@@ -15,6 +16,7 @@ export const componentDeclarations = new Map([
 	['app-install', declarationFor(appInstallManifest, 'app-install')],
 	['code-block', declarationFor(codeBlockManifest, 'code-block')],
 	['compose-dialog', declarationFor(composeDialogManifest, 'compose-dialog')],
+	['image-lightbox', declarationFor(imageLightboxManifest, 'image-lightbox')],
 	['post-composer', declarationFor(postComposerManifest, 'post-composer')],
 	['post-like', declarationFor(postLikeManifest, 'post-like')],
 	['push-subscription', declarationFor(pushSubscriptionManifest, 'push-subscription')],
@@ -50,6 +52,15 @@ export const componentCatalog = [{
 	manifest: `${paths.composeDialog}custom-elements.json`,
 	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/compose-dialog',
 	description: 'Modal compose dialog with reply-context previews, light-dismiss fallback, and URL history cleanup.',
+}, {
+	tag: 'image-lightbox',
+	name: 'Image Lightbox',
+	path: paths.imageLightbox,
+	module: `${paths.imageLightbox}index.js`,
+	stylesheet: `${paths.imageLightbox}styles.css`,
+	manifest: `${paths.imageLightbox}custom-elements.json`,
+	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/image-lightbox',
+	description: 'Modal image lightbox with EXIF captions, light-dismiss, Back-button close, View Transition zoom, and a zero-JS :target fallback.',
 }, {
 	tag: 'post-composer',
 	name: 'Post Composer',

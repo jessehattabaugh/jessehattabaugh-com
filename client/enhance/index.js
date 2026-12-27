@@ -21,6 +21,9 @@ function upgradeElements() {
 	if (!customElements.get('compose-dialog') && document.querySelector('compose-dialog')) {
 		import('../components/compose-dialog/index.js').catch((error) => { console.error('Compose dialog enhancement unavailable', error); });
 	}
+	if (!customElements.get('image-lightbox') && document.querySelector('image-lightbox')) {
+		import('../components/image-lightbox/index.js').catch((error) => { console.error('Image lightbox enhancement unavailable', error); });
+	}
 	if ((!customElements.get('account-settings') || !customElements.get('email-sign-in'))
 		&& document.querySelector('account-settings, email-sign-in')) {
 		import('./auth.js').catch((error) => { console.error('Account enhancement unavailable', error); });
@@ -139,8 +142,8 @@ if ('startViewTransition' in document && 'fetch' in window && 'FormData' in wind
 	window.addEventListener('hashchange', rememberURL);
 	window.addEventListener('popstate', () => {
 		const destination = new URL(location.href);
-		// Native fragment links share the current document and its live state.
-		if (destination.pathname === renderedURL.pathname && destination.search === renderedURL.search && destination.href !== renderedURL.href) {
+		// Native fragment links and history state overlays share the current document and its live state.
+		if (destination.pathname === renderedURL.pathname && destination.search === renderedURL.search) {
 			renderedURL = destination;
 			return;
 		}

@@ -2,6 +2,7 @@ import { siteAccount } from '../../shared/templates/account.js';
 import { appInstall } from '../../shared/templates/app-install.js';
 import { codeBlockHead, codeExample } from '../../shared/templates/code-example.js';
 import { composeDialog, replyControl } from '../../shared/templates/compose-dialog.js';
+import { imageLightbox, imageLightboxFigure } from '../../shared/templates/image-lightbox.js';
 import { html } from '../../shared/html.js';
 import { layout } from '../../shared/templates/layout.js';
 import { mediaPicker, uploadFeedback } from '../../shared/templates/post-composer.js';
@@ -13,7 +14,18 @@ import { componentCatalog, componentDeclarations, kitCatalog } from '../componen
 import { apiTable } from '../shared/cem-docs.js';
 import { breadcrumb } from '../shared/breadcrumb.js';
 
-const componentsHead = html`${codeBlockHead}<link rel="stylesheet" href="${paths.appInstall}styles.css" /><link rel="stylesheet" href="${paths.pushSubscription}styles.css" /><link rel="stylesheet" href="${paths.siteAccount}styles.css" /><link rel="stylesheet" href="${paths.postLike}styles.css" /><link rel="stylesheet" href="${paths.postComposer}styles.css" /><link rel="stylesheet" href="${paths.composeDialog}styles.css" />`;
+const componentsHead = html`${codeBlockHead}<link rel="stylesheet" href="${paths.appInstall}styles.css" /><link rel="stylesheet" href="${paths.pushSubscription}styles.css" /><link rel="stylesheet" href="${paths.siteAccount}styles.css" /><link rel="stylesheet" href="${paths.postLike}styles.css" /><link rel="stylesheet" href="${paths.postComposer}styles.css" /><link rel="stylesheet" href="${paths.composeDialog}styles.css" /><link rel="stylesheet" href="${paths.imageLightbox}styles.css" />`;
+
+const sampleExif = {
+	camera: 'Fujifilm X-T5',
+	lens: 'XF35mmF1.4 R',
+	focalLengthMm: 35,
+	focalLength35mm: 53,
+	fNumber: 2,
+	exposureTime: '1/250s',
+	iso: 400,
+	takenAt: '2026-10-12T18:30Z',
+};
 
 // eslint-disable-next-line camelcase
 const sampleUser = { display_name: 'Jesse Hattabaugh', email: 'jesse@jessehattabaugh.com', avatar: paths.avatar };
@@ -40,6 +52,20 @@ const showcases = new Map([
 				closeHref: paths.components,
 				body: html`<form method="post" action="${paths.components}" data-composer aria-label="Sample composer"><label for="catalog-compose-text">Message</label><textarea id="catalog-compose-text" name="content" rows="2" placeholder="Write something…"></textarea><button type="submit" class="btn" data-composer-submit>Post</button></form>`,
 			})}
+		</div>`;
+	}],
+	['image-lightbox', () => {
+		return html`<div data-lightbox-demo>
+			${imageLightboxFigure({
+				id: 'catalog-demo',
+				src: paths.portrait,
+				alt: 'Portrait of Jesse Hattabaugh',
+				width: 640,
+				height: 805,
+				exif: sampleExif,
+				closeHref: paths.imageLightbox,
+			})}
+			${imageLightbox({ id: 'catalog-image-lightbox', scope: '[data-lightbox-demo]' })}
 		</div>`;
 	}],
 	['post-composer', () => {
@@ -372,6 +398,75 @@ export function composeDialogPage() {
 				${apiTable('CSS custom properties', api.cssProperties, 'compose-dialog')}
 			</section>`}
 			<p><a href="${paths.composeDialog}index.js">ES module</a> &middot; <a href="${paths.composeDialog}styles.css">Stylesheet</a> &middot; <a href="${paths.composeDialog}icons.svg">Icons sprite</a> &middot; <a href="${paths.composeDialog}custom-elements.json">Custom Elements Manifest</a> &middot; <a href="${paths.composeDialog}README.md">Component README</a> &middot; <a href="${paths.composeDialog}LICENSE">MIT License</a></p>
+		</article>` });
+}
+
+export function imageLightboxPage() {
+	const api = componentDeclarations.get('image-lightbox');
+	return layout({ head: componentsHead, title: 'Image Lightbox', path: paths.imageLightbox,
+		description: 'Expand post images into a modal lightbox with EXIF captions, light-dismiss, Back-button close, and View Transition zoom.',
+		body: html`<article data-components>
+			${breadcrumb([{ label: 'All components', href: paths.components }, { label: 'Image Lightbox', href: paths.imageLightbox }])}
+			<h1>Image Lightbox</h1>
+			<p>${api?.description ?? 'Upgrades linked images into a full-screen modal lightbox with EXIF captions, light-dismiss, Back-button close, and View Transition zoom.'}</p>
+			<section aria-labelledby="image-lightbox-example">
+				<h2 id="image-lightbox-example">Expandable image with EXIF caption</h2>
+				<div data-live-example id="lightbox-example-scope">
+					${imageLightboxFigure({
+						id: 'demo-photo',
+						src: paths.portrait,
+						alt: 'Portrait of Jesse Hattabaugh',
+						width: 640,
+						height: 805,
+						exif: sampleExif,
+						closeHref: '#image-lightbox-example',
+						lazy: false,
+					})}
+					${imageLightbox({ id: 'demo-image-lightbox', scope: '#lightbox-example-scope' })}
+				</div>
+			</section>
+			<section aria-labelledby="image-lightbox-usage">
+				<h2 id="image-lightbox-usage">Usage</h2>
+				${code('Image Lightbox HTML', 'HTML', `<link rel="stylesheet" href="./styles.css">
+<script type="module" src="./index.js"></script>
+
+<figure id="media-1" data-lightbox-item="media-1">
+	<a href="#gallery" data-lightbox-backdrop tabindex="-1" aria-hidden="true"></a>
+	<a href="#gallery" data-lightbox-close aria-label="Close image">Close</a>
+	<a href="#media-1" data-lightbox-trigger aria-label="View full image: Sunset">
+		<img src="/photo.jpg" alt="Sunset" width="1200" height="800" style="--img-ratio: 1200 / 800" />
+	</a>
+	<figcaption data-lightbox-exif>
+		<p data-lightbox-alt>Sunset</p>
+		<ul data-lightbox-exif-list aria-label="Photo EXIF details">
+			<li>Fujifilm X-T5</li>
+			<li>35mm</li>
+			<li>f/2</li>
+			<li>1/250s</li>
+			<li>ISO 400</li>
+		</ul>
+	</figcaption>
+</figure>
+
+<image-lightbox>
+	<dialog closedby="any" data-lightbox-dialog aria-label="Image viewer">
+		<button type="button" data-lightbox-close autofocus>Close</button>
+		<figure data-lightbox-figure>
+			<img data-lightbox-image alt="" />
+			<figcaption data-lightbox-caption hidden></figcaption>
+		</figure>
+	</dialog>
+</image-lightbox>`)}
+				<p>Keep <code>styles.css</code> and <code>icons.svg</code> next to <code>index.js</code>. Without JavaScript, clicking an image navigates to its <code>#media-*</code> fragment and renders a CSS <code>:target</code> lightbox with a backdrop link and close link. With JavaScript, clicks open a native modal <code>&lt;dialog&gt;</code> with View Transition zoom, outside-click dismissal, a visible Close button, <code>Escape</code> support, and Back-button dismissal.</p>
+			</section>
+			${api && html`<section aria-labelledby="image-lightbox-api">
+				<h2 id="image-lightbox-api">API</h2>
+				${apiTable('Attributes', api.attributes, 'image-lightbox')}
+				${apiTable('Events', api.events, 'image-lightbox')}
+				${apiTable('Light-DOM hooks', api['x-markup'], 'image-lightbox')}
+				${apiTable('CSS custom properties', api.cssProperties, 'image-lightbox')}
+			</section>`}
+			<p><a href="${paths.imageLightbox}index.js">ES module</a> &middot; <a href="${paths.imageLightbox}styles.css">Stylesheet</a> &middot; <a href="${paths.imageLightbox}icons.svg">Icons sprite</a> &middot; <a href="${paths.imageLightbox}custom-elements.json">Custom Elements Manifest</a> &middot; <a href="${paths.imageLightbox}README.md">Component README</a> &middot; <a href="${paths.imageLightbox}LICENSE">MIT License</a></p>
 		</article>` });
 }
 
