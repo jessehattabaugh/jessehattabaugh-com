@@ -1,5 +1,6 @@
 /** Upgrades a child `<time datetime="...">` into a live, timezone-aware relative date with an absolute tooltip. */
 
+const MINUTE_MS = 60_000;
 const MS_PER_DAY = 86_400_000;
 const HOUR_MS = 3_600_000;
 const VALID_STYLES = new Set(['long', 'short', 'narrow']);
@@ -81,6 +82,35 @@ function calendarDateInZone(ms, timeZone) {
 }
 
 /**
+ * Compute milliseconds until the formatted relative label can next change.
+ * @param {number} diffMs Signed difference `targetMs - nowMs`.
+ * @param {number} dayDiff Signed local calendar-day difference.
+ * @returns {number}
+ */
+function nextRefreshDelayMs(diffMs, dayDiff) {
+	if (diffMs > 0) {
+		if (diffMs < MINUTE_MS) {
+			return diffMs + MINUTE_MS;
+		}
+		if (diffMs < HOUR_MS) {
+			return Math.max(1000, (diffMs % MINUTE_MS) + 1);
+		}
+		if (diffMs < MS_PER_DAY || dayDiff === 0) {
+			return Math.max(1000, (diffMs % HOUR_MS) + 1);
+		}
+		return Math.min(HOUR_MS, Math.max(1000, diffMs - MS_PER_DAY + 1));
+	}
+	const elapsedMs = -diffMs;
+	if (elapsedMs < HOUR_MS) {
+		return Math.max(1000, MINUTE_MS - (elapsedMs % MINUTE_MS));
+	}
+	if (elapsedMs < MS_PER_DAY || dayDiff === 0) {
+		return Math.max(1000, HOUR_MS - (elapsedMs % HOUR_MS));
+	}
+	return HOUR_MS;
+}
+
+/**
  * Format an ISO 8601 timestamp relative to `nowMs` using calendar boundaries in `timeZone`.
  * @param {string} iso
  * @param {{ nowMs?: number, timeZone?: string | null, locale?: string | null, formatStyle?: string | null }} [options]
@@ -138,17 +168,10 @@ function formatRelative(iso, { nowMs = Date.now(), timeZone, locale, formatStyle
 		}
 	}
 
-	let delayMs = HOUR_MS;
-	if (absSec < 3600) {
-		delayMs = Math.max(1000, Math.ceil((60 - (absSec % 60)) * 1000));
-	} else if (absSec < 86_400) {
-		delayMs = Math.max(1000, Math.ceil((3600 - (absSec % 3600)) * 1000));
-	}
-
 	return {
 		relative,
 		absolute: dtf.format(new Date(targetMs)),
-		delayMs,
+		delayMs: nextRefreshDelayMs(diffMs, dayDiff),
 	};
 }
 
