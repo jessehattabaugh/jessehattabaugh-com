@@ -91,6 +91,8 @@ import {
  * @property {boolean} [openManual]
  * @property {boolean} [openCompose]
  * @property {string} [vapidPublicKey]
+ * @property {string} [timeZone]
+ * @property {number} [nowMs]
  * @property {RainbowPost[]} [posts]
  * @property {RainbowPost[]} [nearbyPosts]
  * @property {number} [nearbyRadiusMi]
@@ -460,9 +462,9 @@ function photoMetadataList(post) {
 
 /**
  * @param {RainbowPost} post
- * @param {{ values: RainbowValues, viewer: RainbowData['user'], single?: boolean, returnTo?: 'feed' | 'post', returnPostId?: string, feedBefore?: string, feedPageSize?: string, threadPrev?: boolean, threadNext?: boolean }} options
+ * @param {{ values: RainbowValues, viewer: RainbowData['user'], single?: boolean, returnTo?: 'feed' | 'post', returnPostId?: string, feedBefore?: string, feedPageSize?: string, threadPrev?: boolean, threadNext?: boolean, timeOptions?: import('../../../shared/templates/relative-time.js').RelativeTimeOptions }} options
  */
-function rainbowPostCard(post, { values, viewer, single = false, returnTo = 'feed', returnPostId, feedBefore, feedPageSize, threadPrev = false, threadNext = false }) {
+function rainbowPostCard(post, { values, viewer, single = false, returnTo = 'feed', returnPostId, feedBefore, feedPageSize, threadPrev = false, threadNext = false, timeOptions }) {
 	const isSignedIn = Boolean(viewer);
 	const canDelete = Boolean(viewer && (viewer.id === post.userId || viewer.is_owner === 1));
 	const actionReturnTo = single ? 'post' : returnTo;
@@ -496,7 +498,7 @@ function rainbowPostCard(post, { values, viewer, single = false, returnTo = 'fee
 		<div data-post-content>
 			<header>
 				${postAuthor({ senderName: post.senderName, senderIsOwner: post.senderIsOwner })}
-				<a href="${permalink}" data-target="#main">${postTime(post.createdAt)}</a>
+				<a href="${permalink}" data-target="#main">${postTime(post.createdAt, timeOptions)}</a>
 			</header>
 			${post.content && html`<p data-post-body>${linkify(post.content)}</p>`}
 			${post.photoMime && imageLightboxFigure({
@@ -530,7 +532,7 @@ function rainbowPostCard(post, { values, viewer, single = false, returnTo = 'fee
 
 /**
  * @param {RainbowPost} post
- * @param {{ values: RainbowValues, viewer: RainbowData['user'], isReply?: boolean, returnTo?: 'feed' | 'post', returnPostId?: string, feedBefore?: string, feedPageSize?: string, hasNextSibling?: boolean }} options
+ * @param {{ values: RainbowValues, viewer: RainbowData['user'], isReply?: boolean, returnTo?: 'feed' | 'post', returnPostId?: string, feedBefore?: string, feedPageSize?: string, hasNextSibling?: boolean, timeOptions?: import('../../../shared/templates/relative-time.js').RelativeTimeOptions }} options
  * @returns {import('../../../shared/html.js').Raw}
  */
 function rainbowThreadItem(post, options) {
@@ -661,6 +663,7 @@ function photoComposeForm(data) {
 /** @param {RainbowData} data */
 function photosSection(data) {
 	const { user, values = {}, notice, postError } = data;
+	const timeOptions = { timeZone: data.timeZone, nowMs: data.nowMs };
 	const isSignedIn = Boolean(user);
 	const canPost = Boolean(user && user.email_verified === 1);
 	const backHref = rainbowHref(values);
@@ -694,6 +697,7 @@ function photosSection(data) {
 			returnPostId: selected.id,
 			threadPrev: index > 0,
 			threadNext: true,
+			timeOptions,
 		});
 	})}
 				${rainbowPostCard(selected, {
@@ -702,6 +706,7 @@ function photosSection(data) {
 		single: true,
 		threadPrev: ancestors.length > 0,
 		threadNext: replies.length > 0,
+		timeOptions,
 	})}
 				${replies.length ? html`<ol class="list-plain" aria-label="Replies" data-post-replies>
 					${replies.map((reply, index) => {
@@ -712,6 +717,7 @@ function photosSection(data) {
 			returnTo: 'post',
 			returnPostId: selected.id,
 			hasNextSibling: index < replies.length - 1,
+			timeOptions,
 		});
 	})}
 				</ol>` : html``}
@@ -738,14 +744,14 @@ function photosSection(data) {
 		feedMarkup = html`<div data-all-sightings>
 			<h3>More rainbow photos</h3>
 			<ol class="list-plain" aria-label="Rainbow photos" data-feed-list>
-				${otherPosts.map((post) => { return rainbowThreadItem(post, { values, viewer: user ?? null, returnTo: 'feed', feedBefore: data.feedBefore, feedPageSize: data.feedPageSize }); })}
+				${otherPosts.map((post) => { return rainbowThreadItem(post, { values, viewer: user ?? null, returnTo: 'feed', feedBefore: data.feedBefore, feedPageSize: data.feedPageSize, timeOptions }); })}
 			</ol>
 		</div>`;
 	} else if (nearbyPosts.length > 0) {
 		feedMarkup = html``;
 	} else if (posts.length > 0) {
 		feedMarkup = html`<ol class="list-plain" aria-label="Rainbow photos" data-feed-list>
-			${posts.map((post) => { return rainbowThreadItem(post, { values, viewer: user ?? null, returnTo: 'feed', feedBefore: data.feedBefore, feedPageSize: data.feedPageSize }); })}
+			${posts.map((post) => { return rainbowThreadItem(post, { values, viewer: user ?? null, returnTo: 'feed', feedBefore: data.feedBefore, feedPageSize: data.feedPageSize, timeOptions }); })}
 		</ol>`;
 	}
 
@@ -766,7 +772,7 @@ function photosSection(data) {
 		${nearbyPosts.length > 0 && html`<div data-nearby-sightings>
 			<h3>Nearby sightings${data.nearbyRadiusMi ? ` (within ${data.nearbyRadiusMi} mi)` : ''}</h3>
 			<ol class="list-plain" aria-label="Nearby rainbow photos" data-nearby-list>
-				${nearbyPosts.map((post) => { return rainbowThreadItem(post, { values, viewer: user ?? null, returnTo: 'feed', feedBefore: data.feedBefore, feedPageSize: data.feedPageSize }); })}
+				${nearbyPosts.map((post) => { return rainbowThreadItem(post, { values, viewer: user ?? null, returnTo: 'feed', feedBefore: data.feedBefore, feedPageSize: data.feedPageSize, timeOptions }); })}
 			</ol>
 		</div>`}
 		${feedMarkup}
@@ -836,6 +842,7 @@ export function rainbowHourFragment(data = {}) {
 		open: Boolean(data.openCompose),
 		replyToPost: data.replyToPost,
 		mediaSrcFor: rainbowMediaSrc,
+		timeOptions: { timeZone: data.timeZone, nowMs: data.nowMs },
 		error: data.postError,
 		body: photoComposeForm(data),
 		attrs: html` compose-title="Post a Rainbow Photo" reply-title="Reply" compose-submit="Post rainbow photo" reply-submit="Reply"`,
@@ -858,6 +865,7 @@ export function rainbowHourPage(data = {}) {
 			<link rel="stylesheet" href="${paths.postComposer}styles.css" />
 			<link rel="stylesheet" href="${paths.composeDialog}styles.css" />
 			<link rel="stylesheet" href="${paths.imageLightbox}styles.css" />
+			<link rel="stylesheet" href="${paths.relativeTime}styles.css" />
 			<meta name="theme-color" content="#38bdf8" />`,
 		scripts: html`<script type="module" src="./app.js" data-service-worker="./sw.js"></script>`,
 	});

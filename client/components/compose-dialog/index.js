@@ -11,7 +11,7 @@ function updateReplyContext(context, article) {
 	if (avatar instanceof HTMLImageElement) { avatar.removeAttribute('loading'); }
 	context.querySelector('[data-post-avatar]')?.replaceChildren(...(avatar ? [avatar] : []));
 
-	const author = article?.querySelectorAll('header strong, header [data-badge="admin"], header time') ?? [];
+	const author = article?.querySelectorAll('header strong, header [data-badge="admin"], header relative-time, header time:not(relative-time time)') ?? [];
 	context.querySelector('header')?.replaceChildren(...Array.from(author, (node) => { return node.cloneNode(true); }));
 	const name = article?.querySelector('header strong')?.textContent?.trim();
 	context.querySelector('[data-replying-to] strong')?.replaceChildren(name || 'this post');

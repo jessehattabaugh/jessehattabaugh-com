@@ -5,6 +5,7 @@ import '../../components/post-like/index.js';
 import '../../components/post-composer/index.js';
 import '../../components/compose-dialog/index.js';
 import '../../components/image-lightbox/index.js';
+import '../../components/relative-time/index.js';
 import { composerKind, composerLabels } from '../../../shared/messages/composer.js';
 import { EXIF_HEADER_READ_BYTES, extractImageMetadata, formatPhotoExifItems } from '../../../shared/media/exif.js';
 
@@ -171,6 +172,11 @@ function threadSignature(list) {
 		for (const embed of clone.querySelectorAll('youtube-embed')) {
 			embed.removeAttribute('data-active');
 			embed.replaceChildren();
+		}
+		for (const relative of clone.querySelectorAll('relative-time')) {
+			const time = relative.querySelector('time');
+			const datetime = relative.getAttribute('datetime') ?? time?.getAttribute('datetime') ?? '';
+			relative.replaceChildren(datetime);
 		}
 		return clone.innerHTML;
 	}

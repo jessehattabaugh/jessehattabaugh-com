@@ -74,6 +74,10 @@ test('signed-in users can post a rainbow photo with EXIF metadata while signed-o
 
 		const postCard = page.locator('article[data-post]').filter({ hasText: marker });
 		await expect(postCard).toBeVisible();
+		const postTimestamp = postCard.locator('header relative-time time[datetime]');
+		await expect(postTimestamp).toHaveText(/^(now|\d+ minutes? ago)$/);
+		await expect(postTimestamp).not.toHaveText(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC/);
+		expect(await postTimestamp.getAttribute('title')).toBeTruthy();
 		await expect(postCard.locator('form[data-like-form] input[name^="forecast"]')).toHaveCount(0);
 		await expect(postCard.locator('form[data-like-form] input[name="returnTo"]')).toHaveValue('/apps/rainbow-hour/');
 		await expect(postCard.getByRole('img', { name: altText, exact: true })).toBeVisible();

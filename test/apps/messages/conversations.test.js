@@ -20,6 +20,9 @@ test('an owner selects a conversation and replies; the visitor attaches a photo 
 	const visitorThread = page.getByRole('list', { name: 'Messages', exact: true });
 	const visitorItem = visitorThread.getByRole('listitem').filter({ hasText: message });
 	await expect(visitorItem).toBeVisible();
+	const visitorTime = visitorItem.locator('[data-message-meta] relative-time time[datetime]');
+	await expect(visitorTime).toHaveText(/^(now|\d+ minutes? ago)$/);
+	await expect(visitorTime).not.toHaveText(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC/);
 	const visitorImg = visitorItem.locator('img');
 	await expect.poll(() => {
 		return visitorImg.evaluate((el) => { return el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0; });

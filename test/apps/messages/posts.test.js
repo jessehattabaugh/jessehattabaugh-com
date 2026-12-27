@@ -32,6 +32,10 @@ test('the owner publishes a post with a photo, OpenGraph link preview, share lin
 	await expect(item).toBeVisible();
 	const postId = await item.locator('article[data-post]').getAttribute('data-post');
 	if (!postId) { throw new Error('Expected published post ID'); }
+	const postTimestamp = item.locator('header relative-time time[datetime]');
+	await expect(postTimestamp).toHaveText(/^(now|\d+ minutes? ago)$/);
+	await expect(postTimestamp).not.toHaveText(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC/);
+	expect(await postTimestamp.getAttribute('title')).toBeTruthy();
 	await expect(item.getByRole('link', { name: 'https://example.com/' })).toBeVisible();
 	const img = item.getByRole('img', { name: altText, exact: true });
 	await expect(img).toBeVisible();
@@ -46,6 +50,7 @@ test('the owner publishes a post with a photo, OpenGraph link preview, share lin
 	await item.getByRole('link', { name: /^Reply\b/ }).click();
 	const reply = page.getByRole('dialog', { name: 'Reply', exact: true });
 	const context = reply.locator('[data-reply-context]');
+	await expect(context.locator('header relative-time time[datetime]')).toHaveText(/^(now|\d+ minutes? ago)$/);
 	await expect(context.getByRole('img', { name: altText, exact: true })).toBeVisible();
 	await expect(context.getByRole('link')).toHaveCount(0);
 	await reply.getByRole('link', { name: 'Close composer' }).click();
@@ -77,6 +82,7 @@ test('the owner publishes a post with a photo, OpenGraph link preview, share lin
 		const permalink = new URL(permalinkHref ?? '', page.url());
 		await anonPage.goto(`${permalink.pathname}${permalink.search}`);
 		await expect(anonPage.getByText(marker)).toBeVisible();
+		await expect(anonPage.locator('article[data-post] header relative-time time[datetime]')).toHaveText(/^(now|\d+ minutes? ago)$/);
 		const permalinkImg = anonPage.getByRole('img', { name: altText, exact: true });
 		await expect(permalinkImg).toBeVisible();
 		await expect.poll(() => {
@@ -356,5 +362,40 @@ test('post visibility and owner action controls render as evenly spaced icon but
 		expect(await page.evaluate(() => { return document.documentElement.scrollWidth <= window.innerWidth; })).toBe(true);
 	} finally {
 		await visitorContext.close();
+	}
+});
+
+test('backdated Jessages posts render relative dates and localized tooltips in the browser timezone', { tag: '@once' }, async ({ browser, identities }, testInfo) => {
+	const owner = await identities.owner();
+	const marker = `Timezone post ${randomUUID()}`;
+	const postDateUtc = '2026-12-26 06:00:00';
+	const fixedNow = new Date('2026-12-27T16:00:00.000Z');
+
+	const context = await browser.newContext({ ...testInfo.project.use, timezoneId: 'America/Los_Angeles', locale: 'en-US' });
+	try {
+		const page = await context.newPage();
+		await signIn(page, owner);
+		await page.getByRole('link', { name: 'New post', exact: true }).click();
+		const dialog = page.getByRole('dialog', { name: 'New post', exact: true });
+		await dialog.getByLabel('What’s happening?', { exact: true }).fill(marker);
+		await dialog.getByRole('button', { name: 'Post', exact: true }).click();
+
+		const item = page.getByRole('list', { name: 'All messages', exact: true }).getByRole('listitem').filter({ hasText: marker });
+		await expect(item).toBeVisible();
+		const postId = await item.locator('article[data-post]').getAttribute('data-post');
+		if (!postId) { throw new Error('Expected published post ID'); }
+
+		const db = await previewDatabase();
+		await db.prepare('UPDATE messages SET created_at = ?, published_at = ? WHERE id = ?').bind(postDateUtc, postDateUtc, postId).run();
+
+		await page.clock.install({ time: fixedNow });
+		await page.goto('/apps/messages/');
+		const postTimeEl = page.locator(`article[data-post="${postId}"] header relative-time time[datetime]`);
+		await expect(postTimeEl).toHaveText('2 days ago');
+		await expect(postTimeEl).toHaveAttribute('title', /Dec 25, 2026/);
+		await expect(postTimeEl).toHaveAttribute('title', /10:00 PM PST/);
+		await expect(postTimeEl).not.toHaveAttribute('title', /UTC/);
+	} finally {
+		await context.close();
 	}
 });

@@ -1,13 +1,6 @@
 import { html } from '../html.js';
 import { paths } from '../routes.js';
-
-/**
- * Format an ISO UTC timestamp string into a concise human-readable UTC label.
- * @param {string} iso
- */
-export function formatTimestamp(iso) {
-	return iso.replace('T', ' ').replace(/\.\d+Z$/, ' UTC');
-}
+import { relativeTime } from './relative-time.js';
 
 /**
  * Render plain text with clickable HTTP(S) URLs; every segment is escaped by `html`.
@@ -65,9 +58,12 @@ export function postAuthor(post) {
 		${Boolean(post.senderIsOwner) && html`<span data-badge="admin">Admin</span>`}`;
 }
 
-/** @param {string} timestamp */
-export function postTime(timestamp) {
-	return html`<time datetime="${timestamp}">${formatTimestamp(timestamp)}</time>`;
+/**
+ * @param {string} timestamp
+ * @param {import('./relative-time.js').RelativeTimeOptions} [options]
+ */
+export function postTime(timestamp, options) {
+	return relativeTime(timestamp, options);
 }
 
 /**
@@ -100,8 +96,9 @@ export function replyControl({ href, postId, replyCount = 0, returnTo = 'feed', 
  * Render the server-rendered parent post preview inside `<compose-dialog>`.
  * @param {ReplyPreviewPost | null | undefined} post
  * @param {(id: string) => string} mediaSrcFor
+ * @param {import('./relative-time.js').RelativeTimeOptions} [timeOptions]
  */
-export function replyContext(post, mediaSrcFor) {
+export function replyContext(post, mediaSrcFor, timeOptions) {
 	const image = post?.media?.find((item) => { return item.kind === 'image'; });
 	const video = post?.media?.find((item) => { return item.kind === 'video'; });
 	const media = image
@@ -110,7 +107,7 @@ export function replyContext(post, mediaSrcFor) {
 	return html`<div data-reply-context${!post && html` hidden`}>
 		<div data-post-avatar>${post && postAvatar({ senderName: post.senderName, senderIsOwner: post.senderIsOwner })}</div>
 		<div data-reply-context-main>
-			<header>${post && html`${postAuthor(post)} ${postTime(post.publishedAt ?? post.createdAt)}`}</header>
+			<header>${post && html`${postAuthor(post)} ${postTime(post.publishedAt ?? post.createdAt, timeOptions)}`}</header>
 			<p data-reply-context-body>${post?.content}</p>
 			<div data-reply-context-media>${media}</div>
 			<p data-replying-to>Replying to <strong>${post?.senderName?.trim() || 'this post'}</strong></p>
@@ -128,6 +125,7 @@ export function replyContext(post, mediaSrcFor) {
  * @param {boolean} [opts.open]
  * @param {ReplyPreviewPost | null} [opts.replyToPost]
  * @param {(id: string) => string} [opts.mediaSrcFor]
+ * @param {import('./relative-time.js').RelativeTimeOptions} [opts.timeOptions]
  * @param {string} [opts.error]
  * @param {string} [opts.errorId]
  * @param {import('../html.js').Raw} opts.body
@@ -141,6 +139,7 @@ export function composeDialog({
 	open = false,
 	replyToPost = null,
 	mediaSrcFor = (mediaId) => { return `${paths.messagesMedia}?id=${encodeURIComponent(mediaId)}`; },
+	timeOptions,
 	error,
 	errorId = 'compose-error',
 	body,
@@ -152,7 +151,7 @@ export function composeDialog({
 			<h2 id="${titleId}" data-dialog-title>${title}</h2>
 			<a href="${closeHref}" aria-label="Close composer" data-dialog-close>${closeIcon}</a>
 		</header>
-		${replyContext(replyToPost, mediaSrcFor)}
+		${replyContext(replyToPost, mediaSrcFor, timeOptions)}
 		${error && open && html`<p id="${errorId}" role="alert" data-form-error>${error}</p>`}
 		${body}
 	</dialog></compose-dialog>`;
