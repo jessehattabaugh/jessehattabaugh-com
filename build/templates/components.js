@@ -55,7 +55,7 @@ const showcases = new Map([
 		</div>`;
 	}],
 	['image-lightbox', () => {
-		return html`<div data-lightbox-demo>
+		return html`<div id="catalog-lightbox-demo" data-lightbox-demo>
 			${imageLightboxFigure({
 				id: 'catalog-demo',
 				src: paths.portrait,
@@ -63,7 +63,7 @@ const showcases = new Map([
 				width: 640,
 				height: 805,
 				exif: sampleExif,
-				closeHref: paths.imageLightbox,
+				closeHref: '#catalog-lightbox-demo',
 			})}
 			${imageLightbox({ id: 'catalog-image-lightbox', scope: '[data-lightbox-demo]' })}
 		</div>`;

@@ -25,6 +25,21 @@ test('catalog showcases components and links to documentation', async ({ page })
 	await expect(page.getByRole('heading', { name: 'Web Counter', level: 1 })).toBeVisible();
 });
 
+test('catalog image-lightbox Close link stays on the catalog page without JS', { tag: ['@no-js', '@desktop'] }, async ({ page }) => {
+	await page.goto(paths.components);
+	const card = page.getByRole('region', { name: 'image-lightbox', exact: true });
+	await card.getByRole('link', { name: 'View full image: Portrait of Jesse Hattabaugh', exact: true }).click();
+	await expect(page).toHaveURL(new RegExp(`${paths.components}#media-catalog-demo$`));
+	await expect(card.locator('a[data-lightbox-backdrop]')).toHaveAttribute('href', '#catalog-lightbox-demo');
+	const closeLink = card.getByRole('link', { name: 'Close image', exact: true });
+	await expect(closeLink).toBeVisible();
+	await expect(closeLink).toHaveAttribute('href', '#catalog-lightbox-demo');
+	await closeLink.click();
+	await expect(page).toHaveURL(new RegExp(`${paths.components}#catalog-lightbox-demo$`));
+	await expect(page.getByRole('heading', { name: 'Components', level: 1 })).toBeVisible();
+	await expect(closeLink).toBeHidden();
+});
+
 test('catalog exposes the site-wide IDE manifest with resolvable registrations', { tag: '@once' }, async ({ page, request }) => {
 	await page.goto(paths.components);
 	const manifestLink = page.getByRole('link', { name: 'site-wide Custom Elements Manifest' });
