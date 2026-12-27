@@ -861,12 +861,14 @@ export function rainbowHourPage(data = {}) {
 		description: 'Spot real rainbow chances using directional rain forecasts, sun-side cloud breaks, cloud height, altitude, and Earth’s curve.',
 		body: rainbowHourFragment(data),
 		head: html`
+			<link rel="preload" as="font" type="font/woff2" href="${paths.fontDisplay}" crossorigin />
+			<link rel="preload" as="font" type="font/woff2" href="${paths.fontSans}" crossorigin />
 			<link rel="stylesheet" href="${paths.postLike}styles.css" />
 			<link rel="stylesheet" href="${paths.postComposer}styles.css" />
 			<link rel="stylesheet" href="${paths.composeDialog}styles.css" />
 			<link rel="stylesheet" href="${paths.imageLightbox}styles.css" />
 			<link rel="stylesheet" href="${paths.relativeTime}styles.css" />
-			<meta name="theme-color" content="#38bdf8" />`,
+			<meta name="theme-color" content="#ebf4ff" />`,
 		scripts: html`<script type="module" src="./app.js" data-service-worker="./sw.js"></script>`,
 	});
 }

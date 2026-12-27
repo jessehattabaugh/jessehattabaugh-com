@@ -2,13 +2,13 @@
 	"id": "/apps/rainbow-hour/",
 	"name": "Rainbow Hour",
 	"short_name": "Rainbow Hour",
-	"description": "A nudge when rain clears under a low sun and a rainbow is likely.",
+	"description": "Never miss a rainbow. Live 0–100% sky score, customizable push alerts, and community rainbow sightings.",
 	"start_url": "./",
 	"scope": "./",
 	"display": "standalone",
 	"orientation": "any",
-	"theme_color": "#38bdf8",
-	"background_color": "#bae6fd",
+	"theme_color": "#ebf4ff",
+	"background_color": "#ebf4ff",
 	"icons": [
 		{
 			"src": "icon.svg",
