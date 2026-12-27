@@ -3,7 +3,7 @@ import { parseHTML, setHTML } from '../../enhance/fragments.js';
 import { registerAppWorker } from '../../enhance/worker.js';
 import {
 	ALLOWED_IMAGE_TYPES, ALLOWED_VIDEO_TYPES, MAX_IMAGE_BYTES, MAX_RAW_IMAGE_BYTES,
-	MAX_VIDEO_BYTES, MAX_RAW_VIDEO_BYTES, MAX_CONVERTIBLE_VIDEO_SECONDS, composerLabels,
+	MAX_VIDEO_BYTES, MAX_RAW_VIDEO_BYTES, MAX_CONVERTIBLE_VIDEO_SECONDS, composerKind, composerLabels,
 	formatMegabytes, mediaChoice, mediaLimits, photoChoice, videoChoice, videoDurationRule,
 } from '../../../shared/messages/composer.js';
 
@@ -513,7 +513,8 @@ export class ComposeDialog extends HTMLElement {
 		const openComposer = (reply) => {
 			const context = dialog.querySelector('[data-reply-context]');
 			const senderName = context instanceof HTMLElement ? updateReplyContext(context, reply?.article) : undefined;
-			const labels = composerLabels(this.hasAttribute('data-owner'), Boolean(reply), senderName);
+			const kind = composerKind(this.hasAttribute('data-owner'), Boolean(reply));
+			const labels = composerLabels(kind, senderName);
 			const title = dialog.querySelector('#compose-dialog-title');
 			if (title) { title.textContent = labels.title; }
 			clearDialogErrors(dialog);

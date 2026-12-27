@@ -207,7 +207,7 @@ test('reply attachments stay private until published and server validation keeps
 			/** @type {HTMLTextAreaElement} */ (element).value = 'y'.repeat(10001);
 		});
 		await dialog.getByRole('button', { name: 'Reply', exact: true }).click();
-		await expect(dialog.getByRole('alert')).toContainText('10,000');
+		await expect(dialog.getByRole('alert')).toHaveText('Write a reply (up to 10,000 characters) or attach a photo or video.');
 		await expect(dialog.locator('[data-reply-context]')).toContainText(postMarker);
 		await expect(dialog.getByLabel('Write your reply', { exact: true })).toHaveValue('y'.repeat(10001));
 		await expect(dialog.locator('input[name="returnTo"]')).toHaveValue('post');
