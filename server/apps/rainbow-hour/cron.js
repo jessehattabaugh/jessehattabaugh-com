@@ -5,6 +5,7 @@ import {
 	RAIN_RADIUS_DEFAULT_MI,
 	MAX_SUN_CLOUD_DEFAULT_PCT,
 	MIN_RAIN_PROB_DEFAULT_PCT,
+	SCORE_THRESHOLD_DEFAULT,
 	MAX_AUTO_TERRAIN_ALLOWANCE_DEG,
 	altitudeSunAllowanceDeg,
 	normalizeMaxSunAngle,
@@ -12,6 +13,7 @@ import {
 	normalizeRainRadiusMi,
 	normalizeMaxSunCloudPct,
 	normalizeMinRainProbPct,
+	normalizeScoreThreshold,
 	assessRainbowHour,
 } from '../../../shared/rainbow-hour/rainbow.js';
 import { fetchRainbowWeather } from '../../../shared/rainbow-hour/weather.js';
@@ -50,7 +52,7 @@ export async function rainbowWakeCron(env) {
 	const soon = now + ENTERING_LOOKAHEAD_MS;
 	const subs = await listRainbowSubscriptions(DB, now - WAKE_MIN_INTERVAL_MS);
 
-	/** @type {Array<{ sub: import('./data.js').RainbowSubscription, sun: { altitudeDeg: number, azimuthDeg: number }, rainRadiusMi: number, maxAlt: number, altitudeM: number | null, maxCloud: number, minRainProb: number }>} */
+	/** @type {Array<{ sub: import('./data.js').RainbowSubscription, sun: { altitudeDeg: number, azimuthDeg: number }, rainRadiusMi: number, maxAlt: number, altitudeM: number | null, maxCloud: number, minRainProb: number, scoreThreshold: number | null }>} */
 	const eligible = [];
 	for (const sub of subs) {
 		const maxAlt = normalizeMaxSunAngle(sub.max_sun_angle);
@@ -74,6 +76,9 @@ export async function rainbowWakeCron(env) {
 			altitudeM,
 			maxCloud: normalizeMaxSunCloudPct(sub.max_sun_cloud_pct),
 			minRainProb: normalizeMinRainProbPct(sub.min_rain_prob_pct),
+			scoreThreshold: sub.score_threshold !== null && sub.score_threshold !== undefined
+				? normalizeScoreThreshold(sub.score_threshold)
+				: null,
 		});
 	}
 
@@ -126,7 +131,7 @@ export async function rainbowWakeCron(env) {
 			/** @type {Map<string, typeof group>} */
 			const byPrefs = new Map();
 			for (const item of group) {
-				const prefKey = `${item.maxAlt}|${item.altitudeM ?? ''}|${item.rainRadiusMi}|${item.maxCloud}|${item.minRainProb}`;
+				const prefKey = `${item.maxAlt}|${item.altitudeM ?? ''}|${item.rainRadiusMi}|${item.maxCloud}|${item.minRainProb}|${item.scoreThreshold ?? 'legacy'}`;
 				const list = byPrefs.get(prefKey);
 				if (list) {
 					list.push(item);
@@ -145,20 +150,26 @@ export async function rainbowWakeCron(env) {
 					minRainProbPct: sample.minRainProb,
 					imminentOnly: true,
 				});
-				if (assessment.state !== 'rainbow') {
+				const shouldAlert = sample.scoreThreshold !== null
+					? (assessment.isActive && assessment.score >= sample.scoreThreshold)
+					: (assessment.state === 'rainbow');
+				if (!shouldAlert) {
 					return [];
 				}
 
 				const rainDistanceMi = assessment.rainCurtain?.distanceMi ?? 0;
 				const sunCloudPct = assessment.sunCorridor?.blockingCloudPct ?? 0;
 				const body = rainDistanceMi > 0
-					? `Rain ~${rainDistanceMi} mi ${assessment.direction} with ${sunCloudPct}% clouds toward the sun. Step outside and look ${assessment.direction}!`
-					: `Local rain with ${sunCloudPct}% clouds toward the sun. Step outside and look ${assessment.direction}!`;
+					? `${assessment.score}% Rainbow Score! Rain ~${rainDistanceMi} mi ${assessment.direction} with ${sunCloudPct}% clouds toward the sun. Look ${assessment.direction}!`
+					: `${assessment.score}% Rainbow Score! Local rain with ${sunCloudPct}% clouds toward the sun. Look ${assessment.direction}!`;
 
 				const linkParams = new URLSearchParams({
 					lat: String(latitude),
 					lon: String(longitude),
 				});
+				if (sample.scoreThreshold !== null && sample.scoreThreshold !== SCORE_THRESHOLD_DEFAULT) {
+					linkParams.set('threshold', String(sample.scoreThreshold));
+				}
 				if (sample.maxAlt !== RAINBOW_SUN_ALT_DEFAULT_MAX_DEG) {
 					linkParams.set('maxAngle', String(sample.maxAlt));
 				}

@@ -12,6 +12,9 @@ import {
 	MIN_RAIN_PROB_DEFAULT_PCT,
 	MIN_RAIN_PROB_MIN_PCT,
 	MIN_RAIN_PROB_MAX_PCT,
+	SCORE_THRESHOLD_DEFAULT,
+	SCORE_THRESHOLD_MIN,
+	SCORE_THRESHOLD_MAX,
 	ALTITUDE_MIN_M,
 	ALTITUDE_MAX_M,
 	MAX_AUTO_TERRAIN_ALLOWANCE_DEG,
@@ -23,6 +26,7 @@ import {
 	parseRainRadiusMi,
 	parseMaxSunCloudPct,
 	parseMinRainProbPct,
+	parseScoreThreshold,
 } from '../../../shared/rainbow-hour/rainbow.js';
 import { findCurrentOrNextRainbowHour } from '../../../shared/rainbow-hour/solar.js';
 import { fetchDirectionalRainbowWeather } from '../../../shared/rainbow-hour/weather.js';
@@ -46,42 +50,54 @@ import { logError } from '../../log.js';
 const page = createPageRenderer(rainbowHourPage, rainbowHourFragment);
 
 /**
- * Parse and validate all five Rainbow Hour tuning controls from raw strings.
- * Preserves the exact error copy required when `maxAngle` is invalid.
- * @param {{ rawMaxAngle: string | null, rawAlt: string | null, rawRainRadius: string | null, rawMaxCloud: string | null, rawMinRainProb: string | null }} raw
+ * Parse and validate Rainbow Hour tuning controls plus the 0–100% score threshold.
+ * Tracks `advancedError` separately so templates can auto-open the collapsed Advanced drawer on 422.
+ * @param {{ rawMaxAngle: string | null, rawAlt: string | null, rawRainRadius: string | null, rawMaxCloud: string | null, rawMinRainProb: string | null, rawThreshold: string | null }} raw
  */
-function parseTuningParams({ rawMaxAngle, rawAlt, rawRainRadius, rawMaxCloud, rawMinRainProb }) {
+function parseTuningParams({ rawMaxAngle, rawAlt, rawRainRadius, rawMaxCloud, rawMinRainProb, rawThreshold }) {
 	const maxAngleText = (rawMaxAngle ?? '').trim();
 	const altText = (rawAlt ?? '').trim();
 	const rainRadiusText = (rawRainRadius ?? '').trim();
 	const maxCloudText = (rawMaxCloud ?? '').trim();
 	const minRainProbText = (rawMinRainProb ?? '').trim();
+	const thresholdText = (rawThreshold ?? '').trim();
 
 	const parsedMaxAngle = maxAngleText === '' ? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG : parseMaxSunAngle(maxAngleText);
 	const parsedAlt = parseOptionalAltitudeM(altText);
 	const parsedRainRadius = rainRadiusText === '' ? RAIN_RADIUS_DEFAULT_MI : parseRainRadiusMi(rainRadiusText);
 	const parsedMaxCloud = maxCloudText === '' ? MAX_SUN_CLOUD_DEFAULT_PCT : parseMaxSunCloudPct(maxCloudText);
 	const parsedMinRainProb = minRainProbText === '' ? MIN_RAIN_PROB_DEFAULT_PCT : parseMinRainProbPct(minRainProbText);
+	const parsedThreshold = thresholdText === '' ? SCORE_THRESHOLD_DEFAULT : parseScoreThreshold(thresholdText);
 
 	const errors = [];
+	let advancedError = false;
 	if (parsedMaxAngle === null) {
+		advancedError = true;
 		errors.push(`Enter a maximum sun angle between ${RAINBOW_SUN_ALT_MIN_MAX_DEG}° and ${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}°.`);
 	}
 	if (Number.isNaN(parsedAlt)) {
+		advancedError = true;
 		errors.push(`Enter an altitude between ${ALTITUDE_MIN_M} and ${ALTITUDE_MAX_M} meters (or leave blank for auto).`);
 	}
 	if (parsedRainRadius === null) {
+		advancedError = true;
 		errors.push(`Enter a rain search radius between ${RAIN_RADIUS_MIN_MI} and ${RAIN_RADIUS_MAX_MI} miles.`);
 	}
 	if (parsedMaxCloud === null) {
+		advancedError = true;
 		errors.push(`Enter a max sun-side cloud cover between ${MAX_SUN_CLOUD_MIN_PCT}% and ${MAX_SUN_CLOUD_MAX_PCT}%.`);
 	}
 	if (parsedMinRainProb === null) {
+		advancedError = true;
 		errors.push(`Enter a minimum rain chance between ${MIN_RAIN_PROB_MIN_PCT}% and ${MIN_RAIN_PROB_MAX_PCT}%.`);
+	}
+	if (parsedThreshold === null) {
+		errors.push(`Enter a rainbow score threshold between ${SCORE_THRESHOLD_MIN}% and ${SCORE_THRESHOLD_MAX}%.`);
 	}
 
 	return {
 		valid: errors.length === 0,
+		advancedError,
 		error: errors.join(' '),
 		maxAngle: parsedMaxAngle ?? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG,
 		maxAngleValid: parsedMaxAngle !== null,
@@ -93,13 +109,15 @@ function parseTuningParams({ rawMaxAngle, rawAlt, rawRainRadius, rawMaxCloud, ra
 		maxCloudValid: parsedMaxCloud !== null,
 		minRainProbPct: parsedMinRainProb ?? MIN_RAIN_PROB_DEFAULT_PCT,
 		minRainProbValid: parsedMinRainProb !== null,
+		scoreThreshold: parsedThreshold ?? SCORE_THRESHOLD_DEFAULT,
+		thresholdValid: parsedThreshold !== null,
 	};
 }
 
 /**
  * Resolve forecast state and weather assessment for a set of query parameters.
  * @param {{ ctx: ExecutionContext, origin: string, params: URLSearchParams, nowMs: number }} options
- * @returns {Promise<{ values: RainbowValues, coords?: { latitude: number, longitude: number }, assessment?: import('../../../shared/rainbow-hour/rainbow.js').RainbowAssessment, maxAngle?: number, altitudeM?: number | null, rainRadiusMi?: number, maxSunCloudPct?: number, minRainProbPct?: number, openManual?: boolean, error?: string, status: number }>}
+ * @returns {Promise<{ values: RainbowValues, coords?: { latitude: number, longitude: number }, assessment?: import('../../../shared/rainbow-hour/rainbow.js').RainbowAssessment, maxAngle?: number, altitudeM?: number | null, rainRadiusMi?: number, maxSunCloudPct?: number, minRainProbPct?: number, scoreThreshold?: number, advancedError?: boolean, openManual?: boolean, error?: string, status: number }>}
  */
 async function loadForecastContext({ ctx, origin, params, nowMs }) {
 	const lat = params.get('lat');
@@ -109,6 +127,9 @@ async function loadForecastContext({ ctx, origin, params, nowMs }) {
 	const rawRainRadius = params.get('rainRadius');
 	const rawMaxCloud = params.get('maxCloud');
 	const rawMinRainProb = params.get('minRainProb');
+	const rawThreshold = params.get('threshold');
+	const rawFeed = params.get('feed');
+	const feed = rawFeed === 'nearby' || rawFeed === 'recent' ? rawFeed : undefined;
 
 	const tuning = parseTuningParams({
 		rawMaxAngle,
@@ -116,6 +137,7 @@ async function loadForecastContext({ ctx, origin, params, nowMs }) {
 		rawRainRadius,
 		rawMaxCloud,
 		rawMinRainProb,
+		rawThreshold,
 	});
 	const values = {
 		lat: lat ?? '',
@@ -125,6 +147,8 @@ async function loadForecastContext({ ctx, origin, params, nowMs }) {
 		rainRadius: rawRainRadius ?? '',
 		maxCloud: rawMaxCloud ?? '',
 		minRainProb: rawMinRainProb ?? '',
+		threshold: rawThreshold ?? '',
+		...(feed ? { feed } : {}),
 	};
 	const tuningProps = {
 		maxAngle: tuning.maxAngleValid ? tuning.maxAngle : undefined,
@@ -132,6 +156,8 @@ async function loadForecastContext({ ctx, origin, params, nowMs }) {
 		rainRadiusMi: tuning.rainRadiusValid ? tuning.rainRadiusMi : undefined,
 		maxSunCloudPct: tuning.maxCloudValid ? tuning.maxSunCloudPct : undefined,
 		minRainProbPct: tuning.minRainProbValid ? tuning.minRainProbPct : undefined,
+		scoreThreshold: tuning.thresholdValid ? tuning.scoreThreshold : undefined,
+		advancedError: tuning.advancedError,
 	};
 
 	if (lat === null && lon === null) {
@@ -264,6 +290,8 @@ async function renderRainbowPage({
 		: Number.NaN;
 	const pageSize = Number.isInteger(rawPageSize) && rawPageSize >= 1 && rawPageSize < PHOTOS_PAGE_SIZE ? rawPageSize : PHOTOS_PAGE_SIZE;
 	const customPageSize = pageSize !== PHOTOS_PAGE_SIZE ? String(pageSize) : undefined;
+	const rawFeed = (url.searchParams.get('feed') ?? '').trim();
+	const feedFilter = rawFeed === 'nearby' || rawFeed === 'recent' ? rawFeed : undefined;
 	const before = (beforeOverride ?? url.searchParams.get('before') ?? '').trim() || undefined;
 	const queryReplyTo = (url.searchParams.get('replyTo') ?? '').trim();
 	const replyToId = extra.replyToId ?? (queryReplyTo || undefined);
@@ -373,6 +401,7 @@ async function renderRainbowPage({
 		nearbyPosts: postsData.nearbyPosts,
 		nearbyRadiusMi: nearby?.radiusMi,
 		photosPagination,
+		feedFilter,
 		feedBefore: postsData.isPaginated ? before : undefined,
 		feedPageSize: customPageSize,
 		...extra,
@@ -415,6 +444,8 @@ export const rainbowHandlers = {
 		const rainRadiusText = form.get('rainRadius') === null ? '' : String(form.get('rainRadius')).trim();
 		const maxCloudText = form.get('maxCloud') === null ? '' : String(form.get('maxCloud')).trim();
 		const minRainProbText = form.get('minRainProb') === null ? '' : String(form.get('minRainProb')).trim();
+		const rawThresholdField = form.get('threshold') ?? form.get('scoreThreshold');
+		const thresholdText = rawThresholdField === null ? '' : String(rawThresholdField).trim();
 
 		const values = {
 			lat: latRaw,
@@ -424,6 +455,7 @@ export const rainbowHandlers = {
 			rainRadius: rainRadiusText,
 			maxCloud: maxCloudText,
 			minRainProb: minRainProbText,
+			threshold: thresholdText,
 		};
 		const endpoint = String(form.get('endpoint') ?? '');
 		if (!validPushEndpoint(endpoint, [url.origin, env.SITE_ORIGIN])) {
@@ -452,6 +484,7 @@ export const rainbowHandlers = {
 				rawRainRadius: rainRadiusText,
 				rawMaxCloud: maxCloudText,
 				rawMinRainProb: minRainProbText,
+				rawThreshold: thresholdText,
 			});
 			const p256dh = String(form.get('p256dh') ?? '');
 			const auth = String(form.get('auth') ?? '');
@@ -473,6 +506,8 @@ export const rainbowHandlers = {
 					rainRadiusMi: tuning.rainRadiusValid ? tuning.rainRadiusMi : undefined,
 					maxSunCloudPct: tuning.maxCloudValid ? tuning.maxSunCloudPct : undefined,
 					minRainProbPct: tuning.minRainProbValid ? tuning.minRainProbPct : undefined,
+					scoreThreshold: tuning.thresholdValid ? tuning.scoreThreshold : undefined,
+					advancedError: tuning.advancedError,
 					vapidPublicKey,
 					error: `Valid coordinates, timezone, forecast tuning settings, and subscription keys are required. ${tuning.error}`.trim(),
 				}, 422);
@@ -491,6 +526,7 @@ export const rainbowHandlers = {
 				rainRadiusMi: tuning.rainRadiusMi,
 				maxSunCloudPct: tuning.maxSunCloudPct,
 				minRainProbPct: tuning.minRainProbPct,
+				scoreThreshold: tuning.scoreThreshold,
 			});
 		}
 

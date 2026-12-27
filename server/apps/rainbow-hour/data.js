@@ -20,6 +20,7 @@ export { MAX_REPLY_DEPTH };
  * @property {number | null} rain_radius_mi
  * @property {number | null} max_sun_cloud_pct
  * @property {number | null} min_rain_prob_pct
+ * @property {number | null} score_threshold
  * @property {number | null} last_notified_at
  */
 
@@ -38,6 +39,7 @@ export { MAX_REPLY_DEPTH };
  * @property {number} rainRadiusMi
  * @property {number} maxSunCloudPct
  * @property {number} minRainProbPct
+ * @property {number} scoreThreshold
  */
 
 /**
@@ -51,9 +53,9 @@ export async function saveRainbowSubscription(db, sub) {
 		.prepare(
 			`INSERT INTO rainbow_subscriptions (
 			   id, user_id, endpoint, p256dh, auth, latitude, longitude, timezone,
-			   max_sun_angle, altitude_m, rain_radius_mi, max_sun_cloud_pct, min_rain_prob_pct
+			   max_sun_angle, altitude_m, rain_radius_mi, max_sun_cloud_pct, min_rain_prob_pct, score_threshold
 			 )
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			 ON CONFLICT(endpoint) DO UPDATE SET
 			   user_id = excluded.user_id,
 			   p256dh = excluded.p256dh,
@@ -65,7 +67,8 @@ export async function saveRainbowSubscription(db, sub) {
 			   altitude_m = excluded.altitude_m,
 			   rain_radius_mi = excluded.rain_radius_mi,
 			   max_sun_cloud_pct = excluded.max_sun_cloud_pct,
-			   min_rain_prob_pct = excluded.min_rain_prob_pct`,
+			   min_rain_prob_pct = excluded.min_rain_prob_pct,
+			   score_threshold = excluded.score_threshold`,
 		)
 		.bind(
 			sub.id,
@@ -81,6 +84,7 @@ export async function saveRainbowSubscription(db, sub) {
 			sub.rainRadiusMi,
 			sub.maxSunCloudPct,
 			sub.minRainProbPct,
+			sub.scoreThreshold,
 		)
 		.run();
 }
@@ -118,7 +122,7 @@ export async function hasRainbowSubscription(db, endpoint, userId) {
  * @returns {Promise<RainbowSubscription[]>}
  */
 export function listRainbowSubscriptions(db, notifiedBeforeMs) {
-	const columns = 'id, user_id, endpoint, p256dh, auth, latitude, longitude, timezone, max_sun_angle, altitude_m, rain_radius_mi, max_sun_cloud_pct, min_rain_prob_pct, last_notified_at';
+	const columns = 'id, user_id, endpoint, p256dh, auth, latitude, longitude, timezone, max_sun_angle, altitude_m, rain_radius_mi, max_sun_cloud_pct, min_rain_prob_pct, score_threshold, last_notified_at';
 	const statement = notifiedBeforeMs === undefined
 		? db.prepare(`SELECT ${columns} FROM rainbow_subscriptions`)
 		: db.prepare(`SELECT ${columns} FROM rainbow_subscriptions WHERE last_notified_at IS NULL OR last_notified_at <= ?`).bind(notifiedBeforeMs);
