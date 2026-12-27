@@ -39,7 +39,7 @@ import {
 
 /**
  * @typedef {object} RainbowData
- * @property {{ display_name: string } | null} [user]
+ * @property {{ display_name: string, email?: string | null, avatar?: string } | null} [user]
  * @property {string} [error]
  * @property {RainbowValues} [values]
  * @property {{ latitude: number, longitude: number }} [coords]

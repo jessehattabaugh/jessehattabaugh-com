@@ -21,13 +21,24 @@ export function loginRedirect(returnTo) {
 	return redirect(`${paths.login}?returnTo=${encodeURIComponent(returnTarget(returnTo))}`, {}, 302);
 }
 
-/** @param {Request} request @param {import('../types.js').Env} env */
+/** @typedef {import('../data/accounts.js').User & { avatar?: string }} SessionUser */
+
+/** Compute a Gravatar URL from an account email address without exposing the raw email.
+ * @param {string} email */
+async function avatarUrl(email) {
+	const encoded = new TextEncoder().encode(normalizeEmail(email));
+	const digest = await crypto.subtle.digest('SHA-256', encoded);
+	const hash = Array.from(new Uint8Array(digest), (byte) => { return byte.toString(16).padStart(2, '0'); }).join('');
+	return `https://www.gravatar.com/avatar/${hash}?s=80&d=mp`;
+}
+
+/** @param {Request} request @param {import('../types.js').Env} env @returns {Promise<SessionUser | null>} */
 export async function sessionUser(request, env) {
 	const id = await getSessionUser(request, env.SESSION_SECRET);
 	const user = id ? await getUserById(env.DB, id) : null;
 	// This release's host-only cookie is issued only after email or passkey proof.
 	// Legacy passkey accounts can enroll a recovery email after signing in.
-	return user;
+	return user?.email ? { ...user, avatar: await avatarUrl(user.email) } : user;
 }
 
 

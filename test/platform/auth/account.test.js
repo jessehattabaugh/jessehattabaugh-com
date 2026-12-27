@@ -1,5 +1,5 @@
 import { paths, routes } from '../../../shared/routes.js';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { test, expect, signOutOfJessages, openAccount, signIn, confirmationLink } from '../../shared/auth.js';
 
 test('invalid owner setup tokens can be corrected on Your account', { tag: '@desktop' }, async ({ page, identities }) => {
@@ -77,20 +77,47 @@ test('shared account controls validate, reject conflicting emails, and retain hi
 
 test('signed account status follows the visitor between apps and clears on sign-out', { tag: '@desktop' }, async ({ page, identities }) => {
 	const identity = identities.create();
+	const hash = createHash('sha256').update(identity.email.toLowerCase()).digest('hex');
 	await signIn(page, identity);
 	// These navigations share one page and must run in order.
 	/* eslint-disable no-await-in-loop */
 	for (const path of ['/apps/rainbow-hour/', '/apps/lightsfinder/']) {
 		await page.goto(path);
-		await expect(page.getByRole('navigation', { name: 'Site account', exact: true }).getByText(`Signed in as ${identity.name}.`, { exact: true })).toBeVisible();
+		const trigger = page.getByRole('navigation', { name: 'Site account', exact: true }).getByRole('button', { name: `Account menu for ${identity.name}`, exact: true });
+		await expect(trigger).toBeVisible();
+		await expect(trigger.locator('[data-avatar] img')).toHaveAttribute('src', new RegExp(`^https://www\\.gravatar\\.com/avatar/${hash}\\?`));
+		await expect(trigger.getByText(identity.name, { exact: true })).toBeVisible();
+		const identityName = trigger.locator('[data-identity] strong');
+		await expect(identityName).toHaveCSS('white-space', 'nowrap');
+		const lineMetrics = await identityName.evaluate((el) => {
+			const rect = el.getBoundingClientRect();
+			const range = document.createRange();
+			range.selectNodeContents(el);
+			const tops = new Set(Array.from(range.getClientRects(), (box) => { return Math.round(box.top); }));
+			const lineHeight = parseFloat(getComputedStyle(el).lineHeight);
+			return { height: rect.height, lineHeight, lines: tops.size };
+		});
+		expect(lineMetrics.lines).toBe(1);
+		expect(lineMetrics.height).toBeLessThanOrEqual(lineMetrics.lineHeight * 1.5);
 	}
 	/* eslint-enable no-await-in-loop */
 	await page.goto('/apps/messages/');
 	await expect(page.getByRole('button', { name: `Account menu for ${identity.name}`, exact: true })).toBeVisible();
 	await page.goto('/apps/rainbow-hour/');
+	await page.setViewportSize({ width: 390, height: 800 });
+	const rainbowTrigger = page.getByRole('navigation', { name: 'Site account', exact: true }).getByRole('button', { name: `Account menu for ${identity.name}`, exact: true });
+	await expect(rainbowTrigger.locator('[data-avatar] img')).toBeVisible();
+	await expect(rainbowTrigger.locator('[data-identity]')).toBeHidden();
+	await expect(rainbowTrigger.locator('[data-menu-indicator]')).toBeHidden();
+	await rainbowTrigger.click();
 	await page.getByRole('navigation', { name: 'Site account', exact: true }).getByRole('button', { name: 'Sign out', exact: true }).click();
+	await page.setViewportSize({ width: 1280, height: 720 });
 	await page.goto('/apps/lightsfinder/');
-	await expect(page.getByRole('navigation', { name: 'Site account', exact: true }).getByText('Signed out', { exact: true })).toBeVisible();
+	const signedOutTrigger = page.getByRole('navigation', { name: 'Site account', exact: true }).getByRole('button', { name: 'Account menu for signed-out visitor', exact: true });
+	await expect(signedOutTrigger).toBeVisible();
+	await signedOutTrigger.click();
+	await expect(page.getByRole('navigation', { name: 'Site account', exact: true }).getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
+	await expect(page.getByRole('navigation', { name: 'Site account', exact: true }).getByRole('button', { name: 'Sign out', exact: true })).toHaveCount(0);
 });
 
 /** @param {import('@playwright/test').Page} page */
@@ -122,14 +149,15 @@ test('signed-out app and About pages link to home and preserve the account retur
 	}, Promise.resolve());
 	const account = page.getByRole('navigation', { name: 'Site account', exact: true });
 	await expect(page.getByRole('navigation', { name: 'Main', exact: true })).toHaveCount(0);
-	await expect(account.getByText('Signed out', { exact: true })).toBeVisible();
+	await account.getByRole('button', { name: 'Account menu for signed-out visitor', exact: true }).click();
 	await expect(account.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
-	await account.getByRole('link', { name: 'Jesse Hattabaugh home', exact: true }).click();
+	await account.getByRole('link', { name: 'Back to jessehattabaugh.com', exact: true }).click();
 	await expect(page.getByRole('heading', { level: 1, name: routes.home.heading, exact: true })).toBeVisible();
 	await page.goto(paths.rainbowDocs);
 	await expectBottomLeftAccount(page);
-	await expect(account.getByRole('link', { name: 'Jesse Hattabaugh home', exact: true })).toBeVisible();
+	await account.getByRole('button', { name: 'Account menu', exact: true }).click();
+	await expect(account.getByRole('link', { name: 'Back to jessehattabaugh.com', exact: true })).toBeVisible();
 	await expect(page.getByRole('link', { name: /^Open / })).toHaveAttribute('href', paths.rainbow);
-	await account.getByRole('link', { name: 'Your account' }).click();
+	await account.getByRole('link', { name: 'Your account', exact: true }).click();
 	await expect(page).toHaveURL(`${paths.login}?returnTo=${encodeURIComponent(paths.rainbow)}`);
 });

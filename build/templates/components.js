@@ -1,3 +1,4 @@
+import { siteAccount } from '../../shared/templates/account.js';
 import { appInstall } from '../../shared/templates/app-install.js';
 import { codeBlockHead, codeExample } from '../../shared/templates/code-example.js';
 import { html } from '../../shared/html.js';
@@ -11,30 +12,8 @@ import { breadcrumb } from '../shared/breadcrumb.js';
 
 const componentsHead = html`${codeBlockHead}<link rel="stylesheet" href="${paths.appInstall}styles.css" /><link rel="stylesheet" href="${paths.pushSubscription}styles.css" /><link rel="stylesheet" href="${paths.siteAccount}styles.css" />`;
 
-/** @param {{ menuId: string, navLabel: string, compact?: boolean, signedIn?: boolean }} options */
-function sampleAccount({ menuId, navLabel, compact = false, signedIn = true }) {
-	const name = signedIn ? 'Jesse Hattabaugh' : 'Signed out';
-	const ariaLabel = signedIn ? `Account menu for ${name}` : 'Account menu for signed-out visitor';
-	return html`<site-account${compact && html` compact`}><nav aria-label="${navLabel}">
-		<button type="button" popovertarget="${menuId}" aria-label="${ariaLabel}">
-			<span data-avatar>${signedIn
-				? html`<img src="${paths.avatar}" alt="" width="40" height="40" />`
-				: html`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="${paths.siteAccount}icons.svg#account" /></svg>`}</span>
-			<span data-identity>
-				<strong>${name}</strong>
-				${signedIn && html`<span>@jesse</span>`}
-			</span>
-			<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false" data-menu-indicator><use href="${paths.siteAccount}icons.svg#more" /></svg>
-		</button>
-		<div popover id="${menuId}">
-			${signedIn
-				? html`<a href="${paths.profile}?returnTo=${encodeURIComponent(paths.siteAccount)}">Your account</a>
-				<form method="post" action="${paths.logout}" aria-label="Sign out" data-no-enhance><input type="hidden" name="returnTo" value="${paths.siteAccount}" /><button type="submit">Sign out</button></form>`
-				: html`<a href="${paths.login}?returnTo=${encodeURIComponent(paths.siteAccount)}">Sign in</a>`}
-			<a href="${paths.home}">Back to jessehattabaugh.com</a>
-		</div>
-	</nav></site-account>`;
-}
+// eslint-disable-next-line camelcase
+const sampleUser = { display_name: 'Jesse Hattabaugh', email: 'jesse@jessehattabaugh.com', avatar: paths.avatar };
 
 /** @param {string} label @param {string} language @param {string} source */
 function code(label, language, source) {
@@ -52,7 +31,7 @@ const showcases = new Map([
 		return pushSubscription({ action: paths.messagePush, returnTo: paths.components, vapidPublicKey: 'demo', label: 'Enable notifications' });
 	}],
 	['site-account', () => {
-		return sampleAccount({ menuId: 'catalog-account-menu', navLabel: 'Site account example' });
+		return siteAccount({ user: sampleUser, returnTo: paths.siteAccount, menuId: 'catalog-account-menu', navLabel: 'Site account example' });
 	}],
 	['web-counter', () => { return html`${webCounter(1234)}`; }],
 ]);
@@ -224,16 +203,16 @@ export function siteAccountPage() {
 			<p>${api?.description ?? 'Displays a user avatar and single-line identity button that opens a native popover account menu.'}</p>
 			<section aria-labelledby="site-account-signed-in">
 				<h2 id="site-account-signed-in">Signed-in account</h2>
-				<div data-live-example>${sampleAccount({ menuId: 'account-menu-signed-in', navLabel: 'Signed-in account example' })}</div>
+				<div data-live-example>${siteAccount({ user: sampleUser, returnTo: paths.siteAccount, menuId: 'account-menu-signed-in', navLabel: 'Signed-in account example' })}</div>
 				<p>Long display names and handles truncate on a single line. Below <code>48rem</code> (or inside a container narrower than <code>13rem</code>), the trigger collapses to the circular avatar.</p>
 			</section>
 			<section aria-labelledby="site-account-signed-out">
 				<h2 id="site-account-signed-out">Signed-out visitor</h2>
-				<div data-live-example>${sampleAccount({ menuId: 'account-menu-signed-out', navLabel: 'Signed-out account example', signedIn: false })}</div>
+				<div data-live-example>${siteAccount({ user: null, returnTo: paths.siteAccount, menuId: 'account-menu-signed-out', navLabel: 'Signed-out account example' })}</div>
 			</section>
 			<section aria-labelledby="site-account-compact">
 				<h2 id="site-account-compact">Compact avatar-only trigger</h2>
-				<div data-live-example>${sampleAccount({ menuId: 'account-menu-compact', navLabel: 'Compact account example', compact: true })}</div>
+				<div data-live-example>${siteAccount({ user: sampleUser, returnTo: paths.siteAccount, menuId: 'account-menu-compact', navLabel: 'Compact account example', compact: true })}</div>
 			</section>
 			<section aria-labelledby="site-account-usage">
 				<h2 id="site-account-usage">Usage</h2>

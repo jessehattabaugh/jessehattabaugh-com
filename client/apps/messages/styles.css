@@ -110,41 +110,6 @@
 
 			[data-brand] { display: none; }
 
-			[popovertarget] {
-				display: flex;
-				align-items: center;
-				justify-content: center;
-				min-inline-size: 3rem;
-				min-block-size: 3rem;
-				border: 0;
-				border-radius: var(--radius-pill);
-				background: transparent;
-				color: var(--color-text);
-				cursor: pointer;
-
-				&:hover, &:has(+ :popover-open) { background: var(--color-surface-elevated); }
-				&:focus-visible { outline-offset: -2px; }
-			}
-
-			[popover] {
-				position: fixed;
-				inset: auto auto 5.25rem .5rem;
-				position-anchor: auto;
-				bottom: calc(anchor(top, 4.75rem) + .5rem);
-				left: clamp(.5rem, anchor(left, .5rem), 100% - 19rem);
-				margin: 0;
-				inline-size: min(18.5rem, 100% - 1rem);
-				max-block-size: calc(100dvh - 5rem);
-				padding: .5rem;
-				border: 1px solid var(--color-border);
-				border-radius: 1rem;
-				background: light-dark(var(--color-bg), var(--color-surface-elevated));
-				color: var(--color-text);
-				box-shadow: 0 4px 24px light-dark(color-mix(in oklab, var(--color-text) 18%, transparent), color-mix(in oklab, var(--color-text) 15%, transparent));
-
-				form { margin: 0; }
-			}
-
 			/* Install and notification controls follow the same responsive shape as nav links. */
 			[data-toolbar-items] {
 				display: flex;
@@ -205,45 +170,17 @@
 				}
 			}
 
-			site-account [popover] :is(a, button) {
-				display: flex;
-				inline-size: 100%;
-				align-items: center;
-				justify-content: flex-start;
-				text-align: start;
-				box-shadow: none;
-				transform: none;
-				min-block-size: 44px;
-				padding-inline: .75rem;
-				border: 0;
-				border-radius: var(--radius);
-				background: light-dark(#fff, #16181c);
-				color: var(--color-text);
-				text-decoration: none;
-				font-weight: 600;
-				cursor: pointer;
-				overflow-wrap: anywhere;
-				&:hover { background: var(--color-accent-subtle); }
-			}
-
 			site-account {
 				order: -1;
 				flex: none;
-				font-size: .9375rem;
-				line-height: 1.3;
-
-				[data-avatar] {
-					display: grid;
-					place-items: center;
-					flex: none;
-					inline-size: 40px;
-					block-size: 40px;
-					border-radius: 50%;
-					overflow: hidden;
-					background: var(--color-accent-subtle);
-					color: var(--color-accent-text);
-				}
-				[data-identity], [popovertarget] > svg { display: none; }
+				--site-account-surface: transparent;
+				--site-account-border: transparent;
+				--site-account-surface-hover: var(--color-surface-elevated);
+				--site-account-menu-surface: light-dark(#fff, #16181c);
+				--site-account-menu-border: var(--color-border);
+				--site-account-avatar-bg: var(--color-accent-subtle);
+				--site-account-avatar-color: var(--color-accent-text);
+				--site-account-menu-shadow: 0 4px 24px light-dark(color-mix(in oklab, var(--color-text) 18%, transparent), color-mix(in oklab, var(--color-text) 15%, transparent));
 			}
 
 			a[data-compose-trigger] {
@@ -1507,6 +1444,10 @@
 
 				site-account {
 					justify-content: flex-start;
+
+					> nav {
+						inline-size: 100%;
+					}
 				}
 			}
 
@@ -1514,16 +1455,23 @@
 				inline-size: 100%;
 				padding: .625rem;
 				gap: .625rem;
-				text-align: start;
-				> svg { display: block; flex: none; }
+			}
+		}
+	}
 
-				[data-identity] {
-					display: grid;
-					flex: 1;
-					min-inline-size: 0;
-					> * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-					> span { color: var(--color-text-muted); }
-				}
+	/* Keep the account trigger avatar-only inside the 6rem rail before the wide labelled layout. */
+	@media (min-width: 48rem) and (width < 78.75rem) {
+		[data-messages] [data-toolbar] site-account {
+			[popovertarget] {
+				justify-content: center;
+				inline-size: 3rem;
+				block-size: 3rem;
+				padding: .25rem;
+				gap: 0;
+			}
+
+			:is([data-identity], [data-menu-indicator]) {
+				display: none;
 			}
 		}
 	}

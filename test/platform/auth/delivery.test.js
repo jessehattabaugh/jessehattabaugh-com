@@ -10,6 +10,7 @@ test.describe('real email delivery and verification', () => {
 	test('root email sign-in returns to the app that requested authentication', async ({ page, identities }) => {
 		const visitor = identities.deliverable();
 		await page.goto(paths.rainbow);
+		await page.getByRole('navigation', { name: 'Site account' }).getByRole('button', { name: 'Account menu for signed-out visitor', exact: true }).click();
 		await page.getByRole('navigation', { name: 'Site account' }).getByRole('link', { name: 'Sign in', exact: true }).click();
 		await expect(page.getByRole('navigation', { name: 'Main', exact: true })).toBeVisible();
 		await expect(page.getByLabel('Name', { exact: true })).toHaveCount(0);
@@ -23,7 +24,7 @@ test.describe('real email delivery and verification', () => {
 		await page.goto(await confirmationLink(page, visitor.email));
 		await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
 		await expect(page.getByRole('heading', { name: 'Rainbow Hour', exact: true })).toBeVisible();
-		await expect(page.getByText(`Signed in as ${visitor.name}.`, { exact: true })).toBeVisible();
+		await expect(page.getByRole('button', { name: `Account menu for ${visitor.name}`, exact: true })).toBeVisible();
 	});
 
 	test('a visitor verifies their email, sends messages, and signs out', async ({ page, identities }) => {

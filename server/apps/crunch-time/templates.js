@@ -1,7 +1,7 @@
 import { html } from '../../../shared/html.js';
 import { layout } from '../../../shared/templates/layout.js';
 import { paths } from '../../../shared/routes.js';
-/** @typedef {{ reps: number, meals: number, fed: string, nowMs: number, history: { id: string, reps: number, style: string, created_at: string }[], user?: {display_name: string} | null, workoutId: string, mealId: string, values: { reps: string, style: string }, error: string, notice: string }} CrunchData */
+/** @typedef {{ reps: number, meals: number, fed: string, nowMs: number, history: { id: string, reps: number, style: string, created_at: string }[], user?: { display_name: string, email?: string | null, avatar?: string } | null, workoutId: string, mealId: string, values: { reps: string, style: string }, error: string, notice: string }} CrunchData */
 
 /** @param {CrunchData} data */
 export function crunchFragment(data) {

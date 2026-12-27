@@ -2,28 +2,39 @@ import { html } from '../html.js';
 import { paths } from '../routes.js';
 
 /** Static pages omit user because they cannot know the visitor's session. Null means signed out.
- * @param {{ user?: {display_name: string} | null, returnTo?: string, trigger?: import('../html.js').Raw }} data
+ * @param {{ user?: { display_name: string, email?: string | null, avatar?: string } | null, returnTo?: string, menuId?: string, navLabel?: string, compact?: boolean }} data
  */
-export function siteAccount({ user, returnTo = paths.messages, trigger }) {
+export function siteAccount({ user, returnTo = paths.messages, menuId = 'account-menu', navLabel = 'Site account', compact = false }) {
+	const isStatic = user === undefined;
+	let displayName = 'Signed out';
+	if (user) {
+		displayName = user.display_name;
+	} else if (isStatic) {
+		displayName = 'Your account';
+	}
+	const handle = user?.email?.split('@')[0];
+	const ariaLabel = isStatic ? 'Account menu' : `Account menu for ${user?.display_name ?? 'signed-out visitor'}`;
+	const avatar = user?.avatar
+		? html`<img src="${user.avatar}" alt="" width="40" height="40" referrerpolicy="no-referrer" />`
+		: html`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="${paths.siteAccount}icons.svg#account" /></svg>`;
 	const actions = html`
 		${user === null
 			? html`<a href="${paths.login}?returnTo=${encodeURIComponent(returnTo)}">Sign in</a>`
 			: html`<a href="${paths.profile}?returnTo=${encodeURIComponent(returnTo)}">Your account</a>`}
 		${user && html`<form method="post" action="${paths.logout}" aria-label="Sign out" data-no-enhance><input type="hidden" name="returnTo" value="${returnTo}" /><button type="submit">Sign out</button></form>`}`;
-	if (trigger) {
-		return html`<site-account><nav aria-label="Site account">
-			<button type="button" popovertarget="account-menu" aria-label="Account menu for ${user?.display_name ?? 'signed-out visitor'}">${trigger}</button>
-			<div popover id="account-menu">
-				${actions}
-				<a href="${paths.home}">Back to jessehattabaugh.com</a>
-			</div>
-		</nav></site-account>`;
-	}
-	return html`<site-account><nav aria-label="Site account">
-		<a href="${paths.home}" aria-label="Jesse Hattabaugh home"><img src="${paths.siteIcon}" alt="" width="36" height="36" /></a>
-		${user && html`<p>Signed in as ${user.display_name}.</p>`}
-		${user === null && html`<span>Signed out</span>`}
-		${actions}
+	return html`<site-account${compact && html` compact`}><nav aria-label="${navLabel}">
+		<button type="button" popovertarget="${menuId}" aria-label="${ariaLabel}">
+			<span data-avatar>${avatar}</span>
+			<span data-identity>
+				<strong>${displayName}</strong>
+				${handle && html`<span>@${handle}</span>`}
+			</span>
+			<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false" data-menu-indicator><use href="${paths.siteAccount}icons.svg#more" /></svg>
+		</button>
+		<div popover id="${menuId}">
+			${actions}
+			<a href="${paths.home}">Back to jessehattabaugh.com</a>
+		</div>
 	</nav></site-account>`;
 }
 

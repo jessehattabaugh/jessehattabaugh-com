@@ -63,7 +63,7 @@ const speculationRules = new Raw(
  * @param {string} [opts.app] App identity; omitting it selects the site layout.
  * @param {string} [opts.appScope] Canonical app root when rendering a nested app page.
  * @param {boolean} [opts.sidebarControls] The app renders account, counter, and install controls in its own sidebars.
- * @param {{ display_name: string } | null} [opts.user]
+ * @param {{ display_name: string, email?: string | null, avatar?: string } | null} [opts.user]
  * @returns {Raw}
  */
 export const layout = ({
@@ -101,7 +101,8 @@ export const layout = ({
 				<link rel="stylesheet" href="/styles/base.css" />
 				<link rel="stylesheet" href="${paths.webCounter}styles.css" />
 				${app && html`<link rel="stylesheet" href="${paths.appInstall}styles.css" />
-				<link rel="stylesheet" href="${paths.pushSubscription}styles.css" />`}
+				<link rel="stylesheet" href="${paths.pushSubscription}styles.css" />
+				<link rel="stylesheet" href="${paths.siteAccount}styles.css" />`}
 				<link rel="stylesheet" href="${app ? '/styles/app.css' : '/styles/main.css'}" />
 				${!app && html`<link rel="preload" as="font" type="font/woff2" href="${paths.fontDisplay}" crossorigin />
 				<link rel="preload" as="font" type="font/woff2" href="${paths.fontSans}" crossorigin />`}
