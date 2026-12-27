@@ -87,6 +87,7 @@ function parseRainbowReturnTo(raw, origin, { allowPageSize = false } = {}) {
 		rainRadius: '',
 		maxCloud: '',
 		minRainProb: '',
+		threshold: '',
 	};
 	if (typeof raw !== 'string') { return { values: emptyValues, postId: '', before: '', pageSize: '', href: paths.rainbow }; }
 	const trimmed = raw.trim();
@@ -104,6 +105,8 @@ function parseRainbowReturnTo(raw, origin, { allowPageSize = false } = {}) {
 		return { values: emptyValues, postId: '', before: '', pageSize: '', href: paths.rainbow };
 	}
 	const param = (/** @type {string} */ key) => { return (parsed.searchParams.get(key) ?? '').trim(); };
+	const rawFeed = param('feed');
+	const feed = rawFeed === 'nearby' || rawFeed === 'recent' ? rawFeed : '';
 	const values = {
 		lat: param('lat'),
 		lon: param('lon'),
@@ -112,6 +115,8 @@ function parseRainbowReturnTo(raw, origin, { allowPageSize = false } = {}) {
 		rainRadius: param('rainRadius'),
 		maxCloud: param('maxCloud'),
 		minRainProb: param('minRainProb'),
+		threshold: param('threshold'),
+		...(feed ? { feed } : {}),
 	};
 	const postId = param('post');
 	const rawBefore = param('before');
@@ -127,7 +132,7 @@ function parseRainbowReturnTo(raw, origin, { allowPageSize = false } = {}) {
 /** @param {RainbowValues} values */
 function forecastValuesToParams(values) {
 	const params = new URLSearchParams();
-	for (const key of /** @type {const} */ (['lat', 'lon', 'maxAngle', 'alt', 'rainRadius', 'maxCloud', 'minRainProb'])) {
+	for (const key of /** @type {const} */ (['lat', 'lon', 'maxAngle', 'alt', 'rainRadius', 'maxCloud', 'minRainProb', 'threshold', 'feed'])) {
 		if (values[key]) { params.set(key, values[key]); }
 	}
 	return params;

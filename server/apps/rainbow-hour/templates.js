@@ -57,6 +57,8 @@ import {
  * @property {string} [rainRadius]
  * @property {string} [maxCloud]
  * @property {string} [minRainProb]
+ * @property {string} [threshold]
+ * @property {string} [feed]
  */
 
 /**
@@ -88,6 +90,9 @@ import {
  * @property {number} [rainRadiusMi]
  * @property {number} [maxSunCloudPct]
  * @property {number} [minRainProbPct]
+ * @property {number} [scoreThreshold]
+ * @property {boolean} [advancedError]
+ * @property {'nearby' | 'recent'} [feedFilter]
  * @property {boolean} [openManual]
  * @property {boolean} [openCompose]
  * @property {string} [vapidPublicKey]
@@ -118,7 +123,7 @@ const rainbowPhotoHint = 'JPEG, PNG, WebP, or GIF photo up to 20 MB. Location an
  */
 export function rainbowHref(values = {}, extra = {}) {
 	const params = new URLSearchParams();
-	for (const key of /** @type {const} */ (['lat', 'lon', 'maxAngle', 'alt', 'rainRadius', 'maxCloud', 'minRainProb'])) {
+	for (const key of /** @type {const} */ (['lat', 'lon', 'maxAngle', 'alt', 'rainRadius', 'maxCloud', 'minRainProb', 'threshold', 'feed'])) {
 		const val = values[key];
 		if (val) { params.set(key, val); }
 	}

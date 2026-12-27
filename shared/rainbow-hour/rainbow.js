@@ -96,7 +96,265 @@ export {
 	altitudeSunAllowanceDeg,
 };
 
-/** Default sun altitude ceiling shared by client checks and the wake cron. */
+/** Default minimum rainbow score (%) that triggers a push notification. */
+export const SCORE_THRESHOLD_DEFAULT = 70;
+/** Minimum selectable rainbow score threshold (%). */
+export const SCORE_THRESHOLD_MIN = 0;
+/** Maximum selectable rainbow score threshold (%). */
+export const SCORE_THRESHOLD_MAX = 100;
+
+/** Quick-select alert sensitivity presets shown beneath the score threshold slider. */
+export const SCORE_THRESHOLD_PRESETS = /** @type {const} */ ([
+	{ id: 'frequent', label: 'Frequent', value: 45 },
+	{ id: 'balanced', label: 'Balanced', value: 70 },
+	{ id: 'vivid', label: 'Vivid Only', value: 85 },
+]);
+
+/**
+ * Parse a user-supplied rainbow score threshold (integer in [0, 100]), returning `null` if blank or invalid.
+ * @param {number | string | null | undefined} raw
+ * @returns {number | null}
+ */
+export function parseScoreThreshold(raw) {
+	if (raw === null || raw === undefined) {
+		return null;
+	}
+	if (typeof raw === 'string') {
+		const trimmed = raw.trim();
+		if (!trimmed) {
+			return null;
+		}
+		const parsed = Number(trimmed);
+		return Number.isInteger(parsed) && parsed >= SCORE_THRESHOLD_MIN && parsed <= SCORE_THRESHOLD_MAX
+			? parsed
+			: null;
+	}
+	return Number.isInteger(raw) && raw >= SCORE_THRESHOLD_MIN && raw <= SCORE_THRESHOLD_MAX
+		? raw
+		: null;
+}
+
+/**
+ * Normalize an optional or persisted score threshold to [0, 100], falling back to the default.
+ * @param {number | string | null | undefined} raw
+ * @returns {number}
+ */
+export function normalizeScoreThreshold(raw) {
+	return parseScoreThreshold(raw) ?? SCORE_THRESHOLD_DEFAULT;
+}
+
+/**
+ * Translate a 0–100% notification score threshold into plain-English copy and reactive SVG parameters.
+ * @param {number} rawThreshold
+ */
+export function describeScoreThreshold(rawThreshold) {
+	const numeric = Number.isFinite(Number(rawThreshold)) ? Number(rawThreshold) : SCORE_THRESHOLD_DEFAULT;
+	const threshold = Math.round(Math.max(SCORE_THRESHOLD_MIN, Math.min(SCORE_THRESHOLD_MAX, numeric)));
+	const t = threshold / 100;
+
+	let tierLabel = 'Any Hint';
+	let frequencyHint = 'Sends frequent nudges for faint or borderline rainbow setups.';
+	if (threshold >= 80) {
+		tierLabel = 'Vivid Only';
+		frequencyHint = 'Rare alerts reserved for low-sun, bright, high-confidence rainbows.';
+	} else if (threshold >= 60) {
+		tierLabel = 'Balanced';
+		frequencyHint = 'Only alerts when sunlight breaks through and nearby rain aligns well.';
+	} else if (threshold >= 35) {
+		tierLabel = 'Frequent';
+		frequencyHint = 'Alerts for moderate chances, including partly cloudy or distant showers.';
+	}
+
+	const maxSunAngleDeg = Math.round(40 - t * 24);
+	const maxBlockingCloudPct = Math.round(85 - t * 60);
+	const clearSkyMinPct = 100 - maxBlockingCloudPct;
+	const minRainProbPct = Math.round(15 + t * 60);
+	const rainDistanceMi = Math.round(22 - t * 14);
+	const arcOpacity = Number((0.18 + t * 0.82).toFixed(2));
+
+	return {
+		threshold,
+		tierLabel,
+		frequencyHint,
+		maxSunAngleDeg,
+		maxBlockingCloudPct,
+		clearSkyMinPct,
+		minRainProbPct,
+		rainDistanceMi,
+		arcOpacity,
+		sunBarPct: Math.round(35 + t * 65),
+		cloudBarPct: clearSkyMinPct,
+		rainBarPct: minRainProbPct,
+		sunLabel: `${maxSunAngleDeg}°`,
+		cloudLabel: `${clearSkyMinPct}%`,
+		rainLabel: `${rainDistanceMi} mi`,
+	};
+}
+
+/** @param {number} value @param {number} min @param {number} max */
+function clamp(value, min, max) {
+	return Math.max(min, Math.min(max, value));
+}
+
+/** @typedef {'prime' | 'fair' | 'low'} FactorTone */
+
+/**
+ * @typedef {object} ScoreFactor
+ * @property {number} score
+ * @property {string} headline
+ * @property {string} status
+ * @property {FactorTone} tone
+ */
+
+/**
+ * @typedef {object} RainbowScoreFactors
+ * @property {ScoreFactor} sunAngle
+ * @property {ScoreFactor} sunSideSky
+ * @property {ScoreFactor} rainCurtain
+ * @property {ScoreFactor} horizonView
+ */
+
+/**
+ * @param {number} score
+ * @returns {FactorTone}
+ */
+function factorTone(score) {
+	if (score >= 70) { return 'prime'; }
+	if (score >= 40) { return 'fair'; }
+	return 'low';
+}
+
+/**
+ * Compute the 0–100% rainbow probability score and 4 factor breakdowns from a sky snapshot.
+ * @param {object} params
+ * @param {boolean} params.sunInBand
+ * @param {number} params.sunAltitudeDeg
+ * @param {number} params.effectiveMaxAltitudeDeg
+ * @param {string} params.direction
+ * @param {SunCorridorSummary} params.sunCorridor
+ * @param {RainCurtainSummary} params.rainCurtain
+ * @param {ViewpointSummary} params.viewpoint
+ * @param {number} params.minRainProbPct
+ * @param {boolean} params.isRainbow
+ * @returns {{ score: number, label: string, factors: RainbowScoreFactors }}
+ */
+function scoreSkySnapshot({
+	sunInBand,
+	sunAltitudeDeg,
+	effectiveMaxAltitudeDeg,
+	direction,
+	sunCorridor,
+	rainCurtain,
+	viewpoint,
+	minRainProbPct,
+	isRainbow,
+}) {
+	const roundedSun = Math.round(sunAltitudeDeg);
+	let sunScore = 0;
+	let sunStatus = 'Outside band';
+	let sunHeadline = `${roundedSun}° · Too high`;
+	if (sunAltitudeDeg < RAINBOW_SUN_ALT_MIN_DEG) {
+		sunScore = 0;
+		sunStatus = sunAltitudeDeg < 0 ? 'Night' : 'Too low';
+		sunHeadline = sunAltitudeDeg < 0 ? `${roundedSun}° · Night` : `${roundedSun}° · Below 2°`;
+	} else if (sunInBand) {
+		if (sunAltitudeDeg <= 18) {
+			sunScore = Math.round(82 + ((sunAltitudeDeg - RAINBOW_SUN_ALT_MIN_DEG) / 16) * 18);
+		} else {
+			const span = Math.max(1, effectiveMaxAltitudeDeg - 18);
+			sunScore = Math.round(100 - ((sunAltitudeDeg - 18) / span) * 45);
+		}
+		sunScore = clamp(sunScore, 55, 100);
+		sunStatus = sunScore >= 80 ? 'Prime' : 'Good';
+		sunHeadline = `${roundedSun}° · ${sunStatus}`;
+	}
+
+	const radiationBoost = sunCorridor.directRadiationWm2 !== null
+		? clamp((sunCorridor.directRadiationWm2 - 120) / 12, 0, 18)
+		: 0;
+	let skyScore = Math.round(clamp(100 - sunCorridor.blockingCloudPct + radiationBoost, 0, 100));
+	if (!sunCorridor.isClear) {
+		skyScore = Math.min(skyScore, 42);
+	}
+	let skyStatus = 'Blocked';
+	if (sunCorridor.isClear) {
+		skyStatus = skyScore >= 70 ? 'Clear' : 'Partly clear';
+	}
+	const skyHeadline = `${sunCorridor.blockingCloudPct}% clouds · ${skyStatus}`;
+
+	let rainScore = 0;
+	let rainStatus = 'Dry';
+	let rainHeadline = 'Dry opposite sun';
+	if (rainCurtain.hasVisibleRain) {
+		const precipBoost = Math.min(100, rainCurtain.precipitationMm * 40);
+		rainScore = Math.round(clamp(Math.max(rainCurtain.maxProbability, precipBoost, 48), 25, 100));
+		rainStatus = 'Active';
+		rainHeadline = rainCurtain.sourceRole === 'observer'
+			? `Overhead · ${rainStatus}`
+			: `${rainCurtain.distanceMi} mi ${direction.toUpperCase()} · ${rainStatus}`;
+	} else if (rainCurtain.hiddenByCurvature) {
+		rainScore = Math.min(35, Math.max(10, Math.round(rainCurtain.maxProbability * 0.4)));
+		rainStatus = 'Too low';
+		rainHeadline = `${rainCurtain.distanceMi} mi · Below curve`;
+	} else if (rainCurtain.maxProbability > 0) {
+		rainScore = Math.min(30, Math.round(rainCurtain.maxProbability * 0.6));
+		rainStatus = 'Slight';
+		rainHeadline = `${rainCurtain.maxProbability}% chance · Slight`;
+	}
+
+	let horizonScore;
+	let horizonStatus = 'Open';
+	let horizonHeadline = `${viewpoint.horizonMi} mi reach`;
+	if (rainCurtain.hiddenByCurvature) {
+		horizonScore = 10;
+		horizonStatus = 'Blocked';
+		horizonHeadline = 'Blocked by curve';
+	} else if (rainCurtain.hasVisibleRain && rainCurtain.fullArcFits) {
+		horizonScore = Math.round(clamp(85 + viewpoint.horizonMi / 4, 85, 100));
+		horizonStatus = 'Full arc';
+		horizonHeadline = `${viewpoint.horizonMi} mi reach`;
+	} else if (rainCurtain.hasVisibleRain) {
+		horizonScore = Math.round(clamp(40 + rainCurtain.visibleArcHeightDeg * 2.5, 40, 84));
+		horizonStatus = 'Partial arc';
+		horizonHeadline = `~${rainCurtain.visibleArcHeightDeg}° arc`;
+	} else {
+		horizonScore = Math.round(clamp(60 + viewpoint.horizonMi * 0.9, 60, 100));
+	}
+
+	const raw = sunScore * 0.22 + skyScore * 0.28 + rainScore * 0.35 + horizonScore * 0.15;
+	let score = Math.round(clamp(raw, 0, 100));
+	if (isRainbow) {
+		score = Math.round(clamp(raw, 45, 100));
+	} else if (rainCurtain.hiddenByCurvature) {
+		score = Math.min(Math.round(raw * 0.3), 20);
+	} else if (!sunCorridor.isClear) {
+		score = Math.min(Math.round(raw * 0.5), 39);
+	} else if (!rainCurtain.hasVisibleRain && rainCurtain.maxProbability < minRainProbPct) {
+		score = Math.min(Math.round(raw * 0.35), 25);
+	}
+
+	let label = 'Low Rainbow Chance';
+	if (score >= 80) { label = 'Vivid Rainbow Chance'; }
+	else if (score >= 60) { label = 'High Rainbow Chance'; }
+	else if (score >= 35) { label = 'Moderate Rainbow Chance'; }
+	else if (score === 0) {
+		label = sunAltitudeDeg < RAINBOW_SUN_ALT_MIN_DEG ? 'Sun Below Horizon' : 'Sun Too High';
+	}
+
+	return {
+		score,
+		label,
+		factors: {
+			sunAngle: { score: sunScore, headline: sunHeadline, status: sunStatus, tone: factorTone(sunScore) },
+			sunSideSky: { score: skyScore, headline: skyHeadline, status: skyStatus, tone: factorTone(skyScore) },
+			rainCurtain: { score: rainScore, headline: rainHeadline, status: rainStatus, tone: factorTone(rainScore) },
+			horizonView: { score: horizonScore, headline: horizonHeadline, status: horizonStatus, tone: factorTone(horizonScore) },
+		},
+	};
+}
+
+/**
+ * Default sun altitude ceiling shared by client checks and the wake cron. */
 export const RAINBOW_SUN_ALT_MAX_DEG = RAINBOW_SUN_ALT_DEFAULT_MAX_DEG;
 
 /**
@@ -427,7 +685,13 @@ function isBetterRainCandidate(current, candidate) {
  * @typedef {object} RainbowAssessment
  * @property {RainbowAssessmentState} state
  * @property {boolean} isActive
+ * @property {boolean} isOffHours
  * @property {boolean} hasRain
+ * @property {number} score
+ * @property {number | null} upcomingScore
+ * @property {string} scoreLabel
+ * @property {number} currentSunAltitudeDeg
+ * @property {RainbowScoreFactors | null} factors
  * @property {string} durationText
  * @property {string} message
  * @property {string} direction
@@ -496,6 +760,8 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 	const roundedEffectiveMaxAlt = Math.round(effectiveMaxAltitudeDeg * 100) / 100;
 
 	const timing = findCurrentOrNextRainbowHour(nowMs, latitudeDeg, longitudeDeg, { maxAltitudeDeg: effectiveMaxAltitudeDeg });
+	const currentSun = sunPosition(nowMs, latitudeDeg, longitudeDeg);
+	const currentSunAltitudeDeg = Math.round(currentSun.altitudeDeg * 10) / 10;
 	const direction = antiSolarDirection(timing.sun.azimuthDeg);
 	const sunDirection = compassOctant(timing.sun.azimuthDeg);
 
@@ -503,7 +769,13 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 		return {
 			state: 'no-window',
 			isActive: false,
+			isOffHours: true,
 			hasRain: false,
+			score: 0,
+			upcomingScore: null,
+			scoreLabel: 'No Rainbow Window',
+			currentSunAltitudeDeg,
+			factors: null,
 			durationText: '',
 			message: 'There is no Rainbow Hour in the next 48 hours at this location.',
 			direction,
@@ -531,10 +803,17 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 	const durationText = formatDuration(timing.durationMs);
 
 	if (!weather || observerElevationM === null || autoElevationM === null) {
+		const offHoursLabel = currentSunAltitudeDeg < RAINBOW_SUN_ALT_MIN_DEG ? 'Sun Below Horizon' : 'Sun Too High';
 		return {
 			state: 'unavailable',
 			isActive: timing.isActive,
+			isOffHours: !timing.isActive,
 			hasRain: false,
+			score: 0,
+			upcomingScore: null,
+			scoreLabel: timing.isActive ? 'Forecast Unavailable' : offHoursLabel,
+			currentSunAltitudeDeg,
+			factors: null,
 			durationText,
 			message: timing.isActive
 				? `It’s Rainbow Hour for the next ${durationText}, but the weather forecast is currently unavailable.`
@@ -776,10 +1055,63 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 	const spotlightDirection = antiSolarDirection(spotlight.sun.azimuthDeg);
 	const spotlightSunDirection = compassOctant(spotlight.sun.azimuthDeg);
 
+	const sunCorridorSummary = {
+		distanceMi: spotlight.sunPoint.distanceMi,
+		blockingCloudPct: spotlight.blockingCloudPct,
+		directRadiationWm2: spotlight.directRadiationWm2 === null ? null : Math.round(spotlight.directRadiationWm2),
+		maxSunCloudPct,
+		isClear: spotlight.sunClear,
+	};
+	const rainCurtainSummary = {
+		distanceMi: selectedRain ? selectedRain.point.distanceMi : rainRadiusMi,
+		sourceRole: selectedRain ? selectedRain.point.role : null,
+		cloudBaseM: displayCloudBase || DEFAULT_CLOUD_BASE_M,
+		maxProbability: selectedRain ? selectedRain.probability : Math.round(maxProbability),
+		precipitationMm: selectedRain ? selectedRain.precipitationMm : Math.round(totalPrecipitationMm * 10) / 10,
+		visibleArcHeightDeg: Math.round(baseGeom.visibleArcHeightDeg * 10) / 10,
+		fullArcFits: Boolean(spotlight.bestVisibleRain?.geom.fullArcFits),
+		minSunForFullArchDeg: baseGeom.minSunForFullArchDeg,
+		hasVisibleRain: Boolean(spotlight.bestVisibleRain),
+		hiddenByCurvature: Boolean(!spotlight.bestVisibleRain && spotlight.bestHiddenRain),
+	};
+	const viewpointSummary = {
+		observerElevationM,
+		autoElevationM,
+		isManualAltitude: altitudeM !== null,
+		horizonKm,
+		horizonMi: Math.round((horizonKm / MILES_TO_KM) * 10) / 10,
+		horizonDipDeg: Math.round(baseGeom.horizonDipDeg * 10) / 10,
+	};
+
+	const spotlightScore = scoreSkySnapshot({
+		sunInBand: spotlight.sunInBand,
+		sunAltitudeDeg: spotlight.sun.altitudeDeg,
+		effectiveMaxAltitudeDeg,
+		direction: spotlightDirection,
+		sunCorridor: sunCorridorSummary,
+		rainCurtain: rainCurtainSummary,
+		viewpoint: viewpointSummary,
+		minRainProbPct,
+		isRainbow: spotlight.isRainbow,
+	});
+	const isOffHours = !timing.isActive;
+	const liveScore = isOffHours ? 0 : spotlightScore.score;
+	let scoreLabel = spotlightScore.label;
+	if (isOffHours) {
+		scoreLabel = currentSunAltitudeDeg < RAINBOW_SUN_ALT_MIN_DEG ? 'Sun Below Horizon' : 'Sun Too High';
+	}
+	const upcomingScore = isOffHours ? spotlightScore.score : null;
+
 	return {
 		state,
 		isActive: timing.isActive,
+		isOffHours,
 		hasRain,
+		score: liveScore,
+		upcomingScore,
+		scoreLabel,
+		currentSunAltitudeDeg,
+		factors: spotlightScore.factors,
 		durationText,
 		message,
 		direction: spotlightDirection,
@@ -796,33 +1128,9 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 		troughAltitudeDeg: timing.troughAltitudeDeg,
 		isMergedAllDay: timing.isMergedAllDay,
 		dayWindows: timing.dayWindows,
-		sunCorridor: {
-			distanceMi: spotlight.sunPoint.distanceMi,
-			blockingCloudPct: spotlight.blockingCloudPct,
-			directRadiationWm2: spotlight.directRadiationWm2 === null ? null : Math.round(spotlight.directRadiationWm2),
-			maxSunCloudPct,
-			isClear: spotlight.sunClear,
-		},
-		rainCurtain: {
-			distanceMi: selectedRain ? selectedRain.point.distanceMi : rainRadiusMi,
-			sourceRole: selectedRain ? selectedRain.point.role : null,
-			cloudBaseM: displayCloudBase || DEFAULT_CLOUD_BASE_M,
-			maxProbability: selectedRain ? selectedRain.probability : Math.round(maxProbability),
-			precipitationMm: selectedRain ? selectedRain.precipitationMm : Math.round(totalPrecipitationMm * 10) / 10,
-			visibleArcHeightDeg: Math.round(baseGeom.visibleArcHeightDeg * 10) / 10,
-			fullArcFits: Boolean(spotlight.bestVisibleRain?.geom.fullArcFits),
-			minSunForFullArchDeg: baseGeom.minSunForFullArchDeg,
-			hasVisibleRain: Boolean(spotlight.bestVisibleRain),
-			hiddenByCurvature: Boolean(!spotlight.bestVisibleRain && spotlight.bestHiddenRain),
-		},
-		viewpoint: {
-			observerElevationM,
-			autoElevationM,
-			isManualAltitude: altitudeM !== null,
-			horizonKm,
-			horizonMi: Math.round((horizonKm / MILES_TO_KM) * 10) / 10,
-			horizonDipDeg: Math.round(baseGeom.horizonDipDeg * 10) / 10,
-		},
+		sunCorridor: sunCorridorSummary,
+		rainCurtain: rainCurtainSummary,
+		viewpoint: viewpointSummary,
 		bestMomentMs,
 		preferences,
 	};
