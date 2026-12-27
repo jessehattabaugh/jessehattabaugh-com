@@ -1,0 +1,77 @@
+{
+	"schemaVersion": "1.0.0",
+	"readme": "README.md",
+	"modules": [
+		{
+			"kind": "javascript-module",
+			"path": "index.js",
+			"declarations": [
+				{
+					"kind": "class",
+					"description": "Upgrades a child `<time datetime=\"...\">` element into a live, timezone-aware relative date with a localized absolute `title` tooltip.",
+					"name": "RelativeTime",
+					"attributes": [
+						{
+							"name": "datetime",
+							"type": {
+								"text": "string"
+							},
+							"description": "Optional ISO 8601 timestamp overriding or supplying the child `<time datetime>` value."
+						},
+						{
+							"name": "time-zone",
+							"type": {
+								"text": "string"
+							},
+							"description": "Optional IANA time zone identifier (for example `America/Los_Angeles`). Defaults to the browser's local time zone."
+						},
+						{
+							"name": "locale",
+							"type": {
+								"text": "string"
+							},
+							"description": "Optional BCP 47 locale tag (for example `en-US`). Defaults to the browser's locale."
+						},
+						{
+							"name": "format-style",
+							"type": {
+								"text": "string"
+							},
+							"description": "`Intl.RelativeTimeFormat` unit style: `long`, `short`, or `narrow`.",
+							"default": "long"
+						}
+					],
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "time",
+							"description": "Child `<time datetime=\"...\">` element whose visible text and `title` tooltip are updated in place."
+						}
+					],
+					"tagName": "relative-time",
+					"customElement": true
+				}
+			],
+			"exports": [
+				{
+					"kind": "js",
+					"name": "RelativeTime",
+					"declaration": {
+						"name": "RelativeTime",
+						"module": "index.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "relative-time",
+					"declaration": {
+						"name": "RelativeTime",
+						"module": "index.js"
+					}
+				}
+			]
+		}
+	]
+}

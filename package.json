@@ -58,6 +58,7 @@
 		"./components/post-composer": "./client/components/post-composer/index.js",
 		"./components/post-like": "./client/components/post-like/index.js",
 		"./components/push-subscription": "./client/components/push-subscription/index.js",
+		"./components/relative-time": "./client/components/relative-time/index.js",
 		"./components/site-account": "./client/components/site-account/index.js"
 	},
 	"dependencies": {

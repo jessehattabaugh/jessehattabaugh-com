@@ -215,6 +215,12 @@ export const routes = {
 		heading: 'Push Subscription',
 		sitemap: true,
 	},
+	relativeTime: {
+		path: '/components/relative-time/',
+		template: ['build/templates/components.js', 'relativeTimePage'],
+		heading: 'Relative Time',
+		sitemap: true,
+	},
 	siteAccount: {
 		path: '/components/site-account/',
 		template: ['build/templates/components.js', 'siteAccountPage'],
