@@ -59,9 +59,8 @@ import { extractYouTubeVideos, parseYouTubeUrl } from './youtube.js';
 
 /**
  * @typedef {object} MessagesData
- * @property {{ id: string, display_name: string, is_owner: number, email?: string | null, email_verified?: number } | null} [user]
+ * @property {{ id: string, display_name: string, is_owner: number, email?: string | null, email_verified?: number, avatar?: string } | null} [user]
  * @property {string} [origin]
- * @property {string} [avatar]
  * @property {FeedPost[]} [posts]
  * @property {FeedPost} [selectedPost]
  * @property {FeedPost[]} [selectedPostReplies]
@@ -497,8 +496,8 @@ function composeForm(data, placement) {
 	let avatarImg;
 	if (isOwner) {
 		avatarImg = html`<img src="${paths.avatar}" alt="" width="40" height="40" />`;
-	} else if (data.avatar) {
-		avatarImg = html`<img src="${data.avatar}" alt="" width="40" height="40" referrerpolicy="no-referrer" />`;
+	} else if (data.user?.avatar) {
+		avatarImg = html`<img src="${data.user.avatar}" alt="" width="40" height="40" referrerpolicy="no-referrer" />`;
 	} else {
 		avatarImg = icon('account');
 	}
@@ -545,19 +544,6 @@ function replyComposer(data) {
 		${uploadFeedback(prefix, canAttachMedia)}
 		<button type="submit" class="btn">Send</button>
 	</form></message-composer>`;
-}
-
-/** @param {MessagesData} data */
-function toolbarAccount({ user, avatar }) {
-	const handle = user?.email?.split('@')[0];
-	const trigger = html`
-		<span data-avatar>${avatar ? html`<img src="${avatar}" alt="" width="40" height="40" referrerpolicy="no-referrer" />` : icon('account')}</span>
-		<span data-identity>
-			<strong>${user?.display_name ?? 'Signed out'}</strong>
-			${handle && html`<span>@${handle}</span>`}
-		</span>
-		${icon('more')}`;
-	return html`${siteAccount({ user: user ?? null, trigger })}`;
 }
 
 /** @param {MessagesData} data */
@@ -718,7 +704,7 @@ export function messagesFragment(data = {}) {
 				${user
 					? html`<a href="${composeHref}" data-compose-trigger>${icon('compose')}<span>${isOwner ? 'New post' : 'New message'}</span></a>`
 					: html`<a href="${loginHref}" data-compose-trigger>${icon('login')}<span>Sign In</span></a>`}
-				${toolbarAccount(data)}
+				${siteAccount({ user: user ?? null })}
 			</aside>
 			<div data-timeline>
 				<header data-feed-header>

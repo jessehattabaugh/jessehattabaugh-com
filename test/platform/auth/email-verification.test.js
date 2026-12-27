@@ -41,7 +41,7 @@ test('a code signs in the chosen browser and invalidates the link in another bro
 		await input.fill(` ${code.toLowerCase().replaceAll('-', ' ')} `);
 		await submit.click();
 		await expect(page.getByRole('heading', { name: 'Rainbow Hour', exact: true })).toBeVisible();
-		await expect(page.getByText(`Signed in as ${visitor.name}.`, { exact: true })).toBeVisible();
+		await expect(page.getByRole('button', { name: `Account menu for ${visitor.name}`, exact: true })).toBeVisible();
 		await mail.getByRole('button', { name: 'Confirm email' }).click();
 		await expect(mail.getByRole('alert')).toContainText('expired or is invalid');
 		await mail.goto(`${paths.login}?checkEmail=1`);
@@ -49,7 +49,7 @@ test('a code signs in the chosen browser and invalidates the link in another bro
 		await mail.getByRole('button', { name: 'Use code' }).click();
 		await expect(mail.getByRole('alert')).toContainText('already used');
 		await mail.goto(paths.rainbow);
-		await expect(mail.getByText('Signed out', { exact: true })).toBeVisible();
+		await expect(mail.getByRole('button', { name: 'Account menu for signed-out visitor', exact: true })).toBeVisible();
 	} finally { await other.close(); }
 });
 
@@ -64,6 +64,7 @@ test('an expired code or a code whose link was confirmed cannot sign in', { tag:
 	]);
 	expect(confirmation.status()).toBe(303);
 	await expect(page).toHaveURL(paths.rainbow);
+	await page.getByRole('button', { name: /^Account menu for / }).click();
 	await page.getByRole('button', { name: 'Sign out', exact: true }).click();
 	await page.goto(`${paths.login}?checkEmail=1`);
 	/** @param {string} code */
@@ -76,7 +77,7 @@ test('an expired code or a code whose link was confirmed cannot sign in', { tag:
 	await expectRejected(expired.code);
 	await expectRejected(used.code);
 	await page.goto(paths.rainbow);
-	await expect(page.getByText('Signed out', { exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Account menu for signed-out visitor', exact: true })).toBeVisible();
 });
 
 test('invalid confirmation links offer a fresh sign-in', async ({ page }) => {

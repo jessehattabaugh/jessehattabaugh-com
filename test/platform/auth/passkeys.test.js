@@ -74,7 +74,8 @@ test('passkeys provide an optional alternative to email sign-in', { tag: '@js' }
 	const cdp = await context.newCDPSession(page);
 	await cdp.send('WebAuthn.enable');
 	await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true } });
-	await signIn(page, identities.create());
+	const identity = identities.create();
+	await signIn(page, identity);
 	// Sign out exists before enrollment; wait for the completed enrollment's
 	// navigation rather than allowing logout to interrupt the credential request.
 	await openAccount(page);
@@ -84,8 +85,9 @@ test('passkeys provide an optional alternative to email sign-in', { tag: '@js' }
 	]);
 	await signOutOfJessages(page);
 	await page.goto('/apps/rainbow-hour/');
+	await page.getByRole('navigation', { name: 'Site account' }).getByRole('button', { name: 'Account menu for signed-out visitor', exact: true }).click();
 	await page.getByRole('navigation', { name: 'Site account' }).getByRole('link', { name: 'Sign in', exact: true }).click();
 	await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
-	await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: `Account menu for ${identity.name}`, exact: true })).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Rainbow Hour', exact: true })).toBeVisible();
 });
