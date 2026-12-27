@@ -4,6 +4,7 @@ import { registerAppWorker } from '../../enhance/worker.js';
 import '../../components/post-like/index.js';
 import '../../components/post-composer/index.js';
 import '../../components/compose-dialog/index.js';
+import '../../components/image-lightbox/index.js';
 import { composerKind, composerLabels } from '../../../shared/messages/composer.js';
 
 void registerAppWorker();

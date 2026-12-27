@@ -12,6 +12,7 @@ import {
 	postTime,
 	replyControl,
 } from '../../../shared/templates/compose-dialog.js';
+import { imageLightbox, imageLightboxFigure } from '../../../shared/templates/image-lightbox.js';
 import {
 	RAINBOW_MAX_MESSAGE_LENGTH,
 	RAINBOW_MAX_ALT_LENGTH,
@@ -475,8 +476,10 @@ function rainbowPostCard(post, { values, viewer, single = false, returnTo = 'fee
 	}
 	replyParams.set('replyTo', post.id);
 	const replyHref = rainbowHref(values, Object.fromEntries(replyParams));
-	const hasDims = Boolean(post.photoWidth && post.photoHeight);
 	const sunBadge = assessPhotoSunAngle(post);
+	const lightboxExif = post.photoExif || post.takenAt
+		? { ...post.photoExif, ...(post.takenAt ? { takenAt: post.takenAt } : {}) }
+		: null;
 	let returnHref = rainbowHref(values, {
 		...(feedBefore ? { before: feedBefore } : {}),
 		...(feedPageSize ? { pageSize: feedPageSize } : {}),
@@ -495,9 +498,15 @@ function rainbowPostCard(post, { values, viewer, single = false, returnTo = 'fee
 				<a href="${permalink}" data-target="#main">${postTime(post.createdAt)}</a>
 			</header>
 			${post.content && html`<p data-post-body>${linkify(post.content)}</p>`}
-			${post.photoMime && html`<figure data-media="image">
-				<img src="${rainbowMediaSrc(post.id)}" alt="${post.photoAlt}"${hasDims && html` width="${post.photoWidth}" height="${post.photoHeight}"`} loading="lazy" />
-			</figure>`}
+			${post.photoMime && imageLightboxFigure({
+				id: post.id,
+				src: rainbowMediaSrc(post.id),
+				alt: post.photoAlt,
+				width: post.photoWidth,
+				height: post.photoHeight,
+				exif: lightboxExif,
+				closeHref: `#post-${post.id}`,
+			})}
 			${sunBadge && html`<p data-rainbow-badge>
 				<strong>${sunBadge.label}</strong>
 				<span>${sunBadge.detail}</span>
@@ -822,6 +831,7 @@ export function rainbowHourFragment(data = {}) {
 		body: photoComposeForm(data),
 		attrs: html` compose-title="Post a Rainbow Photo" reply-title="Reply" compose-submit="Post rainbow photo" reply-submit="Reply"`,
 	})}
+	${imageLightbox({ id: 'rainbow-image-lightbox', scope: '[data-rainbow-photos]' })}
 	</rainbow-hour>`;
 }
 
@@ -838,6 +848,7 @@ export function rainbowHourPage(data = {}) {
 			<link rel="stylesheet" href="${paths.postLike}styles.css" />
 			<link rel="stylesheet" href="${paths.postComposer}styles.css" />
 			<link rel="stylesheet" href="${paths.composeDialog}styles.css" />
+			<link rel="stylesheet" href="${paths.imageLightbox}styles.css" />
 			<meta name="theme-color" content="#38bdf8" />`,
 		scripts: html`<script type="module" src="./app.js" data-service-worker="./sw.js"></script>`,
 	});

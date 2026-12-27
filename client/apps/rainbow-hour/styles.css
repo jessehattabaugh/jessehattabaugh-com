@@ -415,7 +415,7 @@
 					figure[data-media='image'] {
 						margin: 0;
 
-						img {
+						&:not(:target) img {
 							display: block;
 							inline-size: 100%;
 							max-inline-size: 36rem;

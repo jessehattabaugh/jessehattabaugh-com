@@ -686,7 +686,7 @@
 
 		figure[data-media] {
 			margin: 0;
-			img, video {
+			&:not(:target) :is(img, video) {
 				display: block;
 				inline-size: 100%;
 				block-size: auto;
@@ -696,9 +696,9 @@
 				border: 1px solid var(--color-border);
 				background: var(--color-media-bg);
 			}
-			img:not([width]) { aspect-ratio: 4 / 3; }
+			&:not(:target) img:not([width]) { aspect-ratio: 4 / 3; }
 			video:not([width]) { aspect-ratio: 16 / 9; }
-			figcaption {
+			figcaption:not([data-lightbox-exif]) {
 				margin-block-start: .25rem;
 				font-size: .85rem;
 				color: var(--color-text-muted);
