@@ -3,6 +3,7 @@ import { cleanRasterImage } from './image.js';
 import { r2Key, R2StreamWriter, readBoundedStream } from './r2.js';
 import { readForm } from '../http/request.js';
 import { readStreamingMultipart } from '../http/multipart.js';
+import { EXIF_HEADER_READ_BYTES, extractImageMetadata } from '../../shared/media/exif.js';
 import { logError } from '../log.js';
 /** @import { ExecutionContext } from '@cloudflare/workers-types' */
 /** @import { Env } from '../types.js' */
@@ -190,6 +191,28 @@ export async function processImageUpload(env, upload, {
 			r2Key: finalKey,
 		},
 	};
+}
+
+/**
+ * Read EXIF metadata from raw uploaded bytes before stripping metadata on save.
+ * @param {Env} env
+ * @param {StreamedUploadResult | null} upload
+ */
+export async function readRawExifMetadata(env, upload) {
+	const empty = { latitude: null, longitude: null, takenAt: null, takenAtLocal: null, takenAtOffset: null, exif: null };
+	if (!upload || upload.byteSize === 0) {
+		return empty;
+	}
+	if (upload.smallBytes) {
+		return extractImageMetadata(upload.smallBytes);
+	}
+	if (upload.storedInR2) {
+		const obj = await env.MEDIA_BUCKET.get(upload.tmpKey, { range: { offset: 0, length: EXIF_HEADER_READ_BYTES } });
+		if (obj) {
+			return extractImageMetadata(await obj.arrayBuffer());
+		}
+	}
+	return empty;
 }
 
 /**

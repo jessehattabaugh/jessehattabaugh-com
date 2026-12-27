@@ -1,6 +1,7 @@
 /** @import { D1Database } from '@cloudflare/workers-types' */
 import { MAX_REPLY_DEPTH, chunkIds, attachRepliesByParent } from '../../social/threads.js';
 import { MILES_TO_KM, distanceMiles } from '../../../shared/rainbow-hour/geometry.js';
+import { parsePhotoExif } from '../../../shared/media/exif.js';
 
 export { MAX_REPLY_DEPTH };
 
@@ -163,6 +164,7 @@ export async function markRainbowNotified(db, endpoints, atMs) {
  * @property {string} photoAlt
  * @property {number | null} photoWidth
  * @property {number | null} photoHeight
+ * @property {import('../../../shared/media/exif.js').PhotoExif | null} [photoExif]
  * @property {string} createdAt
  * @property {number} likeCount
  * @property {boolean} likedByViewer
@@ -173,12 +175,12 @@ export async function markRainbowNotified(db, endpoints, atMs) {
  * @property {Array<{ id: string, kind: 'image', alt: string, width: number | null, height: number | null }>} [media]
  */
 
-/** @typedef {Omit<RainbowPost, 'likeCount' | 'likedByViewer' | 'replyCount' | 'replies' | 'hasMoreReplies' | 'media'>} BaseRainbowPostRow */
+/** @typedef {Omit<RainbowPost, 'likeCount' | 'likedByViewer' | 'replyCount' | 'replies' | 'hasMoreReplies' | 'media' | 'photoExif'> & { photoExifJson?: string | null }} BaseRainbowPostRow */
 
 const POST_SELECT = `p.id, p.user_id AS userId, u.display_name AS senderName, u.is_owner AS senderIsOwner,
 	p.reply_to_post_id AS replyToPostId, p.content, p.latitude, p.longitude, p.taken_at AS takenAt,
 	p.photo_mime AS photoMime, p.photo_byte_size AS photoByteSize, p.photo_alt AS photoAlt,
-	p.photo_width AS photoWidth, p.photo_height AS photoHeight,
+	p.photo_width AS photoWidth, p.photo_height AS photoHeight, p.photo_exif_json AS photoExifJson,
 	strftime('%Y-%m-%dT%H:%M:%fZ', p.created_at) AS createdAt`;
 
 /**
@@ -229,14 +231,16 @@ async function hydrateRainbowPosts(db, rows, viewerUserId = null) {
 		}
 	}
 	return rows.map((row) => {
-		const likes = likesByPost.get(row.id);
+		const { photoExifJson, ...postRow } = row;
+		const likes = likesByPost.get(postRow.id);
 		return {
-			...row,
+			...postRow,
+			photoExif: parsePhotoExif(photoExifJson),
 			likeCount: likes?.likeCount ?? 0,
 			likedByViewer: likes?.likedByViewer ?? false,
-			replyCount: replyCountsByPost.get(row.id) ?? 0,
-			media: row.photoMime
-				? [{ id: row.id, kind: /** @type {const} */ ('image'), alt: row.photoAlt, width: row.photoWidth, height: row.photoHeight }]
+			replyCount: replyCountsByPost.get(postRow.id) ?? 0,
+			media: postRow.photoMime
+				? [{ id: postRow.id, kind: /** @type {const} */ ('image'), alt: postRow.photoAlt, width: postRow.photoWidth, height: postRow.photoHeight }]
 				: [],
 		};
 	});
@@ -345,7 +349,7 @@ export async function countRecentRainbowPosts(db, userId) {
  *   latitude?: number | null,
  *   longitude?: number | null,
  *   takenAt?: string | null,
- *   photo?: { mime: string, byteSize: number, alt: string, width: number | null, height: number | null, r2Key: string } | null,
+ *   photo?: { mime: string, byteSize: number, alt: string, width: number | null, height: number | null, r2Key: string, exifJson?: string | null } | null,
  * }} post
  * @returns {Promise<boolean>}
  */
@@ -362,9 +366,9 @@ export async function createRainbowPost(db, {
 	const result = await db.prepare(
 		`INSERT INTO rainbow_posts (
 		   id, user_id, reply_to_post_id, content, latitude, longitude, taken_at,
-		   photo_mime, photo_byte_size, photo_alt, photo_width, photo_height, photo_r2_key
+		   photo_mime, photo_byte_size, photo_alt, photo_width, photo_height, photo_r2_key, photo_exif_json
 		 )
-		 SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+		 SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
 		 WHERE (SELECT COUNT(*) FROM rainbow_posts WHERE user_id = ? AND created_at > datetime('now', '-1 day')) < ?`,
 	).bind(
 		id,
@@ -380,6 +384,7 @@ export async function createRainbowPost(db, {
 		photo?.width ?? null,
 		photo?.height ?? null,
 		photo?.r2Key ?? null,
+		photo?.exifJson ?? null,
 		userId,
 		MAX_DAILY_POSTS,
 	).run();

@@ -6,9 +6,8 @@ import {
 	RAINBOW_MAX_RAW_IMAGE_BYTES,
 } from '../../../shared/rainbow-hour/posts.js';
 import {
-	EXIF_HEADER_READ_BYTES,
-	extractImageMetadata,
 	parseTakenAtInput,
+	serializePhotoExif,
 } from '../../../shared/media/exif.js';
 import {
 	MAX_REPLY_DEPTH,
@@ -31,7 +30,7 @@ import { paths } from '../../../shared/routes.js';
 import { readForm, RequestBodyError } from '../../http/request.js';
 import { MultipartBodyError } from '../../http/multipart.js';
 import { redirect } from '../../http/responses.js';
-import { readFormOrUpload, processImageUpload, deleteR2Keys, cleanupTempUpload } from '../../media/upload.js';
+import { readFormOrUpload, processImageUpload, readRawExifMetadata, deleteR2Keys, cleanupTempUpload } from '../../media/upload.js';
 import { serveR2Media } from '../../media/serve.js';
 import { handleLikeRequest } from '../../social/likes.js';
 import { resolveReplyRedirectPath } from '../../social/threads.js';
@@ -255,28 +254,6 @@ function parsePostSubmission(fields, origin, { allowPageSize = false } = {}) {
 }
 
 /**
- * Read EXIF metadata from raw uploaded bytes before stripping metadata on save.
- * @param {Env} env
- * @param {StreamedUploadResult | null} upload
- */
-async function readRawExifMetadata(env, upload) {
-	const empty = { latitude: null, longitude: null, takenAt: null, takenAtLocal: null, takenAtOffset: null };
-	if (!upload || upload.byteSize === 0) {
-		return empty;
-	}
-	if (upload.smallBytes) {
-		return extractImageMetadata(upload.smallBytes);
-	}
-	if (upload.storedInR2) {
-		const obj = await env.MEDIA_BUCKET.get(upload.tmpKey, { range: { offset: 0, length: EXIF_HEADER_READ_BYTES } });
-		if (obj) {
-			return extractImageMetadata(await obj.arrayBuffer());
-		}
-	}
-	return empty;
-}
-
-/**
  * Build the Rainbow Hour photo-post, media, like, and delete handlers bound to `renderRainbowPage`.
  * @param {RenderRainbowPage} renderRainbowPage
  */
@@ -418,6 +395,7 @@ export function createRainbowPostHandlers(renderRainbowPage) {
 			let finalLon = null;
 			/** @type {string | null} */
 			let finalTakenAt = null;
+			const rawExif = hasUpload ? await readRawExifMetadata(env, upload) : null;
 
 			if (!submission.isReply) {
 				const hasLatInput = submission.latitude !== '';
@@ -443,14 +421,13 @@ export function createRainbowPostHandlers(renderRainbowPage) {
 
 				const needsServerLocation = finalLat === null && finalLon === null && submission.metadataMode !== 'client' && submission.usePhotoLocation;
 				const needsServerDate = finalTakenAt === null && submission.metadataMode !== 'client' && submission.usePhotoDate;
-				if (needsServerLocation || needsServerDate) {
-					const exif = await readRawExifMetadata(env, upload);
-					if (needsServerLocation && exif.latitude !== null && exif.longitude !== null) {
-						finalLat = exif.latitude;
-						finalLon = exif.longitude;
+				if (rawExif) {
+					if (needsServerLocation && rawExif.latitude !== null && rawExif.longitude !== null) {
+						finalLat = rawExif.latitude;
+						finalLon = rawExif.longitude;
 					}
-					if (needsServerDate && exif.takenAt !== null) {
-						finalTakenAt = exif.takenAt;
+					if (needsServerDate && rawExif.takenAt !== null) {
+						finalTakenAt = rawExif.takenAt;
 					}
 				}
 			}
@@ -468,6 +445,8 @@ export function createRainbowPostHandlers(renderRainbowPage) {
 				return invalid(mediaCheck.error);
 			}
 			const { media } = mediaCheck;
+			// Omit takenAt from stored EXIF JSON so the user-controlled taken_at column remains the source of truth.
+			const exifJson = serializePhotoExif(rawExif?.exif, { includeTakenAt: false });
 			const postId = crypto.randomUUID();
 			/** @type {boolean} */
 			let created;
@@ -488,6 +467,7 @@ export function createRainbowPostHandlers(renderRainbowPage) {
 							width: media.width,
 							height: media.height,
 							r2Key: media.r2Key,
+							exifJson,
 						}
 						: null,
 				});

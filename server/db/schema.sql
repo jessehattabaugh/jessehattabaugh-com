@@ -75,6 +75,7 @@ CREATE TABLE IF NOT EXISTS message_media (
   width      INTEGER,
   height     INTEGER,
   r2_key     TEXT,
+  exif_json  TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -203,6 +204,7 @@ CREATE TABLE IF NOT EXISTS rainbow_posts (
 	photo_width      INTEGER,
 	photo_height     INTEGER,
 	photo_r2_key     TEXT,
+	photo_exif_json  TEXT,
 	created_at       TEXT    NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_rainbow_posts_feed
