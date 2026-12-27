@@ -236,6 +236,26 @@ export function destinationPoint(latitudeDeg, longitudeDeg, bearingDeg, distance
 }
 
 /**
+ * Great-circle Haversine distance between two coordinates in statute miles.
+ * @param {number} latA
+ * @param {number} lonA
+ * @param {number} latB
+ * @param {number} lonB
+ * @returns {number}
+ */
+export function distanceMiles(latA, lonA, latB, lonB) {
+	const dLat = (latB - latA) * RAD;
+	const dLon = (lonB - lonA) * RAD;
+	const phi1 = latA * RAD;
+	const phi2 = latB * RAD;
+	const sinDLat = Math.sin(dLat / 2);
+	const sinDLon = Math.sin(dLon / 2);
+	const a = sinDLat * sinDLat + Math.cos(phi1) * Math.cos(phi2) * sinDLon * sinDLon;
+	const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
+	return (EARTH_RADIUS_KM * c) / MILES_TO_KM;
+}
+
+/**
  * Estimate cloud-base height (LCL) in meters above ground using Espy's approximation:
  * `height ≈ 125 * (T - Td)`. Falls back to 1,200 m when inputs are missing.
  * @param {number | null | undefined} temperatureC

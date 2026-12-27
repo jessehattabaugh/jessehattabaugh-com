@@ -524,6 +524,26 @@
 						{
 							"name": "data-local-time",
 							"description": "Time elements upgraded from UTC to the browser's local timezone."
+						},
+						{
+							"name": "data-photo-metadata",
+							"description": "Container for photo GPS coordinates and capture date/time fields inside the compose modal."
+						},
+						{
+							"name": "data-exif-status",
+							"description": "Status region announcing extracted metadata, edits, and removals inside the compose modal."
+						},
+						{
+							"name": "data-use-current-location",
+							"description": "Button inside the compose modal that fills photo coordinates from browser geolocation."
+						},
+						{
+							"name": "data-remove-location",
+							"description": "Button inside the compose modal that clears attached photo coordinates."
+						},
+						{
+							"name": "data-clear-taken-at",
+							"description": "Button inside the compose modal that clears the attached capture date and time."
 						}
 					],
 					"x-listens": [
@@ -538,6 +558,14 @@
 						{
 							"name": "push-change",
 							"description": "Syncs updated coordinates and tuning preferences to an active push subscription."
+						},
+						{
+							"name": "compose-open",
+							"description": "Switches compose dialog labels and metadata field visibility between photo-post and reply modes."
+						},
+						{
+							"name": "composer-file-change",
+							"description": "Reads EXIF GPS coordinates and capture date/time from selected photos and populates modal inputs."
 						}
 					],
 					"tagName": "rainbow-hour",

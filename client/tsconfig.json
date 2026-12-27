@@ -12,6 +12,7 @@
 	"include": [
 		"**/*.js",
 		"../shared/css.d.ts",
+		"../shared/media/exif.js",
 		"../shared/messages/composer.js",
 		"../shared/rainbow-hour/**/*.js",
 		"../shared/code-highlight.js"

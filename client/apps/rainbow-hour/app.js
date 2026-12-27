@@ -1,6 +1,10 @@
 /** Progressive enhancement for Rainbow Hour: geolocation CTA, altitude capture, localStorage memory, local time formatting, live hints, and push tuning sync. */
 import { swapFragment } from '../../enhance/fragments.js';
 import { sunPosition } from '../../../shared/rainbow-hour/solar.js';
+import { EXIF_HEADER_READ_BYTES, extractImageMetadata } from '../../../shared/media/exif.js';
+import '../../components/post-like/index.js';
+import '../../components/post-composer/index.js';
+import '../../components/compose-dialog/index.js';
 import {
 	RAINBOW_SUN_ALT_DEFAULT_MAX_DEG,
 	RAIN_RADIUS_DEFAULT_MI,
@@ -30,6 +34,8 @@ void registerAppWorker();
 
 const LOCATION_STORAGE_KEY = 'rainbow-hour:location';
 const PUSH_LOCATION_STORAGE_KEY = 'rainbow-hour:push-location';
+const PRESERVED_NAV_PARAMS = ['post', 'compose', 'replyTo', 'before', 'pageSize'];
+const PRESERVED_RESTORE_PARAMS = ['posted', 'replied', 'deleted'];
 const dateTimeFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const timeFormatter = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
 
@@ -152,9 +158,16 @@ function sameState(a, b) {
  * @markup data-location - Status region announcing geolocation progress, auto-loading, and errors.
  * @markup data-sun - Status region updated with the sun's current altitude above the horizon.
  * @markup data-local-time - Time elements upgraded from UTC to the browser's local timezone.
+ * @markup data-photo-metadata - Container for photo GPS coordinates and capture date/time fields inside the compose modal.
+ * @markup data-exif-status - Status region announcing extracted metadata, edits, and removals inside the compose modal.
+ * @markup data-use-current-location - Button inside the compose modal that fills photo coordinates from browser geolocation.
+ * @markup data-remove-location - Button inside the compose modal that clears attached photo coordinates.
+ * @markup data-clear-taken-at - Button inside the compose modal that clears the attached capture date and time.
  * @listens push-before-subscribe - Validates active coordinates and attaches them plus tuning preferences to the push subscription POST.
  * @listens push-unsubscribe - Clears stored push coordinates when alerts are disabled.
  * @listens push-change - Syncs updated coordinates and tuning preferences to an active push subscription.
+ * @listens compose-open - Switches compose dialog labels and metadata field visibility between photo-post and reply modes.
+ * @listens composer-file-change - Reads EXIF GPS coordinates and capture date/time from selected photos and populates modal inputs.
  */
 export class RainbowHour extends HTMLElement {
 	/** @type {AbortController | null} */
@@ -230,6 +243,8 @@ export class RainbowHour extends HTMLElement {
 			}
 		}, { signal });
 
+		this.#bindPhotoComposer(signal);
+
 		document.addEventListener('visibilitychange', () => {
 			this.#syncTimer();
 			if (!document.hidden) { this.#readout(); }
@@ -243,7 +258,7 @@ export class RainbowHour extends HTMLElement {
 			return;
 		}
 
-		if (!this.querySelector('[role="alert"]')) {
+		if (!this.querySelector('[data-forecast] [role="alert"]:not([hidden])')) {
 			const saved = readStoredLocation(LOCATION_STORAGE_KEY);
 			if (saved) {
 				if (checkButton instanceof HTMLButtonElement) { checkButton.hidden = true; }
@@ -418,9 +433,21 @@ export class RainbowHour extends HTMLElement {
 		}, { enableHighAccuracy: false, timeout: 10000 });
 	}
 
+	#hasUnsavedComposeDraft() {
+		const dialog = this.querySelector('dialog[data-compose-dialog][open]');
+		if (!(dialog instanceof HTMLDialogElement)) { return false; }
+		const textarea = dialog.querySelector('textarea');
+		if (textarea instanceof HTMLTextAreaElement && textarea.value.trim() !== '') { return true; }
+		const altInput = dialog.querySelector('#rainbow-photo-alt');
+		if (altInput instanceof HTMLInputElement && altInput.value.trim() !== '') { return true; }
+		const fileInput = dialog.querySelector('#rainbow-photo-media');
+		return fileInput instanceof HTMLInputElement && Boolean(fileInput.files?.length);
+	}
+
 	/** @param {StoredRainbowState} state @param {AbortSignal} signal @param {{ pushState: boolean }} options */
 	async #loadForecast(state, signal, { pushState }) {
 		const url = new URL(location.pathname, location.origin);
+		const currentParams = new URLSearchParams(location.search);
 		url.searchParams.set('lat', String(state.latitude));
 		url.searchParams.set('lon', String(state.longitude));
 		if (state.maxSunAngle !== RAINBOW_SUN_ALT_DEFAULT_MAX_DEG) {
@@ -438,6 +465,16 @@ export class RainbowHour extends HTMLElement {
 		if (state.minRainProbPct !== MIN_RAIN_PROB_DEFAULT_PCT) {
 			url.searchParams.set('minRainProb', String(state.minRainProbPct));
 		}
+		const keysToPreserve = pushState
+			? PRESERVED_NAV_PARAMS
+			: [...PRESERVED_NAV_PARAMS, ...PRESERVED_RESTORE_PARAMS];
+		for (const key of keysToPreserve) {
+			const val = currentParams.get(key);
+			if (val !== null && val !== '') {
+				url.searchParams.set(key, val);
+			}
+		}
+		const requestedDialog = url.searchParams.has('compose') || url.searchParams.has('replyTo');
 		const target = document.querySelector('#main') ?? this.closest('main');
 		if (!target) {
 			location.assign(url.href);
@@ -451,8 +488,18 @@ export class RainbowHour extends HTMLElement {
 				signal,
 				pushState,
 				focusHeading: false,
+				canSwap: pushState
+					? undefined
+					: () => {
+						if (this.#hasUnsavedComposeDraft()) { return false; }
+						if (requestedDialog) {
+							const liveParams = new URLSearchParams(location.search);
+							if (!liveParams.has('compose') && !liveParams.has('replyTo')) { return false; }
+						}
+						return true;
+					},
 				onAfterSwap: () => {
-					if (!hadFocusInside) { return; }
+					if (!hadFocusInside || target.querySelector('dialog[open]')) { return; }
 					const heading = target.querySelector('h2, h1');
 					if (heading instanceof HTMLElement) {
 						heading.tabIndex = -1;
@@ -527,6 +574,172 @@ export class RainbowHour extends HTMLElement {
 		} else if (!this.#timer) {
 			this.#timer = window.setInterval(() => { this.#readout(); }, 60000);
 		}
+	}
+
+	/** @param {AbortSignal} signal */
+	#bindPhotoComposer(signal) {
+		const syncMetadataButtons = () => {
+			const latInput = this.querySelector('#rainbow-post-lat');
+			const lonInput = this.querySelector('#rainbow-post-lon');
+			const takenInput = this.querySelector('#rainbow-post-taken');
+			const removeLocation = this.querySelector('[data-remove-location]');
+			const clearTaken = this.querySelector('[data-clear-taken-at]');
+			const hasLocation = (latInput instanceof HTMLInputElement && latInput.value.trim() !== '')
+				|| (lonInput instanceof HTMLInputElement && lonInput.value.trim() !== '');
+			const hasTaken = takenInput instanceof HTMLInputElement && takenInput.value.trim() !== '';
+			if (removeLocation instanceof HTMLButtonElement) { removeLocation.hidden = !hasLocation; }
+			if (clearTaken instanceof HTMLButtonElement) { clearTaken.hidden = !hasTaken; }
+		};
+
+		const setMetadataMode = (/** @type {'server' | 'client'} */ mode) => {
+			const input = this.querySelector('form[data-composer] input[name="metadataMode"]');
+			if (input instanceof HTMLInputElement) { input.value = mode; }
+		};
+
+		const setExifStatus = (/** @type {string} */ message) => {
+			const status = this.querySelector('[data-exif-status]');
+			if (status) { status.textContent = message; }
+		};
+
+		this.addEventListener('compose-open', (event) => {
+			if (!(event instanceof CustomEvent) || !event.detail) { return; }
+			const { mode, senderName, dialog } = event.detail;
+			if (!(dialog instanceof HTMLDialogElement)) { return; }
+			const isReply = mode === 'reply';
+			const form = dialog.querySelector('form[data-composer]');
+			if (form instanceof HTMLFormElement) {
+				let ariaLabel = 'Post a Rainbow Photo';
+				if (isReply) { ariaLabel = senderName ? `Reply to ${senderName}` : 'Reply'; }
+				form.setAttribute('aria-label', ariaLabel);
+			}
+			const mediaLabel = dialog.querySelector('label[for="rainbow-photo-media"]');
+			if (mediaLabel) { mediaLabel.textContent = isReply ? 'Photo (optional)' : 'Rainbow photo'; }
+			const messageLabel = dialog.querySelector('label[for="rainbow-photo-message"]');
+			if (messageLabel) { messageLabel.textContent = isReply ? 'Write your reply' : 'Short message'; }
+			const messageInput = dialog.querySelector('#rainbow-photo-message');
+			if (messageInput instanceof HTMLTextAreaElement) {
+				messageInput.placeholder = isReply ? 'Write your reply…' : 'Where and how bright was it?';
+			}
+			const metadata = dialog.querySelector('[data-photo-metadata]');
+			if (metadata instanceof HTMLElement) { metadata.hidden = isReply; }
+			setExifStatus('');
+			syncMetadataButtons();
+		}, { signal });
+
+		this.addEventListener('composer-file-change', async (event) => {
+			if (!(event instanceof CustomEvent) || !event.detail) { return; }
+			const replyTo = this.querySelector('form[data-composer] input[name="replyTo"]');
+			if (replyTo instanceof HTMLInputElement && replyTo.value.trim() !== '') { return; }
+			const file = event.detail.file instanceof File ? event.detail.file : null;
+			const latInput = this.querySelector('#rainbow-post-lat');
+			const lonInput = this.querySelector('#rainbow-post-lon');
+			const takenInput = this.querySelector('#rainbow-post-taken');
+			const takenOffsetInput = this.querySelector('form[data-composer] input[name="takenAtOffset"]');
+			const fileInput = this.querySelector('#rainbow-photo-media');
+
+			setMetadataMode('client');
+			if (!file) {
+				if (takenOffsetInput instanceof HTMLInputElement) { takenOffsetInput.value = ''; }
+				setExifStatus('');
+				syncMetadataButtons();
+				return;
+			}
+			if (event.detail.error) {
+				setExifStatus('');
+				return;
+			}
+			try {
+				const meta = extractImageMetadata(await file.slice(0, EXIF_HEADER_READ_BYTES).arrayBuffer());
+				const currentFile = fileInput instanceof HTMLInputElement ? fileInput.files?.[0] : null;
+				if (signal.aborted || !this.isConnected || currentFile !== file) { return; }
+				const hasCoords = meta.latitude !== null && meta.longitude !== null;
+				const hasDate = meta.takenAtLocal !== null;
+				let offsetLabel = '';
+				if (hasDate && meta.takenAtOffset) {
+					offsetLabel = meta.takenAtOffset === 'Z' ? ' (UTC)' : ` (UTC${meta.takenAtOffset})`;
+				}
+				if (latInput instanceof HTMLInputElement) { latInput.value = hasCoords ? String(meta.latitude) : ''; }
+				if (lonInput instanceof HTMLInputElement) { lonInput.value = hasCoords ? String(meta.longitude) : ''; }
+				if (takenInput instanceof HTMLInputElement) { takenInput.value = hasDate ? (meta.takenAtLocal ?? '') : ''; }
+				if (takenOffsetInput instanceof HTMLInputElement) { takenOffsetInput.value = hasDate ? (meta.takenAtOffset ?? '') : ''; }
+				if (hasCoords && hasDate) {
+					setExifStatus(`Location and date/time${offsetLabel} filled from photo metadata — edit or remove below.`);
+				} else if (hasCoords) {
+					setExifStatus('Location filled from photo metadata — edit or remove below.');
+				} else if (hasDate) {
+					setExifStatus(`Date/time${offsetLabel} filled from photo metadata — edit or clear below.`);
+				} else {
+					setExifStatus('No location or date/time metadata found in this photo — enter them below if you’d like.');
+				}
+				syncMetadataButtons();
+			} catch {
+				setExifStatus('Could not read photo metadata — enter location and date/time below if you’d like.');
+			}
+		}, { signal });
+
+		this.addEventListener('click', (event) => {
+			if (!(event.target instanceof Element)) { return; }
+			const removeLocation = event.target.closest('[data-remove-location]');
+			if (removeLocation instanceof HTMLButtonElement) {
+				const latInput = this.querySelector('#rainbow-post-lat');
+				const lonInput = this.querySelector('#rainbow-post-lon');
+				if (latInput instanceof HTMLInputElement) { latInput.value = ''; }
+				if (lonInput instanceof HTMLInputElement) { lonInput.value = ''; }
+				setMetadataMode('client');
+				syncMetadataButtons();
+				setExifStatus('Location removed.');
+				if (latInput instanceof HTMLElement) { latInput.focus(); }
+				return;
+			}
+			const clearTaken = event.target.closest('[data-clear-taken-at]');
+			if (clearTaken instanceof HTMLButtonElement) {
+				const takenInput = this.querySelector('#rainbow-post-taken');
+				const takenOffsetInput = this.querySelector('form[data-composer] input[name="takenAtOffset"]');
+				if (takenInput instanceof HTMLInputElement) { takenInput.value = ''; }
+				if (takenOffsetInput instanceof HTMLInputElement) { takenOffsetInput.value = ''; }
+				setMetadataMode('client');
+				syncMetadataButtons();
+				setExifStatus('Date and time cleared.');
+				if (takenInput instanceof HTMLElement) { takenInput.focus(); }
+				return;
+			}
+			const useLocation = event.target.closest('[data-use-current-location]');
+			if (useLocation instanceof HTMLButtonElement) {
+				if (!('geolocation' in navigator)) {
+					setExifStatus('Location unavailable — enter latitude and longitude manually.');
+					return;
+				}
+				useLocation.disabled = true;
+				setExifStatus('Finding your location…');
+				navigator.geolocation.getCurrentPosition((position) => {
+					useLocation.disabled = false;
+					if (signal.aborted || !this.isConnected) { return; }
+					const latInput = this.querySelector('#rainbow-post-lat');
+					const lonInput = this.querySelector('#rainbow-post-lon');
+					const lat = Math.round(position.coords.latitude * 10000) / 10000;
+					const lon = Math.round(position.coords.longitude * 10000) / 10000;
+					if (latInput instanceof HTMLInputElement) { latInput.value = String(lat); }
+					if (lonInput instanceof HTMLInputElement) { lonInput.value = String(lon); }
+					setMetadataMode('client');
+					syncMetadataButtons();
+					setExifStatus('Current location filled in — edit or remove below.');
+				}, () => {
+					useLocation.disabled = false;
+					if (signal.aborted || !this.isConnected) { return; }
+					setExifStatus('Location unavailable — enter latitude and longitude manually.');
+				}, { enableHighAccuracy: false, timeout: 10000 });
+			}
+		}, { signal });
+
+		this.addEventListener('input', (event) => {
+			if (!(event.target instanceof Element)) { return; }
+			if (event.target.matches('#rainbow-post-lat, #rainbow-post-lon, #rainbow-post-taken')) {
+				setMetadataMode('client');
+				syncMetadataButtons();
+			}
+		}, { signal });
+
+		syncMetadataButtons();
 	}
 }
 
