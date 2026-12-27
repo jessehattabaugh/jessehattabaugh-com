@@ -722,9 +722,10 @@ async function submitMessage(request, env, ctx, url) {
 		return await submitDraft(request, env, ctx, url, user, parseSubmission(fields), upload);
 	} finally {
 		if (upload?.storedInR2) {
-			await env.MEDIA_BUCKET.delete(upload.tmpKey).catch((error) => {
-				logError(error, { app: 'messages', operation: 'deleteTmpMedia', key: upload.tmpKey });
-			});
+			const { tmpKey } = upload;
+			ctx.waitUntil(env.MEDIA_BUCKET.delete(tmpKey).catch((error) => {
+				logError(error, { app: 'messages', operation: 'deleteTmpMedia', key: tmpKey });
+			}));
 		}
 	}
 }
