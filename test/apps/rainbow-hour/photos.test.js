@@ -1028,6 +1028,7 @@ test('rainbow photo lightbox shows camera EXIF while respecting cleared capture 
 
 	const card = page.locator('[data-feed-list] article[data-post]').filter({ hasText: marker });
 	await expect(card).toBeVisible();
+	await expect(card.locator('figure[data-media="image"] img')).toHaveCSS('object-fit', 'cover');
 	const trigger = card.getByRole('link', { name: `View full image: ${altText}`, exact: true });
 	await trigger.click();
 

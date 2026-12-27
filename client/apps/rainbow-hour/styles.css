@@ -421,7 +421,7 @@
 							max-inline-size: 36rem;
 							block-size: auto;
 							max-block-size: 28rem;
-							object-fit: contain;
+							object-fit: cover;
 							border-radius: 1rem;
 							border: 1px solid var(--color-border);
 							background: color-mix(in oklab, var(--color-text) 6%, var(--color-surface));

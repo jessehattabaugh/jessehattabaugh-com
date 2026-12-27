@@ -149,6 +149,7 @@ test('attached Jessages photos expand in a lightbox with non-GPS EXIF caption an
 	const item = page.getByRole('list', { name: 'All messages', exact: true }).getByRole('listitem').filter({ hasText: marker });
 	await expect(item).toBeVisible();
 	const img = item.getByRole('img', { name: altText, exact: true });
+	await expect(img).toHaveCSS('object-fit', 'cover');
 	await expect.poll(() => {
 		return img.evaluate((el) => { return el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0; });
 	}).toBe(true);
@@ -165,6 +166,7 @@ test('attached Jessages photos expand in a lightbox with non-GPS EXIF caption an
 		await trigger.click();
 		const lightbox = page.getByRole('dialog', { name: 'Image viewer', exact: true });
 		await expect(lightbox).toBeVisible();
+		await expect(lightbox.locator('img[data-lightbox-image]')).toHaveCSS('object-fit', 'contain');
 		await expect(lightbox).toContainText(altText);
 		await expect(lightbox).toContainText('Fujifilm X-T5');
 		await expect(lightbox).toContainText('XF35mmF1.4 R');
