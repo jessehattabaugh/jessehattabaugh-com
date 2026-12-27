@@ -966,3 +966,78 @@ test('posting a photo and reply succeeds when the retained forecast fails', { ta
 	await expect(page.locator('[data-feed-list] article[data-post]').filter({ hasText: replyMarker })).toBeVisible();
 	await expect(forecastAlert).toContainText('Enter latitude within ±90 and longitude within ±180.');
 });
+
+test('rainbow photo lightbox shows camera EXIF while respecting cleared capture date', { tag: '@once' }, async ({ page, identities }) => {
+	const author = identities.create();
+	await authenticate(page, author);
+
+	const makeBytes = Buffer.from('Canon\0', 'ascii');
+	const modelBytes = Buffer.from('EOS R6\0', 'ascii');
+	const dateBytes = Buffer.from('2026:06:15 19:45:00\0', 'ascii');
+	const ifd0Offset = 8;
+	const exifOffset = ifd0Offset + 2 + 3 * 12 + 4;
+	let cursor = exifOffset + 2 + 3 * 12 + 4;
+	const makePos = cursor; cursor += makeBytes.length;
+	const modelPos = cursor; cursor += modelBytes.length;
+	const datePos = cursor; cursor += dateBytes.length;
+	const fNumPos = cursor; cursor += 8;
+
+	const tiff = Buffer.alloc(cursor);
+	tiff.write('II', 0, 'ascii');
+	tiff.writeUInt16LE(42, 2);
+	tiff.writeUInt32LE(ifd0Offset, 4);
+	tiff.writeUInt16LE(3, ifd0Offset);
+	writeIfdEntry(tiff, ifd0Offset + 2, 0x010f, 2, makeBytes.length, makePos);
+	writeIfdEntry(tiff, ifd0Offset + 14, 0x0110, 2, modelBytes.length, modelPos);
+	writeIfdEntry(tiff, ifd0Offset + 26, 0x8769, 4, 1, exifOffset);
+	tiff.writeUInt32LE(0, ifd0Offset + 38);
+	tiff.writeUInt16LE(3, exifOffset);
+	writeIfdEntry(tiff, exifOffset + 2, 0x9003, 2, dateBytes.length, datePos);
+	writeIfdEntry(tiff, exifOffset + 14, 0x829d, 5, 1, fNumPos);
+	writeIfdEntry(tiff, exifOffset + 26, 0x8827, 3, 1, 200);
+	tiff.writeUInt32LE(0, exifOffset + 38);
+	makeBytes.copy(tiff, makePos);
+	modelBytes.copy(tiff, modelPos);
+	dateBytes.copy(tiff, datePos);
+	tiff.writeUInt32LE(56, fNumPos);
+	tiff.writeUInt32LE(10, fNumPos + 4);
+
+	const payload = Buffer.concat([Buffer.from('Exif\0\0', 'ascii'), tiff]);
+	const app1 = Buffer.alloc(4 + payload.length);
+	app1[0] = 0xff;
+	app1[1] = 0xe1;
+	app1.writeUInt16BE(payload.length + 2, 2);
+	payload.copy(app1, 4);
+	const jpeg = Buffer.concat([BASE_JPEG_BODY.subarray(0, 2), app1, BASE_JPEG_BODY.subarray(2)]);
+
+	const marker = `Rainbow lightbox ${randomUUID()}`;
+	const altText = `Double arc ${randomUUID()}`;
+	await page.goto('/apps/rainbow-hour/');
+	await page.getByRole('link', { name: 'Post a Rainbow Photo', exact: true }).click();
+	const dialog = page.getByRole('dialog', { name: 'Post a Rainbow Photo', exact: true });
+	await dialog.getByLabel('Rainbow photo', { exact: true }).setInputFiles({
+		name: 'arc.jpg',
+		mimeType: 'image/jpeg',
+		buffer: jpeg,
+	});
+	await expect(dialog.getByLabel('Date and time taken (optional)', { exact: true })).toHaveValue('2026-06-15T19:45');
+	await dialog.getByRole('button', { name: 'Clear date and time', exact: true }).click();
+	await dialog.getByLabel('Alt text', { exact: true }).fill(altText);
+	await dialog.getByLabel('Short message', { exact: true }).fill(marker);
+	await dialog.getByRole('button', { name: 'Post rainbow photo', exact: true }).click();
+
+	const card = page.locator('[data-feed-list] article[data-post]').filter({ hasText: marker });
+	await expect(card).toBeVisible();
+	const trigger = card.getByRole('link', { name: `View full image: ${altText}`, exact: true });
+	await trigger.click();
+
+	const lightbox = page.getByRole('dialog', { name: 'Image viewer', exact: true });
+	await expect(lightbox).toBeVisible();
+	await expect(lightbox).toContainText('Canon EOS R6');
+	await expect(lightbox).toContainText('f/5.6');
+	await expect(lightbox).toContainText('ISO 200');
+	await expect(lightbox).not.toContainText('Jun 15, 2026');
+
+	await page.goBack();
+	await expect(lightbox).toBeHidden();
+});

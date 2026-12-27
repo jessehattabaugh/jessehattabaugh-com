@@ -21,6 +21,7 @@ import {
 	replyControl as sharedReplyControl,
 	composeDialog,
 } from '../../../shared/templates/compose-dialog.js';
+import { imageLightbox, imageLightboxFigure } from '../../../shared/templates/image-lightbox.js';
 import { extractYouTubeVideos, parseYouTubeUrl } from './youtube.js';
 
 /**
@@ -32,6 +33,7 @@ import { extractYouTubeVideos, parseYouTubeUrl } from './youtube.js';
  * @property {string} alt
  * @property {number | null} [width]
  * @property {number | null} [height]
+ * @property {import('../../../shared/media/exif.js').PhotoExif | null} [exif]
  */
 
 /**
@@ -97,8 +99,8 @@ import { extractYouTubeVideos, parseYouTubeUrl } from './youtube.js';
  * @property {{ content?: string, alt?: string }} [postValues]
  */
 
-/** @param {MediaItem[] | undefined} media */
-function mediaAttachments(media) {
+/** @param {MediaItem[] | undefined} media @param {string} closeHref */
+function mediaAttachments(media, closeHref) {
 	if (!media?.length) { return html``; }
 	return html`${media.map((item) => {
 		const src = `${paths.messagesMedia}?id=${encodeURIComponent(item.id)}`;
@@ -109,9 +111,15 @@ function mediaAttachments(media) {
 				${item.alt && html`<figcaption>${item.alt}</figcaption>`}
 			</figure>`;
 		}
-		return html`<figure data-media="image">
-			<img src="${src}" alt="${item.alt}"${hasDims && html` width="${item.width}" height="${item.height}"`} loading="lazy" />
-		</figure>`;
+		return imageLightboxFigure({
+			id: item.id,
+			src,
+			alt: item.alt,
+			width: item.width,
+			height: item.height,
+			exif: item.exif,
+			closeHref,
+		});
 	})}`;
 }
 
@@ -298,12 +306,12 @@ function visibilityControl(post, { returnTo = 'feed', returnPostId } = {}) {
 	</form>`;
 }
 
-/** @param {FeedPost} message */
-function messageBody({ content, media, previews }) {
+/** @param {FeedPost} message @param {string} closeHref */
+function messageBody({ content, media, previews }, closeHref) {
 	const videos = extractYouTubeVideos(content);
 	const excludedYouTubeIds = new Set(videos.map((video) => { return video.id; }));
 	return html`${content && html`<p data-post-body>${linkify(content)}</p>`}
-		${mediaAttachments(media)}
+		${mediaAttachments(media, closeHref)}
 		${youtubeEmbeds(videos, previews)}
 		${linkPreviewCards(previews, excludedYouTubeIds)}`;
 }
@@ -311,9 +319,9 @@ function messageBody({ content, media, previews }) {
 /** @param {FeedPost} message @param {boolean} isOwner */
 function conversationItem(message, isOwner) {
 	const { replyTo, createdAt } = message;
-	return html`<li data-message-id="${message.id}" data-sent="${String(Boolean(message.sent))}"><article>
+	return html`<li data-message-id="${message.id}" data-sent="${String(Boolean(message.sent))}"><article id="msg-${message.id}">
 		${replyTo && html`<p data-reply-ref>Replying to <a href="${messagePostPath(replyTo.slug)}" data-target="#main">${replyTo.senderName}</a></p>`}
-		${messageBody(message)}
+		${messageBody(message, `#msg-${message.id}`)}
 		<p data-message-meta><strong>${message.senderName}</strong> · <span>${message.verified ? 'Verified' : 'Unverified'}</span>${Boolean(message.isPublic) && html` · <span>Public</span>`} · <time datetime="${createdAt}">${formatTimestamp(createdAt)}</time></p>
 		${isOwner && !message.sent && visibilityControl(message, { returnTo: 'conversation' })}
 	</article></li>`;
@@ -355,7 +363,7 @@ function postCard(post, { origin, isOwner, isSignedIn = false, single = false, i
 				${!isPublic && html`<span data-badge="private">Private</span>`}
 				<a href="${permalink}" data-target="#main">${postTime(post)}</a>
 			</header>
-			${messageBody(post)}
+			${messageBody(post, `#post-${post.id}`)}
 			<footer>
 				${isPublic && replyControl(post, { returnTo: actionReturnTo, returnPostId: actionReturnPostId, returnPostSlug: actionReturnPostSlug })}
 				${isSignedIn && likeControl(post, { returnTo: actionReturnTo })}
@@ -685,6 +693,7 @@ export function messagesFragment(data = {}) {
 				error,
 				body: composeBody,
 			})}</messages-compose-bridge>`}
+			${imageLightbox({ id: 'messages-image-lightbox', scope: '[data-messages]' })}
 			<p role="status" aria-label="Browser features" data-browser-status></p>
 		</article>`;
 }
@@ -714,6 +723,7 @@ export function messagesPage(data = {}) {
 			<link rel="stylesheet" href="${paths.postLike}styles.css" />
 			<link rel="stylesheet" href="${paths.postComposer}styles.css" />
 			<link rel="stylesheet" href="${paths.composeDialog}styles.css" />
+			<link rel="stylesheet" href="${paths.imageLightbox}styles.css" />
 			<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
 			<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
 			<link rel="alternate" type="application/rss+xml" title="Jessages RSS Feed" href="${paths.messagesFeed}" />

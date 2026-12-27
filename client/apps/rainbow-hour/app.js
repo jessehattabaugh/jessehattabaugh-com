@@ -5,6 +5,7 @@ import { EXIF_HEADER_READ_BYTES, extractImageMetadata } from '../../../shared/me
 import '../../components/post-like/index.js';
 import '../../components/post-composer/index.js';
 import '../../components/compose-dialog/index.js';
+import '../../components/image-lightbox/index.js';
 import {
 	RAINBOW_SUN_ALT_DEFAULT_MAX_DEG,
 	RAIN_RADIUS_DEFAULT_MI,
