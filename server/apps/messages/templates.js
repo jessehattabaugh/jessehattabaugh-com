@@ -1,5 +1,8 @@
 import { html } from '../../../shared/html.js';
-import { ALLOWED_IMAGE_TYPES, ALLOWED_VIDEO_TYPES, MAX_CONTENT_LENGTH, MAX_ALT_LENGTH, composerLabels, mediaHint } from '../../../shared/messages/composer.js';
+import {
+	ALLOWED_IMAGE_TYPES, ALLOWED_VIDEO_TYPES, MAX_CONTENT_LENGTH, MAX_ALT_LENGTH,
+	composerKind, composerLabels, mediaHint,
+} from '../../../shared/messages/composer.js';
 import { layout } from '../../../shared/templates/layout.js';
 import { appInstall } from '../../../shared/templates/app-install.js';
 import { webCounter } from '../../../shared/templates/web-counter.js';
@@ -471,7 +474,7 @@ function composeForm(data, placement) {
 	const restoreDraft = isModal ? Boolean(data.openCompose) : !data.openCompose;
 	const hasError = Boolean(data.error) && restoreDraft;
 	const errorId = isModal ? 'compose-error' : 'messages-error';
-	const { ariaLabel, cta, submitLabel, hint } = composerLabels(isOwner, isReplying, data.replyToPost?.senderName);
+	const { ariaLabel, cta, submitLabel, hint } = composerLabels(composerKind(isOwner, isReplying), data.replyToPost?.senderName);
 	const fieldName = isOwner ? 'content' : 'message';
 	const mediaLabel = isOwner ? 'Photo or video' : 'Photo or video (optional)';
 	const canAttachMedia = isOwner || data.user?.email_verified === 1;
@@ -672,7 +675,7 @@ export function messagesFragment(data = {}) {
 		: html`${tab(paths.messages, 'Feed', view === 'feed')}${tab(inboxHref, 'My messages', view === 'inbox')}`}
 	</nav>`;
 
-	const dialogTitle = composerLabels(isOwner, Boolean(data.replyToPost)).title;
+	const dialogTitle = composerLabels(composerKind(isOwner, Boolean(data.replyToPost))).title;
 	const composeBody = emailUnverified
 		? html`<p>Confirm your email address first. Then you can send me a message.</p>`
 		: composeForm(data, 'modal');

@@ -39,6 +39,7 @@ import {
 	MAX_RAW_VIDEO_BYTES,
 	MAX_CONTENT_LENGTH,
 	MAX_ALT_LENGTH,
+	composerLabels,
 	mediaChoice,
 	mediaLimits,
 	photoChoice,
@@ -504,7 +505,7 @@ async function storePreviewImages(env, rawPreviews, cleanupKeys) {
 /**
  * Use the same draft for body parsing errors and validation failures.
  * @param {Map<string, string>} fields
- * @returns {{ kind: 'reply' | 'post' | 'message', content: string, alt: string, draft: import('./templates.js').MessagesData }}
+ * @returns {{ kind: import('../../../shared/messages/composer.js').ComposerKind, content: string, alt: string, draft: import('./templates.js').MessagesData }}
  */
 function parseSubmission(fields) {
 	const alt = (fields.get('alt') ?? '').trim().slice(0, MAX_ALT_LENGTH);
@@ -590,7 +591,7 @@ async function submitDraft({ request, env, ctx, url, user, submission, upload })
 		return renderMessagesPage(request, env, url, { ...draft, replyToPost, error }, 422, user);
 	};
 	if ((!content && !upload?.byteSize) || content.length > MAX_CONTENT_LENGTH) {
-		return invalid(`Write a ${kind} (up to ${MAX_CONTENT_LENGTH.toLocaleString('en-US')} characters) or attach a photo or video.`);
+		return invalid(composerLabels(kind).validationError);
 	}
 
 	let { conversationId } = draft;

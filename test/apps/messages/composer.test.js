@@ -75,7 +75,7 @@ test('the owner sees the inline post composer, keeps validation inline, and publ
 
 	// Submitting an empty inline post keeps validation inline instead of opening the modal.
 	await submit.click();
-	await expect(page.getByRole('alert')).toContainText('Write a post');
+	await expect(page.getByRole('alert')).toHaveText('Write a post (up to 10,000 characters) or attach a photo or video.');
 	await expect(page.getByRole('dialog', { name: 'New post', exact: true })).toBeHidden();
 
 	const marker = `Inline post ${randomUUID()}`;

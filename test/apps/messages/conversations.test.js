@@ -56,7 +56,7 @@ test('server validation keeps a rejected message draft', { tag: '@desktop' }, as
 	// DOM editing does not mock the server or replace browser/network APIs.
 	await dialog.getByLabel('Send a message to Jesse', { exact: true }).evaluate((element) => { element.removeAttribute('maxlength'); /** @type {HTMLTextAreaElement} */ (element).value = 'x'.repeat(10001); });
 	await dialog.getByRole('button', { name: 'Send to Jesse', exact: true }).click();
-	await expect(dialog.getByRole('alert')).toContainText('10,000');
+	await expect(dialog.getByRole('alert')).toHaveText('Write a message (up to 10,000 characters) or attach a photo or video.');
 	await expect(dialog.getByLabel('Send a message to Jesse', { exact: true })).toHaveValue('x'.repeat(10001));
 });
 
