@@ -8,13 +8,14 @@ import { layout } from '../../shared/templates/layout.js';
 import { mediaPicker, uploadFeedback } from '../../shared/templates/post-composer.js';
 import { postLike } from '../../shared/templates/post-like.js';
 import { pushSubscription } from '../../shared/templates/push-subscription.js';
+import { relativeTime } from '../../shared/templates/relative-time.js';
 import { webCounter } from '../../shared/templates/web-counter.js';
 import { paths } from '../../shared/routes.js';
 import { componentCatalog, componentDeclarations, kitCatalog } from '../component-catalog.js';
 import { apiTable } from '../shared/cem-docs.js';
 import { breadcrumb } from '../shared/breadcrumb.js';
 
-const componentsHead = html`${codeBlockHead}<link rel="stylesheet" href="${paths.appInstall}styles.css" /><link rel="stylesheet" href="${paths.pushSubscription}styles.css" /><link rel="stylesheet" href="${paths.siteAccount}styles.css" /><link rel="stylesheet" href="${paths.postLike}styles.css" /><link rel="stylesheet" href="${paths.postComposer}styles.css" /><link rel="stylesheet" href="${paths.composeDialog}styles.css" /><link rel="stylesheet" href="${paths.imageLightbox}styles.css" />`;
+const componentsHead = html`${codeBlockHead}<link rel="stylesheet" href="${paths.appInstall}styles.css" /><link rel="stylesheet" href="${paths.pushSubscription}styles.css" /><link rel="stylesheet" href="${paths.siteAccount}styles.css" /><link rel="stylesheet" href="${paths.postLike}styles.css" /><link rel="stylesheet" href="${paths.postComposer}styles.css" /><link rel="stylesheet" href="${paths.composeDialog}styles.css" /><link rel="stylesheet" href="${paths.imageLightbox}styles.css" /><link rel="stylesheet" href="${paths.relativeTime}styles.css" />`;
 
 const sampleExif = {
 	camera: 'Fujifilm X-T5',
@@ -82,6 +83,9 @@ const showcases = new Map([
 	}],
 	['push-subscription', () => {
 		return pushSubscription({ action: paths.messagePush, returnTo: paths.components, vapidPublicKey: 'demo', label: 'Enable notifications' });
+	}],
+	['relative-time', () => {
+		return relativeTime('2026-12-26T12:00:00.000Z');
 	}],
 	['site-account', () => {
 		return siteAccount({ user: sampleUser, returnTo: paths.siteAccount, menuId: 'catalog-account-menu', navLabel: 'Site account example' });
@@ -610,5 +614,40 @@ export function codeBlockPage() {
 				${apiTable('CSS custom properties', api.cssProperties, 'code-block')}
 			</section>`}
 			<p><a href="${paths.codeBlock}index.js">ES module</a> &middot; <a href="${paths.codeBlock}styles.css">Stylesheet</a> &middot; <a href="${paths.codeBlock}custom-elements.json">Custom Elements Manifest</a> &middot; <a href="${paths.codeBlock}README.md">Component README</a> &middot; <a href="${paths.codeBlock}LICENSE">MIT License</a></p>
+		</article>` });
+}
+
+export function relativeTimePage() {
+	const api = componentDeclarations.get('relative-time');
+	return layout({ head: componentsHead, title: 'Relative Time', path: paths.relativeTime,
+		description: 'Display live, timezone-aware relative dates with a semantic <time> fallback and localized absolute tooltip.',
+		body: html`<article data-components>
+			${breadcrumb([{ label: 'All components', href: paths.components }, { label: 'Relative Time', href: paths.relativeTime }])}
+			<h1>Relative Time</h1>
+			<p>${api?.description ?? 'Upgrades a child <time datetime="..."> element into a live, timezone-aware relative date with a localized absolute title tooltip.'}</p>
+			<section aria-labelledby="relative-time-example">
+				<h2 id="relative-time-example">Examples</h2>
+				<div data-live-example>
+					<p>Local timezone: ${relativeTime('2026-12-26T12:00:00.000Z')}</p>
+					<p>Short style: ${relativeTime('2026-12-20T18:30:00.000Z', { formatStyle: 'short', pinFormatStyle: true })}</p>
+					<p>Pinned zone (UTC): ${relativeTime('2026-11-01T12:00:00.000Z', { timeZone: 'UTC', pinTimeZone: true })}</p>
+				</div>
+			</section>
+			<section aria-labelledby="relative-time-usage">
+				<h2 id="relative-time-usage">Usage</h2>
+				${code('Relative Time HTML', 'HTML', `<link rel="stylesheet" href="./styles.css">
+<script type="module" src="./index.js"></script>
+
+<relative-time>
+	<time datetime="2026-12-26T12:00:00.000Z" title="Dec 26, 2026, 12:00 PM UTC">yesterday</time>
+</relative-time>`)}
+				<p>Keep <code>styles.css</code> next to <code>index.js</code>. Without JavaScript, visitors see the server-rendered relative text and localized tooltip inside the native <code>&lt;time&gt;</code> element. With JavaScript, the element switches to the browser’s local time zone and locale, computes calendar-day boundaries across Daylight Saving Time transitions (using native <code>Temporal</code> when available with an <code>Intl.DateTimeFormat</code> fallback), and updates its label as time passes while paused tabs stop ticking.</p>
+			</section>
+			${api && html`<section aria-labelledby="relative-time-api">
+				<h2 id="relative-time-api">API</h2>
+				${apiTable('Attributes', api.attributes, 'relative-time')}
+				${apiTable('Light-DOM hooks', api['x-markup'], 'relative-time')}
+			</section>`}
+			<p><a href="${paths.relativeTime}index.js">ES module</a> &middot; <a href="${paths.relativeTime}styles.css">Stylesheet</a> &middot; <a href="${paths.relativeTime}custom-elements.json">Custom Elements Manifest</a> &middot; <a href="${paths.relativeTime}README.md">Component README</a> &middot; <a href="${paths.relativeTime}LICENSE">MIT License</a></p>
 		</article>` });
 }

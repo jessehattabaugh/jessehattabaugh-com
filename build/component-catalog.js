@@ -6,6 +6,7 @@ import gameKitPackage from '../client/components/game-kit/package.json' with { t
 import postComposerManifest from '../client/components/post-composer/custom-elements.json' with { type: 'json' };
 import postLikeManifest from '../client/components/post-like/custom-elements.json' with { type: 'json' };
 import pushSubscriptionManifest from '../client/components/push-subscription/custom-elements.json' with { type: 'json' };
+import relativeTimeManifest from '../client/components/relative-time/custom-elements.json' with { type: 'json' };
 import siteAccountManifest from '../client/components/site-account/custom-elements.json' with { type: 'json' };
 import webCounterManifest from '../client/components/web-counter/custom-elements.json' with { type: 'json' };
 import { paths } from '../shared/routes.js';
@@ -20,6 +21,7 @@ export const componentDeclarations = new Map([
 	['post-composer', declarationFor(postComposerManifest, 'post-composer')],
 	['post-like', declarationFor(postLikeManifest, 'post-like')],
 	['push-subscription', declarationFor(pushSubscriptionManifest, 'push-subscription')],
+	['relative-time', declarationFor(relativeTimeManifest, 'relative-time')],
 	['site-account', declarationFor(siteAccountManifest, 'site-account')],
 	['web-counter', declarationFor(webCounterManifest, 'web-counter')],
 ]);
@@ -88,6 +90,15 @@ export const componentCatalog = [{
 	manifest: `${paths.pushSubscription}custom-elements.json`,
 	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/push-subscription',
 	description: 'Progressive Web Push opt-in wrapping a server-backed form, PushManager sync, and a browser-tailored fallback link.',
+}, {
+	tag: 'relative-time',
+	name: 'Relative Time',
+	path: paths.relativeTime,
+	module: `${paths.relativeTime}index.js`,
+	stylesheet: `${paths.relativeTime}styles.css`,
+	manifest: `${paths.relativeTime}custom-elements.json`,
+	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/relative-time',
+	description: 'Live, timezone-aware relative date wrapper that upgrades a semantic <time> element with a localized absolute tooltip.',
 }, {
 	tag: 'site-account',
 	name: 'Site Account',

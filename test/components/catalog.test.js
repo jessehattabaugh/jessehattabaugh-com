@@ -19,6 +19,7 @@ test('catalog showcases components and links to documentation', async ({ page })
 	await expect(page.getByRole('region', { name: 'post-composer', exact: true })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'post-like', exact: true })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'push-subscription', exact: true })).toBeVisible();
+	await expect(page.getByRole('region', { name: 'relative-time', exact: true })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'site-account', exact: true })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'web-counter', exact: true })).toBeVisible();
 	await page.getByRole('region', { name: 'web-counter', exact: true }).getByRole('link', { name: 'Documentation and examples for Web Counter' }).click();
@@ -71,6 +72,7 @@ test('catalog exposes the site-wide IDE manifest with resolvable registrations',
 			'post-composer',
 			'post-like',
 			'push-subscription',
+			'relative-time',
 			'site-account',
 			'web-counter',
 		]),
@@ -96,6 +98,7 @@ test('published components and kits ship their manifests, modules, stylesheets, 
 		'post-composer',
 		'post-like',
 		'push-subscription',
+		'relative-time',
 		'site-account',
 		'web-counter',
 	]);
@@ -108,6 +111,7 @@ test('published components and kits ship their manifests, modules, stylesheets, 
 		['post-composer', paths.postComposer],
 		['post-like', paths.postLike],
 		['push-subscription', paths.pushSubscription],
+		['relative-time', paths.relativeTime],
 		['site-account', paths.siteAccount],
 		['web-counter', paths.webCounter],
 	].map(async ([tag, basePath]) => {

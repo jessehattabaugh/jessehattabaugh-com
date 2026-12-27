@@ -1,0 +1,7 @@
+/* Self-contained layout styling for <relative-time> before and after upgrade. */
+@layer relative-time {
+	relative-time {
+		display: inline;
+		font-variant-numeric: tabular-nums;
+	}
+}

@@ -24,6 +24,9 @@ function upgradeElements() {
 	if (!customElements.get('image-lightbox') && document.querySelector('image-lightbox')) {
 		import('../components/image-lightbox/index.js').catch((error) => { console.error('Image lightbox enhancement unavailable', error); });
 	}
+	if (!customElements.get('relative-time') && document.querySelector('relative-time')) {
+		import('../components/relative-time/index.js').catch((error) => { console.error('Relative time enhancement unavailable', error); });
+	}
 	if ((!customElements.get('account-settings') || !customElements.get('email-sign-in'))
 		&& document.querySelector('account-settings, email-sign-in')) {
 		import('./auth.js').catch((error) => { console.error('Account enhancement unavailable', error); });
