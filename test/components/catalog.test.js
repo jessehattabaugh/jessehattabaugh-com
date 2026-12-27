@@ -15,6 +15,7 @@ test('catalog showcases components and links to documentation', async ({ page })
 	await expect(page.getByRole('region', { name: 'app-install', exact: true })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'code-block', exact: true })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'compose-dialog', exact: true })).toBeVisible();
+	await expect(page.getByRole('region', { name: 'image-lightbox', exact: true })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'post-composer', exact: true })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'post-like', exact: true })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'push-subscription', exact: true })).toBeVisible();
@@ -51,6 +52,7 @@ test('catalog exposes the site-wide IDE manifest with resolvable registrations',
 			'compose-dialog',
 			'email-sign-in',
 			'game-world',
+			'image-lightbox',
 			'post-composer',
 			'post-like',
 			'push-subscription',
@@ -75,6 +77,7 @@ test('published components and kits ship their manifests, modules, stylesheets, 
 		'app-install',
 		'code-block',
 		'compose-dialog',
+		'image-lightbox',
 		'post-composer',
 		'post-like',
 		'push-subscription',
@@ -86,6 +89,7 @@ test('published components and kits ship their manifests, modules, stylesheets, 
 		['app-install', paths.appInstall],
 		['code-block', paths.codeBlock],
 		['compose-dialog', paths.composeDialog],
+		['image-lightbox', paths.imageLightbox],
 		['post-composer', paths.postComposer],
 		['post-like', paths.postLike],
 		['push-subscription', paths.pushSubscription],
@@ -104,7 +108,7 @@ test('published components and kits ship their manifests, modules, stylesheets, 
 		expect((await manifest.json()).modules.flatMap((/** @type {{ declarations?: unknown[] }} */ { declarations = [] }) => { return declarations; }))
 			.toContainEqual(expect.objectContaining({ tagName: tag }));
 		const files = [entry.module, entry.stylesheet, `${basePath}README.md`, `${basePath}LICENSE`];
-		if (['compose-dialog', 'post-composer', 'post-like', 'site-account'].includes(tag)) {
+		if (['compose-dialog', 'image-lightbox', 'post-composer', 'post-like', 'site-account'].includes(tag)) {
 			files.push(`${basePath}icons.svg`);
 		}
 		await expectPublished(request, files);

@@ -1,5 +1,5 @@
 /* Site stylesheet: Frutiger Aero / glassmorphic theme and layout layers after base.css. */
-@layer reset, web-counter, base, layout, code-block, game-kit, app-install, push-subscription, site-account, components;
+@layer reset, web-counter, base, layout, code-block, game-kit, app-install, push-subscription, site-account, image-lightbox, components;
 
 @font-face {
 	font-family: 'Plus Jakarta Sans';
@@ -1324,6 +1324,11 @@
 
 			> :is(figure, p):first-child { margin-block-start: 0; }
 			> :is(figure, p):last-child { margin-block-end: 0; }
+			figure[data-lightbox-item]:not(:target) img {
+				max-inline-size: 16rem;
+				block-size: auto;
+				border-radius: var(--radius);
+			}
 		}
 	}
 
