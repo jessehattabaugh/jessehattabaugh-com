@@ -569,15 +569,14 @@ async function replyRedirect(db, user, parentId, replyId, { replyReturnTo: retur
 }
 
 /**
- * @param {Request} request
- * @param {import('../../types.js').Env} env
- * @param {ExecutionContext} ctx
- * @param {URL} url
- * @param {Sender} user
- * @param {ReturnType<typeof parseSubmission>} submission
- * @param {StreamedUploadResult | null} upload
+ * @param {RouteContext & {
+ *   user: Sender,
+ *   submission: ReturnType<typeof parseSubmission>,
+ *   upload: StreamedUploadResult | null,
+ * }} options
  */
-async function submitDraft(request, env, ctx, url, user, { kind, content, alt, draft }, upload) {
+async function submitDraft({ request, env, ctx, url, user, submission, upload }) {
+	const { kind, content, alt, draft } = submission;
 	if (kind === 'post' && !user.is_owner) {
 		return renderMessagesPage(request, env, url, { error: 'Only the site owner can publish directly to the public feed.' }, 403, user);
 	}
@@ -661,8 +660,9 @@ async function submitDraft(request, env, ctx, url, user, { kind, content, alt, d
 	return redirect(`${paths.messages}?conversationId=${encodeURIComponent(conversationId)}&sent=1`);
 }
 
-/** @param {Request} request @param {import('../../types.js').Env} env @param {ExecutionContext} ctx @param {URL} url */
-async function submitMessage(request, env, ctx, url) {
+/** @param {RouteContext} context */
+async function submitMessage(context) {
+	const { request, env, ctx, url } = context;
 	const user = await sessionUser(request, env);
 	if (!user) {
 		await request.body?.cancel();
@@ -719,7 +719,7 @@ async function submitMessage(request, env, ctx, url) {
 	}
 
 	try {
-		return await submitDraft(request, env, ctx, url, user, parseSubmission(fields), upload);
+		return await submitDraft({ ...context, user, submission: parseSubmission(fields), upload });
 	} finally {
 		if (upload?.storedInR2) {
 			const { tmpKey } = upload;
@@ -733,8 +733,9 @@ async function submitMessage(request, env, ctx, url) {
 /** Per-route handlers for the Messages / Jessages app. */
 export const messagesHandlers = {
 	/** @param {RouteContext} context */
-	messages({ request, env, ctx, url }) {
-		return request.method === 'GET' ? renderMessagesPage(request, env, url) : submitMessage(request, env, ctx, url);
+	messages(context) {
+		const { request, env, url } = context;
+		return request.method === 'GET' ? renderMessagesPage(request, env, url) : submitMessage(context);
 	},
 	/** @param {RouteContext} context */
 	async messagePush({ request, env, url }) {
