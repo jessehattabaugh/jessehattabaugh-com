@@ -1,11 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect, signIn } from '../../shared/auth.js';
+import { previewDatabase } from '../../shared/database.js';
 import { SAMPLE_PNG } from './fixtures.js';
 
 test('the owner publishes a post with a photo, OpenGraph link preview, share links, and RSS entry', { tag: '@desktop' }, async ({ page, browser, request, identities, javaScriptEnabled }, testInfo) => {
 	const owner = await identities.owner();
 	await signIn(page, owner);
-	const marker = `Microblog ${randomUUID()}`;
+	const markerId = randomUUID();
+	const marker = `Microblog ${markerId}`;
+	const expectedSlug = `microblog-${markerId}`;
+	const expectedPath = `/apps/messages/posts/${expectedSlug}`;
 	const postText = `${marker} https://example.com/`;
 	const altText = `Alt ${randomUUID()}`;
 
@@ -26,6 +30,8 @@ test('the owner publishes a post with a photo, OpenGraph link preview, share lin
 	const feed = page.getByRole('list', { name: 'All messages', exact: true });
 	const item = feed.getByRole('listitem').filter({ hasText: marker });
 	await expect(item).toBeVisible();
+	const postId = await item.locator('article[data-post]').getAttribute('data-post');
+	if (!postId) { throw new Error('Expected published post ID'); }
 	await expect(item.getByRole('link', { name: 'https://example.com/' })).toBeVisible();
 	const img = item.getByRole('img', { name: altText, exact: true });
 	await expect(img).toBeVisible();
@@ -56,7 +62,13 @@ test('the owner publishes a post with a photo, OpenGraph link preview, share lin
 		await expect(item.getByRole('button', { name: 'Copy link', exact: true })).toBeVisible();
 	}
 	const permalinkHref = await item.getByRole('link', { name: /^Permalink\b/ }).getAttribute('href');
-	expect(permalinkHref).toContain('?post=');
+	expect(permalinkHref).toContain(expectedPath);
+	expect(permalinkHref).not.toContain('?post=');
+
+	// Verify legacy ?post=<id> redirects permanently to the pretty slug URL.
+	const legacyRedirect = await request.get(`/apps/messages/?post=${encodeURIComponent(postId)}`, { maxRedirects: 0 });
+	expect(legacyRedirect.status()).toBe(301);
+	expect(legacyRedirect.headers().location).toBe(expectedPath);
 
 	// Verify logged-out visitor can open the permalink, return to feed, see 404 for unknown posts, and read RSS.
 	const anonContext = await browser.newContext({ ...testInfo.project.use });
@@ -65,11 +77,20 @@ test('the owner publishes a post with a photo, OpenGraph link preview, share lin
 		const permalink = new URL(permalinkHref ?? '', page.url());
 		await anonPage.goto(`${permalink.pathname}${permalink.search}`);
 		await expect(anonPage.getByText(marker)).toBeVisible();
+		const permalinkImg = anonPage.getByRole('img', { name: altText, exact: true });
+		await expect(permalinkImg).toBeVisible();
+		await expect.poll(() => {
+			return permalinkImg.evaluate((el) => { return el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0; });
+		}).toBe(true);
 		await expect(anonPage.getByRole('region', { name: 'Jesse Hattabaugh', exact: true })).toHaveCount(0);
 		const ogUrl = await anonPage.locator('meta[property="og:url"]').getAttribute('content');
-		expect(ogUrl).toContain('?post=');
+		expect(ogUrl).toContain(expectedPath);
+		expect(ogUrl).not.toContain('?post=');
 		await anonPage.getByRole('link', { name: 'Back to feed', exact: true }).click();
 		await expect(anonPage.getByRole('list', { name: 'Public posts', exact: true })).toBeVisible();
+		const missingSlugResponse = await anonPage.goto(`/apps/messages/posts/missing-${randomUUID()}`);
+		expect(missingSlugResponse?.status()).toBe(404);
+		await expect(anonPage.getByRole('alert')).toContainText('Post not found.');
 		const missingResponse = await anonPage.goto(`/apps/messages/?post=${randomUUID()}`);
 		expect(missingResponse?.status()).toBe(404);
 		await expect(anonPage.getByRole('alert')).toContainText('Post not found.');
@@ -81,7 +102,81 @@ test('the owner publishes a post with a photo, OpenGraph link preview, share lin
 	const rssXml = await rssResponse.text();
 	expect(rssXml).toContain('<rss version="2.0"');
 	expect(rssXml).toContain(marker);
+	expect(rssXml).toContain(`${expectedPath}</link>`);
+	expect(rssXml).toContain(`/apps/messages/?post=${encodeURIComponent(postId)}</guid>`);
 	expect(rssXml).toContain('<enclosure ');
+});
+
+test('slugs use alt text for media-only posts, disambiguate duplicates, avoid namespace collisions, and backfill legacy rows', { tag: '@once' }, async ({ page, request, identities }) => {
+	const owner = await identities.owner();
+	await signIn(page, owner);
+	const altToken = randomUUID();
+	const altText = `Sunset over mushrooms ${altToken}`;
+	const expectedAltSlug = `sunset-over-mushrooms-${altToken}`;
+	const dupToken = randomUUID();
+	const dupText = `Same text ${dupToken}`;
+	const expectedDupSlug = `same-text-${dupToken}`;
+
+	// 1. Photo-only post (no text, with alt text) uses alt text as slug.
+	await page.getByRole('link', { name: 'New post', exact: true }).click();
+	const dialog = page.getByRole('dialog', { name: 'New post', exact: true });
+	await dialog.getByLabel('Photo or video', { exact: true }).setInputFiles({
+		name: 'mushrooms.png',
+		mimeType: 'image/png',
+		buffer: SAMPLE_PNG,
+	});
+	await dialog.getByLabel('Alt text', { exact: true }).fill(altText);
+	await dialog.getByRole('button', { name: 'Post', exact: true }).click();
+
+	const feed = page.getByRole('list', { name: 'All messages', exact: true });
+	const photoItem = feed.getByRole('listitem').filter({ has: page.getByRole('img', { name: altText, exact: true }) });
+	await expect(photoItem).toBeVisible();
+	const photoPermalink = await photoItem.locator('header > a').getAttribute('href');
+	expect(photoPermalink).toBe(`/apps/messages/posts/${expectedAltSlug}`);
+	expect((await request.get(`/apps/messages/posts/${expectedAltSlug}`)).status()).toBe(200);
+
+	// 2. Duplicate text posts disambiguate with numeric suffix.
+	await page.getByRole('link', { name: 'New post', exact: true }).click();
+	await dialog.getByLabel('What’s happening?', { exact: true }).fill(dupText);
+	await dialog.getByRole('button', { name: 'Post', exact: true }).click();
+	await expect(feed.getByRole('listitem').filter({ hasText: dupText })).toHaveCount(1);
+	const firstDup = feed.getByRole('listitem').filter({ hasText: dupText }).first();
+	const firstDupHref = await firstDup.locator('header > a').getAttribute('href');
+	expect(firstDupHref).toBe(`/apps/messages/posts/${expectedDupSlug}`);
+
+	await page.getByRole('link', { name: 'New post', exact: true }).click();
+	await dialog.getByLabel('What’s happening?', { exact: true }).fill(dupText);
+	await dialog.getByRole('button', { name: 'Post', exact: true }).click();
+	await expect(feed.getByRole('listitem').filter({ hasText: dupText })).toHaveCount(2);
+	const secondDupHref = await feed.getByRole('listitem').filter({ hasText: dupText }).first().locator('header > a').getAttribute('href');
+	expect(secondDupHref).toBe(`/apps/messages/posts/${expectedDupSlug}-2`);
+
+	// 3. Post text matching an app subroute ("About") stays isolated under /apps/messages/posts/ without colliding with /apps/messages/about/.
+	await page.getByRole('link', { name: 'New post', exact: true }).click();
+	await dialog.getByLabel('What’s happening?', { exact: true }).fill('About');
+	await dialog.getByRole('button', { name: 'Post', exact: true }).click();
+	const aboutPost = feed.locator('article[data-post]').filter({ has: page.locator('[data-post-body]', { hasText: /^About$/ }) }).first();
+	await expect(aboutPost).toBeVisible();
+	const aboutPostHref = await aboutPost.locator('header > a').getAttribute('href');
+	expect(aboutPostHref).toBe('/apps/messages/posts/about');
+	expect((await request.get('/apps/messages/posts/about')).status()).toBe(200);
+
+	const aboutPage = await request.get('/apps/messages/about/');
+	expect(aboutPage.status()).toBe(200);
+	expect(await aboutPage.text()).toContain('About Jessages');
+
+	// 4. Legacy post with slug = NULL backfills automatically when accessed via ?post=<id>.
+	const photoId = await photoItem.locator('article[data-post]').getAttribute('data-post');
+	if (!photoId) { throw new Error('Expected photo post ID'); }
+	const db = await previewDatabase();
+	await db.prepare('UPDATE messages SET slug = NULL WHERE id = ?').bind(photoId).run();
+	const backfilledRedirect = await request.get(`/apps/messages/?post=${encodeURIComponent(photoId)}`, { maxRedirects: 0 });
+	expect(backfilledRedirect.status()).toBe(301);
+	expect(backfilledRedirect.headers().location).toBe(`/apps/messages/posts/${expectedAltSlug}`);
+	const row = /** @type {{ slug: string | null } | null} */ (
+		await db.prepare('SELECT slug FROM messages WHERE id = ?').bind(photoId).first()
+	);
+	expect(row?.slug).toBe(expectedAltSlug);
 });
 
 test('visitor messages stay private to everyone except the owner until flagged public', { tag: '@desktop' }, async ({ page, browser, request, identities }, testInfo) => {

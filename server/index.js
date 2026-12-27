@@ -106,7 +106,7 @@ router.use('*', async (context, next) => {
 // Keep the existing standard error page even for exceptions caught inside Hono.
 router.onError((error, context) => { return errorResponse(error, context.env, context.req.raw, context.get('url')); });
 
-const PUBLIC_GET_APP_ROUTES = new Set(['messages', 'rainbow', 'lightsfinder', 'crunch']);
+const PUBLIC_GET_APP_ROUTES = new Set(['messages', 'messagePost', 'rainbow', 'lightsfinder', 'crunch']);
 
 for (const route of dynamicRoutes) {
 	const methods = route.methods ?? ['GET'];

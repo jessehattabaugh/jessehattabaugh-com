@@ -6,7 +6,7 @@ import {
 	deletePushSubscription,
 } from './data.js';
 import { notifyAll, vapidConfig } from '../../push/vapid.js';
-import { paths } from '../../../shared/routes.js';
+import { paths, messagePostPath } from '../../../shared/routes.js';
 
 /** @param {import('../../types.js').Env} env @param {{ conversationId: string, senderIsOwner: boolean, senderName: string, content: string, verified?: boolean, url?: string }} data */
 export async function notifyNewMessage(env, data) {
@@ -30,7 +30,7 @@ export async function notifyNewMessage(env, data) {
 
 /**
  * @param {import('../../types.js').Env} env
- * @param {{ postId: string, senderName: string, content: string, mediaKind?: 'image' | 'video' }} data
+ * @param {{ postSlug: string, senderName: string, content: string, mediaKind?: 'image' | 'video' }} data
  */
 export async function notifyNewPublicPost(env, data) {
 	const vapid = vapidConfig(env);
@@ -42,6 +42,6 @@ export async function notifyNewPublicPost(env, data) {
 		kind: 'post',
 		senderName: Array.from(data.senderName).slice(0, 100).join(''),
 		content: Array.from(previewText).slice(0, 200).join(''),
-		url: `${paths.messages}?post=${encodeURIComponent(data.postId)}`,
+		url: messagePostPath(data.postSlug),
 	}));
 }
