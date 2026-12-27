@@ -17,6 +17,7 @@
 	],
 	"files": [
 		"index.js",
+		"history.js",
 		"styles.css",
 		"icons.svg",
 		"custom-elements.json",

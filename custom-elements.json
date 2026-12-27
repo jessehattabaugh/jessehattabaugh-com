@@ -2528,18 +2528,18 @@
 					],
 					"events": [
 						{
-							"name": "lightbox-close",
-							"type": {
-								"text": "CustomEvent<{ id: string, dialog: HTMLDialogElement }>"
-							},
-							"description": "Bubbles and is composed. Dispatched when the lightbox closes."
-						},
-						{
 							"name": "lightbox-open",
 							"type": {
 								"text": "CustomEvent<{ id: string, trigger: HTMLAnchorElement, dialog: HTMLDialogElement }>"
 							},
 							"description": "Bubbles and is composed. Dispatched when the lightbox opens."
+						},
+						{
+							"name": "lightbox-close",
+							"type": {
+								"text": "CustomEvent<{ id: string, dialog: HTMLDialogElement }>"
+							},
+							"description": "Bubbles and is composed. Dispatched when the lightbox closes."
 						}
 					],
 					"attributes": [

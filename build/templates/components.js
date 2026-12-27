@@ -457,7 +457,7 @@ export function imageLightboxPage() {
 		</figure>
 	</dialog>
 </image-lightbox>`)}
-				<p>Keep <code>styles.css</code> and <code>icons.svg</code> next to <code>index.js</code>. Without JavaScript, clicking an image navigates to its <code>#media-*</code> fragment and renders a CSS <code>:target</code> lightbox with a backdrop link and close link. With JavaScript, clicks open a native modal <code>&lt;dialog&gt;</code> with View Transition zoom, outside-click dismissal, a visible Close button, <code>Escape</code> support, and Back-button dismissal.</p>
+				<p>Keep <code>history.js</code>, <code>styles.css</code>, and <code>icons.svg</code> next to <code>index.js</code>. Without JavaScript, clicking an image navigates to its <code>#media-*</code> fragment and renders a CSS <code>:target</code> lightbox with a backdrop link and close link. With JavaScript, clicks open a native modal <code>&lt;dialog&gt;</code> with View Transition zoom, outside-click dismissal, a visible Close button, <code>Escape</code> support, and Back-button dismissal.</p>
 			</section>
 			${api && html`<section aria-labelledby="image-lightbox-api">
 				<h2 id="image-lightbox-api">API</h2>

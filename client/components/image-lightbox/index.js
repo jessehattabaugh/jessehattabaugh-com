@@ -1,12 +1,10 @@
 /** Full-screen modal image lightbox with EXIF caption, Back-button dismissal, and View Transition zoom. */
+import { triggerItemId, createLightboxHistory } from './history.js';
 
 const VT_NAME = 'lightbox-image';
 const dateTimeFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
-/**
- * Remove any temporary lightbox View Transition names so pairs stay unique.
- * @param {ParentNode} root
- */
+/** @param {ParentNode} root */
 function clearVtNames(root) {
 	for (const element of root.querySelectorAll('[data-lightbox-vt]')) {
 		if (element instanceof HTMLElement) {
@@ -16,20 +14,13 @@ function clearVtNames(root) {
 	}
 }
 
-/**
- * Assign the shared lightbox View Transition name to a single element.
- * @param {HTMLElement} element
- */
+/** @param {HTMLElement} element */
 function markVtTarget(element) {
 	element.setAttribute('data-lightbox-vt', '');
 	element.style.viewTransitionName = VT_NAME;
 }
 
-/**
- * Check whether an element is currently visible within the viewport bounds.
- * @param {Element | null} element
- * @returns {boolean}
- */
+/** @param {Element | null} element @returns {boolean} */
 function isInViewport(element) {
 	if (!(element instanceof Element) || !element.isConnected) { return false; }
 	const rect = element.getBoundingClientRect();
@@ -49,10 +40,31 @@ function canAnimateViewTransition() {
 }
 
 /**
- * Derive an aspect ratio string for CSS sizing from loaded dimensions or attributes.
- * @param {HTMLImageElement} img
- * @returns {string}
+ * Run a guarded View Transition morphing `from` to `to`, returning `false` if unavailable or throwing.
+ * @param {{ from: HTMLElement, to: HTMLElement, commit: () => boolean, onSettled?: () => void, isCurrent: () => boolean }} options
+ * @returns {boolean}
  */
+function runViewTransition({ from, to, commit, onSettled, isCurrent }) {
+	clearVtNames(document);
+	markVtTarget(from);
+	try {
+		const transition = document.startViewTransition(() => {
+			clearVtNames(document);
+			if (!isCurrent() || !commit()) { return; }
+			markVtTarget(to);
+		});
+		transition.finished.finally(() => {
+			if (isCurrent()) { clearVtNames(document); }
+			onSettled?.();
+		}).catch(() => {});
+		return true;
+	} catch {
+		clearVtNames(document);
+		return false;
+	}
+}
+
+/** @param {HTMLImageElement} img @returns {string} */
 function imageRatio(img) {
 	if (img.naturalWidth > 0 && img.naturalHeight > 0) {
 		return `${img.naturalWidth} / ${img.naturalHeight}`;
@@ -65,10 +77,7 @@ function imageRatio(img) {
 	return '1.5';
 }
 
-/**
- * Upgrade server-rendered UTC timestamps inside the cloned caption to local time.
- * @param {ParentNode} container
- */
+/** @param {ParentNode} container */
 function formatCaptionTimes(container) {
 	for (const time of container.querySelectorAll('time[data-local-time="datetime"]')) {
 		const iso = time.getAttribute('datetime');
@@ -80,44 +89,163 @@ function formatCaptionTimes(container) {
 }
 
 /**
- * Resolve the item ID used in the URL hash for Back-button dismissal.
- * @param {HTMLAnchorElement} trigger
- * @returns {string}
+ * Manage dialog presentation, image decoding, View Transition animation, and focus restoration.
+ * Only two state slots exist: `pending` cancels superseded async opens/closes, and `presented`
+ * tracks the currently committed open dialog so open/close events strictly alternate.
+ * @param {{ dialog: HTMLDialogElement, img: HTMLImageElement, caption: HTMLElement | null, isConnected: () => boolean, onOpen: (id: string, trigger: HTMLAnchorElement) => void, onClose: (id: string) => void }} options
  */
-function triggerItemId(trigger) {
-	const item = trigger.closest('[data-lightbox-item]');
-	if (item?.id) { return item.id; }
-	const fromAttr = item?.getAttribute('data-lightbox-item');
-	if (fromAttr) { return fromAttr; }
-	return trigger.hash.startsWith('#') ? trigger.hash.slice(1) : '';
-}
+function createLightboxPresenter({ dialog, img, caption, isConnected, onOpen, onClose }) {
+	/** @type {AbortController | null} */
+	let pending = null;
+	/** @type {{ id: string, trigger: HTMLAnchorElement } | null} */
+	let presented = null;
 
-/**
- * Locate a lightbox trigger inside `scope` matching a URL hash.
- * @param {ParentNode} scope
- * @param {string} hash
- * @returns {HTMLAnchorElement | null}
- */
-function findTriggerForHash(scope, hash) {
-	if (!hash || hash === '#') { return null; }
-	let id = hash.slice(1);
-	try {
-		id = decodeURIComponent(id);
-	} catch {
-		return null;
-	}
-	if (!id) { return null; }
-	const item = scope.querySelector(`[data-lightbox-item="${CSS.escape(id)}"]`);
-	if (item) {
-		const trigger = item.querySelector('a[data-lightbox-trigger]');
-		return trigger instanceof HTMLAnchorElement ? trigger : null;
-	}
-	const byId = document.getElementById(id);
-	if (byId && byId.hasAttribute('data-lightbox-item') && scope.contains(byId)) {
-		const trigger = byId.querySelector('a[data-lightbox-trigger]');
-		return trigger instanceof HTMLAnchorElement ? trigger : null;
-	}
-	return null;
+	const nextOp = () => {
+		pending?.abort();
+		const op = new AbortController();
+		pending = op;
+		return () => {
+			return !op.signal.aborted && isConnected();
+		};
+	};
+
+	/** @param {HTMLAnchorElement} trigger @param {HTMLImageElement} sourceImg */
+	const populate = (trigger, sourceImg) => {
+		img.src = sourceImg.currentSrc || sourceImg.src;
+		img.alt = sourceImg.alt;
+		img.style.setProperty('--img-ratio', imageRatio(sourceImg));
+
+		if (!caption) { return; }
+		const exif = trigger.closest('[data-lightbox-item]')?.querySelector('[data-lightbox-exif]');
+		if (exif) {
+			caption.replaceChildren(...Array.from(exif.childNodes, (node) => { return node.cloneNode(true); }));
+			formatCaptionTimes(caption);
+			caption.hidden = (caption.textContent ?? '').trim() === '';
+		} else {
+			caption.replaceChildren();
+			caption.hidden = true;
+		}
+	};
+
+	const clearDom = () => {
+		clearVtNames(document);
+		img.removeAttribute('src');
+		img.alt = '';
+		if (caption) {
+			caption.replaceChildren();
+			caption.hidden = true;
+		}
+	};
+
+	/**
+	 * @param {HTMLAnchorElement} trigger
+	 * @param {{ animate?: boolean, onReady?: (id: string) => void }} [options]
+	 */
+	const open = async (trigger, { animate = true, onReady } = {}) => {
+		const sourceImg = trigger.querySelector('img');
+		if (!(sourceImg instanceof HTMLImageElement)) { return; }
+		const id = triggerItemId(trigger);
+		const isCurrent = nextOp();
+
+		populate(trigger, sourceImg);
+		if (!img.complete && typeof img.decode === 'function') {
+			try {
+				await img.decode();
+			} catch {
+				// Continue opening even if decoding rejects (browser displays image fallback).
+			}
+		}
+		if (!isCurrent()) { return; }
+
+		onReady?.(id);
+
+		const commit = () => {
+			if (!isCurrent()) { return false; }
+			const wasSame = dialog.open && presented?.id === id;
+			if (presented && !wasSame) { onClose(presented.id); }
+			if (!dialog.open) { dialog.showModal(); }
+			presented = { id, trigger };
+			if (!wasSame) { onOpen(id, trigger); }
+			return true;
+		};
+
+		if (animate && canAnimateViewTransition() && isInViewport(sourceImg)) {
+			if (runViewTransition({ from: sourceImg, to: img, commit, isCurrent })) { return; }
+		}
+		commit();
+	};
+
+	/** @param {{ animate?: boolean }} [options] */
+	const close = ({ animate = true } = {}) => {
+		const isCurrent = nextOp();
+		if (!dialog.open) {
+			clearDom();
+			const closing = presented;
+			presented = null;
+			if (closing) {
+				onClose(closing.id);
+				if (closing.trigger.isConnected) { closing.trigger.focus(); }
+			}
+			return;
+		}
+
+		const sourceImg = presented?.trigger.querySelector('img') ?? null;
+		/** @type {HTMLAnchorElement | null} */
+		let returnTrigger = null;
+
+		const commit = () => {
+			if (!isCurrent() || !dialog.open) { return false; }
+			const closing = presented;
+			presented = null;
+			returnTrigger = closing?.trigger ?? null;
+			dialog.close();
+			if (closing) { onClose(closing.id); }
+			return true;
+		};
+
+		const finish = () => {
+			if (!isCurrent()) { return; }
+			clearDom();
+			if (returnTrigger?.isConnected) { returnTrigger.focus(); }
+		};
+
+		if (animate && canAnimateViewTransition() && sourceImg instanceof HTMLImageElement && isInViewport(sourceImg)) {
+			if (runViewTransition({ from: img, to: sourceImg, commit, onSettled: finish, isCurrent })) { return; }
+		}
+		if (commit()) { finish(); }
+	};
+
+	/**
+	 * Handle a native dialog `close` event that bypassed `cancel` (e.g. rapid Escape).
+	 * @returns {string | null}
+	 */
+	const handleNativeClose = () => {
+		if (dialog.open || !presented) { return null; }
+		nextOp();
+		const closing = presented;
+		presented = null;
+		clearDom();
+		onClose(closing.id);
+		if (closing.trigger.isConnected) { closing.trigger.focus(); }
+		return closing.id;
+	};
+
+	const destroy = () => {
+		pending?.abort();
+		pending = null;
+		presented = null;
+		clearVtNames(document);
+	};
+
+	return {
+		isOpen: () => { return dialog.open; },
+		activeTrigger: () => { return presented?.trigger ?? null; },
+		activeId: () => { return presented?.id ?? ''; },
+		open,
+		close,
+		handleNativeClose,
+		destroy,
+	};
 }
 
 /**
@@ -143,12 +271,10 @@ function findTriggerForHash(scope, hash) {
 export class ImageLightbox extends HTMLElement {
 	/** @type {AbortController | null} */
 	#connection = null;
-	/** @type {HTMLAnchorElement | null} */
-	#activeTrigger = null;
-	/** @type {string} */
-	#activeId = '';
-	#pushedHistory = false;
-	#openSeq = 0;
+	/** @type {ReturnType<typeof createLightboxHistory> | null} */
+	#history = null;
+	/** @type {ReturnType<typeof createLightboxPresenter> | null} */
+	#presenter = null;
 
 	/** @internal */
 	connectedCallback() {
@@ -158,6 +284,8 @@ export class ImageLightbox extends HTMLElement {
 		const closeButton = dialog?.querySelector('button[data-lightbox-close]');
 		if (!(dialog instanceof HTMLDialogElement) || !(lightboxImg instanceof HTMLImageElement)) { return; }
 
+		this.#presenter?.destroy();
+		this.#history?.reset();
 		this.#connection?.abort();
 		const { signal } = (this.#connection = new AbortController());
 		const scopeSelector = (this.getAttribute('scope') ?? '').trim();
@@ -165,179 +293,34 @@ export class ImageLightbox extends HTMLElement {
 			?? this.closest('[data-messages], [data-rainbow], main')
 			?? document;
 
-		/**
-		 * Populate modal image and caption from the clicked figure.
-		 * @param {HTMLAnchorElement} trigger
-		 * @param {HTMLImageElement} sourceImg
-		 */
-		const populateModal = (trigger, sourceImg) => {
-			const src = sourceImg.currentSrc || sourceImg.src;
-			lightboxImg.src = src;
-			lightboxImg.alt = sourceImg.alt;
-			lightboxImg.style.setProperty('--img-ratio', imageRatio(sourceImg));
-
-			if (caption instanceof HTMLElement) {
-				const item = trigger.closest('[data-lightbox-item]');
-				const exif = item?.querySelector('[data-lightbox-exif]');
-				if (exif) {
-					const nodes = Array.from(exif.childNodes, (node) => { return node.cloneNode(true); });
-					caption.replaceChildren(...nodes);
-					formatCaptionTimes(caption);
-					caption.hidden = (caption.textContent ?? '').trim() === '';
-				} else {
-					caption.replaceChildren();
-					caption.hidden = true;
-				}
-			}
-		};
-
-		const cleanupAfterClose = ({ restoreFocus = true, returnTrigger = this.#activeTrigger, closedId = this.#activeId, clearDom = true, emitEvent = true } = {}) => {
-			if (clearDom) {
-				clearVtNames(document);
-				lightboxImg.removeAttribute('src');
-				lightboxImg.alt = '';
-				if (caption instanceof HTMLElement) {
-					caption.replaceChildren();
-					caption.hidden = true;
-				}
-			}
-			if (restoreFocus && returnTrigger?.isConnected) {
-				returnTrigger.focus();
-			}
-			if (emitEvent) {
-				this.dispatchEvent(new CustomEvent('lightbox-close', {
-					detail: { id: closedId, dialog },
-					bubbles: true,
-					composed: true,
-				}));
-			}
-		};
-
-		/**
-		 * @param {HTMLAnchorElement} trigger
-		 * @param {{ pushHistory?: boolean, animate?: boolean, fromHistory?: boolean }} [options]
-		 */
-		const openLightbox = async (trigger, { pushHistory = true, animate = true, fromHistory = false } = {}) => {
-			const sourceImg = trigger.querySelector('img');
-			if (!(sourceImg instanceof HTMLImageElement)) { return; }
-			const id = triggerItemId(trigger);
-			const seq = ++this.#openSeq;
-
-			populateModal(trigger, sourceImg);
-			if (!lightboxImg.complete && typeof lightboxImg.decode === 'function') {
-				try {
-					await lightboxImg.decode();
-				} catch {
-					// Continue opening even if decoding rejects (browser displays image fallback).
-				}
-			}
-			if (seq !== this.#openSeq || signal.aborted || !this.isConnected) { return; }
-
-			if (pushHistory && id) {
-				try {
-					history.pushState({ lightbox: id }, '', `#${encodeURIComponent(id)}`);
-					this.#pushedHistory = true;
-				} catch {
-					this.#pushedHistory = false;
-				}
-			} else {
-				this.#pushedHistory = fromHistory;
-			}
-
-			const show = () => {
-				if (seq !== this.#openSeq || signal.aborted || !this.isConnected) { return false; }
-				this.#activeTrigger = trigger;
-				this.#activeId = id;
-				if (!dialog.open) {
-					dialog.showModal();
-				}
+		const historyTracker = createLightboxHistory(scope);
+		const presenter = createLightboxPresenter({
+			dialog,
+			img: lightboxImg,
+			caption: caption instanceof HTMLElement ? caption : null,
+			isConnected: () => { return !signal.aborted && this.isConnected; },
+			onOpen: (id, trigger) => {
 				this.dispatchEvent(new CustomEvent('lightbox-open', {
 					detail: { id, trigger, dialog },
 					bubbles: true,
 					composed: true,
 				}));
-				return true;
-			};
-
-			if (animate && canAnimateViewTransition() && isInViewport(sourceImg)) {
-				clearVtNames(document);
-				markVtTarget(sourceImg);
-				try {
-					const transition = document.startViewTransition(() => {
-						clearVtNames(document);
-						if (!show()) { return; }
-						markVtTarget(lightboxImg);
-					});
-					transition.finished.finally(() => {
-						if (seq === this.#openSeq) {
-							clearVtNames(document);
-						}
-					}).catch(() => {});
-				} catch {
-					clearVtNames(document);
-					show();
-				}
-			} else {
-				show();
-			}
-		};
-
-		/** @param {{ animate?: boolean }} [options] */
-		const closeDialog = ({ animate = true } = {}) => {
-			const closeSeq = ++this.#openSeq;
-			const returnTrigger = this.#activeTrigger;
-			const closedId = this.#activeId;
-			// Clear active state before dialog.close() so the native close event does not emit a duplicate lightbox-close.
-			this.#activeTrigger = null;
-			this.#activeId = '';
-			if (!dialog.open) {
-				cleanupAfterClose({ restoreFocus: false, returnTrigger, closedId, clearDom: true, emitEvent: Boolean(returnTrigger) });
-				return;
-			}
-			const sourceImg = returnTrigger?.querySelector('img') ?? null;
-			if (animate && canAnimateViewTransition() && sourceImg instanceof HTMLImageElement && isInViewport(sourceImg)) {
-				clearVtNames(document);
-				markVtTarget(lightboxImg);
-				try {
-					let didClose = false;
-					const transition = document.startViewTransition(() => {
-						if (closeSeq !== this.#openSeq || signal.aborted || !this.isConnected) { return; }
-						clearVtNames(document);
-						if (dialog.open) {
-							dialog.close();
-							didClose = true;
-						}
-						markVtTarget(sourceImg);
-					});
-					const finishClose = () => {
-						const current = closeSeq === this.#openSeq;
-						cleanupAfterClose({ restoreFocus: current && didClose, returnTrigger, closedId, clearDom: current, emitEvent: didClose });
-					};
-					transition.finished.finally(finishClose).catch(() => {});
-					return;
-				} catch {
-					clearVtNames(document);
-				}
-			}
-			dialog.close();
-			cleanupAfterClose({ restoreFocus: true, returnTrigger, closedId });
-		};
+			},
+			onClose: (id) => {
+				this.dispatchEvent(new CustomEvent('lightbox-close', {
+					detail: { id, dialog },
+					bubbles: true,
+					composed: true,
+				}));
+			},
+		});
+		this.#history = historyTracker;
+		this.#presenter = presenter;
 
 		const requestClose = () => {
-			if (!dialog.open) { return; }
-			if (this.#pushedHistory) {
-				this.#pushedHistory = false;
-				history.back();
-				return;
-			}
-			const activeId = this.#activeId;
-			closeDialog();
-			if (activeId && location.hash === `#${encodeURIComponent(activeId)}`) {
-				try {
-					history.replaceState(null, '', `${location.pathname}${location.search}`);
-				} catch {
-					// Ignore history restriction errors.
-				}
+			if (!presenter.isOpen()) { return; }
+			if (!historyTracker.dismiss(presenter.activeId())) {
+				presenter.close({ animate: true });
 			}
 		};
 
@@ -349,7 +332,10 @@ export class ImageLightbox extends HTMLElement {
 			const trigger = event.target.closest('a[data-lightbox-trigger]');
 			if (!(trigger instanceof HTMLAnchorElement)) { return; }
 			event.preventDefault();
-			void openLightbox(trigger, { pushHistory: true, animate: true });
+			void presenter.open(trigger, {
+				animate: true,
+				onReady: (id) => { historyTracker.push(id); },
+			});
 		}, { signal });
 
 		if (closeButton instanceof HTMLButtonElement) {
@@ -381,49 +367,37 @@ export class ImageLightbox extends HTMLElement {
 			requestClose();
 		}, { signal });
 
-		// Fallback if the browser closes the dialog natively bypassing cancel (e.g. rapid Escape).
 		dialog.addEventListener('close', () => {
-			if (dialog.open || !this.#activeTrigger) { return; }
-			const shouldPopHistory = this.#pushedHistory;
-			const returnTrigger = this.#activeTrigger;
-			const closedId = this.#activeId;
-			this.#activeTrigger = null;
-			this.#activeId = '';
-			this.#pushedHistory = false;
-			cleanupAfterClose({ restoreFocus: true, returnTrigger, closedId });
-			if (shouldPopHistory) {
-				history.back();
+			const closedId = presenter.handleNativeClose();
+			if (closedId !== null) {
+				historyTracker.dismiss(closedId);
 			}
 		}, { signal });
 
-		window.addEventListener('popstate', () => {
-			const match = findTriggerForHash(scope, location.hash);
-			if (!match) {
-				this.#pushedHistory = false;
-				closeDialog({ animate: true });
+		historyTracker.observe((trigger) => {
+			if (!trigger) {
+				presenter.close({ animate: true });
 				return;
 			}
-			if (this.#activeTrigger !== match || !dialog.open) {
-				void openLightbox(match, { pushHistory: false, animate: true, fromHistory: true });
+			if (presenter.activeTrigger() !== trigger || !presenter.isOpen()) {
+				void presenter.open(trigger, { animate: true });
 			}
-		}, { signal });
+		}, signal);
 
-		const initialTrigger = findTriggerForHash(scope, location.hash);
+		const initialTrigger = historyTracker.currentTrigger();
 		if (initialTrigger) {
-			this.#pushedHistory = false;
-			void openLightbox(initialTrigger, { pushHistory: false, animate: false });
+			void presenter.open(initialTrigger, { animate: false });
 		}
 	}
 
 	/** @internal */
 	disconnectedCallback() {
-		this.#openSeq += 1;
+		this.#presenter?.destroy();
+		this.#presenter = null;
+		this.#history?.reset();
+		this.#history = null;
 		this.#connection?.abort();
 		this.#connection = null;
-		this.#activeTrigger = null;
-		this.#activeId = '';
-		this.#pushedHistory = false;
-		clearVtNames(document);
 	}
 }
 
