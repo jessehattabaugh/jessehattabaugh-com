@@ -70,6 +70,7 @@ import {
  * @property {string} [metadataMode]
  * @property {boolean} [usePhotoLocation]
  * @property {boolean} [usePhotoDate]
+ * @property {boolean} [includeExif]
  */
 
 /**
@@ -572,6 +573,7 @@ function photoComposeForm(data) {
 	const hasTakenAt = Boolean(postValues.takenAt);
 	const usePhotoLocationChecked = Boolean(postValues.usePhotoLocation);
 	const usePhotoDateChecked = postValues.usePhotoDate ?? true;
+	const includeExifChecked = postValues.includeExif ?? true;
 	let formLabel = 'Post a Rainbow Photo';
 	if (isReplying) {
 		formLabel = data.replyToPost?.senderName ? `Reply to ${data.replyToPost.senderName}` : 'Reply';
@@ -598,6 +600,13 @@ function photoComposeForm(data) {
 			<div data-composer-fields data-media-alt>
 				<label for="${prefix}-alt">Alt text</label>
 				<input id="${prefix}-alt" name="alt" type="text" maxlength="${RAINBOW_MAX_ALT_LENGTH}" placeholder="Describe the rainbow photo" value="${postValues.alt ?? ''}" />
+			</div>
+			<div data-composer-fields data-media-image-options>
+				<label data-exif-option>
+					<input id="${prefix}-include-exif" type="checkbox" name="includeExif" value="1"${includeExifChecked && html` checked`} />
+					<span>Include camera &amp; exposure details in photo viewer</span>
+				</label>
+				<p data-hint>Shows camera, lens, focal length, aperture, shutter speed, and ISO when available. Uncheck to exclude them.</p>
 			</div>
 			${uploadFeedback(prefix, true)}
 

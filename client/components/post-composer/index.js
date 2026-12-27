@@ -70,6 +70,7 @@ function parsePositiveInt(raw, fallback) {
  * @markup data-media-input - File `<input>` for attaching photos or videos.
  * @markup data-media-preview - Container where the local image or video preview is rendered.
  * @markup data-media-alt - Description fields shown when a valid attachment is selected.
+ * @markup data-media-image-options - Image-only option fields (such as EXIF publication controls) shown when a valid image is selected.
  * @markup data-remove-media - Button clearing the selected or pasted attachment.
  * @markup data-upload-progress - Wrapper revealed while uploading or converting media.
  * @markup data-upload-label - Label associated with the `<progress>` indicator.
@@ -232,6 +233,7 @@ export class PostComposer extends HTMLElement {
 
 		if (input instanceof HTMLInputElement && container instanceof HTMLElement) {
 			const altFields = form.querySelector('[data-media-alt]');
+			const imageOptions = form.querySelector('[data-media-image-options]');
 			const alt = form.querySelector('input[name="alt"]');
 			const remove = form.querySelector('[data-remove-media]');
 			const updateAttachment = (emitChange = false) => {
@@ -243,8 +245,10 @@ export class PostComposer extends HTMLElement {
 				container.hidden = true;
 				const file = input.files?.[0];
 				const validationError = validateSelectedFile(file);
+				const isValidImage = Boolean(file?.size && !validationError && file.type.toLowerCase().startsWith('image/'));
 				if (remove instanceof HTMLButtonElement) { remove.hidden = !file; }
 				if (altFields instanceof HTMLElement) { altFields.hidden = !file?.size || Boolean(validationError); }
+				if (imageOptions instanceof HTMLElement) { imageOptions.hidden = !isValidImage; }
 				if (emitChange) {
 					this.dispatchEvent(new CustomEvent('composer-file-change', {
 						detail: { file: file?.size ? file : null, error: validationError },

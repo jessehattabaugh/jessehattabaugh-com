@@ -6,6 +6,7 @@ import '../../components/post-composer/index.js';
 import '../../components/compose-dialog/index.js';
 import '../../components/image-lightbox/index.js';
 import { composerKind, composerLabels } from '../../../shared/messages/composer.js';
+import { EXIF_HEADER_READ_BYTES, extractImageMetadata, formatPhotoExifItems } from '../../../shared/media/exif.js';
 
 void registerAppWorker();
 
@@ -100,7 +101,7 @@ export class MessagesComposeBridge extends HTMLElement {
 			}
 			const submit = form.querySelector('[data-composer-submit]');
 			if (submit) { submit.textContent = labels.submitLabel; }
-			const hint = form.querySelector('[data-hint]');
+			const hint = form.querySelector('p[id$="-message-hint"]');
 			if (hint) { hint.textContent = labels.hint; }
 		}, { signal });
 	}
@@ -365,7 +366,56 @@ export class MessageThread extends HTMLElement {
 	}
 }
 
+/**
+ * Previews non-GPS camera and capture-date EXIF fields extracted from a selected photo before submission.
+ * @listens composer-file-change - Inspects the selected image header and updates the EXIF preview status text.
+ * @markup data-exif-preview - Status region displaying the detected non-GPS photo metadata summary.
+ */
+export class MessageExifControl extends HTMLElement {
+	/** @type {AbortController | null} */
+	#connection = null;
+
+	/** @internal */
+	connectedCallback() {
+		this.#connection?.abort();
+		const { signal } = (this.#connection = new AbortController());
+		const input = this.querySelector('input[type="file"][name="media"]');
+		const preview = this.querySelector('[data-exif-preview]');
+		if (!(input instanceof HTMLInputElement) || !(preview instanceof HTMLElement)) { return; }
+
+		this.addEventListener('composer-file-change', async (event) => {
+			if (!(event instanceof CustomEvent) || !event.detail) { return; }
+			const file = event.detail.file instanceof File ? event.detail.file : null;
+			if (!file || event.detail.error || !file.type.toLowerCase().startsWith('image/')) {
+				preview.textContent = '';
+				preview.hidden = true;
+				return;
+			}
+			try {
+				const meta = extractImageMetadata(await file.slice(0, EXIF_HEADER_READ_BYTES).arrayBuffer());
+				if (signal.aborted || !this.isConnected || input.files?.[0] !== file) { return; }
+				const items = formatPhotoExifItems(meta.exif);
+				preview.textContent = items.length > 0
+					? `Detected photo details: ${items.map((item) => { return item.text; }).join(' · ')}`
+					: 'No camera or capture-date details found in this photo.';
+				preview.hidden = false;
+			} catch {
+				if (signal.aborted || !this.isConnected || input.files?.[0] !== file) { return; }
+				preview.textContent = '';
+				preview.hidden = true;
+			}
+		}, { signal });
+	}
+
+	/** @internal */
+	disconnectedCallback() {
+		this.#connection?.abort();
+		this.#connection = null;
+	}
+}
+
 if (!customElements.get('message-share')) { customElements.define('message-share', MessageShare); }
+if (!customElements.get('message-exif-control')) { customElements.define('message-exif-control', MessageExifControl); }
 if (!customElements.get('messages-compose-bridge')) { customElements.define('messages-compose-bridge', MessagesComposeBridge); }
 if (!customElements.get('youtube-embed')) { customElements.define('youtube-embed', YouTubeEmbed); }
 if (!customElements.get('message-thread')) { customElements.define('message-thread', MessageThread); }
