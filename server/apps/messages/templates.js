@@ -9,6 +9,18 @@ import { webCounter } from '../../../shared/templates/web-counter.js';
 import { paths } from '../../../shared/routes.js';
 import { signInLink, siteAccount } from '../../../shared/templates/account.js';
 import { pushSubscription } from '../../../shared/templates/push-subscription.js';
+import { postLike } from '../../../shared/templates/post-like.js';
+import { mediaPicker, uploadFeedback } from '../../../shared/templates/post-composer.js';
+import {
+	formatTimestamp,
+	linkify,
+	actionContent as sharedActionContent,
+	postAvatar as sharedPostAvatar,
+	postAuthor as sharedPostAuthor,
+	postTime as sharedPostTime,
+	replyControl as sharedReplyControl,
+	composeDialog,
+} from '../../../shared/templates/compose-dialog.js';
 import { extractYouTubeVideos, parseYouTubeUrl } from './youtube.js';
 
 /**
@@ -83,35 +95,6 @@ import { extractYouTubeVideos, parseYouTubeUrl } from './youtube.js';
  * @property {{ message?: string, alt?: string }} [values]
  * @property {{ content?: string, alt?: string }} [postValues]
  */
-
-/** @param {string} iso */
-function formatTimestamp(iso) {
-	return iso.replace('T', ' ').replace(/\.\d+Z$/, ' UTC');
-}
-
-/**
- * Render plain text with clickable HTTP(S) URLs; every segment is escaped by `html`.
- * @param {string} text
- */
-function linkify(text) {
-	const pattern = /https?:\/\/[^\s<>()[\]"']+/gi;
-	/** @type {Array<string | import('../../../shared/html.js').Raw>} */
-	const parts = [];
-	let lastIndex = 0;
-	let match;
-	while ((match = pattern.exec(text)) !== null) {
-		const [raw] = match;
-		const { index } = match;
-		if (index > lastIndex) { parts.push(text.slice(lastIndex, index)); }
-		const cleaned = raw.replace(/[.,!?;:)'"]+$/, '');
-		const trailing = raw.slice(cleaned.length);
-		parts.push(html`<a href="${cleaned}" rel="noopener noreferrer">${cleaned}</a>`);
-		if (trailing) { parts.push(trailing); }
-		lastIndex = index + raw.length;
-	}
-	if (lastIndex < text.length) { parts.push(text.slice(lastIndex)); }
-	return parts;
-}
 
 /** @param {MediaItem[] | undefined} media */
 function mediaAttachments(media) {
@@ -222,11 +205,8 @@ function linkPreviewCards(previews, excludedYouTubeIds) {
  * @param {string} label
  * @param {{ tooltip?: string, count?: import('../../../shared/html.js').Raw }} [options]
  */
-function actionContent(symbol, label, { tooltip = label, count } = {}) {
-	return html`<span data-action-icon aria-hidden="true">${icon(symbol, 18)}</span>
-		<span class="sr-only">${label}</span>
-		${count}
-		<span data-action-tooltip aria-hidden="true">${tooltip}</span>`;
+function actionContent(symbol, label, options) {
+	return sharedActionContent(icon(symbol, 18), label, options);
 }
 
 /** @param {FeedPost} post @param {string} origin */
@@ -263,17 +243,14 @@ function tab(href, label, current) {
  * @param {{ returnTo?: string }} [options]
  */
 export function likeControl(post, { returnTo = 'feed' } = {}) {
-	const liked = Boolean(post.likedByViewer);
-	const count = post.likeCount ?? 0;
-	const tooltip = liked ? 'Unlike' : 'Like';
-	return html`<message-like><form method="post" action="${paths.messagesLike}" data-like-form data-no-enhance>
-		<input type="hidden" name="messageId" value="${post.id}" />
-		<input type="hidden" name="liked" value="${liked ? '0' : '1'}" />
-		<input type="hidden" name="returnTo" value="${returnTo}" />
-		<button type="submit" data-like-button aria-pressed="${liked ? 'true' : 'false'}">
-			${actionContent('heart', 'Like', { tooltip, count: html`<span data-like-count>${count}</span>` })}
-		</button>
-	</form></message-like>`;
+	return postLike({
+		action: paths.messagesLike,
+		fieldName: 'messageId',
+		postId: post.id,
+		likeCount: post.likeCount,
+		likedByViewer: post.likedByViewer,
+		returnTo,
+	});
 }
 
 /**
@@ -282,7 +259,6 @@ export function likeControl(post, { returnTo = 'feed' } = {}) {
  * @param {{ returnTo?: string, returnPostId?: string }} [options]
  */
 export function replyControl(post, { returnTo = 'feed', returnPostId } = {}) {
-	const count = post.replyCount ?? 0;
 	const params = new URLSearchParams();
 	if (returnTo === 'post' && returnPostId) {
 		params.set('post', returnPostId);
@@ -290,10 +266,13 @@ export function replyControl(post, { returnTo = 'feed', returnPostId } = {}) {
 		params.set('view', 'public');
 	}
 	params.set('replyTo', post.id);
-	const href = `${paths.messages}?${params}`;
-	return html`<a href="${href}" data-reply-trigger="${post.id}" data-reply-return="${returnTo}"${returnPostId && html` data-reply-return-post="${returnPostId}"`}>
-		${actionContent('comment', 'Reply', { count: html`<span data-reply-count>${count}</span>` })}
-	</a>`;
+	return sharedReplyControl({
+		href: `${paths.messages}?${params}`,
+		postId: post.id,
+		replyCount: post.replyCount,
+		returnTo,
+		returnPostId,
+	});
 }
 
 /**
@@ -340,23 +319,17 @@ function conversationItem(message, isOwner) {
 
 /** @param {FeedPost} post @param {boolean} [lazy] */
 function postAvatar(post, lazy = false) {
-	if (post.senderIsOwner) {
-		return html`<img src="${paths.avatar}" alt="" width="40" height="40"${lazy && html` loading="lazy"`} />`;
-	}
-	const initial = Array.from(post.senderName.trim())[0]?.toUpperCase() ?? '?';
-	return html`<span aria-hidden="true">${initial}</span>`;
+	return sharedPostAvatar({ senderName: post.senderName, senderIsOwner: post.senderIsOwner, lazy });
 }
 
 /** @param {FeedPost} post */
 function postAuthor(post) {
-	return html`<strong>${post.senderName}</strong>
-		${Boolean(post.senderIsOwner) && html`<span data-badge="admin">Admin</span>`}`;
+	return sharedPostAuthor({ senderName: post.senderName, senderIsOwner: post.senderIsOwner });
 }
 
 /** @param {FeedPost} post */
 function postTime(post) {
-	const timestamp = post.publishedAt ?? post.createdAt;
-	return html`<time datetime="${timestamp}">${formatTimestamp(timestamp)}</time>`;
+	return sharedPostTime(post.publishedAt ?? post.createdAt);
 }
 
 /** @param {FeedPost} post @param {{ origin: string, isOwner: boolean, isSignedIn?: boolean, single?: boolean, isReply?: boolean, returnTo?: string, returnPostId?: string, threadPrev?: boolean, threadNext?: boolean }} options */
@@ -423,46 +396,7 @@ function postThreadItem(post, options) {
 	</li>`;
 }
 
-/** @param {FeedPost | null | undefined} post */
-function replyContext(post) {
-	const image = post?.media?.find((item) => { return item.kind === 'image'; });
-	const video = post?.media?.find((item) => { return item.kind === 'video'; });
-	const media = image
-		? html`<img src="${paths.messagesMedia}?id=${encodeURIComponent(image.id)}" alt="${image.alt}"${image.width && image.height && html` width="${image.width}" height="${image.height}"`} />`
-		: video && html`Video attachment${video.alt ? `: ${video.alt}` : ''}`;
-	return html`<div data-reply-context${!post && html` hidden`}>
-		<div data-post-avatar>${post && postAvatar(post)}</div>
-		<div data-reply-context-main>
-			<header>${post && html`${postAuthor(post)} ${postTime(post)}`}</header>
-			<p data-reply-context-body>${post?.content}</p>
-			<div data-reply-context-media>${media}</div>
-			<p data-replying-to>Replying to <strong>${post?.senderName?.trim() || 'this post'}</strong></p>
-		</div>
-	</div>`;
-}
-
 const mediaTypes = [...ALLOWED_IMAGE_TYPES, ...ALLOWED_VIDEO_TYPES].join(',');
-
-/** @param {string} prefix @param {string} label @param {boolean} [compact] */
-function mediaPicker(prefix, label, compact = false) {
-	return html`<div ${compact ? html`data-composer-tools` : html`data-composer-fields`}>
-		<label for="${prefix}-media"${compact && html` data-media-trigger title="${label}"`}>${compact ? html`${icon('media', 20)}<span class="sr-only">${label}</span>` : label}</label>
-		<input id="${prefix}-media" name="media" type="file" accept="${mediaTypes}" aria-describedby="${prefix}-media-hint" data-media-input />
-		<p id="${prefix}-media-hint" ${compact ? html`class="sr-only"` : html`data-hint`}>${mediaHint}</p>
-	</div>`;
-}
-
-/** @param {string} prefix @param {boolean} canAttachMedia */
-function uploadFeedback(prefix, canAttachMedia) {
-	return html`${canAttachMedia && html`<div data-media-preview hidden></div>
-		<button type="button" class="btn btn--outline" data-remove-media hidden>Remove attachment</button>`}
-		<div data-upload-progress hidden>
-			<label for="${prefix}-upload-progress" data-upload-label>Uploading…</label>
-			<progress id="${prefix}-upload-progress" max="100"></progress>
-			<p role="status" data-upload-status></p>
-		</div>
-		<p id="${prefix}-client-error" role="alert" data-client-error hidden></p>`;
-}
 
 /** @param {MessagesData} data @param {'feed' | 'modal'} placement */
 function composeForm(data, placement) {
@@ -501,7 +435,7 @@ function composeForm(data, placement) {
 	} else {
 		avatarImg = icon('account');
 	}
-	return html`<message-composer><form method="post" action="${paths.messages}" ${canAttachMedia && html`enctype="multipart/form-data" `}data-target="#main" data-no-enhance data-composer data-composer-layout="twitter" aria-label="${ariaLabel}">
+	return html`<post-composer><form method="post" action="${paths.messages}" ${canAttachMedia && html`enctype="multipart/form-data" `}data-target="#main" data-no-enhance data-composer data-composer-layout="twitter" aria-label="${ariaLabel}">
 		${isOwner && html`<input type="hidden" name="mode" value="post" />`}
 		${isModal && html`<input type="hidden" name="composer" value="modal" />
 		<input type="hidden" name="replyTo" value="${isReplying ? (data.replyToPost?.id ?? '') : ''}" />
@@ -518,11 +452,11 @@ function composeForm(data, placement) {
 			${uploadFeedback(prefix, canAttachMedia)}
 			${!isOwner && html`<p id="${prefix}-message-hint" data-hint>${hint}</p>`}
 			<div data-composer-actions>
-				${canAttachMedia && mediaPicker(prefix, mediaLabel, true)}
+				${canAttachMedia && mediaPicker({ prefix, label: mediaLabel, accept: mediaTypes, hint: mediaHint, compact: true })}
 				<button type="submit" class="btn" data-composer-submit>${submitLabel}</button>
 			</div>
 		</div>
-	</form></message-composer>`;
+	</form></post-composer>`;
 }
 
 /** @param {MessagesData} data */
@@ -530,7 +464,7 @@ function replyComposer(data) {
 	const canAttachMedia = data.user?.email_verified === 1;
 	const pickConversation = !data.conversationId;
 	const prefix = 'reply';
-	return html`<message-composer><form method="post" action="${paths.messages}" ${canAttachMedia && html`enctype="multipart/form-data" `}data-target="#main" data-no-enhance data-composer aria-label="Send message">
+	return html`<post-composer><form method="post" action="${paths.messages}" ${canAttachMedia && html`enctype="multipart/form-data" `}data-target="#main" data-no-enhance data-composer aria-label="Send message">
 		${data.conversationId && html`<input type="hidden" name="conversationId" value="${data.conversationId}" />`}
 		${pickConversation && html`
 			<label for="recipient">Conversation</label>
@@ -540,10 +474,10 @@ function replyComposer(data) {
 			</select>`}
 		<label for="message">Message</label>
 		<textarea id="message" name="message" rows="4" maxlength="${MAX_CONTENT_LENGTH}"${data.error && !data.openCompose && html` aria-describedby="messages-error" aria-invalid="true"`}${!canAttachMedia && html` required`}>${data.values?.message ?? ''}</textarea>
-		${canAttachMedia && mediaPicker(prefix, 'Photo or video (optional)')}
+		${canAttachMedia && mediaPicker({ prefix, label: 'Photo or video (optional)', accept: mediaTypes, hint: mediaHint })}
 		${uploadFeedback(prefix, canAttachMedia)}
 		<button type="submit" class="btn">Send</button>
-	</form></message-composer>`;
+	</form></post-composer>`;
 }
 
 /** @param {MessagesData} data */
@@ -732,15 +666,14 @@ export function messagesFragment(data = {}) {
 					${appInstall()}
 				</footer>
 			</aside>
-			${user && html`<compose-dialog${isOwner && html` data-owner`}><dialog id="compose-dialog" closedby="any" data-compose-dialog aria-labelledby="compose-dialog-title"${data.openCompose && html` open`}>
-				<header>
-					<h2 id="compose-dialog-title">${dialogTitle}</h2>
-					<a href="${closeComposeHref}" aria-label="Close composer" data-dialog-close>${icon('close')}</a>
-				</header>
-				${replyContext(data.replyToPost)}
-				${error && data.openCompose && html`<p id="compose-error" role="alert">${error}</p>`}
-				${composeBody}
-			</dialog></compose-dialog>`}
+			${user && html`<messages-compose-bridge${isOwner && html` data-owner`}>${composeDialog({
+				title: dialogTitle,
+				closeHref: closeComposeHref,
+				open: Boolean(data.openCompose),
+				replyToPost: data.replyToPost,
+				error,
+				body: composeBody,
+			})}</messages-compose-bridge>`}
 			<p role="status" aria-label="Browser features" data-browser-status></p>
 		</article>`;
 }
@@ -765,6 +698,9 @@ export function messagesPage(data = {}) {
 		description,
 		body: messagesFragment(data),
 		head: html`
+			<link rel="stylesheet" href="${paths.postLike}styles.css" />
+			<link rel="stylesheet" href="${paths.postComposer}styles.css" />
+			<link rel="stylesheet" href="${paths.composeDialog}styles.css" />
 			<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
 			<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
 			<link rel="alternate" type="application/rss+xml" title="Jessages RSS Feed" href="${paths.messagesFeed}" />

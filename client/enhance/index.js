@@ -12,6 +12,15 @@ function upgradeElements() {
 	if (!customElements.get('site-account') && document.querySelector('site-account')) {
 		import('../components/site-account/index.js').catch((error) => { console.error('Account menu enhancement unavailable', error); });
 	}
+	if (!customElements.get('post-like') && document.querySelector('post-like')) {
+		import('../components/post-like/index.js').catch((error) => { console.error('Like button enhancement unavailable', error); });
+	}
+	if (!customElements.get('post-composer') && document.querySelector('post-composer')) {
+		import('../components/post-composer/index.js').catch((error) => { console.error('Composer enhancement unavailable', error); });
+	}
+	if (!customElements.get('compose-dialog') && document.querySelector('compose-dialog')) {
+		import('../components/compose-dialog/index.js').catch((error) => { console.error('Compose dialog enhancement unavailable', error); });
+	}
 	if ((!customElements.get('account-settings') || !customElements.get('email-sign-in'))
 		&& document.querySelector('account-settings, email-sign-in')) {
 		import('./auth.js').catch((error) => { console.error('Account enhancement unavailable', error); });

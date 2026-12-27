@@ -1,0 +1,133 @@
+/* Self-contained styling for <post-composer> media picker, local previews, and upload progress. */
+@layer post-composer {
+	post-composer {
+		display: block;
+	}
+
+	@media (scripting: enabled) {
+		post-composer:not(:defined) [data-media-alt] {
+			display: none;
+		}
+	}
+
+	post-composer form[data-composer] {
+		display: grid;
+		gap: var(--space-sm, .5rem);
+
+		[data-composer-fields] {
+			display: grid;
+			gap: var(--space-xs, .25rem);
+		}
+
+		[data-hint] {
+			margin: 0;
+			font-size: .85rem;
+			color: var(--post-composer-muted, var(--color-text-muted, GrayText));
+		}
+
+		[data-media-preview] {
+			img,
+			video {
+				display: block;
+				max-inline-size: 100%;
+				max-block-size: 16rem;
+				border-radius: 1rem;
+			}
+		}
+
+		[data-upload-progress] {
+			display: grid;
+			gap: var(--space-xs, .25rem);
+
+			label {
+				font-size: .9rem;
+			}
+		}
+
+		[data-upload-status] {
+			margin: 0;
+			font-size: .85rem;
+			color: var(--post-composer-muted, var(--color-text-muted, GrayText));
+			font-variant-numeric: tabular-nums;
+		}
+
+		[data-client-error] {
+			margin: 0;
+			font-size: .9rem;
+		}
+
+		progress {
+			inline-size: 100%;
+			block-size: 1rem;
+		}
+	}
+
+	post-composer [data-composer-tools] {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-xs, .25rem);
+
+		[data-media-trigger] {
+			display: inline-grid;
+			place-items: center;
+			inline-size: 2.75rem;
+			block-size: 2.75rem;
+			border-radius: 9999px;
+			color: var(--post-composer-accent, var(--color-accent, LinkText));
+			cursor: pointer;
+			transition: background-color .15s;
+
+			&:hover {
+				background: var(--post-composer-accent-subtle, var(--color-accent-subtle, color-mix(in oklab, currentColor 12%, transparent)));
+			}
+		}
+
+		@media (scripting: enabled) {
+			[data-media-input] {
+				position: absolute;
+				inline-size: 1px;
+				block-size: 1px;
+				overflow: hidden;
+				clip-path: inset(50%);
+				white-space: nowrap;
+			}
+
+			&:has([data-media-input]:focus-visible) [data-media-trigger] {
+				outline: 2px solid var(--post-composer-accent, var(--color-accent, Highlight));
+				outline-offset: 2px;
+			}
+
+			&:has([data-media-input]:disabled) [data-media-trigger] {
+				opacity: .5;
+				cursor: not-allowed;
+			}
+		}
+
+		@media (scripting: none) {
+			[data-media-input] {
+				inline-size: auto;
+				max-inline-size: 15rem;
+				min-block-size: 44px;
+				padding: .35rem .5rem;
+				font-size: .85rem;
+			}
+		}
+	}
+
+	@media (forced-colors: active) {
+		post-composer form[data-composer] progress {
+			border: 1px solid CanvasText;
+		}
+
+		post-composer [data-media-trigger] {
+			border: 1px solid ButtonText;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		post-composer [data-media-trigger] {
+			transition: none;
+		}
+	}
+}

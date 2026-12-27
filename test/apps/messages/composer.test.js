@@ -10,8 +10,8 @@ test('a logged-in visitor sees the inline feed composer and can send a message w
 	const inlineComposer = page.locator('[data-feed-composer]');
 	const feed = page.getByRole('region', { name: 'Public feed', exact: true });
 	await expect(inlineComposer).toBeVisible();
-	await expect(inlineComposer.locator('message-composer')).toHaveCount(1);
-	await expect(page.locator('#compose-dialog message-composer')).toHaveCount(1);
+	await expect(inlineComposer.locator('post-composer')).toHaveCount(1);
+	await expect(page.locator('#compose-dialog post-composer')).toHaveCount(1);
 
 	const composerBox = await inlineComposer.boundingBox();
 	const feedBox = await feed.boundingBox();
@@ -62,8 +62,8 @@ test('the owner sees the inline post composer, keeps validation inline, and publ
 
 	const inlineComposer = page.locator('[data-feed-composer]');
 	await expect(inlineComposer).toBeVisible();
-	await expect(inlineComposer.locator('message-composer')).toHaveCount(1);
-	await expect(page.locator('#compose-dialog message-composer')).toHaveCount(1);
+	await expect(inlineComposer.locator('post-composer')).toHaveCount(1);
+	await expect(page.locator('#compose-dialog post-composer')).toHaveCount(1);
 
 	const avatar = inlineComposer.locator('[data-composer-avatar] img');
 	await expect(avatar).toHaveAttribute('src', '/branding/avatar-96.png');

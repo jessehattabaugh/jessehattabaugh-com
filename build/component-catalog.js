@@ -1,6 +1,9 @@
 import appInstallManifest from '../client/components/app-install/custom-elements.json' with { type: 'json' };
 import codeBlockManifest from '../client/components/code-block/custom-elements.json' with { type: 'json' };
+import composeDialogManifest from '../client/components/compose-dialog/custom-elements.json' with { type: 'json' };
 import gameKitPackage from '../client/components/game-kit/package.json' with { type: 'json' };
+import postComposerManifest from '../client/components/post-composer/custom-elements.json' with { type: 'json' };
+import postLikeManifest from '../client/components/post-like/custom-elements.json' with { type: 'json' };
 import pushSubscriptionManifest from '../client/components/push-subscription/custom-elements.json' with { type: 'json' };
 import siteAccountManifest from '../client/components/site-account/custom-elements.json' with { type: 'json' };
 import webCounterManifest from '../client/components/web-counter/custom-elements.json' with { type: 'json' };
@@ -11,6 +14,9 @@ import { declarationFor } from './shared/cem-docs.js';
 export const componentDeclarations = new Map([
 	['app-install', declarationFor(appInstallManifest, 'app-install')],
 	['code-block', declarationFor(codeBlockManifest, 'code-block')],
+	['compose-dialog', declarationFor(composeDialogManifest, 'compose-dialog')],
+	['post-composer', declarationFor(postComposerManifest, 'post-composer')],
+	['post-like', declarationFor(postLikeManifest, 'post-like')],
 	['push-subscription', declarationFor(pushSubscriptionManifest, 'push-subscription')],
 	['site-account', declarationFor(siteAccountManifest, 'site-account')],
 	['web-counter', declarationFor(webCounterManifest, 'web-counter')],
@@ -35,6 +41,33 @@ export const componentCatalog = [{
 	manifest: `${paths.codeBlock}custom-elements.json`,
 	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/code-block',
 	description: 'Syntax-highlighted HTML, CSS, JavaScript, and shell blocks that color-render on the server and re-highlight live.',
+}, {
+	tag: 'compose-dialog',
+	name: 'Compose Dialog',
+	path: paths.composeDialog,
+	module: `${paths.composeDialog}index.js`,
+	stylesheet: `${paths.composeDialog}styles.css`,
+	manifest: `${paths.composeDialog}custom-elements.json`,
+	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/compose-dialog',
+	description: 'Modal compose dialog with reply-context previews, light-dismiss fallback, and URL history cleanup.',
+}, {
+	tag: 'post-composer',
+	name: 'Post Composer',
+	path: paths.postComposer,
+	module: `${paths.postComposer}index.js`,
+	stylesheet: `${paths.postComposer}styles.css`,
+	manifest: `${paths.postComposer}custom-elements.json`,
+	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/post-composer',
+	description: 'Progressive post and reply composer with local media previews, clipboard image paste, validation, and XHR upload progress.',
+}, {
+	tag: 'post-like',
+	name: 'Post Like',
+	path: paths.postLike,
+	module: `${paths.postLike}index.js`,
+	stylesheet: `${paths.postLike}styles.css`,
+	manifest: `${paths.postLike}custom-elements.json`,
+	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/post-like',
+	description: 'Optimistic inline like toggle button wrapping a server-backed form with serialized requests and a sparkle animation.',
 }, {
 	tag: 'push-subscription',
 	name: 'Push Subscription',

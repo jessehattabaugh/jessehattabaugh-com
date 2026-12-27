@@ -252,70 +252,18 @@
 				},
 				{
 					"kind": "class",
-					"description": "Shows a local preview thumbnail, validates media immediately before upload, prevents\nduplicate submissions, and reports live upload/conversion progress via `<progress>`.",
-					"name": "MessageComposer",
+					"description": "Applies Jessages-specific titles, labels, hints, and submit copy whenever the shared `<compose-dialog>` opens.",
+					"name": "MessagesComposeBridge",
 					"superclass": {
 						"name": "HTMLElement"
 					},
-					"x-markup": [
+					"x-listens": [
 						{
-							"name": "data-media-preview",
-							"description": "Container where the local image or video preview is rendered."
-						},
-						{
-							"name": "data-media-alt",
-							"description": "Description fields shown when a post has an attachment."
-						},
-						{
-							"name": "data-remove-media",
-							"description": "Clears the selected or pasted attachment."
-						},
-						{
-							"name": "data-upload-progress",
-							"description": "Wrapper revealed while uploading or converting media."
-						},
-						{
-							"name": "data-upload-label",
-							"description": "Label associated with the `<progress>` indicator."
-						},
-						{
-							"name": "data-upload-status",
-							"description": "Polite live region reporting percentage and conversion status."
-						},
-						{
-							"name": "data-client-error",
-							"description": "Inline alert region for instant client-side or edge upload errors."
+							"name": "compose-open",
+							"description": "Updates composer headings, aria labels, placeholders, hints, and submit button text for post, reply, or message mode."
 						}
 					],
-					"tagName": "message-composer",
-					"customElement": true
-				},
-				{
-					"kind": "class",
-					"description": "Upgrades the compose dialog to a true modal and intercepts open/close/reply links to avoid a page reload.",
-					"name": "ComposeDialog",
-					"superclass": {
-						"name": "HTMLElement"
-					},
-					"x-markup": [
-						{
-							"name": "data-compose-trigger",
-							"description": "Link opening the compose modal for a new post or message."
-						},
-						{
-							"name": "data-reply-trigger",
-							"description": "Post action link opening the compose modal prefilled with the target post context."
-						},
-						{
-							"name": "data-reply-context",
-							"description": "Container inside the dialog displaying the post being replied to."
-						},
-						{
-							"name": "data-dialog-close",
-							"description": "Link inside the dialog closing the modal and clearing `?compose=1` or `?replyTo=` from the URL."
-						}
-					],
-					"tagName": "compose-dialog",
+					"tagName": "messages-compose-bridge",
 					"customElement": true
 				},
 				{
@@ -386,38 +334,6 @@
 					],
 					"tagName": "message-thread",
 					"customElement": true
-				},
-				{
-					"kind": "class",
-					"description": "Enhances a post like toggle form with optimistic inline updates and a sparkle animation.",
-					"name": "MessageLike",
-					"superclass": {
-						"name": "HTMLElement"
-					},
-					"x-markup": [
-						{
-							"name": "data-like-form",
-							"description": "Child form targeting the like endpoint."
-						},
-						{
-							"name": "data-like-button",
-							"description": "Submit button reflecting pressed state."
-						},
-						{
-							"name": "data-like-count",
-							"description": "Element displaying the post's like total."
-						},
-						{
-							"name": "data-action-tooltip",
-							"description": "Hover/focus pill showing \"Like\" or \"Unlike\"."
-						},
-						{
-							"name": "data-sparkle",
-							"description": "Attribute applied briefly to trigger the CSS burst animation on like."
-						}
-					],
-					"tagName": "message-like",
-					"customElement": true
 				}
 			],
 			"exports": [
@@ -431,17 +347,9 @@
 				},
 				{
 					"kind": "js",
-					"name": "MessageComposer",
+					"name": "MessagesComposeBridge",
 					"declaration": {
-						"name": "MessageComposer",
-						"module": "client/apps/messages/app.js"
-					}
-				},
-				{
-					"kind": "js",
-					"name": "ComposeDialog",
-					"declaration": {
-						"name": "ComposeDialog",
+						"name": "MessagesComposeBridge",
 						"module": "client/apps/messages/app.js"
 					}
 				},
@@ -462,14 +370,6 @@
 					}
 				},
 				{
-					"kind": "js",
-					"name": "MessageLike",
-					"declaration": {
-						"name": "MessageLike",
-						"module": "client/apps/messages/app.js"
-					}
-				},
-				{
 					"kind": "custom-element-definition",
 					"name": "message-share",
 					"declaration": {
@@ -479,25 +379,9 @@
 				},
 				{
 					"kind": "custom-element-definition",
-					"name": "message-like",
+					"name": "messages-compose-bridge",
 					"declaration": {
-						"name": "MessageLike",
-						"module": "client/apps/messages/app.js"
-					}
-				},
-				{
-					"kind": "custom-element-definition",
-					"name": "message-composer",
-					"declaration": {
-						"name": "MessageComposer",
-						"module": "client/apps/messages/app.js"
-					}
-				},
-				{
-					"kind": "custom-element-definition",
-					"name": "compose-dialog",
-					"declaration": {
-						"name": "ComposeDialog",
+						"name": "MessagesComposeBridge",
 						"module": "client/apps/messages/app.js"
 					}
 				},
@@ -830,6 +714,137 @@
 					"declaration": {
 						"name": "CodeBlock",
 						"module": "client/components/code-block/index.js"
+					}
+				}
+			]
+		},
+		{
+			"kind": "javascript-module",
+			"path": "client/components/compose-dialog/index.js",
+			"declarations": [
+				{
+					"kind": "class",
+					"description": "Upgrades a server-rendered compose `<dialog>` to a true modal and intercepts open, reply, and close links.\nDispatches `compose-open` before displaying so consumer apps can customize labels, hints, and mode-specific fields.",
+					"name": "ComposeDialog",
+					"cssProperties": [
+						{
+							"description": "Modal background color.",
+							"name": "--compose-dialog-surface"
+						},
+						{
+							"description": "Modal text color.",
+							"name": "--compose-dialog-text"
+						},
+						{
+							"description": "Modal border and header divider color.",
+							"name": "--compose-dialog-border"
+						},
+						{
+							"description": "Secondary text color for reply previews and tooltips.",
+							"name": "--compose-dialog-muted"
+						},
+						{
+							"description": "Accent color for reply triggers and focus indicators.",
+							"name": "--compose-dialog-accent"
+						},
+						{
+							"description": "Hover tint behind reply trigger icons.",
+							"name": "--compose-dialog-accent-subtle"
+						}
+					],
+					"events": [
+						{
+							"name": "compose-open",
+							"type": {
+								"text": "CustomEvent<{ mode: 'compose' | 'reply', postId: string, senderName: string | undefined, trigger: HTMLAnchorElement | null, article: Element | null, dialog: HTMLDialogElement }>"
+							},
+							"description": "Bubbles and is composed. Dispatched right before the modal opens so apps can adjust labels and mode-specific controls."
+						},
+						{
+							"name": "compose-close",
+							"type": {
+								"text": "CustomEvent<{ dialog: HTMLDialogElement }>"
+							},
+							"description": "Bubbles and is composed. Dispatched when the modal closes."
+						}
+					],
+					"attributes": [
+						{
+							"type": {
+								"text": "string"
+							},
+							"description": "Optional CSS selector for the click delegation container. Defaults to the nearest `[data-messages]`, `[data-rainbow]`, or `main` ancestor, falling back to `document`.",
+							"name": "scope"
+						},
+						{
+							"type": {
+								"text": "string"
+							},
+							"description": "Default dialog heading applied when opening in compose mode.",
+							"name": "compose-title"
+						},
+						{
+							"type": {
+								"text": "string"
+							},
+							"description": "Default dialog heading applied when opening in reply mode.",
+							"name": "reply-title"
+						},
+						{
+							"type": {
+								"text": "string"
+							},
+							"description": "Default submit button label applied when opening in compose mode.",
+							"name": "compose-submit"
+						},
+						{
+							"type": {
+								"text": "string"
+							},
+							"description": "Default submit button label applied when opening in reply mode.",
+							"name": "reply-submit"
+						}
+					],
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-compose-trigger",
+							"description": "Link opening the compose modal for a new post or message."
+						},
+						{
+							"name": "data-reply-trigger",
+							"description": "Post action link opening the compose modal prefilled with the target post context."
+						},
+						{
+							"name": "data-reply-context",
+							"description": "Container inside the dialog displaying the post being replied to."
+						},
+						{
+							"name": "data-dialog-close",
+							"description": "Link inside the dialog closing the modal and clearing `?compose=1` or `?replyTo=` from the URL."
+						}
+					],
+					"tagName": "compose-dialog",
+					"customElement": true
+				}
+			],
+			"exports": [
+				{
+					"kind": "js",
+					"name": "ComposeDialog",
+					"declaration": {
+						"name": "ComposeDialog",
+						"module": "client/components/compose-dialog/index.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "compose-dialog",
+					"declaration": {
+						"name": "ComposeDialog",
+						"module": "client/components/compose-dialog/index.js"
 					}
 				}
 			]
@@ -2407,6 +2422,256 @@
 					"declaration": {
 						"name": "GameWorld",
 						"module": "client/components/game-kit/world.js"
+					}
+				}
+			]
+		},
+		{
+			"kind": "javascript-module",
+			"path": "client/components/post-composer/index.js",
+			"declarations": [
+				{
+					"kind": "class",
+					"description": "Enhances a composer form with local image/video previews, clipboard image paste,\npre-upload validation, duplicate-submit locking, and live upload/conversion progress via `<progress>`.\nFalls back to native form submission when JavaScript is unavailable.",
+					"name": "PostComposer",
+					"cssProperties": [
+						{
+							"description": "Color for the media trigger icon and focus outlines.",
+							"name": "--post-composer-accent"
+						},
+						{
+							"description": "Hover tint behind the media trigger icon.",
+							"name": "--post-composer-accent-subtle"
+						},
+						{
+							"description": "Text color for hints and upload status messages.",
+							"name": "--post-composer-muted"
+						}
+					],
+					"events": [
+						{
+							"name": "composer-file-change",
+							"type": {
+								"text": "CustomEvent<{ file: File | null, error: string | null }>"
+							},
+							"description": "Dispatched whenever the selected attachment changes, pastes, clears, or resets."
+						},
+						{
+							"name": "composer-submit-success",
+							"type": {
+								"text": "CustomEvent<{ responseUrl: string | null }>"
+							},
+							"description": "Dispatched after a successful fragment swap response."
+						}
+					],
+					"attributes": [
+						{
+							"type": {
+								"text": "string"
+							},
+							"description": "Comma-separated list of allowed MIME types. Defaults to JPEG, PNG, WebP, GIF, MP4, WebM, and QuickTime MOV.",
+							"name": "accept-types"
+						},
+						{
+							"type": {
+								"text": "number"
+							},
+							"description": "Stored image size threshold above which the server compresses the image.",
+							"name": "max-image-bytes",
+							"default": "2097152"
+						},
+						{
+							"type": {
+								"text": "number"
+							},
+							"description": "Maximum raw image upload size accepted in bytes.",
+							"name": "max-raw-image-bytes",
+							"default": "20971520"
+						},
+						{
+							"type": {
+								"text": "number"
+							},
+							"description": "Stored video size threshold above which the server transcodes the clip.",
+							"name": "max-video-bytes",
+							"default": "10485760"
+						},
+						{
+							"type": {
+								"text": "number"
+							},
+							"description": "Maximum raw video upload size accepted in bytes.",
+							"name": "max-raw-video-bytes",
+							"default": "94371840"
+						},
+						{
+							"type": {
+								"text": "number"
+							},
+							"description": "Maximum duration in seconds for videos larger than `max-video-bytes`.",
+							"name": "max-video-seconds",
+							"default": "60"
+						},
+						{
+							"type": {
+								"text": "string"
+							},
+							"description": "Selector for extracting server validation messages from 4xx HTML fragments.",
+							"name": "error-selector",
+							"default": "#compose-error, #messages-error, [data-form-error]"
+						}
+					],
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-composer",
+							"description": "Child `<form>` enhanced by the element."
+						},
+						{
+							"name": "data-media-input",
+							"description": "File `<input>` for attaching photos or videos."
+						},
+						{
+							"name": "data-media-preview",
+							"description": "Container where the local image or video preview is rendered."
+						},
+						{
+							"name": "data-media-alt",
+							"description": "Description fields shown when a valid attachment is selected."
+						},
+						{
+							"name": "data-remove-media",
+							"description": "Button clearing the selected or pasted attachment."
+						},
+						{
+							"name": "data-upload-progress",
+							"description": "Wrapper revealed while uploading or converting media."
+						},
+						{
+							"name": "data-upload-label",
+							"description": "Label associated with the `<progress>` indicator."
+						},
+						{
+							"name": "data-upload-status",
+							"description": "Polite live region reporting percentage and conversion status."
+						},
+						{
+							"name": "data-client-error",
+							"description": "Inline alert region for instant client-side or edge upload errors."
+						}
+					],
+					"tagName": "post-composer",
+					"customElement": true
+				}
+			],
+			"exports": [
+				{
+					"kind": "js",
+					"name": "PostComposer",
+					"declaration": {
+						"name": "PostComposer",
+						"module": "client/components/post-composer/index.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "post-composer",
+					"declaration": {
+						"name": "PostComposer",
+						"module": "client/components/post-composer/index.js"
+					}
+				}
+			]
+		},
+		{
+			"kind": "javascript-module",
+			"path": "client/components/post-like/index.js",
+			"declarations": [
+				{
+					"kind": "class",
+					"description": "Enhances a post like toggle form with optimistic inline updates and a sparkle animation.\nFalls back to native form submission when JavaScript is unavailable or a fragment request fails.",
+					"name": "PostLike",
+					"cssProperties": [
+						{
+							"description": "Active and hover color for the heart icon and count.",
+							"name": "--post-like-color"
+						},
+						{
+							"description": "Hover background tint behind the heart icon.",
+							"name": "--post-like-subtle"
+						},
+						{
+							"description": "Ring burst animation color when liking a post.",
+							"name": "--post-like-ring"
+						},
+						{
+							"description": "Default idle color for the heart icon and count.",
+							"name": "--post-like-muted"
+						},
+						{
+							"description": "Background color of the hover/focus tooltip pill.",
+							"name": "--post-like-tooltip-bg"
+						},
+						{
+							"description": "Text color of the hover/focus tooltip pill.",
+							"name": "--post-like-tooltip-color"
+						}
+					],
+					"events": [
+						{
+							"name": "post-like-change",
+							"type": {
+								"text": "CustomEvent<{ liked: boolean, count: number }>"
+							},
+							"description": "Dispatched after the reflected like state or count changes."
+						}
+					],
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-like-form",
+							"description": "Child form targeting the like endpoint."
+						},
+						{
+							"name": "data-like-button",
+							"description": "Submit button reflecting pressed state."
+						},
+						{
+							"name": "data-like-count",
+							"description": "Element displaying the post's like total."
+						},
+						{
+							"name": "data-action-tooltip",
+							"description": "Hover/focus pill showing \"Like\" or \"Unlike\"."
+						},
+						{
+							"name": "data-sparkle",
+							"description": "Attribute applied briefly to trigger the CSS burst animation on like."
+						}
+					],
+					"tagName": "post-like",
+					"customElement": true
+				}
+			],
+			"exports": [
+				{
+					"kind": "js",
+					"name": "PostLike",
+					"declaration": {
+						"name": "PostLike",
+						"module": "client/components/post-like/index.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "post-like",
+					"declaration": {
+						"name": "PostLike",
+						"module": "client/components/post-like/index.js"
 					}
 				}
 			]

@@ -174,10 +174,28 @@ export const routes = {
 		heading: 'Code Block',
 		sitemap: true,
 	},
+	composeDialog: {
+		path: '/components/compose-dialog/',
+		template: ['build/templates/components.js', 'composeDialogPage'],
+		heading: 'Compose Dialog',
+		sitemap: true,
+	},
 	gameKit: {
 		path: '/components/game-kit/',
 		template: ['build/templates/game-kit.js', 'gameKit'],
 		heading: 'Game Kit',
+		sitemap: true,
+	},
+	postComposer: {
+		path: '/components/post-composer/',
+		template: ['build/templates/components.js', 'postComposerPage'],
+		heading: 'Post Composer',
+		sitemap: true,
+	},
+	postLike: {
+		path: '/components/post-like/',
+		template: ['build/templates/components.js', 'postLikePage'],
+		heading: 'Post Like',
 		sitemap: true,
 	},
 	pushSubscription: {
