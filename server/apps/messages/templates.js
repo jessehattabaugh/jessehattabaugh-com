@@ -1,5 +1,5 @@
 import { html } from '../../../shared/html.js';
-import { ALLOWED_IMAGE_TYPES, ALLOWED_VIDEO_TYPES, MAX_CONTENT_LENGTH, MAX_ALT_LENGTH, composerLabels } from '../../../shared/messages/composer.js';
+import { ALLOWED_IMAGE_TYPES, ALLOWED_VIDEO_TYPES, MAX_CONTENT_LENGTH, MAX_ALT_LENGTH, composerLabels, mediaHint } from '../../../shared/messages/composer.js';
 import { layout } from '../../../shared/templates/layout.js';
 import { appInstall } from '../../../shared/templates/app-install.js';
 import { webCounter } from '../../../shared/templates/web-counter.js';
@@ -439,7 +439,6 @@ function replyContext(post) {
 	</div>`;
 }
 
-const mediaHint = 'Photos up to 20 MB (JPEG, PNG, WebP, GIF) or videos up to 90 MB (MP4, WebM, MOV). The server compresses photos over 2 MB and videos over 10 MB. Videos over 10 MB must be 1 minute or shorter.';
 const mediaTypes = [...ALLOWED_IMAGE_TYPES, ...ALLOWED_VIDEO_TYPES].join(',');
 
 /** @param {string} prefix @param {string} label @param {boolean} [compact] */

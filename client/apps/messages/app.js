@@ -4,17 +4,13 @@ import { registerAppWorker } from '../../enhance/worker.js';
 import {
 	ALLOWED_IMAGE_TYPES, ALLOWED_VIDEO_TYPES, MAX_IMAGE_BYTES, MAX_RAW_IMAGE_BYTES,
 	MAX_VIDEO_BYTES, MAX_RAW_VIDEO_BYTES, MAX_CONVERTIBLE_VIDEO_SECONDS, composerLabels,
+	formatMegabytes, mediaChoice, mediaLimits, photoChoice, videoChoice, videoDurationRule,
 } from '../../../shared/messages/composer.js';
 
 void registerAppWorker();
 
 const POLL_WITHOUT_PUSH_MS = 15000;
 const POLL_WITH_PUSH_MS = 60000;
-
-/** @param {number} bytes */
-function formatMegabytes(bytes) {
-	return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 /**
  * Enhances a post share disclosure with Web Share API and clipboard copy-link fallback.
@@ -195,17 +191,17 @@ export class MessageComposer extends HTMLElement {
 			if (!file || file.size === 0) { return null; }
 			const mime = file.type.toLowerCase();
 			if (mime && !ALLOWED_IMAGE_TYPES.has(mime) && !ALLOWED_VIDEO_TYPES.has(mime)) {
-				return 'Choose a JPEG, PNG, WebP, or GIF photo up to 20 MB or an MP4, WebM, or MOV video up to 90 MB.';
+				return mediaChoice;
 			}
 			if (ALLOWED_IMAGE_TYPES.has(mime) && file.size > MAX_RAW_IMAGE_BYTES) {
-				return `This image is ${formatMegabytes(file.size)}. Choose a JPEG, PNG, WebP, or GIF photo up to 20 MB.`;
+				return `This image is ${formatMegabytes(file.size, 1)}. Choose ${photoChoice}.`;
 			}
 			if (ALLOWED_VIDEO_TYPES.has(mime)) {
 				if (file.size > MAX_RAW_VIDEO_BYTES) {
-					return `This video is ${formatMegabytes(file.size)}. Choose an MP4, WebM, or MOV video up to 90 MB.`;
+					return `This video is ${formatMegabytes(file.size, 1)}. Choose ${videoChoice}.`;
 				}
 				if (file.size > MAX_VIDEO_BYTES && this.#videoDuration !== null && Number.isFinite(this.#videoDuration) && this.#videoDuration > MAX_CONVERTIBLE_VIDEO_SECONDS) {
-					return `This video is ${Math.ceil(this.#videoDuration)} seconds long (${formatMegabytes(file.size)}). Videos over 10 MB must be 1 minute or shorter so the server can compress them.`;
+					return `This video is ${Math.ceil(this.#videoDuration)} seconds long (${formatMegabytes(file.size, 1)}). ${videoDurationRule} so the server can compress them.`;
 				}
 			}
 			return null;
@@ -232,9 +228,9 @@ export class MessageComposer extends HTMLElement {
 					return;
 				}
 				if (ALLOWED_IMAGE_TYPES.has(file.type.toLowerCase()) && file.size > MAX_IMAGE_BYTES) {
-					showNotice(`This image (${formatMegabytes(file.size)}) will be compressed on the server when you post.`);
+					showNotice(`This image (${formatMegabytes(file.size, 1)}) will be compressed on the server when you post.`);
 				} else if (ALLOWED_VIDEO_TYPES.has(file.type.toLowerCase()) && file.size > MAX_VIDEO_BYTES) {
-					showNotice(`This video (${formatMegabytes(file.size)}) will be compressed to MP4 on the server when you post.`);
+					showNotice(`This video (${formatMegabytes(file.size, 1)}) will be compressed to MP4 on the server when you post.`);
 				}
 				this.#objectUrl = URL.createObjectURL(file);
 				if (file.type.startsWith('video/')) {
@@ -333,7 +329,7 @@ export class MessageComposer extends HTMLElement {
 					progressEl.value = progressEvent.loaded;
 					const percent = Math.min(100, Math.round((progressEvent.loaded / progressEvent.total) * 100));
 					if (progressStatus instanceof HTMLElement) {
-						progressStatus.textContent = `${percent}% (${formatMegabytes(progressEvent.loaded)} / ${formatMegabytes(progressEvent.total)})`;
+						progressStatus.textContent = `${percent}% (${formatMegabytes(progressEvent.loaded, 1)} / ${formatMegabytes(progressEvent.total, 1)})`;
 					}
 				});
 
@@ -360,7 +356,7 @@ export class MessageComposer extends HTMLElement {
 								? parseHTML(bodyText).querySelector('#compose-error, #messages-error')?.textContent?.trim()
 								: '';
 							if (reason) { fail(reason); }
-							else if (xhr.status === 413) { fail('The upload was too large. Choose a photo up to 20 MB or a video up to 90 MB.'); }
+							else if (xhr.status === 413) { fail(`The upload was too large. Choose a photo up to ${mediaLimits.photoUpload} or a video up to ${mediaLimits.videoUpload}.`); }
 							else { fail(`The server rejected the request (HTTP ${xhr.status}). Please try again.`); }
 							return;
 						}
