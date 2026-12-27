@@ -207,3 +207,20 @@ test('navigating Back while a Forward lightbox image is decoding cancels the pen
 	await expect(dialog).toBeHidden();
 	await expect(page).toHaveURL(new RegExp(`${paths.imageLightbox}$`));
 });
+
+test('fragment links targeting a container around an image do not open or reopen the lightbox', { tag: '@once' }, async ({ page }) => {
+	await page.goto(`${paths.imageLightbox}#lightbox-example-scope`);
+	const region = page.getByRole('region', { name: 'Expandable image with EXIF caption', exact: true });
+	const trigger = region.getByRole('link', { name: 'View full image: Portrait of Jesse Hattabaugh', exact: true });
+	const dialog = page.locator('dialog[data-lightbox-dialog]');
+	await expect(region.locator('image-lightbox:defined')).toHaveCount(1);
+	await expect(dialog).toBeHidden();
+
+	await trigger.click();
+	await expect(dialog).toBeVisible();
+	await expect(page).toHaveURL(/#media-demo-photo$/);
+
+	await page.goBack();
+	await expect(page).toHaveURL(/#lightbox-example-scope$/);
+	await expect(dialog).toBeHidden();
+});
