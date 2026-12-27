@@ -220,11 +220,15 @@
 		animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 	}
 
+	::view-transition-image-pair(lightbox-image) {
+		overflow: clip;
+	}
+
 	::view-transition-old(lightbox-image),
 	::view-transition-new(lightbox-image) {
 		inline-size: 100%;
 		block-size: 100%;
-		object-fit: contain;
+		object-fit: cover;
 	}
 
 	@media (forced-colors: active) {
