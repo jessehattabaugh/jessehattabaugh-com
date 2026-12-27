@@ -1,4 +1,7 @@
 /** @import { D1Database } from '@cloudflare/workers-types' */
+import { MAX_REPLY_DEPTH, chunkIds, attachRepliesByParent, walkAncestors } from '../../social/threads.js';
+
+export { MAX_REPLY_DEPTH };
 
 /**
  * @typedef {object} MessageMediaItem
@@ -50,9 +53,6 @@
 
 /** @typedef {Omit<HydratedMessage, 'media' | 'previews' | 'likeCount' | 'likedByViewer' | 'replyCount' | 'replies' | 'hasMoreReplies' | 'replyTo'>} BaseMessageRow */
 
-export const MAX_REPLY_DEPTH = 2;
-const HYDRATE_CHUNK_SIZE = 90;
-
 /**
  * Attach media, OpenGraph link previews, like counts, and public reply counts to a list of message rows
  * in chunked queries to stay under Cloudflare D1's 100-bound-parameter limit.
@@ -66,8 +66,7 @@ async function hydrateMessages(db, rows, viewerUserId = null) {
 	const ids = rows.map((row) => { return row.id; });
 	/** @type {Array<ReturnType<D1Database['prepare']>>} */
 	const statements = [];
-	for (let i = 0; i < ids.length; i += HYDRATE_CHUNK_SIZE) {
-		const chunk = ids.slice(i, i + HYDRATE_CHUNK_SIZE);
+	for (const chunk of chunkIds(ids)) {
 		const placeholders = chunk.map(() => { return '?'; }).join(', ');
 		statements.push(
 			db.prepare(
@@ -364,8 +363,7 @@ async function findParentsWithVisibleReplies(db, parentIds, viewer, { includePri
 	const showOwnPrivate = Boolean(includePrivate && viewer && !viewer.is_owner);
 	/** @type {Array<ReturnType<D1Database['prepare']>>} */
 	const statements = [];
-	for (let i = 0; i < parentIds.length; i += HYDRATE_CHUNK_SIZE) {
-		const chunk = parentIds.slice(i, i + HYDRATE_CHUNK_SIZE);
+	for (const chunk of chunkIds(parentIds)) {
 		const placeholders = chunk.map(() => { return '?'; }).join(', ');
 		if (showAll) {
 			statements.push(
@@ -423,8 +421,7 @@ export async function hydrateRepliesForPosts(db, posts, viewer, { includePrivate
 	const showOwnPrivate = Boolean(includePrivate && viewer && !viewer.is_owner);
 	/** @type {Array<ReturnType<D1Database['prepare']>>} */
 	const statements = [];
-	for (let i = 0; i < parentIds.length; i += HYDRATE_CHUNK_SIZE) {
-		const chunk = parentIds.slice(i, i + HYDRATE_CHUNK_SIZE);
+	for (const chunk of chunkIds(parentIds)) {
 		const placeholders = chunk.map(() => { return '?'; }).join(', ');
 		if (showAll) {
 			statements.push(
@@ -487,20 +484,7 @@ export async function hydrateRepliesForPosts(db, posts, viewer, { includePrivate
 			};
 		});
 	}
-	/** @type {Map<string, HydratedMessage[]>} */
-	const repliesByParent = new Map();
-	for (const reply of hydratedReplies) {
-		if (!reply.replyToMessageId) { continue; }
-		const list = repliesByParent.get(reply.replyToMessageId) ?? [];
-		list.push(reply);
-		repliesByParent.set(reply.replyToMessageId, list);
-	}
-	return posts.map((post) => {
-		return {
-			...post,
-			replies: repliesByParent.get(post.id) ?? [],
-		};
-	});
+	return attachRepliesByParent(posts, hydratedReplies, (reply) => { return reply.replyToMessageId; });
 }
 
 /**
@@ -579,17 +563,14 @@ export async function getReplyDepthFromRoot(db, messageId, rootId, viewer, { inc
  * @param {Set<string>} [visited]
  * @returns {Promise<HydratedMessage[]>}
  */
-export async function getPostAncestors(db, post, viewer, maxDepth = 10, visited = new Set([post.id])) {
-	if (!post.replyToMessageId || maxDepth <= 0 || visited.has(post.replyToMessageId)) {
-		return [];
-	}
-	const parent = await getPostById(db, post.replyToMessageId, viewer);
-	if (!parent || visited.has(parent.id)) {
-		return [];
-	}
-	visited.add(parent.id);
-	const earlier = await getPostAncestors(db, parent, viewer, maxDepth - 1, visited);
-	return [...earlier, parent];
+export function getPostAncestors(db, post, viewer, maxDepth = 10, visited = new Set([post.id])) {
+	return walkAncestors(
+		post.replyToMessageId,
+		(id) => { return getPostById(db, id, viewer); },
+		(item) => { return item.replyToMessageId; },
+		maxDepth,
+		visited,
+	);
 }
 
 /**
@@ -610,8 +591,7 @@ export async function hydrateReplyTargets(db, messages, viewer) {
 	const viewerId = viewer?.id ?? '';
 	/** @type {Array<ReturnType<D1Database['prepare']>>} */
 	const statements = [];
-	for (let i = 0; i < targetIds.length; i += HYDRATE_CHUNK_SIZE) {
-		const chunk = targetIds.slice(i, i + HYDRATE_CHUNK_SIZE);
+	for (const chunk of chunkIds(targetIds)) {
 		const placeholders = chunk.map(() => { return '?'; }).join(', ');
 		statements.push(
 			db.prepare(

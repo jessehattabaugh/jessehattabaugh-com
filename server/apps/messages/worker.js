@@ -46,8 +46,6 @@ import {
 } from '../../../shared/messages/composer.js';
 import {
 	MEDIA_CHUNK_BYTES,
-	cleanRasterImage,
-	compressLargeImage,
 	validateVideo,
 	sniffMediaKind,
 	parseIsoBmffDimensions,
@@ -58,14 +56,18 @@ import { fetchPostOpenGraph } from './opengraph.js';
 import { renderRssFeed } from './rss.js';
 import { createPageRenderer, json, redirect } from '../../http/responses.js';
 import { messagesPage, messagesFragment, likeControl } from './templates.js';
-import { render } from '../../../shared/html.js';
 import { paths } from '../../../shared/routes.js';
 import { readForm, RequestBodyError } from '../../http/request.js';
-import { readStreamingMultipart, MultipartBodyError } from '../../http/multipart.js';
-import { r2Key, R2StreamWriter, copyR2Object } from '../../media/r2.js';
+import { MultipartBodyError } from '../../http/multipart.js';
+import { r2Key, copyR2Object } from '../../media/r2.js';
+import { readFormOrUpload, processImageUpload, deleteR2Keys as removeR2Keys, cleanupTempUpload } from '../../media/upload.js';
+import { serveR2Media } from '../../media/serve.js';
+import { handleLikeRequest } from '../../social/likes.js';
+import { resolveReplyRedirectPath } from '../../social/threads.js';
 import { logError } from '../../log.js';
 import { validPushEndpoint, validPushKeys, vapidConfig } from '../../push/vapid.js';
 /** @import { RouteContext } from '../../types.js' */
+/** @import { StreamedUploadResult } from '../../media/upload.js' */
 
 const MAX_MULTIPART_BYTES = MAX_RAW_VIDEO_BYTES + 2 * 1024 * 1024; // Allow for multipart overhead.
 const MAX_URLENCODED_BYTES = 131_072; // 128 KiB for plain text forms
@@ -314,15 +316,6 @@ async function renderMessagesPage(request, env, url, extra = {}, status = 200, r
 }
 
 /**
- * @typedef {object} StreamedUploadResult
- * @property {string} tmpKey
- * @property {number} byteSize
- * @property {Uint8Array} headBytes
- * @property {Uint8Array | null} smallBytes
- * @property {boolean} storedInR2
- */
-
-/**
  * Validate, sanitize, or transcode an uploaded photo/video and store it at a permanent R2 key.
  * @param {import('../../types.js').Env} env
  * @param {StreamedUploadResult | null} upload
@@ -336,30 +329,28 @@ async function processUploadedMedia(env, upload) {
 	if (!sniffed) {
 		return { valid: false, error: MEDIA_ERROR_DEFAULT };
 	}
+	if (sniffed.kind === 'image') {
+		return processImageUpload(env, upload, {
+			r2Segments: ['messages', 'media'],
+			maxStoredBytes: MAX_IMAGE_BYTES,
+			maxRawBytes: MAX_RAW_IMAGE_BYTES,
+			allowGif: true,
+			app: 'messages',
+			sizeError: `Choose ${photoChoice}.`,
+			typeError: MEDIA_ERROR_DEFAULT,
+		});
+	}
+
 	const mediaId = crypto.randomUUID();
 	const finalKey = r2Key(env, 'messages', 'media', mediaId);
-
 	/** @param {{ bytes: Uint8Array, mime: string, width: number | null, height: number | null }} file */
 	const store = async ({ bytes, mime, width, height }) => {
 		await env.MEDIA_BUCKET.put(finalKey, bytes, { httpMetadata: { contentType: mime } });
 		return {
 			valid: /** @type {const} */ (true),
-			media: { id: mediaId, kind: sniffed.kind, mime, byteSize: bytes.byteLength, width, height, r2Key: finalKey },
+			media: { id: mediaId, kind: /** @type {const} */ ('video'), mime, byteSize: bytes.byteLength, width, height, r2Key: finalKey },
 		};
 	};
-
-	if (sniffed.kind === 'image') {
-		if (upload.byteSize > MAX_RAW_IMAGE_BYTES) {
-			return { valid: false, error: `Choose ${photoChoice}.` };
-		}
-		const cleaned = upload.byteSize <= MAX_IMAGE_BYTES && upload.smallBytes
-			? cleanRasterImage(/** @type {ArrayBuffer} */ (upload.smallBytes.buffer))
-			: await compressLargeImage(env, upload);
-		if (!cleaned) {
-			return { valid: false, error: 'Could not process this image. Try a smaller image or a different file.' };
-		}
-		return store(cleaned);
-	}
 
 	// Video path
 	if (upload.byteSize <= MAX_VIDEO_BYTES) {
@@ -424,13 +415,8 @@ async function processUploadedMedia(env, upload) {
  * @param {import('../../types.js').Env} env
  * @param {string[]} keys
  */
-async function deleteR2Keys(env, keys) {
-	if (keys.length === 0) { return; }
-	await Promise.allSettled(keys.map((key) => {
-		return env.MEDIA_BUCKET.delete(key).catch((error) => {
-			logError(error, { app: 'messages', operation: 'rollbackR2Media', key });
-		});
-	}));
+function deleteR2Keys(env, keys) {
+	return removeR2Keys(env, keys, 'messages');
 }
 
 /**
@@ -544,16 +530,18 @@ async function replyRedirect(db, user, parentId, replyId, { replyReturnTo: retur
 		includePrivate: !isPublicReturn,
 		maxDepth: MAX_REPLY_DEPTH,
 	});
-	const params = new URLSearchParams();
-	if (parentDepth === null || parentDepth >= MAX_REPLY_DEPTH) {
-		params.set('post', parentId);
-	} else if (isPostReturn) {
-		params.set('post', returnPostId);
-	} else if (isPublicReturn) {
-		params.set('view', 'public');
-	}
-	params.set('replied', '1');
-	return redirect(`${paths.messages}?${params}#post-${encodeURIComponent(replyId)}`);
+	let resolvedReturnTo;
+	if (isPublicReturn) { resolvedReturnTo = 'public'; }
+	else if (isPostReturn) { resolvedReturnTo = 'post'; }
+	return redirect(resolveReplyRedirectPath({
+		basePath: paths.messages,
+		parentId,
+		replyId,
+		parentDepth,
+		returnTo: resolvedReturnTo,
+		returnPostId: isPostReturn ? returnPostId : '',
+		maxDepth: MAX_REPLY_DEPTH,
+	}));
 }
 
 /**
@@ -661,42 +649,18 @@ async function submitMessage(context) {
 		return renderMessagesPage(request, env, url, { error: 'Verify your email address before sending messages.' }, 403, user);
 	}
 
-	const contentType = request.headers.get('Content-Type') ?? '';
-	const isMultipart = contentType.split(';')[0].trim().toLowerCase() === 'multipart/form-data';
 	/** @type {Map<string, string>} */
 	let fields;
 	/** @type {StreamedUploadResult | null} */
-	let upload = null;
+	let upload;
 	try {
-		if (isMultipart) {
-			const parsed = await readStreamingMultipart(request, {
-				maxTotalBytes: MAX_MULTIPART_BYTES,
-				fileField: 'media',
-				onFileStart: () => {
-					const tmpKey = r2Key(env, 'tmp', 'messages', crypto.randomUUID());
-					const writer = new R2StreamWriter(env.MEDIA_BUCKET, tmpKey, {
-						maxBytes: MAX_RAW_VIDEO_BYTES,
-						deferSmallPut: true,
-					});
-					return {
-						write: (chunk) => { return writer.write(chunk); },
-						abort: () => { return writer.abort(); },
-						finish: async () => {
-							const result = await writer.finish();
-							return { tmpKey, ...result };
-						},
-					};
-				},
-			});
-			({ fields } = parsed);
-			upload = parsed.file;
-		} else {
-			const form = await readForm(request, { maxBytes: MAX_URLENCODED_BYTES });
-			fields = new Map();
-			for (const [name, value] of form) {
-				if (typeof value === 'string') { fields.set(name, value); }
-			}
-		}
+		({ fields, upload } = await readFormOrUpload(request, env, {
+			tmpPrefix: 'messages',
+			fileField: 'media',
+			maxTotalBytes: MAX_MULTIPART_BYTES,
+			maxFileBytes: MAX_RAW_VIDEO_BYTES,
+			maxUrlEncodedBytes: MAX_URLENCODED_BYTES,
+		}));
 	} catch (error) {
 		if (!(error instanceof RequestBodyError)) { throw error; }
 		const draft = error instanceof MultipartBodyError && error.fields ? parseSubmission(error.fields).draft : {};
@@ -709,12 +673,7 @@ async function submitMessage(context) {
 	try {
 		return await submitDraft({ ...context, user, submission: parseSubmission(fields), upload });
 	} finally {
-		if (upload?.storedInR2) {
-			const { tmpKey } = upload;
-			ctx.waitUntil(env.MEDIA_BUCKET.delete(tmpKey).catch((error) => {
-				logError(error, { app: 'messages', operation: 'deleteTmpMedia', key: tmpKey });
-			}));
-		}
+		cleanupTempUpload(env, ctx, upload, 'messages');
 	}
 }
 
@@ -800,38 +759,31 @@ export const messagesHandlers = {
 		return redirect(`${paths.messages}?visibility=${flag}`);
 	},
 	/** @param {RouteContext} context */
-	async messagesLike({ request, env, url }) {
-		const user = await sessionUser(request, env);
-		if (!user) { return loginRedirect(paths.messages); }
-		const form = await readForm(request);
-		const messageId = String(form.get('messageId') ?? '').trim();
-		const liked = String(form.get('liked') ?? '') === '1';
-		const returnTo = String(form.get('returnTo') ?? '');
-		const result = messageId
-			? await setMessageLike(env.DB, messageId, user.id, Boolean(user.is_owner), liked)
-			: null;
-		if (!result) {
-			return renderMessagesPage(request, env, url, { error: 'Post not found.' }, 404, user);
-		}
-		if (request.headers.get('X-Fragment') === 'true') {
-			return new Response(
-				render(likeControl({ id: result.id, likeCount: result.likeCount, likedByViewer: result.liked }, { returnTo })),
-				{
-					status: 200,
-					headers: {
-						'Content-Type': 'text/html;charset=utf-8',
-						Vary: 'X-Fragment',
-					},
-				},
-			);
-		}
-		if (returnTo === 'post') {
-			return redirect(`${paths.messages}?post=${encodeURIComponent(result.id)}`);
-		}
-		if (returnTo === 'public') {
-			return redirect(`${paths.messages}?view=public#post-${encodeURIComponent(result.id)}`);
-		}
-		return redirect(`${paths.messages}#post-${encodeURIComponent(result.id)}`);
+	messagesLike({ request, env, url }) {
+		return handleLikeRequest({
+			request,
+			env,
+			idField: 'messageId',
+			loginReturnTo: paths.messages,
+			toggleLike: (db, messageId, user, liked) => {
+				return setMessageLike(db, messageId, user.id, Boolean(user.is_owner), liked);
+			},
+			renderLike: (result, { returnTo }) => {
+				return likeControl({ id: result.id, likeCount: result.likeCount, likedByViewer: result.liked }, { returnTo });
+			},
+			onNotFound: (user) => {
+				return renderMessagesPage(request, env, url, { error: 'Post not found.' }, 404, user);
+			},
+			redirectUrl: (result, { returnTo }) => {
+				if (returnTo === 'post') {
+					return `${paths.messages}?post=${encodeURIComponent(result.id)}`;
+				}
+				if (returnTo === 'public') {
+					return `${paths.messages}?view=public#post-${encodeURIComponent(result.id)}`;
+				}
+				return `${paths.messages}#post-${encodeURIComponent(result.id)}`;
+			},
+		});
 	},
 	/** @param {RouteContext} context */
 	async messagesFeed({ env, url }) {
@@ -862,32 +814,18 @@ export const messagesHandlers = {
 				await cached?.body?.cancel();
 				return new Response('Not found', { status: 404 });
 			}
+			if (meta.imageR2Key) {
+				return serveR2Media(request, env, ctx, {
+					key: meta.imageR2Key,
+					mime: meta.mime,
+					isPublic: Boolean(meta.isPublic),
+					cacheKey,
+					cached,
+					logContext: { app: 'messages', previewId },
+				});
+			}
 			if (meta.isPublic && cached) { return cached; }
 			await cached?.body?.cancel();
-			if (meta.imageR2Key) {
-				const object = await env.MEDIA_BUCKET.get(meta.imageR2Key);
-				if (!object) { return new Response('Not found', { status: 404 }); }
-				const cacheControl = meta.isPublic ? 'public, max-age=3600' : 'private, no-store';
-				if (request.headers.get('If-None-Match') === object.httpEtag) {
-					await object.body?.cancel();
-					return new Response(null, { status: 304, headers: { ETag: object.httpEtag, 'Cache-Control': cacheControl } });
-				}
-				const headers = {
-					'Content-Type': meta.mime,
-					'Content-Disposition': 'inline',
-					'Content-Length': String(object.size),
-					ETag: object.httpEtag,
-					'Cache-Control': cacheControl,
-				};
-				if (meta.isPublic) {
-					const [clientBody, cacheBody] = object.body.tee();
-					ctx.waitUntil(caches.default.put(cacheKey, new Response(cacheBody, { status: 200, headers })).catch((error) => {
-						logError(error, { app: 'messages', operation: 'previewCacheWrite', previewId });
-					}));
-					return new Response(clientBody, { status: 200, headers });
-				}
-				return new Response(object.body, { status: 200, headers });
-			}
 			const preview = await getPreviewImage(env.DB, previewId, viewerId, viewerIsOwner);
 			if (!preview || !preview.image) { return new Response('Not found', { status: 404 }); }
 			const bytes = toUint8Array(preview.image);
@@ -946,21 +884,17 @@ export const messagesHandlers = {
 			headers['Content-Range'] = `bytes ${start}-${end}/${meta.byteSize}`;
 		}
 		if (meta.r2Key) {
-			const object = await env.MEDIA_BUCKET.get(meta.r2Key, range ? { range: { offset: start, length } } : undefined);
-			if (!object) { return new Response('Not found', { status: 404 }); }
-			if (!range && request.headers.get('If-None-Match') === object.httpEtag) {
-				await object.body?.cancel();
-				return new Response(null, { status: 304, headers: { ETag: object.httpEtag, 'Cache-Control': cacheControl } });
-			}
-			headers.ETag = object.httpEtag;
-			if (meta.isPublic && meta.kind === 'image' && !range) {
-				const [clientBody, cacheBody] = object.body.tee();
-				ctx.waitUntil(caches.default.put(cacheKey, new Response(cacheBody, { status: 200, headers })).catch((error) => {
-					logError(error, { app: 'messages', operation: 'mediaCacheWrite', mediaId });
-				}));
-				return new Response(clientBody, { status: 200, headers });
-			}
-			return new Response(object.body, { status: range ? 206 : 200, headers });
+			return serveR2Media(request, env, ctx, {
+				key: meta.r2Key,
+				mime: meta.mime,
+				isPublic: Boolean(meta.isPublic),
+				cacheKey: meta.kind === 'image' ? cacheKey : undefined,
+				cached,
+				rangeHeader,
+				byteSize: meta.byteSize,
+				maxRangeBytes: MAX_STREAM_RANGE_BYTES,
+				logContext: { app: 'messages', mediaId },
+			});
 		}
 		if (!range && meta.kind === 'image') {
 			const startChunk = Math.floor(start / MEDIA_CHUNK_BYTES);

@@ -1,8 +1,12 @@
 /** Validate and sanitize uploaded photos and videos by magic bytes, transcode large videos, and chunk for legacy D1 storage. */
 import { cleanRasterImage as sanitizeRasterImage } from '../../media/image.js';
 import { readBoundedStream } from '../../media/r2.js';
+import { sniffMediaKind, compressLargeImage as compressImage } from '../../media/upload.js';
+import { parseByteRange } from '../../media/serve.js';
 import { logError } from '../../log.js';
 import { MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, MAX_CONVERTIBLE_VIDEO_SECONDS } from '../../../shared/messages/composer.js';
+
+export { sniffMediaKind, parseByteRange };
 
 export const MAX_OG_IMAGE_BYTES = 500 * 1024; // 500 KiB
 export const MEDIA_CHUNK_BYTES = 512 * 1024; // 512 KiB per D1 row
@@ -79,27 +83,8 @@ export function cleanRasterImage(buffer, maxBytes = MAX_IMAGE_BYTES) {
  * @param {import('../../types.js').Env} env
  * @param {{ smallBytes: Uint8Array | null, tmpKey: string }} upload
  */
-export async function compressLargeImage(env, { smallBytes, tmpKey }) {
-	try {
-		for (const { size, quality } of [{ size: 2048, quality: 85 }, { size: 1280, quality: 75 }]) {
-			/* eslint-disable no-await-in-loop */
-			const source = smallBytes
-				? new Response(smallBytes).body
-				: (await env.MEDIA_BUCKET.get(tmpKey))?.body;
-			if (!source) { return null; }
-			const result = await env.IMAGES.input(source)
-				.transform({ width: size, height: size, fit: 'scale-down' })
-				.output({ format: 'image/webp', quality });
-			const bytes = await readBoundedStream(result.image(), MAX_IMAGE_BYTES);
-			/* eslint-enable no-await-in-loop */
-			if (!bytes) { continue; }
-			const image = cleanRasterImage(/** @type {ArrayBuffer} */ (bytes.buffer));
-			return image?.mime === 'image/webp' ? image : null;
-		}
-	} catch (error) {
-		logError(error, { app: 'messages', operation: 'compressLargeImage' });
-	}
-	return null;
+export function compressLargeImage(env, upload) {
+	return compressImage(env, upload, { maxBytes: MAX_IMAGE_BYTES, allowGif: true, app: 'messages' });
 }
 
 /**
@@ -119,41 +104,6 @@ export function validateVideo(buffer) {
 	// WebM / Matroska EBML header
 	if (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) {
 		return { kind: 'video', mime: 'video/webm', bytes, width: null, height: null };
-	}
-	return null;
-}
-
-/**
- * Sniff whether an uploaded stream starts with supported image or video magic bytes.
- * @param {Uint8Array} bytes
- * @returns {{ kind: 'image' } | { kind: 'video', mime: 'video/mp4' | 'video/quicktime' | 'video/webm' } | null}
- */
-export function sniffMediaKind(bytes) {
-	if (bytes.byteLength < 12) { return null; }
-	// GIF87a / GIF89a
-	const gifHeader = decoder.decode(bytes.subarray(0, 6));
-	if (gifHeader === 'GIF87a' || gifHeader === 'GIF89a') { return { kind: 'image' }; }
-	// JPEG
-	if (bytes[0] === 0xff && bytes[1] === 0xd8) { return { kind: 'image' }; }
-	// PNG
-	if (
-		bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71
-		&& bytes[4] === 13 && bytes[5] === 10 && bytes[6] === 26 && bytes[7] === 10
-	) {
-		return { kind: 'image' };
-	}
-	// WebP
-	if (decoder.decode(bytes.subarray(0, 4)) === 'RIFF' && decoder.decode(bytes.subarray(8, 12)) === 'WEBP') {
-		return { kind: 'image' };
-	}
-	// ISO Base Media File Format (MP4 / QuickTime MOV)
-	if (decoder.decode(bytes.subarray(4, 8)) === 'ftyp') {
-		const brand = decoder.decode(bytes.subarray(8, 12));
-		return { kind: 'video', mime: brand === 'qt  ' ? 'video/quicktime' : 'video/mp4' };
-	}
-	// WebM / Matroska EBML header
-	if (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) {
-		return { kind: 'video', mime: 'video/webm' };
 	}
 	return null;
 }
@@ -762,32 +712,4 @@ export function splitMediaChunks(bytes, chunkSize = MEDIA_CHUNK_BYTES) {
 		chunks.push(bytes.slice(offset, Math.min(offset + chunkSize, bytes.length)));
 	}
 	return chunks;
-}
-
-/**
- * @param {string | null} header
- * @param {number} totalSize
- * @returns {{ start: number, end: number } | 'unsatisfiable' | null}
- */
-export function parseByteRange(header, totalSize) {
-	if (!header || !header.startsWith('bytes=') || totalSize <= 0) { return null; }
-	const spec = header.slice(6).split(',')[0]?.trim() ?? '';
-	const match = /^(\d*)-(\d*)$/.exec(spec);
-	if (!match) { return null; }
-	const [, startRaw, endRaw] = match;
-	if (!startRaw && !endRaw) { return null; }
-	let start;
-	let end = totalSize - 1;
-	if (!startRaw) {
-		const suffix = Number(endRaw);
-		if (!Number.isInteger(suffix) || suffix <= 0) { return 'unsatisfiable'; }
-		start = Math.max(0, totalSize - suffix);
-	} else {
-		start = Number(startRaw);
-		end = endRaw ? Math.min(Number(endRaw), totalSize - 1) : totalSize - 1;
-	}
-	if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || start >= totalSize || end < start) {
-		return 'unsatisfiable';
-	}
-	return { start, end };
 }
