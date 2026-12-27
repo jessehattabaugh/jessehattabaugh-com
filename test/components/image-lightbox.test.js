@@ -322,3 +322,31 @@ test('rapid Back navigation while a View Transition is pending does not open an 
 		});
 	}).toEqual(['open:media-demo-photo:true']);
 });
+
+test('closing a direct #media-* lightbox link hides fallback controls and preserves inline image sizing', { tag: '@js' }, async ({ page }) => {
+	await page.goto(`${paths.imageLightbox}#media-demo-photo`);
+	const region = page.getByRole('region', { name: 'Expandable image with EXIF caption', exact: true });
+	const figure = region.locator('figure[data-lightbox-item="media-demo-photo"]');
+	const inlineImg = figure.locator('a[data-lightbox-trigger] img');
+	const dialog = page.getByRole('dialog', { name: 'Image viewer', exact: true });
+
+	await expect(region.locator('image-lightbox:defined')).toHaveCount(1);
+	await expect(dialog).toBeVisible();
+	await expect(dialog).toContainText('Fujifilm X-T5');
+
+	await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+	await expect(dialog).toBeHidden();
+	await expect(page).toHaveURL(new RegExp(`${paths.imageLightbox}$`));
+
+	await expect(figure.locator('[data-lightbox-close]')).toBeHidden();
+	await expect(figure.locator('[data-lightbox-exif]')).toBeHidden();
+	await expect(figure.locator('[data-lightbox-backdrop]')).toBeHidden();
+
+	await expect.poll(() => {
+		return inlineImg.evaluate((el) => { return el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0; });
+	}).toBe(true);
+	const box = await inlineImg.boundingBox();
+	if (!box) { throw new Error('Expected inline image bounding box'); }
+	expect(box.width).toBeLessThanOrEqual(260);
+	expect(Math.abs(box.width / box.height - 640 / 805)).toBeLessThan(0.05);
+});
