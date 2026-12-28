@@ -606,17 +606,22 @@ function forecastSection(data) {
 function thresholdDiagramSvg(desc) {
 	const d = desc.diagram;
 	return html`<div data-threshold-frame>
-		<div data-threshold-diagram style="--sim-sun-y: ${d.sunY}; --sim-cloud-x: ${d.cloudX}; --sim-cloud-y: ${d.cloudY}; --sim-cloud-opacity: ${d.cloudOpacity}; --sim-rain-x: ${d.rainX}; --sim-storm-scale: ${d.stormScale}; --sim-rainbow-x: ${d.rainbowX}; --sim-rainbow-y: ${d.rainbowY}; --sim-rainbow-scale: ${d.rainbowScale};">
+		<div data-threshold-diagram style="--sim-sun-y: ${d.sunY}; --sim-cloud-x: ${d.cloudX}; --sim-cloud-y: ${d.cloudY}; --sim-cloud-opacity: ${d.cloudOpacity}; --sim-rain-x: ${d.rainX}; --sim-storm-scale: ${d.stormScale}; --sim-rainbow-x: ${d.rainbowX}; --sim-rainbow-y: ${d.rainbowY}; --sim-rainbow-scale: ${d.rainbowScale}; --sim-arc-opacity: ${d.arcOpacity};">
 			${skyDiagramLayers()}
-			<svg viewBox="0 0 560 240" width="560" height="240" role="img" aria-label="Preview of minimum conditions for a ${desc.threshold}% notification threshold: sun angle ${desc.maxSunAngleDeg} degrees, ${desc.clearSkyMinPct}% sun-side clear sky, rain within ${desc.rainDistanceMi} miles" data-sim-overlay>
+			<svg viewBox="0 0 560 240" width="560" height="240" aria-hidden="true" data-sim-layer="cone">
 				<defs>
-					<linearGradient id="rh-sim-beams" x1="0%" y1="50%" x2="100%" y2="50%">
-						<stop offset="0%" stop-color="#fde68a" stop-opacity="0.56"/>
-						<stop offset="68%" stop-color="#fef3c7" stop-opacity="0.2"/>
+					<linearGradient id="rh-sim-beams" x1="0%" y1="0%" x2="100%" y2="100%">
+						<stop offset="0%" stop-color="#fde68a" stop-opacity="0.52"/>
+						<stop offset="65%" stop-color="#fef3c7" stop-opacity="0.22"/>
 						<stop offset="100%" stop-color="#fef3c7" stop-opacity="0"/>
 					</linearGradient>
+					<filter id="rh-cone-blur" x="-30%" y="-30%" width="160%" height="160%">
+						<feGaussianBlur stdDeviation="10" />
+					</filter>
 				</defs>
-				<polygon points="${d.conePoints}" fill="url(#rh-sim-beams)" data-sim-cone />
+				<polygon points="${d.conePoints}" fill="url(#rh-sim-beams)" filter="url(#rh-cone-blur)" data-sim-cone />
+			</svg>
+			<svg viewBox="0 0 560 240" width="560" height="240" role="img" aria-label="Preview of minimum conditions for a ${desc.threshold}% notification threshold: sun angle ${desc.maxSunAngleDeg} degrees, ${desc.clearSkyMinPct}% sun-side clear sky, rain within ${desc.rainDistanceMi} miles" data-sim-overlay>
 				<line x1="${d.rayStartX}" y1="${d.rayStartY}" x2="${d.rayEndX}" y2="${d.rayEndY}" stroke="#d97706" stroke-width="2" stroke-dasharray="7 6" opacity="0.86" data-sim-ray />
 				<line x1="${d.rayEndX}" y1="${d.rayEndY}" x2="${d.reflectEndX}" y2="${d.reflectEndY}" stroke="#0284c7" stroke-width="2" stroke-dasharray="6 5" opacity="0.78" data-sim-reflect />
 				<line x1="${d.refX1}" y1="${d.refY}" x2="${d.refX2}" y2="${d.refY}" stroke="#b45309" stroke-width="1.4" stroke-dasharray="4 4" opacity="0.55" data-sim-ref />

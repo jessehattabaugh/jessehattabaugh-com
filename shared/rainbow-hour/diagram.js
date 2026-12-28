@@ -49,9 +49,10 @@ export function describeScoreThreshold(rawThreshold) {
 	const rainX = Math.round(446 + rainRatio * 78);
 	const stormScale = Number((1.06 - rainRatio * 0.14).toFixed(3));
 
-	const rainbowX = rainX + 4;
-	const rainbowY = Math.round(82 + sunRatio * 48);
-	const rainbowScale = Number((0.94 - rainRatio * 0.32).toFixed(3));
+	const rainbowX = rainX - 26;
+	const rainbowY = Math.round(74 + sunRatio * 54);
+	const rainbowScale = Number((1.08 - rainRatio * 0.36).toFixed(3));
+	const arcOpacity = Number((0.52 + t * 0.48).toFixed(2));
 
 	const fmt = (/** @type {number} */ n) => { return Number(n.toFixed(1)); };
 	const rayStartX = fmt(sunX + 18 * Math.cos(sunRad));
@@ -64,10 +65,10 @@ export function describeScoreThreshold(rawThreshold) {
 	const len = Math.hypot(dx, dy) || 1;
 	const px = -dy / len;
 	const py = dx / len;
-	const coneOriginX = sunX + 8 * Math.cos(sunRad);
-	const coneOriginY = sunY + 8 * Math.sin(sunRad);
-	const r1 = 12;
-	const r2 = 28;
+	const coneOriginX = sunX;
+	const coneOriginY = sunY;
+	const r1 = 16;
+	const r2 = 34;
 	const conePoints = [
 		`${fmt(coneOriginX + px * r1)},${fmt(coneOriginY + py * r1)}`,
 		`${fmt(rayEndX + px * r2)},${fmt(rayEndY + py * r2)}`,
@@ -115,6 +116,7 @@ export function describeScoreThreshold(rawThreshold) {
 			rainbowX,
 			rainbowY,
 			rainbowScale,
+			arcOpacity,
 			conePoints,
 			rayStartX,
 			rayStartY,
@@ -141,7 +143,7 @@ export function describeLiveSkyDiagram(assessment) {
 	const sunAngleClamped = Math.max(0, Math.min(42, currentSunAltitudeDeg));
 	const sunRatio = Math.max(0, Math.min(1, (sunAngleClamped - 6) / 36));
 	const sunY = Math.round(166 - sunRatio * 116);
-	const rainbowY = Math.round(80 + sunRatio * 50);
+	const rainbowY = Math.round(74 + sunRatio * 54);
 
 	const blockingCloudPct = sunCorridor ? sunCorridor.blockingCloudPct : 30;
 	const clearRatio = Math.max(0, Math.min(1, (100 - blockingCloudPct) / 100));
@@ -154,12 +156,12 @@ export function describeLiveSkyDiagram(assessment) {
 		? Math.max(4, Math.min(25, rainCurtain.distanceMi))
 		: 16;
 	const rainRatio = (rainDist - 4) / 21;
-	const rainX = Math.round(440 + rainRatio * 84);
+	const rainX = Math.round(446 + rainRatio * 78);
 	const stormScale = Number((1.06 - rainRatio * 0.14).toFixed(3));
 	const rainOpacity = hasRain ? 1 : 0.28;
 
-	const rainbowX = rainX + 4;
-	const rainbowScale = Number((0.94 - rainRatio * 0.32).toFixed(3));
+	const rainbowX = rainX - 26;
+	const rainbowScale = Number((1.08 - rainRatio * 0.36).toFixed(3));
 	const arcOpacity = Number(Math.max(0.14, Math.min(1, assessment.score / 100 || (assessment.upcomingScore ?? 0) / 100 || 0.25)).toFixed(2));
 
 	const shortDir = direction.split('-').map((part) => { return part[0]?.toUpperCase() ?? ''; }).join('');

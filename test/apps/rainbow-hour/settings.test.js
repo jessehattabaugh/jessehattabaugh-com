@@ -84,6 +84,7 @@ test('alert threshold slider and quick-select presets update the reactive infogr
 		const lowGeom = await readOverlayGeometry();
 		assertVertexGeometry(lowGeom, 40);
 		expect(await readVar('--sim-rain-x')).toBeGreaterThanOrEqual(515);
+		const lowArcOpacity = await readVar('--sim-arc-opacity');
 
 		await page.keyboard.press('End');
 		await expect(output).toHaveText('100%+');
@@ -92,8 +93,9 @@ test('alert threshold slider and quick-select presets update the reactive infogr
 		await expect(page.locator('rainbow-hour')).toHaveAttribute('data-threshold', '100');
 		const highGeom = await readOverlayGeometry();
 		assertVertexGeometry(highGeom, 16);
-		const highRainbowLeft = (await readVar('--sim-rainbow-x')) - 156.5 * (await readVar('--sim-rainbow-scale'));
+		const highRainbowLeft = (await readVar('--sim-rainbow-x')) - 100 * (await readVar('--sim-rainbow-scale'));
 		expect(highRainbowLeft).toBeGreaterThan(280);
+		expect(await readVar('--sim-arc-opacity')).toBeGreaterThan(lowArcOpacity);
 		const lowRainbowAngle = (Math.atan2(lowGeom.reflect.y1 - lowGeom.reflect.y2, lowGeom.reflect.x2 - lowGeom.reflect.x1) * 180) / Math.PI;
 		const highRainbowAngle = (Math.atan2(highGeom.reflect.y1 - highGeom.reflect.y2, highGeom.reflect.x2 - highGeom.reflect.x1) * 180) / Math.PI;
 		expect(highRainbowAngle).toBeGreaterThan(lowRainbowAngle);
