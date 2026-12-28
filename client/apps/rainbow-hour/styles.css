@@ -648,18 +648,24 @@
 				}
 
 				[data-upcoming-badge] {
-					display: inline-flex;
-					align-items: center;
-					padding: 0.25rem 0.65rem;
-					border-radius: var(--radius-pill);
-					background: #ecfdf5;
-					border: 1px solid #6ee7b7;
-					color: #065f46;
-					font-size: 0.78rem;
-					font-weight: 600;
-					font-variant-numeric: tabular-nums;
+					justify-self: start;
 				}
 			}
+		}
+
+		[data-upcoming-badge] {
+			display: inline-flex;
+			align-items: center;
+			justify-self: center;
+			margin: 0;
+			padding: 0.25rem 0.65rem;
+			border-radius: var(--radius-pill);
+			background: #ecfdf5;
+			border: 1px solid #6ee7b7;
+			color: #065f46;
+			font-size: 0.78rem;
+			font-weight: 600;
+			font-variant-numeric: tabular-nums;
 		}
 
 		/* Shared 6-layer atmospheric diagram (live forecast & threshold simulator) */
