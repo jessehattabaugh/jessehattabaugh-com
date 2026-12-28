@@ -774,6 +774,7 @@ function isBetterRainCandidate(current, candidate) {
  * @property {boolean} hasRain
  * @property {number} score
  * @property {number | null} upcomingScore
+ * @property {string | null} upcomingDirection
  * @property {string} scoreLabel
  * @property {number} currentSunAltitudeDeg
  * @property {RainbowScoreFactors | null} factors
@@ -858,6 +859,7 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 			hasRain: false,
 			score: 0,
 			upcomingScore: null,
+			upcomingDirection: null,
 			scoreLabel: 'No Rainbow Window',
 			currentSunAltitudeDeg,
 			factors: null,
@@ -896,6 +898,7 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 			hasRain: false,
 			score: 0,
 			upcomingScore: null,
+			upcomingDirection: null,
 			scoreLabel: timing.isActive ? 'Forecast Unavailable' : offHoursLabel,
 			currentSunAltitudeDeg,
 			factors: null,
@@ -1059,79 +1062,9 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 		windowSlots = fallbackSlot ? [fallbackSlot] : [];
 	}
 
-	const activeRainbowSlot = imminentSlots.find((s) => { return s.isRainbow; }) ?? null;
-	const imminentCloudyRainSlot = imminentSlots.find((s) => { return s.bestVisibleRain !== null && !s.sunClear; }) ?? null;
-	const imminentHiddenRainSlot = imminentSlots.find((s) => { return s.bestVisibleRain === null && s.bestHiddenRain !== null; }) ?? null;
-	const liveSlot = activeRainbowSlot
-		?? imminentCloudyRainSlot
-		?? imminentHiddenRainSlot
-		?? imminentSlots[0]
-		?? windowSlots[0];
-	const futureRainbowSlot = windowSlots.find((s) => { return s.isRainbow; }) ?? null;
-	const cloudyRainSlot = windowSlots.find((s) => { return s.bestVisibleRain !== null && !s.sunClear; }) ?? null;
-	const hiddenRainSlot = windowSlots.find((s) => { return s.bestVisibleRain === null && s.bestHiddenRain !== null; }) ?? null;
-
-	/** @type {RainbowAssessmentState} */
-	let state;
-	let message;
-	/** @type {number | null} */
-	let bestMomentMs = null;
-	let [spotlight] = windowSlots;
-	/** @type {typeof spotlight | null} */
-	let upcomingSlot = null;
-
-	if (timing.isActive) {
-		spotlight = liveSlot;
-		if (activeRainbowSlot) {
-			state = 'rainbow';
-			message = `It’s Rainbow Hour for the next ${durationText} — rain and sunbeams are lining up!`;
-		} else if (!opts.imminentOnly && futureRainbowSlot) {
-			state = 'rain-soon';
-			message = `It’s Rainbow Hour for the next ${durationText}, and rain with sunbreaks lines up later in this window!`;
-			upcomingSlot = futureRainbowSlot;
-			bestMomentMs = futureRainbowSlot.slotMs;
-		} else if (cloudyRainSlot) {
-			state = 'too-cloudy';
-			message = `It’s Rainbow Hour for the next ${durationText}, and rain is nearby — but it looks too cloudy toward the sun for a rainbow.`;
-		} else {
-			state = 'clear-sky';
-			message = hiddenRainSlot
-				? `It is Rainbow Hour for the next ${durationText}, but distant rain sits too low behind Earth’s curve to show an arc.`
-				: `It is Rainbow Hour for the next ${durationText}, but there is no visible rain in the forecast opposite the sun.`;
-		}
-	} else if (futureRainbowSlot) {
-		state = 'rain-soon';
-		message = `Rainbow Hour is in ${durationText}, with rain opposite the sun and sunbreaks lining up!`;
-		spotlight = futureRainbowSlot;
-		bestMomentMs = futureRainbowSlot.slotMs;
-	} else if (cloudyRainSlot) {
-		state = 'too-cloudy';
-		message = `Rainbow Hour is in ${durationText} with rain in the forecast, but clouds toward the sun look too thick for a rainbow.`;
-		spotlight = cloudyRainSlot;
-	} else {
-		state = 'clear-sky';
-		message = hiddenRainSlot
-			? `It will be Rainbow Hour in ${durationText}, but distant rain sits too low behind Earth’s curve to show an arc.`
-			: `It will be Rainbow Hour in ${durationText}, with no visible rain forecast opposite the sun.`;
-		if (hiddenRainSlot) {
-			spotlight = hiddenRainSlot;
-		}
-	}
-
-	let maxProbability = 0;
-	let totalPrecipitationMm = 0;
-	for (const slot of windowSlots) {
-		if (slot.slotMaxProb > maxProbability) {
-			maxProbability = slot.slotMaxProb;
-		}
-		if (slot.slotMaxPrecip > totalPrecipitationMm) {
-			totalPrecipitationMm = slot.slotMaxPrecip;
-		}
-	}
-
 	const fallbackCloudBase = estimateCloudBaseMeters(weather.observer.temperatureC, weather.observer.dewPointC);
 
-	/** @param {typeof spotlight} slot */
+	/** @param {typeof windowSlots[number]} slot */
 	const summarizeSlot = (slot) => {
 		const selectedRain = slot.bestVisibleRain ?? slot.bestHiddenRain;
 		const displayCloudBase = selectedRain?.cloudBaseM ?? fallbackCloudBase;
@@ -1193,9 +1126,112 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 		};
 	};
 
+	/** @type {Map<typeof windowSlots[number], ReturnType<typeof summarizeSlot>>} */
+	const summaryCache = new Map();
+	/** @param {typeof windowSlots[number]} slot */
+	const getSummary = (slot) => {
+		let cached = summaryCache.get(slot);
+		if (!cached) {
+			cached = summarizeSlot(slot);
+			summaryCache.set(slot, cached);
+		}
+		return cached;
+	};
+
+	/**
+	 * Pick the highest-scoring slot matching `predicate`, keeping the earliest slot on ties.
+	 * @param {typeof windowSlots} slots
+	 * @param {(slot: typeof windowSlots[number]) => boolean} predicate
+	 */
+	const pickBestSlot = (slots, predicate) => {
+		/** @type {typeof windowSlots[number] | null} */
+		let best = null;
+		let bestScore = -1;
+		for (const slot of slots) {
+			if (!predicate(slot)) {
+				continue;
+			}
+			const { score } = getSummary(slot);
+			if (score > bestScore) {
+				best = slot;
+				bestScore = score;
+			}
+		}
+		return best;
+	};
+
+	const activeRainbowSlot = pickBestSlot(imminentSlots, (s) => { return s.isRainbow; });
+	const imminentCloudyRainSlot = pickBestSlot(imminentSlots, (s) => { return s.bestVisibleRain !== null && !s.sunClear; });
+	const imminentHiddenRainSlot = pickBestSlot(imminentSlots, (s) => { return s.bestVisibleRain === null && s.bestHiddenRain !== null; });
+	const liveSlot = activeRainbowSlot
+		?? imminentCloudyRainSlot
+		?? imminentHiddenRainSlot
+		?? imminentSlots[0]
+		?? windowSlots[0];
+	const futureRainbowSlot = pickBestSlot(windowSlots, (s) => { return s.isRainbow; });
+	const cloudyRainSlot = pickBestSlot(windowSlots, (s) => { return s.bestVisibleRain !== null && !s.sunClear; });
+	const hiddenRainSlot = pickBestSlot(windowSlots, (s) => { return s.bestVisibleRain === null && s.bestHiddenRain !== null; });
+
+	/** @type {RainbowAssessmentState} */
+	let state;
+	let message;
+	/** @type {number | null} */
+	let bestMomentMs = null;
+	/** @type {typeof windowSlots[number]} */
+	let spotlight;
+	/** @type {typeof windowSlots[number] | null} */
+	let upcomingSlot = null;
+
+	if (timing.isActive) {
+		spotlight = liveSlot;
+		if (activeRainbowSlot) {
+			state = 'rainbow';
+			message = `It’s Rainbow Hour for the next ${durationText} — rain and sunbeams are lining up!`;
+		} else if (!opts.imminentOnly && futureRainbowSlot) {
+			state = 'rain-soon';
+			message = `It’s Rainbow Hour for the next ${durationText}, and rain with sunbreaks lines up later in this window!`;
+			upcomingSlot = futureRainbowSlot;
+			bestMomentMs = futureRainbowSlot.slotMs;
+		} else if (cloudyRainSlot) {
+			state = 'too-cloudy';
+			message = `It’s Rainbow Hour for the next ${durationText}, and rain is nearby — but it looks too cloudy toward the sun for a rainbow.`;
+		} else {
+			state = 'clear-sky';
+			message = hiddenRainSlot
+				? `It is Rainbow Hour for the next ${durationText}, but distant rain sits too low behind Earth’s curve to show an arc.`
+				: `It is Rainbow Hour for the next ${durationText}, but there is no visible rain in the forecast opposite the sun.`;
+		}
+	} else if (futureRainbowSlot) {
+		state = 'rain-soon';
+		message = `Rainbow Hour is in ${durationText}, with rain opposite the sun and sunbreaks lining up!`;
+		spotlight = futureRainbowSlot;
+		bestMomentMs = futureRainbowSlot.slotMs;
+	} else if (cloudyRainSlot) {
+		state = 'too-cloudy';
+		message = `Rainbow Hour is in ${durationText} with rain in the forecast, but clouds toward the sun look too thick for a rainbow.`;
+		spotlight = cloudyRainSlot;
+	} else {
+		state = 'clear-sky';
+		message = hiddenRainSlot
+			? `It will be Rainbow Hour in ${durationText}, but distant rain sits too low behind Earth’s curve to show an arc.`
+			: `It will be Rainbow Hour in ${durationText}, with no visible rain forecast opposite the sun.`;
+		spotlight = hiddenRainSlot ?? pickBestSlot(windowSlots, () => { return true; }) ?? windowSlots[0];
+	}
+
+	let maxProbability = 0;
+	let totalPrecipitationMm = 0;
+	for (const slot of windowSlots) {
+		if (slot.slotMaxProb > maxProbability) {
+			maxProbability = slot.slotMaxProb;
+		}
+		if (slot.slotMaxPrecip > totalPrecipitationMm) {
+			totalPrecipitationMm = slot.slotMaxPrecip;
+		}
+	}
+
 	const hasRain = Boolean(activeRainbowSlot || futureRainbowSlot || cloudyRainSlot);
-	const spotlightSnapshot = summarizeSlot(spotlight);
-	const upcomingSnapshot = upcomingSlot && upcomingSlot !== spotlight ? summarizeSlot(upcomingSlot) : null;
+	const spotlightSnapshot = getSummary(spotlight);
+	const upcomingSnapshot = upcomingSlot && upcomingSlot !== spotlight ? getSummary(upcomingSlot) : null;
 	const isOffHours = !timing.isActive;
 	const liveScore = isOffHours ? 0 : spotlightSnapshot.score;
 	let scoreLabel = spotlightSnapshot.label;
@@ -1203,8 +1239,10 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 		scoreLabel = currentSunAltitudeDeg < RAINBOW_SUN_ALT_MIN_DEG ? 'Sun Below Horizon' : 'Sun Too High';
 	}
 	let upcomingScore = upcomingSnapshot ? upcomingSnapshot.score : null;
+	let upcomingDirection = upcomingSnapshot ? upcomingSnapshot.direction : null;
 	if (isOffHours) {
 		upcomingScore = spotlightSnapshot.score;
+		upcomingDirection = spotlightSnapshot.direction;
 	}
 
 	return {
@@ -1214,6 +1252,7 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 		hasRain,
 		score: liveScore,
 		upcomingScore,
+		upcomingDirection,
 		scoreLabel,
 		currentSunAltitudeDeg,
 		factors: spotlightSnapshot.factors,
