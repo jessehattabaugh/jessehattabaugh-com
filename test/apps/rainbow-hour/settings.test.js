@@ -12,9 +12,14 @@ test('alert threshold slider and quick-select presets update the reactive infogr
 	await expect(output).toHaveText('70%+', { timeout: 20000 });
 	await expect(tier).toHaveText('Balanced');
 	await expect(diagram.locator('svg[data-sim-overlay]')).toBeVisible();
-	await expectImagesLoaded(diagram, 6);
+	await expectImagesLoaded(diagram, 7);
 	await expect(page.locator('[data-threshold-bars]')).toContainText('Sun Angle');
 	await expect(page.locator('[data-threshold-bars]')).not.toContainText('Sun Low');
+
+	/** @param {string} name */
+	const readVar = (name) => {
+		return diagram.evaluate((el, prop) => { return Number(getComputedStyle(el).getPropertyValue(prop)); }, name);
+	};
 
 	if (javaScriptEnabled) {
 		const slider = page.locator('#score-threshold');
@@ -57,6 +62,8 @@ test('alert threshold slider and quick-select presets update the reactive infogr
 		};
 		/** @param {Awaited<ReturnType<typeof readOverlayGeometry>>} g @param {number} expectedSunDeg */
 		const assertVertexGeometry = (g, expectedSunDeg) => {
+			expect(g.ray.x2).toBe(280);
+			expect(g.ray.y2).toBe(200);
 			expect(g.ray.x2).toBe(g.reflect.x1);
 			expect(g.ray.y2).toBe(g.reflect.y1);
 			expect(g.ref.y1).toBe(g.ray.y2);
@@ -76,6 +83,7 @@ test('alert threshold slider and quick-select presets update the reactive infogr
 		await expect(page.locator('rainbow-hour')).toHaveAttribute('data-threshold', '0');
 		const lowGeom = await readOverlayGeometry();
 		assertVertexGeometry(lowGeom, 40);
+		expect(await readVar('--sim-rain-x')).toBeGreaterThanOrEqual(515);
 
 		await page.keyboard.press('End');
 		await expect(output).toHaveText('100%+');
@@ -84,15 +92,12 @@ test('alert threshold slider and quick-select presets update the reactive infogr
 		await expect(page.locator('rainbow-hour')).toHaveAttribute('data-threshold', '100');
 		const highGeom = await readOverlayGeometry();
 		assertVertexGeometry(highGeom, 16);
+		const highRainbowLeft = (await readVar('--sim-rainbow-x')) - 156.5 * (await readVar('--sim-rainbow-scale'));
+		expect(highRainbowLeft).toBeGreaterThan(280);
 		const lowRainbowAngle = (Math.atan2(lowGeom.reflect.y1 - lowGeom.reflect.y2, lowGeom.reflect.x2 - lowGeom.reflect.x1) * 180) / Math.PI;
 		const highRainbowAngle = (Math.atan2(highGeom.reflect.y1 - highGeom.reflect.y2, highGeom.reflect.x2 - highGeom.reflect.x1) * 180) / Math.PI;
 		expect(highRainbowAngle).toBeGreaterThan(lowRainbowAngle);
 	}
-
-	/** @param {string} name */
-	const readVar = (name) => {
-		return diagram.evaluate((el, prop) => { return Number(getComputedStyle(el).getPropertyValue(prop)); }, name);
-	};
 
 	await page.getByRole('link', { name: 'Frequent 45%', exact: true }).click();
 	await expect(page).toHaveURL(/threshold=45/, { timeout: 20000 });

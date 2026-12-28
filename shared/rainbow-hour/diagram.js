@@ -34,24 +34,24 @@ export function describeScoreThreshold(rawThreshold) {
 	const clearRatio = (clearSkyMinPct - 15) / 60;
 	const rainRatio = (rainDistanceMi - 8) / 14;
 
-	const viewerX = 244;
-	const viewerY = 186;
-	const sunX = 96;
+	const viewerX = 280;
+	const viewerY = 200;
+	const sunX = 104;
 	const dxSun = viewerX - sunX;
 	const sunRad = (maxSunAngleDeg * Math.PI) / 180;
 	const rainbowRad = ((42 - maxSunAngleDeg) * Math.PI) / 180;
 
 	const sunY = Math.round(viewerY - dxSun * Math.tan(sunRad));
-	const cloudX = Math.round(122 - clearRatio * 98);
-	const cloudY = Math.round(Math.max(70, Math.min(148, sunY + 8)));
+	const cloudX = Math.round(130 - clearRatio * 102);
+	const cloudY = Math.round(Math.max(66, Math.min(156, sunY + 8)));
 	const cloudOpacity = Number((0.96 - clearRatio * 0.74).toFixed(2));
 
-	const rainX = Math.round(404 + rainRatio * 84);
+	const rainX = Math.round(446 + rainRatio * 78);
 	const stormScale = Number((1.06 - rainRatio * 0.14).toFixed(3));
 
-	const rainbowX = rainX - 12;
-	const rainbowY = Math.round(52 + sunRatio * 52);
-	const rainbowScale = Number((1.12 - rainRatio * 0.34).toFixed(3));
+	const rainbowX = rainX + 4;
+	const rainbowY = Math.round(82 + sunRatio * 48);
+	const rainbowScale = Number((0.94 - rainRatio * 0.32).toFixed(3));
 
 	const fmt = (/** @type {number} */ n) => { return Number(n.toFixed(1)); };
 	const rayStartX = fmt(sunX + 18 * Math.cos(sunRad));
@@ -79,9 +79,9 @@ export function describeScoreThreshold(rawThreshold) {
 	const reflectEndY = fmt(Math.max(46, viewerY - (rainX - viewerX) * Math.tan(rainbowRad)));
 
 	const refY = viewerY;
-	const refX1 = viewerX - 118;
+	const refX1 = viewerX - 134;
 	const refX2 = rainX;
-	const arcR = 62;
+	const arcR = 68;
 	const arcEndX = fmt(viewerX - arcR * Math.cos(sunRad));
 	const arcEndY = fmt(viewerY - arcR * Math.sin(sunRad));
 	const arcPath = `M ${fmt(viewerX - arcR)} ${viewerY} A ${arcR} ${arcR} 0 0 1 ${arcEndX} ${arcEndY}`;
@@ -140,13 +140,13 @@ export function describeLiveSkyDiagram(assessment) {
 	const { sunCorridor, rainCurtain, currentSunAltitudeDeg, direction } = assessment;
 	const sunAngleClamped = Math.max(0, Math.min(42, currentSunAltitudeDeg));
 	const sunRatio = Math.max(0, Math.min(1, (sunAngleClamped - 6) / 36));
-	const sunY = Math.round(128 - sunRatio * 90);
-	const rainbowY = Math.round(48 + sunRatio * 56);
+	const sunY = Math.round(166 - sunRatio * 116);
+	const rainbowY = Math.round(80 + sunRatio * 50);
 
 	const blockingCloudPct = sunCorridor ? sunCorridor.blockingCloudPct : 30;
 	const clearRatio = Math.max(0, Math.min(1, (100 - blockingCloudPct) / 100));
-	const cloudX = Math.round(128 - clearRatio * 102);
-	const cloudY = Math.round(Math.max(74, Math.min(122, sunY + 8)));
+	const cloudX = Math.round(132 - clearRatio * 102);
+	const cloudY = Math.round(Math.max(68, Math.min(156, sunY + 8)));
 	const cloudOpacity = Number((0.96 - clearRatio * 0.74).toFixed(2));
 
 	const hasRain = Boolean(rainCurtain?.hasVisibleRain);
@@ -154,12 +154,12 @@ export function describeLiveSkyDiagram(assessment) {
 		? Math.max(4, Math.min(25, rainCurtain.distanceMi))
 		: 16;
 	const rainRatio = (rainDist - 4) / 21;
-	const rainX = Math.round(396 + rainRatio * 92);
+	const rainX = Math.round(440 + rainRatio * 84);
 	const stormScale = Number((1.06 - rainRatio * 0.14).toFixed(3));
 	const rainOpacity = hasRain ? 1 : 0.28;
 
-	const rainbowX = rainX - 12;
-	const rainbowScale = Number((1.12 - rainRatio * 0.34).toFixed(3));
+	const rainbowX = rainX + 4;
+	const rainbowScale = Number((0.94 - rainRatio * 0.32).toFixed(3));
 	const arcOpacity = Number(Math.max(0.14, Math.min(1, assessment.score / 100 || (assessment.upcomingScore ?? 0) / 100 || 0.25)).toFixed(2));
 
 	const shortDir = direction.split('-').map((part) => { return part[0]?.toUpperCase() ?? ''; }).join('');
