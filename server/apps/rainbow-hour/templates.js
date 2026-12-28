@@ -521,7 +521,7 @@ function sectionNav({ coords, assessment, vapidPublicKey }) {
 	return html`<nav aria-label="Rainbow Hour sections" data-section-nav>
 		<a href="#forecast" aria-current="true">Forecast</a>
 		${vapidPublicKey ? html`<a href="#alerts">Alerts</a>` : html``}
-		<a href="#photos">Photos</a>
+		<a href="#photos">Sightings</a>
 	</nav>`;
 }
 
