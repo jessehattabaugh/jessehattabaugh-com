@@ -184,10 +184,26 @@ test('rainbow alerts require sign-in and a location, and unsubscribe cleanly', {
 		await enable.click();
 		const disable = page.getByRole('button', { name: 'Disable notifications', exact: true });
 		await expect(disable).toBeVisible({ timeout: 60000 });
+		const activeEndpoint = await page.evaluate(async () => {
+			const registration = await navigator.serviceWorker.getRegistration();
+			return (await registration?.pushManager.getSubscription())?.endpoint ?? '';
+		});
+		expect(activeEndpoint).not.toBe('');
+		const db = await previewDatabase();
+		await page.getByRole('link', { name: 'Frequent 45%', exact: true }).click();
+		await page.getByRole('link', { name: 'Balanced 70%', exact: true }).click();
+		await page.getByRole('link', { name: 'Infrequent 85%', exact: true }).click();
+		await expect.poll(async () => {
+			const row = await db.prepare('SELECT score_threshold FROM rainbow_subscriptions WHERE endpoint = ?').bind(activeEndpoint).first();
+			return row ? Number(row.score_threshold) : null;
+		}, { timeout: 20000 }).toBe(85);
 		await page.reload();
 		await expect(disable).toBeVisible({ timeout: 20000 });
 		await disable.click();
 		await expect(enable).toBeVisible();
+		await page.getByRole('link', { name: 'Frequent 45%', exact: true }).click();
+		await expect(page).toHaveURL(/threshold=45/);
+		expect(await db.prepare('SELECT score_threshold FROM rainbow_subscriptions WHERE endpoint = ?').bind(activeEndpoint).first()).toBeNull();
 	} finally {
 		// Real browser subscription cleanup even if an assertion above failed.
 		const endpoint = await page.evaluate(async () => {
