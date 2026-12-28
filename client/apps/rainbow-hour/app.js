@@ -694,6 +694,7 @@ export class RainbowHour extends HTMLElement {
 				url.searchParams.set('threshold', String(threshold));
 			}
 			history.replaceState(history.state, '', `${url.pathname}${url.search}${url.hash}`);
+			this.#syncThresholdControls(threshold);
 			const state = this.#activeState();
 			if (state) {
 				const next = { ...state, scoreThreshold: threshold };
@@ -722,6 +723,84 @@ export class RainbowHour extends HTMLElement {
 					commitThreshold(value);
 				}
 			}, { signal });
+		}
+	}
+
+	/**
+	 * Keep threshold-bearing links and hidden form inputs in sync after a client-side slider or preset commit.
+	 * @param {number} threshold
+	 */
+	#syncThresholdControls(threshold) {
+		const isDefault = threshold === SCORE_THRESHOLD_DEFAULT;
+		const rainbowPath = location.pathname;
+		const rewriteRainbowUrl = (/** @type {string} */ rawHref) => {
+			let parsed;
+			try {
+				parsed = new URL(rawHref, location.origin);
+			} catch {
+				return null;
+			}
+			if (
+				parsed.origin !== location.origin ||
+				parsed.pathname !== rainbowPath ||
+				!parsed.searchParams.has('lat') ||
+				!parsed.searchParams.has('lon')
+			) {
+				return null;
+			}
+			if (isDefault) {
+				parsed.searchParams.delete('threshold');
+			} else {
+				parsed.searchParams.set('threshold', String(threshold));
+			}
+			return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+		};
+
+		for (const form of this.querySelectorAll('[data-manual-form] form, form[data-tuning-form]')) {
+			if (!(form instanceof HTMLFormElement)) { continue; }
+			const existing = form.querySelector('input[type="hidden"][name="threshold"]');
+			if (isDefault) {
+				existing?.remove();
+			} else if (existing instanceof HTMLInputElement) {
+				existing.value = String(threshold);
+			} else {
+				const input = document.createElement('input');
+				input.type = 'hidden';
+				input.name = 'threshold';
+				input.value = String(threshold);
+				form.append(input);
+			}
+		}
+
+		for (const input of this.querySelectorAll('input[type="hidden"][name="forecastUrl"], input[type="hidden"][name="returnTo"]')) {
+			if (!(input instanceof HTMLInputElement) || !input.value.startsWith('/')) { continue; }
+			const next = rewriteRainbowUrl(input.value);
+			if (next) { input.value = next; }
+		}
+
+		for (const link of this.querySelectorAll('a[href]')) {
+			if (link.closest('[data-threshold-presets]')) { continue; }
+			const raw = link.getAttribute('href');
+			if (!raw || raw.startsWith('#')) { continue; }
+			const rewritten = rewriteRainbowUrl(raw);
+			if (rewritten) {
+				link.setAttribute('href', rewritten);
+				continue;
+			}
+			let parsed;
+			try {
+				parsed = new URL(raw, location.origin);
+			} catch {
+				continue;
+			}
+			const ret = parsed.searchParams.get('returnTo');
+			if (parsed.origin === location.origin && ret && ret.startsWith('/')) {
+				const nextRet = rewriteRainbowUrl(ret);
+				if (nextRet) {
+					parsed.searchParams.set('returnTo', nextRet);
+					link.setAttribute('href', `${parsed.pathname}${parsed.search}${parsed.hash}`);
+				}
+			}
 		}
 	}
 
