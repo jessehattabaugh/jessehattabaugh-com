@@ -811,9 +811,14 @@
 
 		li {
 			display: flex;
+			container-type: inline-size;
 
+			@media (min-width: 42rem) {
+				&:has(> [data-card='wide']) { grid-column: 1 / -1; }
+			}
 			@media (min-width: 60rem) {
-				&:has(> [data-card='apps']) { grid-column: 1 / -1; }
+				&:has(> [data-card='wide']) { grid-column: span 7; }
+				&:has(> [data-card='apps']) { grid-column: span 5; }
 				&:has(> [data-card='standard']) { grid-column: span 4; }
 			}
 		}
@@ -841,6 +846,7 @@
 						content: '';
 						position: absolute;
 						inset: 0;
+						z-index: 1;
 						border-radius: inherit;
 					}
 				}
@@ -862,47 +868,77 @@
 			}
 		}
 
-		[data-card='apps'] {
+		[data-card='wide'] {
+			--card-accent: var(--aero-lavender);
 			background:
-				radial-gradient(ellipse at top right, light-dark(color-mix(in oklab, var(--aero-cyan) 22%, transparent), color-mix(in oklab, var(--aero-cyan) 16%, transparent)), transparent 60%),
+				radial-gradient(ellipse at top right, light-dark(color-mix(in oklab, var(--aero-lavender) 24%, transparent), color-mix(in oklab, var(--aero-lavender) 18%, transparent)), transparent 62%),
+				radial-gradient(ellipse at bottom left, light-dark(color-mix(in oklab, var(--aero-gold) 18%, transparent), color-mix(in oklab, var(--aero-pink) 12%, transparent)), transparent 58%),
 				var(--aero-glass-sheen),
 				var(--color-surface);
 
-			@media (min-width: 60rem) {
-				display: grid;
-				grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
-				column-gap: var(--space-lg);
-				align-items: center;
-				align-content: center;
-
-				> [data-icon-dock] {
-					grid-column: 2;
-					grid-row: 1 / span 2;
-				}
-
-				> [data-card-action] {
-					grid-column: 1;
-				}
+			> [data-card-art] {
+				inline-size: 100%;
+				max-inline-size: 11.5rem;
+				block-size: auto;
+				aspect-ratio: 1;
+				margin-inline: auto;
+				border-radius: 22%;
+				border: 1px solid var(--color-inner-border);
+				box-shadow: 0 12px 28px -8px rgb(0 0 0 / 0.34);
+				pointer-events: none;
+				transition: transform 0.18s;
 			}
 
-			[data-icon-dock] {
-				display: grid;
-				grid-template-columns: repeat(4, minmax(0, 1fr));
-				gap: 0.65rem;
-				padding: 0.75rem;
-				border-radius: var(--radius);
-				background: var(--color-surface-subtle);
-				border: 1px solid var(--color-inner-border);
-				box-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.08));
+			&:is(:hover, :focus-within) > [data-card-art] {
+				transform: scale(1.03);
+			}
 
-				img {
-					inline-size: 100%;
-					max-inline-size: 3.25rem;
-					block-size: auto;
-					margin-inline: auto;
-					border-radius: 22%;
-					box-shadow: 0 6px 14px rgb(0 0 0 / 0.28);
+			@container (min-width: 30rem) {
+				&:has(> [data-card-art]) {
+					display: grid;
+					grid-template-columns: minmax(0, 1fr) minmax(9.5rem, 11.5rem);
+					grid-template-rows: 1fr auto;
+					column-gap: var(--space-lg);
+					row-gap: var(--space-md);
+					align-items: center;
+
+					> div {
+						align-self: start;
+					}
+
+					> [data-card-art] {
+						grid-column: 2;
+						grid-row: 1 / span 2;
+						align-self: center;
+					}
+
+					> [data-card-action] {
+						grid-column: 1;
+						grid-row: 2;
+						align-self: end;
+						margin-block-start: 0;
+					}
 				}
+			}
+		}
+
+		[data-card='apps'] [data-icon-dock] {
+			display: grid;
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+			gap: 0.65rem;
+			padding: 0.75rem;
+			border-radius: var(--radius);
+			background: var(--color-surface-subtle);
+			border: 1px solid var(--color-inner-border);
+			box-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.08));
+
+			img {
+				inline-size: 100%;
+				max-inline-size: 3.25rem;
+				block-size: auto;
+				margin-inline: auto;
+				border-radius: 22%;
+				box-shadow: 0 6px 14px rgb(0 0 0 / 0.28);
 			}
 		}
 	}
@@ -1359,6 +1395,7 @@
 
 	@media (prefers-reduced-motion: reduce) {
 		.card-lift,
+		[data-bento] [data-card='wide'] > [data-card-art],
 		[data-apps] [data-app-actions] > a,
 		[data-about] [data-link-list] a,
 		nav[aria-label='Main'] a,
@@ -1367,6 +1404,7 @@
 			transition: none;
 		}
 		.card-lift:is(:hover, :focus-within),
+		[data-bento] [data-card='wide']:is(:hover, :focus-within) > [data-card-art],
 		nav[aria-label='Main'] > a:first-child:hover img,
 		[data-jessages-launcher] a:is(:hover, :focus-visible) { transform: none; }
 	}

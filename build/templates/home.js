@@ -44,6 +44,27 @@ function homeFragment() {
 			<h2 id="explore-heading">Start somewhere fun</h2>
 			<ul class="list-plain">
 				<li>
+					<article data-card="wide" class="card card-lift">
+						<div>
+							<p data-eyebrow class="chip">Featured App</p>
+							<h3><a href="${paths.rainbow}">Rainbow Hour</a></h3>
+							<p>
+								Live 0&ndash;100% sky score from sun angle, directional rain, and
+								horizon geometry&mdash;with custom push alerts and local sightings.
+							</p>
+						</div>
+						<img
+							data-card-art
+							src="${paths.rainbow}icon.svg"
+							alt=""
+							width="208"
+							height="208"
+							loading="lazy"
+						/>
+						<span data-card-action class="meta" aria-hidden="true">Check your sky &rarr;</span>
+					</article>
+				</li>
+				<li>
 					<article data-card="apps" class="card card-lift">
 						<div>
 							<p data-eyebrow class="chip">Installable PWAs</p>
