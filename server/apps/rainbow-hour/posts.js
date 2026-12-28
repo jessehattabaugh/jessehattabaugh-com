@@ -1,5 +1,10 @@
 import { rainbowHref, rainbowLikeControl } from './templates.js';
 import {
+	emptyForecastValues,
+	readForecastValues,
+	forecastValuesToParams,
+} from '../../../shared/rainbow-hour/params.js';
+import {
 	RAINBOW_MAX_MESSAGE_LENGTH,
 	RAINBOW_MAX_ALT_LENGTH,
 	RAINBOW_MAX_IMAGE_BYTES,
@@ -78,17 +83,7 @@ function rainbowMediaCacheKey(origin, postId) {
  * @returns {{ values: RainbowValues, postId: string, before: string, pageSize: string, href: string }}
  */
 function parseRainbowReturnTo(raw, origin, { allowPageSize = false } = {}) {
-	/** @type {RainbowValues} */
-	const emptyValues = {
-		lat: '',
-		lon: '',
-		maxAngle: '',
-		alt: '',
-		rainRadius: '',
-		maxCloud: '',
-		minRainProb: '',
-		threshold: '',
-	};
+	const emptyValues = emptyForecastValues();
 	if (typeof raw !== 'string') { return { values: emptyValues, postId: '', before: '', pageSize: '', href: paths.rainbow }; }
 	const trimmed = raw.trim();
 	if (!trimmed.startsWith(paths.rainbow) || trimmed.startsWith('//')) {
@@ -105,19 +100,7 @@ function parseRainbowReturnTo(raw, origin, { allowPageSize = false } = {}) {
 		return { values: emptyValues, postId: '', before: '', pageSize: '', href: paths.rainbow };
 	}
 	const param = (/** @type {string} */ key) => { return (parsed.searchParams.get(key) ?? '').trim(); };
-	const rawFeed = param('feed');
-	const feed = rawFeed === 'nearby' || rawFeed === 'recent' ? rawFeed : '';
-	const values = {
-		lat: param('lat'),
-		lon: param('lon'),
-		maxAngle: param('maxAngle'),
-		alt: param('alt'),
-		rainRadius: param('rainRadius'),
-		maxCloud: param('maxCloud'),
-		minRainProb: param('minRainProb'),
-		threshold: param('threshold'),
-		...(feed ? { feed } : {}),
-	};
+	const values = readForecastValues(parsed.searchParams, { trim: true });
 	const postId = param('post');
 	const rawBefore = param('before');
 	const before = !postId && parseBeforeCursor(rawBefore) ? rawBefore : '';
@@ -127,15 +110,6 @@ function parseRainbowReturnTo(raw, origin, { allowPageSize = false } = {}) {
 	if (postId) { href = rainbowHref(values, { post: postId, ...(pageSize ? { pageSize } : {}) }); }
 	else if (before) { href = rainbowHref(values, { before, ...(pageSize ? { pageSize } : {}) }); }
 	return { values, postId, before, pageSize, href };
-}
-
-/** @param {RainbowValues} values */
-function forecastValuesToParams(values) {
-	const params = new URLSearchParams();
-	for (const key of /** @type {const} */ (['lat', 'lon', 'maxAngle', 'alt', 'rainRadius', 'maxCloud', 'minRainProb', 'threshold', 'feed'])) {
-		if (values[key]) { params.set(key, values[key]); }
-	}
-	return params;
 }
 
 /**
