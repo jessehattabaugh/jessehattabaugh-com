@@ -190,19 +190,101 @@ test('rainbow alerts require sign-in and a location, and unsubscribe cleanly', {
 		});
 		expect(activeEndpoint).not.toBe('');
 		const db = await previewDatabase();
-		await page.getByRole('link', { name: 'Frequent 45%', exact: true }).click();
-		await page.getByRole('link', { name: 'Balanced 70%', exact: true }).click();
-		await page.getByRole('link', { name: 'Infrequent 85%', exact: true }).click();
+
+		// Observe and gate the real <push-subscription>.syncFields() network request without mocking responses.
+		/** @param {import('@playwright/test').Request} request */
+		const parsePushForm = async (request) => {
+			const buf = request.postDataBuffer();
+			if (!buf) { return null; }
+			try {
+				return await new Response(new Uint8Array(buf), {
+					headers: { 'content-type': request.headers()['content-type'] ?? '' },
+				}).formData();
+			} catch {
+				return null;
+			}
+		};
+		/** @type {() => void} */
+		let releaseFirst = () => { /* noop */ };
+		const firstUpdateGate = new Promise((resolve) => {
+			releaseFirst = () => { resolve(undefined); };
+		});
+		/** @type {string[]} */
+		const sentThresholds = [];
+		/** @type {Set<import('@playwright/test').Request>} */
+		const inFlight = new Set();
+		let maxConcurrent = 0;
+		let completed = 0;
+		/** @param {import('@playwright/test').Request} request */
+		const onTrackedEnd = (request) => {
+			if (!inFlight.delete(request)) { return; }
+			completed += 1;
+		};
+		page.on('requestfinished', onTrackedEnd);
+		page.on('requestfailed', onTrackedEnd);
+		await page.route('**/apps/rainbow-hour/push', async (route) => {
+			const request = route.request();
+			if (request.method() !== 'POST') {
+				await route.continue();
+				return;
+			}
+			const form = await parsePushForm(request);
+			if (String(form?.get('operation') ?? '') !== 'update') {
+				await route.continue();
+				return;
+			}
+			const isFirst = sentThresholds.length === 0;
+			sentThresholds.push(String(form?.get('threshold') ?? ''));
+			inFlight.add(request);
+			maxConcurrent = Math.max(maxConcurrent, inFlight.size);
+			if (isFirst) {
+				await firstUpdateGate;
+			}
+			await route.continue();
+		});
+		try {
+			await page.getByRole('link', { name: 'Frequent 45%', exact: true }).click();
+			await expect.poll(() => { return sentThresholds; }, { timeout: 10000 }).toEqual(['45']);
+			await page.getByRole('link', { name: 'Balanced 70%', exact: true }).click();
+			await page.getByRole('link', { name: 'Infrequent 85%', exact: true }).click();
+			releaseFirst();
+			await expect.poll(() => { return { completed, inFlight: inFlight.size }; }, { timeout: 20000 }).toEqual({ completed: 2, inFlight: 0 });
+		} finally {
+			releaseFirst();
+			await page.unroute('**/apps/rainbow-hour/push');
+			page.off('requestfinished', onTrackedEnd);
+			page.off('requestfailed', onTrackedEnd);
+		}
+		expect(maxConcurrent).toBe(1);
+		expect(sentThresholds).toEqual(['45', '85']);
+		expect(await page.evaluate(() => {
+			return JSON.parse(localStorage.getItem('rainbow-hour:push-location') ?? '{}').scoreThreshold;
+		})).toBe(85);
 		await expect.poll(async () => {
 			const row = await db.prepare('SELECT score_threshold FROM rainbow_subscriptions WHERE endpoint = ?').bind(activeEndpoint).first();
 			return row ? Number(row.score_threshold) : null;
 		}, { timeout: 20000 }).toBe(85);
+
 		await page.reload();
 		await expect(disable).toBeVisible({ timeout: 20000 });
 		await disable.click();
 		await expect(enable).toBeVisible();
+
+		/** @type {string[]} */
+		const postDisableMutations = [];
+		page.on('request', async (request) => {
+			if (request.method() !== 'POST' || new URL(request.url()).pathname !== '/apps/rainbow-hour/push') {
+				return;
+			}
+			const form = await parsePushForm(request);
+			const op = String(form?.get('operation') ?? 'unknown');
+			if (op !== 'status') {
+				postDisableMutations.push(op);
+			}
+		});
 		await page.getByRole('link', { name: 'Frequent 45%', exact: true }).click();
 		await expect(page).toHaveURL(/threshold=45/);
+		expect(postDisableMutations).toEqual([]);
 		expect(await db.prepare('SELECT score_threshold FROM rainbow_subscriptions WHERE endpoint = ?').bind(activeEndpoint).first()).toBeNull();
 	} finally {
 		// Real browser subscription cleanup even if an assertion above failed.
