@@ -32,6 +32,38 @@ const WAKE_MIN_INTERVAL_MS = 3 * 60 * 60 * 1000;
 const ENTERING_LOOKAHEAD_MS = 15 * 60 * 1000;
 
 /**
+ * Gate Rainbow Hour push alerts so dry forecasts or rain hidden behind Earth's
+ * curve never send misleading alerts or consume the 3-hour cooldown.
+ * @param {import('../../../shared/rainbow-hour/rainbow.js').RainbowAssessment} assessment
+ * @param {number | null} scoreThreshold
+ * @returns {boolean}
+ */
+export function shouldSendRainbowAlert(assessment, scoreThreshold) {
+	if (scoreThreshold !== null) {
+		return Boolean(assessment.isActive && assessment.rainCurtain?.hasVisibleRain && assessment.score >= scoreThreshold);
+	}
+	return assessment.state === 'rainbow';
+}
+
+/**
+ * Format the push alert body with observed rain location and distinct copy for
+ * borderline cloudy-sun conditions triggered by a low score threshold.
+ * @param {import('../../../shared/rainbow-hour/rainbow.js').RainbowAssessment} assessment
+ * @returns {string}
+ */
+export function formatRainbowAlertBody(assessment) {
+	const rainDistanceMi = assessment.rainCurtain?.distanceMi ?? 0;
+	const rainPhrase = assessment.rainCurtain?.sourceRole !== 'observer' && rainDistanceMi > 0
+		? `Rain ~${rainDistanceMi} mi ${assessment.direction}`
+		: 'Local rain';
+	const sunCloudPct = assessment.sunCorridor?.blockingCloudPct ?? 0;
+	const skyPhrase = assessment.sunCorridor?.isClear
+		? `with ${sunCloudPct}% clouds toward the sun.`
+		: `with ${sunCloudPct}% clouds toward the sun — watch for sunbreaks.`;
+	return `${assessment.score}% Rainbow Score! ${rainPhrase} ${skyPhrase} Look ${assessment.direction}!`;
+}
+
+/**
  * Rainbow Hour notification cron.
  *
  * Runs every 5 minutes on the production Worker only. For each subscribed
@@ -150,18 +182,11 @@ export async function rainbowWakeCron(env) {
 					minRainProbPct: sample.minRainProb,
 					imminentOnly: true,
 				});
-				const shouldAlert = sample.scoreThreshold !== null
-					? (assessment.isActive && assessment.score >= sample.scoreThreshold)
-					: (assessment.state === 'rainbow');
-				if (!shouldAlert) {
+				if (!shouldSendRainbowAlert(assessment, sample.scoreThreshold)) {
 					return [];
 				}
 
-				const rainDistanceMi = assessment.rainCurtain?.distanceMi ?? 0;
-				const sunCloudPct = assessment.sunCorridor?.blockingCloudPct ?? 0;
-				const body = rainDistanceMi > 0
-					? `${assessment.score}% Rainbow Score! Rain ~${rainDistanceMi} mi ${assessment.direction} with ${sunCloudPct}% clouds toward the sun. Look ${assessment.direction}!`
-					: `${assessment.score}% Rainbow Score! Local rain with ${sunCloudPct}% clouds toward the sun. Look ${assessment.direction}!`;
+				const body = formatRainbowAlertBody(assessment);
 
 				const linkParams = new URLSearchParams({
 					lat: String(latitude),
