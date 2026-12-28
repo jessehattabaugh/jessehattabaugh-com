@@ -57,6 +57,18 @@ test('alert threshold slider and quick-select presets update the reactive infogr
 	expect(await readVar('--sim-rainbow-scale')).toBeGreaterThan(freqRainbowScale);
 	await expect(diagram.locator('[data-sim-angle-text]')).toHaveText('20°');
 
+	await page.locator('nav[data-feed-tabs]').getByRole('link', { name: 'Most Recent', exact: true }).click();
+	await expect(page).toHaveURL(/feed=recent/, { timeout: 20000 });
+	await expect(page).toHaveURL(/threshold=85/);
+	await expect(page.locator('[data-threshold-output]')).toHaveText('85%+');
+	await expect(page.locator('[data-threshold-tier]')).toHaveText('Infrequent');
+
+	await openAdvanced(page);
+	await page.getByRole('button', { name: 'Apply settings', exact: true }).click();
+	await expect(page).toHaveURL(/threshold=85/, { timeout: 20000 });
+	await expect(page.locator('[data-threshold-output]')).toHaveText('85%+');
+	await expect(page.locator('[data-threshold-tier]')).toHaveText('Infrequent');
+
 	await page.reload();
 	await expect(page.locator('[data-threshold-output]')).toHaveText('85%+');
 	await expect(page.locator('[data-threshold-tier]')).toHaveText('Infrequent');
