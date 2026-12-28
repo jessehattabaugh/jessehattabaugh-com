@@ -40,6 +40,7 @@ import {
 	SCORE_THRESHOLD_DEFAULT,
 	SCORE_THRESHOLD_MIN,
 	SCORE_THRESHOLD_MAX,
+	SCORE_THRESHOLD_STEP,
 	SCORE_THRESHOLD_PRESETS,
 	ALTITUDE_MIN_M,
 	ALTITUDE_MAX_M,
@@ -702,7 +703,7 @@ function notificationsSection({ coords, assessment, user, vapidPublicKey, values
 				${thresholdDiagramSvg(desc)}
 				<div data-slider-wrap>
 					<label for="score-threshold" class="sr-only">Minimum rainbow score for notifications</label>
-					<input id="score-threshold" name="threshold" type="range" min="${SCORE_THRESHOLD_MIN}" max="${SCORE_THRESHOLD_MAX}" step="5" value="${scoreThreshold}" aria-valuetext="${scoreThreshold}% — ${desc.tierLabel}" style="--control-value: ${scoreThreshold}; --attr-min: ${SCORE_THRESHOLD_MIN}; --attr-max: ${SCORE_THRESHOLD_MAX};" />
+					<input id="score-threshold" name="threshold" type="range" min="${SCORE_THRESHOLD_MIN}" max="${SCORE_THRESHOLD_MAX}" step="${SCORE_THRESHOLD_STEP}" value="${scoreThreshold}" aria-valuetext="${scoreThreshold}% — ${desc.tierLabel}" style="--control-value: ${scoreThreshold}; --attr-min: ${SCORE_THRESHOLD_MIN}; --attr-max: ${SCORE_THRESHOLD_MAX};" />
 					<div data-slider-scale aria-hidden="true"><span>0%</span><span>100%</span></div>
 				</div>
 				<div data-threshold-presets role="group" aria-label="Score presets">
