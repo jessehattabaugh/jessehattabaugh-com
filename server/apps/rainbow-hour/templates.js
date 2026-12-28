@@ -620,6 +620,9 @@ function thresholdDiagramSvg(desc) {
 				<line x1="${d.rayEndX}" y1="${d.rayEndY}" x2="${d.reflectEndX}" y2="${d.reflectEndY}" stroke="#0284c7" stroke-width="2" stroke-dasharray="6 5" opacity="0.78" data-sim-reflect />
 				<line x1="${d.refX1}" y1="${d.refY}" x2="${d.refX2}" y2="${d.refY}" stroke="#b45309" stroke-width="1.4" stroke-dasharray="4 4" opacity="0.55" data-sim-ref />
 				<path d="${d.arcPath}" fill="none" stroke="#ea580c" stroke-width="2" stroke-linecap="round" opacity="0.92" data-sim-angle-arc />
+				<circle cx="${d.rayEndX}" cy="${d.rayEndY}" r="4" fill="#ffffff" stroke="#c2410c" stroke-width="2" data-sim-viewer />
+				<text x="${d.rayEndX}" y="${d.rayEndY + 17}" fill="#7c2d12" font-size="11.5" font-weight="700" text-anchor="middle">You</text>
+				<circle cx="${d.reflectEndX}" cy="${d.reflectEndY}" r="3.5" fill="#0284c7" stroke="#ffffff" stroke-width="1.5" data-sim-rain-hit />
 				<text x="${d.angleTextX}" y="${d.angleTextY}" fill="#9a3412" font-size="15.5" font-weight="800" text-anchor="end" data-sim-angle-text>${desc.maxSunAngleDeg}°</text>
 			</svg>
 		</div>
