@@ -111,6 +111,37 @@
 		padding-inline: clamp(0.875rem, 3.5vw, 1.5rem);
 	}
 
+	body[data-app='rainbow-hour'] > footer {
+		padding: 0;
+	}
+
+	body[data-app='rainbow-hour'] > footer web-counter {
+		position: fixed;
+		inset-inline: 0;
+		inset-block-end: max(1rem, env(safe-area-inset-bottom, 0px));
+		z-index: 25;
+		inline-size: fit-content;
+		max-inline-size: calc(100dvw - 30rem);
+		margin-inline: auto;
+		margin-block: 0;
+		min-block-size: 3rem;
+		padding: 0.375rem 1rem;
+		border-radius: var(--radius-pill);
+		background: rgb(255 255 255 / 0.88);
+		border: 1px solid rgb(15 23 42 / 0.12);
+		backdrop-filter: blur(16px);
+		box-shadow: 0 6px 20px rgb(15 23 42 / 0.1);
+		color: var(--ink-muted);
+		white-space: nowrap;
+		flex-wrap: nowrap;
+	}
+
+	@media (width < 56rem) {
+		body[data-app='rainbow-hour'] > footer web-counter {
+			display: none;
+		}
+	}
+
 	body[data-app='rainbow-hour'] > footer site-account {
 		--site-account-surface: var(--chrome-dark);
 		--site-account-surface-hover: #1e293b;
@@ -1557,7 +1588,8 @@
 	@media (forced-colors: active) {
 		[data-rainbow] .card,
 		[data-rainbow] nav[data-section-nav],
-		[data-rainbow] [data-rainbow-badge] {
+		[data-rainbow] [data-rainbow-badge],
+		body[data-app='rainbow-hour'] > footer web-counter {
 			border: 2px solid CanvasText;
 		}
 		[data-rainbow] [data-threshold-output] {

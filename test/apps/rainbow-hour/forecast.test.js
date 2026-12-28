@@ -17,6 +17,20 @@ test('initial page hides coordinate inputs and notifications until a location is
 		await expect(page.getByRole('button', { name: 'Check My Sky', exact: true })).toBeHidden();
 	}
 	await expect(page.getByRole('navigation', { name: 'Rainbow Hour sections', exact: true })).toHaveCount(0);
+
+	const counter = page.locator('body > footer web-counter');
+	const viewport = page.viewportSize();
+	if (viewport && viewport.width >= 896) {
+		await expect(counter).toBeVisible();
+		const counterBox = await counter.boundingBox();
+		const accountBox = await page.locator('body > footer site-account').boundingBox();
+		if (!counterBox || !accountBox) { throw new Error('Expected counter and account bounding boxes'); }
+		expect(Math.abs((counterBox.x + counterBox.width / 2) - viewport.width / 2)).toBeLessThanOrEqual(2);
+		expect(counterBox.y + counterBox.height).toBeGreaterThanOrEqual(viewport.height - 40);
+		expect(counterBox.x).toBeGreaterThan(accountBox.x + accountBox.width);
+	} else {
+		await expect(counter).toBeHidden();
+	}
 });
 
 test('manual coordinates reveal hidden inputs and render a forecast with or without JavaScript', async ({ page }) => {
