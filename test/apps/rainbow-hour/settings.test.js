@@ -1,5 +1,8 @@
-import { test, expect } from '@playwright/test';
-import { openAdvanced, openSkyDetails } from './fixtures.js';
+import { randomUUID } from 'node:crypto';
+import { test, expect, authenticate } from '../../shared/auth.js';
+import { previewDatabase } from '../../shared/database.js';
+import { deleteRainbowSubscription } from '../../../server/apps/rainbow-hour/data.js';
+import { openAdvanced, openSkyDetails, expectImagesLoaded } from './fixtures.js';
 
 test('alert threshold slider and quick-select presets update the reactive infographic and persist', async ({ page, javaScriptEnabled }) => {
 	await page.goto('/apps/rainbow-hour/?lat=40.7128&lon=-74.006');
@@ -9,6 +12,7 @@ test('alert threshold slider and quick-select presets update the reactive infogr
 	await expect(output).toHaveText('70%+', { timeout: 20000 });
 	await expect(tier).toHaveText('Balanced');
 	await expect(diagram.locator('svg[data-sim-overlay]')).toBeVisible();
+	await expectImagesLoaded(diagram, 6);
 	await expect(page.locator('[data-threshold-bars]')).toContainText('Sun Angle');
 	await expect(page.locator('[data-threshold-bars]')).not.toContainText('Sun Low');
 
@@ -21,11 +25,26 @@ test('alert threshold slider and quick-select presets update the reactive infogr
 		});
 		await expect(output).toHaveText('60%+');
 		expect(page.url()).not.toContain('threshold=60');
-		await slider.evaluate((el) => {
-			el.dispatchEvent(new Event('change', { bubbles: true }));
-		});
-		await expect(page).toHaveURL(/threshold=60/);
-		await expect(page.locator('rainbow-hour')).toHaveAttribute('data-threshold', '60');
+
+		await slider.focus();
+		await page.keyboard.press('ArrowRight');
+		await expect(slider).toHaveValue('61');
+		await expect(slider).toHaveAttribute('aria-valuetext', '61% — Balanced');
+		await expect(output).toHaveText('61%+');
+		await expect(page).toHaveURL(/threshold=61/);
+		await expect(page.locator('rainbow-hour')).toHaveAttribute('data-threshold', '61');
+
+		await page.keyboard.press('Home');
+		await expect(output).toHaveText('0%+');
+		await expect(tier).toHaveText('Any Hint');
+		await expect(page).toHaveURL(/threshold=0/);
+		await expect(page.locator('rainbow-hour')).toHaveAttribute('data-threshold', '0');
+
+		await page.keyboard.press('End');
+		await expect(output).toHaveText('100%+');
+		await expect(tier).toHaveText('Infrequent');
+		await expect(page).toHaveURL(/threshold=100/);
+		await expect(page.locator('rainbow-hour')).toHaveAttribute('data-threshold', '100');
 	}
 
 	/** @param {string} name */
@@ -82,13 +101,221 @@ test('alert threshold slider and quick-select presets update the reactive infogr
 	}
 });
 
-test('non-multiple-of-5 score threshold is preserved without rounding', { tag: '@desktop' }, async ({ page }) => {
-	const response = await page.goto('/apps/rainbow-hour/?lat=40.7128&lon=-74.006&threshold=72');
-	expect(response?.status()).toBe(200);
-	await expect(page).toHaveURL(/threshold=72/);
-	await expect(page.locator('#score-threshold')).toHaveValue('72', { timeout: 20000 });
-	await expect(page.locator('rainbow-hour')).toHaveAttribute('data-threshold', '72');
-	await expect(page.locator('[data-threshold-output]')).toHaveText('72%+');
+test('score thresholds at 0%, 100%, and non-5% increments are preserved without rounding', { tag: '@desktop' }, async ({ page }) => {
+	for (const [value, label] of /** @type {const} */ ([[0, 'Any Hint'], [72, 'Balanced'], [100, 'Infrequent']])) {
+		// eslint-disable-next-line no-await-in-loop
+		const response = await page.goto(`/apps/rainbow-hour/?lat=40.7128&lon=-74.006&threshold=${value}`);
+		expect(response?.status()).toBe(200);
+		// eslint-disable-next-line no-await-in-loop
+		await expect(page).toHaveURL(new RegExp(`threshold=${value}\\b`));
+		// eslint-disable-next-line no-await-in-loop
+		await expect(page.locator('#score-threshold')).toHaveValue(String(value), { timeout: 20000 });
+		// eslint-disable-next-line no-await-in-loop
+		await expect(page.locator('rainbow-hour')).toHaveAttribute('data-threshold', String(value));
+		// eslint-disable-next-line no-await-in-loop
+		await expect(page.locator('[data-threshold-output]')).toHaveText(`${value}%+`);
+		// eslint-disable-next-line no-await-in-loop
+		await expect(page.locator('[data-threshold-tier]')).toHaveText(label);
+	}
+});
+
+test('threshold changes serialize rapid push syncs when enabled and never sync when disabled', { tag: '@once' }, async ({ page, baseURL, identities }) => {
+	const { origin } = new URL(baseURL ?? '');
+	const endpoint = `https://fcm.googleapis.com/fcm/send/e2e-${randomUUID()}`;
+	const p256dhBytes = Buffer.alloc(65, 1);
+	p256dhBytes[0] = 0x04;
+	const p256dh = p256dhBytes.toString('base64url');
+	const auth = Buffer.alloc(16, 2).toString('base64url');
+	await authenticate(page, identities.create());
+	const db = await previewDatabase();
+	/** @returns {Promise<{ score_threshold: number } | null>} */
+	const readSavedThreshold = () => {
+		return db.prepare('SELECT score_threshold FROM rainbow_subscriptions WHERE endpoint = ?').bind(endpoint).first();
+	};
+
+	try {
+		// Notifications disabled with stale localStorage must never send subscribe/update syncs.
+		await page.goto('/apps/rainbow-hour/?lat=40.7128&lon=-74.006');
+		await expect(page.locator('[data-threshold-output]')).toHaveText('70%+', { timeout: 20000 });
+		await page.evaluate(() => {
+			localStorage.setItem('rainbow-hour:push-location', JSON.stringify({
+				latitude: 40.71,
+				longitude: -74.01,
+				timezone: 'UTC',
+				maxSunAngle: 20,
+				altitudeM: null,
+				rainRadiusMi: 15,
+				maxSunCloudPct: 65,
+				minRainProbPct: 30,
+				scoreThreshold: 70,
+			}));
+		});
+		await page.reload();
+		await expect(page.locator('[data-threshold-output]')).toHaveText('70%+', { timeout: 20000 });
+
+		/** @type {string[]} */
+		const mutationPosts = [];
+		page.on('request', (request) => {
+			if (
+				request.method() === 'POST'
+				&& new URL(request.url()).pathname === '/apps/rainbow-hour/push'
+				&& !(request.postData() ?? '').includes('operation=status')
+			) {
+				mutationPosts.push(request.postData() ?? '');
+			}
+		});
+
+		await page.getByRole('link', { name: 'Frequent 45%', exact: true }).click();
+		await page.getByRole('link', { name: 'Infrequent 85%', exact: true }).click();
+		await expect(page).toHaveURL(/threshold=85/);
+		await expect(page.locator('[data-threshold-output]')).toHaveText('85%+');
+		expect(await page.evaluate(() => {
+			return JSON.parse(localStorage.getItem('rainbow-hour:location') ?? '{}').scoreThreshold;
+		})).toBe(85);
+		expect(mutationPosts).toEqual([]);
+		expect(await readSavedThreshold()).toBeNull();
+
+		const updateMissing = await page.request.post(`${origin}/apps/rainbow-hour/push`, {
+			headers: { Origin: origin },
+			form: {
+				operation: 'update',
+				endpoint,
+				p256dh,
+				auth,
+				latitude: '40.71',
+				longitude: '-74.01',
+				timezone: 'UTC',
+				maxAngle: '20',
+				rainRadius: '15',
+				maxCloud: '65',
+				minRainProb: '30',
+				threshold: '85',
+			},
+			maxRedirects: 0,
+		});
+		expect(updateMissing.status()).toBe(404);
+		expect(await readSavedThreshold()).toBeNull();
+
+		// Rapid threshold changes while enabled must serialize writes and coalesce intermediate selections.
+		const subRes = await page.request.post(`${origin}/apps/rainbow-hour/push`, {
+			headers: { Origin: origin },
+			form: {
+				operation: 'subscribe',
+				endpoint,
+				p256dh,
+				auth,
+				latitude: '40.71',
+				longitude: '-74.01',
+				timezone: 'UTC',
+				maxAngle: '20',
+				rainRadius: '15',
+				maxCloud: '65',
+				minRainProb: '30',
+				threshold: '70',
+			},
+			maxRedirects: 0,
+		});
+		expect(subRes.status()).toBe(303);
+		expect(Number((await readSavedThreshold())?.score_threshold)).toBe(70);
+
+		await page.evaluate(({ ep, key, secret }) => {
+			localStorage.removeItem('rainbow-hour:push-location');
+			const pushEl = document.querySelector('push-subscription');
+			if (!pushEl) { throw new Error('Expected push-subscription element'); }
+			/** @type {() => void} */
+			let release = () => { /* noop */ };
+			const gate = new Promise((resolve) => {
+				release = () => { resolve(undefined); };
+			});
+			const probe = {
+				inFlight: 0,
+				maxConcurrent: 0,
+				/** @type {string[]} */
+				sentThresholds: [],
+				completed: 0,
+				releaseFirst() { release(); },
+			};
+			Object.assign(window, { __pushSyncProbe: probe });
+			Object.assign(pushEl, {
+				async syncFields(/** @type {Record<string, string>} */ fields) {
+					const callIndex = probe.sentThresholds.length;
+					probe.sentThresholds.push(fields.threshold);
+					probe.inFlight += 1;
+					probe.maxConcurrent = Math.max(probe.maxConcurrent, probe.inFlight);
+					try {
+						if (callIndex === 0) { await gate; }
+						const body = new FormData();
+						body.set('operation', 'update');
+						body.set('endpoint', ep);
+						body.set('p256dh', key);
+						body.set('auth', secret);
+						for (const [name, value] of Object.entries(fields)) {
+							body.set(name, value);
+						}
+						const response = await fetch('/apps/rainbow-hour/push', { method: 'POST', body });
+						return response.ok && response.redirected;
+					} finally {
+						probe.inFlight -= 1;
+						probe.completed += 1;
+					}
+				},
+			});
+			pushEl.dispatchEvent(new CustomEvent('push-change', {
+				bubbles: true,
+				composed: true,
+				detail: { subscribed: true },
+			}));
+		}, { ep: endpoint, key: p256dh, secret: auth });
+
+		await page.getByRole('link', { name: 'Frequent 45%', exact: true }).click();
+		await expect.poll(() => {
+			return page.evaluate(() => {
+				return /** @type {any} */ (window).__pushSyncProbe.sentThresholds;
+			});
+		}).toEqual(['45']);
+		await page.getByRole('link', { name: 'Balanced 70%', exact: true }).click();
+		await page.getByRole('link', { name: 'Infrequent 85%', exact: true }).click();
+
+		await page.evaluate(() => {
+			/** @type {any} */ (window).__pushSyncProbe.releaseFirst();
+		});
+		await expect.poll(() => {
+			return page.evaluate(() => {
+				const probe = /** @type {any} */ (window).__pushSyncProbe;
+				return { completed: probe.completed, inFlight: probe.inFlight };
+			});
+		}).toEqual({ completed: 2, inFlight: 0 });
+
+		const probeResult = await page.evaluate(() => {
+			const probe = /** @type {any} */ (window).__pushSyncProbe;
+			return {
+				maxConcurrent: probe.maxConcurrent,
+				sentThresholds: probe.sentThresholds,
+				storedPushThreshold: JSON.parse(localStorage.getItem('rainbow-hour:push-location') ?? '{}').scoreThreshold,
+			};
+		});
+		expect(probeResult.maxConcurrent).toBe(1);
+		expect(probeResult.sentThresholds).toEqual(['45', '85']);
+		expect(probeResult.storedPushThreshold).toBe(85);
+		expect(Number((await readSavedThreshold())?.score_threshold)).toBe(85);
+
+		// Unsubscribing must immediately stop further threshold syncs.
+		await page.evaluate(() => {
+			document.querySelector('push-subscription')?.dispatchEvent(new CustomEvent('push-unsubscribe', {
+				bubbles: true,
+				composed: true,
+				detail: { tasks: [] },
+			}));
+		});
+		await page.getByRole('link', { name: 'Frequent 45%', exact: true }).click();
+		await expect(page).toHaveURL(/threshold=45/);
+		expect(await page.evaluate(() => {
+			return /** @type {any} */ (window).__pushSyncProbe.sentThresholds;
+		})).toEqual(['45', '85']);
+		expect(Number((await readSavedThreshold())?.score_threshold)).toBe(85);
+	} finally {
+		await deleteRainbowSubscription(db, endpoint);
+	}
 });
 
 test('invalid score threshold returns 422 and explains the valid range', { tag: '@once' }, async ({ page }) => {

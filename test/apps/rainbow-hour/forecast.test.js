@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openSkyDetails } from './fixtures.js';
+import { openSkyDetails, expectImagesLoaded } from './fixtures.js';
 
 // No weather fixtures or intercepted requests: use the deployed Worker and live
 // Open-Meteo. Both a forecast verdict and the documented service-unavailable
@@ -62,7 +62,7 @@ test('manual coordinates reveal hidden inputs and render a forecast with or with
 
 	const isUnavailable = (await page.locator('#rainbow-error[role="alert"]').count()) > 0;
 	if (!isUnavailable) {
-		await expect(page.locator('[data-sky-diagram] img')).toHaveCount(6);
+		await expectImagesLoaded(page.locator('[data-sky-diagram]'), 6);
 		await expect(page.locator('[data-sky-diagram] svg')).toBeVisible();
 		const skyChecks = page.locator('[data-sky-checks]');
 		await expect(skyChecks).toBeVisible();
