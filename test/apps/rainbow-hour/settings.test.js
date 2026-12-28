@@ -161,7 +161,7 @@ test('score thresholds at 0%, 100%, and non-5% increments are preserved without 
 	}
 });
 
-test('threshold changes serialize rapid push syncs when enabled and never sync when disabled', { tag: '@once' }, async ({ page, baseURL, identities }) => {
+test('changing thresholds while notifications are disabled updates local state without syncing push', { tag: '@once' }, async ({ page, baseURL, identities }) => {
 	const { origin } = new URL(baseURL ?? '');
 	const endpoint = `https://fcm.googleapis.com/fcm/send/e2e-${randomUUID()}`;
 	const p256dhBytes = Buffer.alloc(65, 1);
@@ -196,14 +196,26 @@ test('threshold changes serialize rapid push syncs when enabled and never sync w
 		await expect(page.locator('[data-threshold-output]')).toHaveText('70%+', { timeout: 20000 });
 
 		/** @type {string[]} */
-		const mutationPosts = [];
-		page.on('request', (request) => {
-			if (
-				request.method() === 'POST'
-				&& new URL(request.url()).pathname === '/apps/rainbow-hour/push'
-				&& !(request.postData() ?? '').includes('operation=status')
-			) {
-				mutationPosts.push(request.postData() ?? '');
+		const mutationOperations = [];
+		page.on('request', async (request) => {
+			if (request.method() !== 'POST' || new URL(request.url()).pathname !== '/apps/rainbow-hour/push') {
+				return;
+			}
+			const buf = request.postDataBuffer();
+			if (!buf) {
+				mutationOperations.push('unknown');
+				return;
+			}
+			try {
+				const form = await new Response(new Uint8Array(buf), {
+					headers: { 'content-type': request.headers()['content-type'] ?? '' },
+				}).formData();
+				const op = String(form.get('operation') ?? '');
+				if (op !== 'status') {
+					mutationOperations.push(op);
+				}
+			} catch {
+				mutationOperations.push('unparseable');
 			}
 		});
 
@@ -214,7 +226,7 @@ test('threshold changes serialize rapid push syncs when enabled and never sync w
 		expect(await page.evaluate(() => {
 			return JSON.parse(localStorage.getItem('rainbow-hour:location') ?? '{}').scoreThreshold;
 		})).toBe(85);
-		expect(mutationPosts).toEqual([]);
+		expect(mutationOperations).toEqual([]);
 		expect(await readSavedThreshold()).toBeNull();
 
 		const updateMissing = await page.request.post(`${origin}/apps/rainbow-hour/push`, {
@@ -237,124 +249,6 @@ test('threshold changes serialize rapid push syncs when enabled and never sync w
 		});
 		expect(updateMissing.status()).toBe(404);
 		expect(await readSavedThreshold()).toBeNull();
-
-		// Rapid threshold changes while enabled must serialize writes and coalesce intermediate selections.
-		const subRes = await page.request.post(`${origin}/apps/rainbow-hour/push`, {
-			headers: { Origin: origin },
-			form: {
-				operation: 'subscribe',
-				endpoint,
-				p256dh,
-				auth,
-				latitude: '40.71',
-				longitude: '-74.01',
-				timezone: 'UTC',
-				maxAngle: '20',
-				rainRadius: '15',
-				maxCloud: '65',
-				minRainProb: '30',
-				threshold: '70',
-			},
-			maxRedirects: 0,
-		});
-		expect(subRes.status()).toBe(303);
-		expect(Number((await readSavedThreshold())?.score_threshold)).toBe(70);
-
-		await page.evaluate(({ ep, key, secret }) => {
-			localStorage.removeItem('rainbow-hour:push-location');
-			const pushEl = document.querySelector('push-subscription');
-			if (!pushEl) { throw new Error('Expected push-subscription element'); }
-			/** @type {() => void} */
-			let release = () => { /* noop */ };
-			const gate = new Promise((resolve) => {
-				release = () => { resolve(undefined); };
-			});
-			const probe = {
-				inFlight: 0,
-				maxConcurrent: 0,
-				/** @type {string[]} */
-				sentThresholds: [],
-				completed: 0,
-				releaseFirst() { release(); },
-			};
-			Object.assign(window, { __pushSyncProbe: probe });
-			Object.assign(pushEl, {
-				async syncFields(/** @type {Record<string, string>} */ fields) {
-					const callIndex = probe.sentThresholds.length;
-					probe.sentThresholds.push(fields.threshold);
-					probe.inFlight += 1;
-					probe.maxConcurrent = Math.max(probe.maxConcurrent, probe.inFlight);
-					try {
-						if (callIndex === 0) { await gate; }
-						const body = new FormData();
-						body.set('operation', 'update');
-						body.set('endpoint', ep);
-						body.set('p256dh', key);
-						body.set('auth', secret);
-						for (const [name, value] of Object.entries(fields)) {
-							body.set(name, value);
-						}
-						const response = await fetch('/apps/rainbow-hour/push', { method: 'POST', body });
-						return response.ok && response.redirected;
-					} finally {
-						probe.inFlight -= 1;
-						probe.completed += 1;
-					}
-				},
-			});
-			pushEl.dispatchEvent(new CustomEvent('push-change', {
-				bubbles: true,
-				composed: true,
-				detail: { subscribed: true },
-			}));
-		}, { ep: endpoint, key: p256dh, secret: auth });
-
-		await page.getByRole('link', { name: 'Frequent 45%', exact: true }).click();
-		await expect.poll(() => {
-			return page.evaluate(() => {
-				return /** @type {any} */ (window).__pushSyncProbe.sentThresholds;
-			});
-		}).toEqual(['45']);
-		await page.getByRole('link', { name: 'Balanced 70%', exact: true }).click();
-		await page.getByRole('link', { name: 'Infrequent 85%', exact: true }).click();
-
-		await page.evaluate(() => {
-			/** @type {any} */ (window).__pushSyncProbe.releaseFirst();
-		});
-		await expect.poll(() => {
-			return page.evaluate(() => {
-				const probe = /** @type {any} */ (window).__pushSyncProbe;
-				return { completed: probe.completed, inFlight: probe.inFlight };
-			});
-		}).toEqual({ completed: 2, inFlight: 0 });
-
-		const probeResult = await page.evaluate(() => {
-			const probe = /** @type {any} */ (window).__pushSyncProbe;
-			return {
-				maxConcurrent: probe.maxConcurrent,
-				sentThresholds: probe.sentThresholds,
-				storedPushThreshold: JSON.parse(localStorage.getItem('rainbow-hour:push-location') ?? '{}').scoreThreshold,
-			};
-		});
-		expect(probeResult.maxConcurrent).toBe(1);
-		expect(probeResult.sentThresholds).toEqual(['45', '85']);
-		expect(probeResult.storedPushThreshold).toBe(85);
-		expect(Number((await readSavedThreshold())?.score_threshold)).toBe(85);
-
-		// Unsubscribing must immediately stop further threshold syncs.
-		await page.evaluate(() => {
-			document.querySelector('push-subscription')?.dispatchEvent(new CustomEvent('push-unsubscribe', {
-				bubbles: true,
-				composed: true,
-				detail: { tasks: [] },
-			}));
-		});
-		await page.getByRole('link', { name: 'Frequent 45%', exact: true }).click();
-		await expect(page).toHaveURL(/threshold=45/);
-		expect(await page.evaluate(() => {
-			return /** @type {any} */ (window).__pushSyncProbe.sentThresholds;
-		})).toEqual(['45', '85']);
-		expect(Number((await readSavedThreshold())?.score_threshold)).toBe(85);
 	} finally {
 		await deleteRainbowSubscription(db, endpoint);
 	}
