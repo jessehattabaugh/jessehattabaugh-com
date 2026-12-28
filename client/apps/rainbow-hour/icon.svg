@@ -1,33 +1,77 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Geometric emblem of a low golden sun nestled beneath a five-band rainbow arc over Earth’s curved horizon">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Geometric emblem of a low golden sun nestled beneath a five-band rainbow arc over Earth’s curved horizon on a pastel atmospheric sky">
   <defs>
+    <!-- Soft diagonal sky-blue backdrop with warm golden-cream sunlit band lower-left to upper-right -->
+    <linearGradient id="rh-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#d0eaff"/>
+      <stop offset="50%" stop-color="#fff4e0"/>
+      <stop offset="100%" stop-color="#d4e4ff"/>
+    </linearGradient>
+    <radialGradient id="rh-warm-tr" cx="88%" cy="14%" r="62%">
+      <stop offset="0%" stop-color="#fff3d6" stop-opacity="0.9"/>
+      <stop offset="65%" stop-color="#fff5e3" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#fff5e3" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="rh-warm-bl" cx="12%" cy="86%" r="62%">
+      <stop offset="0%" stop-color="#fff1d6" stop-opacity="0.9"/>
+      <stop offset="65%" stop-color="#fff5e3" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#fff5e3" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Five subtle vertical band gradients matching the emblem -->
+    <linearGradient id="rh-coral" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ff645a"/>
+      <stop offset="100%" stop-color="#ea444d"/>
+    </linearGradient>
+    <linearGradient id="rh-gold" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffd14e"/>
+      <stop offset="100%" stop-color="#f79a29"/>
+    </linearGradient>
+    <linearGradient id="rh-mint" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#5cdca9"/>
+      <stop offset="100%" stop-color="#2db994"/>
+    </linearGradient>
+    <linearGradient id="rh-azure" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#54b1f6"/>
+      <stop offset="100%" stop-color="#3c89e1"/>
+    </linearGradient>
+    <linearGradient id="rh-violet" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#b16df6"/>
+      <stop offset="100%" stop-color="#8348df"/>
+    </linearGradient>
+
     <radialGradient id="rh-sun" cx="46%" cy="38%" r="62%">
-      <stop offset="0%" stop-color="#FFE266"/>
-      <stop offset="55%" stop-color="#FBB12E"/>
-      <stop offset="100%" stop-color="#EF8D1B"/>
+      <stop offset="0%" stop-color="#ffe56b"/>
+      <stop offset="56%" stop-color="#f9b635"/>
+      <stop offset="100%" stop-color="#ef8e1e"/>
     </radialGradient>
     <linearGradient id="rh-horizon" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#B98338"/>
-      <stop offset="50%" stop-color="#E6B85C"/>
-      <stop offset="100%" stop-color="#B98338"/>
+      <stop offset="0%" stop-color="#ba8639"/>
+      <stop offset="50%" stop-color="#e9bd62"/>
+      <stop offset="100%" stop-color="#ba8639"/>
     </linearGradient>
     <clipPath id="rh-above-horizon">
-      <path d="M 0,0 H 512 V 378 Q 256,298 0,378 Z"/>
+      <path d="M 0,0 H 512 V 376 Q 256,298 0,376 Z"/>
     </clipPath>
   </defs>
 
+  <!-- Full-bleed atmospheric backdrop -->
+  <rect width="512" height="512" fill="url(#rh-bg)"/>
+  <rect width="512" height="512" fill="url(#rh-warm-tr)"/>
+  <rect width="512" height="512" fill="url(#rh-warm-bl)"/>
+
   <g clip-path="url(#rh-above-horizon)">
-    <!-- Five concentric spectral bands with crisp transparent gaps -->
-    <g fill="none" stroke-width="18" stroke-linecap="butt">
-      <circle cx="256" cy="316" r="182" stroke="#F25C54"/>
-      <circle cx="256" cy="316" r="156" stroke="#FBBF36"/>
-      <circle cx="256" cy="316" r="130" stroke="#47C99B"/>
-      <circle cx="256" cy="316" r="104" stroke="#45A1ED"/>
-      <circle cx="256" cy="316" r="78" stroke="#9E68F0"/>
+    <!-- Five bold concentric spectral bands with crisp 6px gaps -->
+    <g fill="none" stroke-width="20" stroke-linecap="butt">
+      <circle cx="256" cy="310" r="184" stroke="url(#rh-coral)"/>
+      <circle cx="256" cy="310" r="158" stroke="url(#rh-gold)"/>
+      <circle cx="256" cy="310" r="132" stroke="url(#rh-mint)"/>
+      <circle cx="256" cy="310" r="106" stroke="url(#rh-azure)"/>
+      <circle cx="256" cy="310" r="80" stroke="url(#rh-violet)"/>
     </g>
     <!-- Low golden sun nestled inside the violet arc -->
-    <circle cx="256" cy="310" r="52" fill="url(#rh-sun)"/>
+    <circle cx="256" cy="308" r="52" fill="url(#rh-sun)"/>
   </g>
 
   <!-- Sweeping tapered Earth horizon crescent -->
-  <path d="M 44,394 Q 256,314 468,394 Q 256,338 44,394 Z" fill="url(#rh-horizon)"/>
+  <path d="M 44,392 Q 256,314 468,392 Q 256,338 44,392 Z" fill="url(#rh-horizon)"/>
 </svg>

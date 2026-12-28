@@ -1233,7 +1233,7 @@ export function rainbowHourFragment(data = {}) {
 		: html``}><article data-rainbow data-sky="${skyState}">
 		<header data-app-header>
 			<a href="${paths.rainbow}" data-brand-lockup>
-				<img src="./icon.svg" alt="" width="52" height="44" />
+				<img src="./icon.svg" alt="" width="44" height="44" />
 				<h1>Rainbow Hour</h1>
 			</a>
 			${coords

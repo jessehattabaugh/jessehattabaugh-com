@@ -223,8 +223,10 @@
 
 				img {
 					flex: none;
-					inline-size: 3.1rem;
-					block-size: auto;
+					inline-size: 2.75rem;
+					block-size: 2.75rem;
+					border-radius: 22%;
+					box-shadow: 0 2px 8px rgb(15 23 42 / 0.1);
 				}
 			}
 
