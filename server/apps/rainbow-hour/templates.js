@@ -520,7 +520,7 @@ function sectionNav({ coords, assessment, vapidPublicKey }) {
 	}
 	return html`<nav aria-label="Rainbow Hour sections" data-section-nav>
 		<a href="#forecast" aria-current="true">Forecast</a>
-		${vapidPublicKey ? html`<a href="#alerts">Alerts</a>` : html``}
+		${vapidPublicKey ? html`<a href="#notifications">Notifications</a>` : html``}
 		<a href="#photos">Sightings</a>
 	</nav>`;
 }
@@ -779,16 +779,17 @@ function notificationsSection({ coords, assessment, user, vapidPublicKey, values
 		return html``;
 	}
 	const desc = describeScoreThreshold(scoreThreshold);
-	return html`<section id="alerts" tabindex="-1" aria-labelledby="rainbow-notifications-heading" data-notifications>
-		<div class="card" data-alerts-bar>
-			<div data-alerts-copy>
-				<span data-alerts-icon>${bellIcon}</span>
-				<div>
-					<h2 id="rainbow-notifications-heading">Push Notifications</h2>
-					<p>Scanning your sky every 5 min during Rainbow Hour</p>
+	return html`<section id="notifications" tabindex="-1" aria-labelledby="rainbow-notifications-heading" data-notifications>
+		<div class="card" data-notifications-card>
+			<div data-notifications-header>
+				<div data-notifications-copy>
+					<span data-notifications-icon>${bellIcon}</span>
+					<div>
+						<h2 id="rainbow-notifications-heading">Notifications</h2>
+						<p>Scanning your sky every 5 min during Rainbow Hour</p>
+					</div>
 				</div>
-			</div>
-			${user
+				${user
 		? pushSubscription({
 			action: paths.rainbowPush,
 			returnTo: paths.rainbow,
@@ -796,11 +797,9 @@ function notificationsSection({ coords, assessment, user, vapidPublicKey, values
 			label: 'Enable Rainbow Hour Notifications',
 		})
 		: html`<a href="${paths.login}?returnTo=${encodeURIComponent(paths.rainbow)}" class="btn" data-primary-cta>Enable Rainbow Hour Notifications</a>`}
-		</div>
-		${user && html`<p role="status" aria-label="Browser features" data-browser-status></p>`}
-
-		<div class="card" data-sensitivity-card>
-			<form method="get" action="${paths.rainbow}" data-target="#main" data-threshold-form aria-label="Alert sensitivity">
+			</div>
+			${user && html`<p role="status" aria-label="Browser features" data-browser-status></p>`}
+			<form method="get" action="${paths.rainbow}" data-target="#main" data-threshold-form aria-label="Notification sensitivity">
 				<input type="hidden" name="lat" value="${values.lat || String(coords.latitude)}" />
 				<input type="hidden" name="lon" value="${values.lon || String(coords.longitude)}" />
 				${values.maxAngle && maxAngle !== undefined ? html`<input type="hidden" name="maxAngle" value="${String(maxAngle)}" />` : html``}
@@ -808,7 +807,6 @@ function notificationsSection({ coords, assessment, user, vapidPublicKey, values
 				${values.rainRadius && rainRadiusMi !== undefined ? html`<input type="hidden" name="rainRadius" value="${String(rainRadiusMi)}" />` : html``}
 				${values.maxCloud && maxSunCloudPct !== undefined ? html`<input type="hidden" name="maxCloud" value="${String(maxSunCloudPct)}" />` : html``}
 				${values.minRainProb && minRainProbPct !== undefined ? html`<input type="hidden" name="minRainProb" value="${String(minRainProbPct)}" />` : html``}
-				<p data-eyebrow>Alert Sensitivity</p>
 				<h3>Notify me at Rainbow Score</h3>
 				<div data-threshold-readout>
 					<output for="score-threshold" data-threshold-output>${scoreThreshold}%+</output>
@@ -817,7 +815,7 @@ function notificationsSection({ coords, assessment, user, vapidPublicKey, values
 				<p data-threshold-hint>${desc.frequencyHint}</p>
 				${thresholdDiagramSvg(desc)}
 				<div data-slider-wrap>
-					<label for="score-threshold" class="sr-only">Minimum rainbow score for alerts</label>
+					<label for="score-threshold" class="sr-only">Minimum rainbow score for notifications</label>
 					<input id="score-threshold" name="threshold" type="range" min="${SCORE_THRESHOLD_MIN}" max="${SCORE_THRESHOLD_MAX}" step="5" value="${scoreThreshold}" aria-valuetext="${scoreThreshold}% — ${desc.tierLabel}" style="--control-value: ${scoreThreshold}; --attr-min: ${SCORE_THRESHOLD_MIN}; --attr-max: ${SCORE_THRESHOLD_MAX};" />
 					<div data-slider-scale aria-hidden="true"><span>0%</span><span>100%</span></div>
 				</div>
@@ -827,7 +825,7 @@ function notificationsSection({ coords, assessment, user, vapidPublicKey, values
 		return html`<a href="${rainbowHref(values, { threshold: String(preset.value) })}" data-preset="${preset.value}" data-target="#main"${isCurrent ? html` aria-current="true"` : html``}>${preset.label} ${preset.value}%</a>`;
 	})}
 				</div>
-				<button type="submit" class="btn btn--outline" data-nojs-only>Save alert threshold</button>
+				<button type="submit" class="btn btn--outline" data-nojs-only>Save notification threshold</button>
 			</form>
 		</div>
 	</section>`;

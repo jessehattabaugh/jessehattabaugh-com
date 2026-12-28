@@ -83,7 +83,7 @@
 	html:has([data-header-shell]) {
 		scroll-padding-top: 5.5rem;
 	}
-	@media (width < 40rem) {
+	@media (width < 48rem) {
 		html:has([data-section-nav]) {
 			scroll-padding-top: 8rem;
 		}
@@ -207,7 +207,7 @@
 			align-items: center;
 			justify-content: space-between;
 			gap: 0.5rem 0.875rem;
-			padding-inline: max(1rem, calc(50vw - 22rem));
+			padding-inline: max(1rem, calc(50vw - 28rem));
 			padding-block: 0.55rem;
 			background: rgb(255 255 255 / 0.78);
 			border-block-end: 1px solid rgb(15 23 42 / 0.08);
@@ -253,12 +253,12 @@
 				scroll-target-group: auto;
 
 				a {
-					flex: 1 1 0;
+					flex: 1 1 auto;
 					display: inline-flex;
 					align-items: center;
 					justify-content: center;
 					min-block-size: 44px;
-					padding: 0.25rem 0.85rem;
+					padding: 0.25rem clamp(0.5rem, 2vw, 0.85rem);
 					border-radius: var(--radius-pill);
 					font-size: 0.84rem;
 					font-weight: 600;
@@ -289,7 +289,7 @@
 				}
 			}
 
-			@media (width < 40rem) {
+			@media (width < 48rem) {
 				nav[data-section-nav] {
 					order: 3;
 					flex: 1 0 100%;
@@ -344,7 +344,7 @@
 			gap: 0.875rem;
 			overflow-anchor: none;
 
-			@media (width < 40rem) {
+			@media (width < 48rem) {
 				scroll-margin-block-start: 8rem;
 			}
 		}
@@ -395,7 +395,7 @@
 		:is(
 			[data-primary-cta],
 			[data-manual-form] button[type='submit'],
-			[data-alerts-bar] push-subscription :is(form > button:not([aria-pressed='true']), [data-push-instructions])
+			[data-notifications-header] push-subscription :is(form > button:not([aria-pressed='true']), [data-push-instructions])
 		) {
 			background-color: #6d28d9;
 			background-image: var(--spec-cta-gradient);
@@ -871,70 +871,80 @@
 			}
 		}
 
-		/* Alerts & interactive threshold slider section */
+		/* Notifications & interactive threshold slider section */
 		[data-notifications] {
-			[data-alerts-bar] {
-				display: flex;
-				flex-wrap: wrap;
-				align-items: center;
-				justify-content: space-between;
-				gap: 0.75rem 1rem;
-				padding: 1rem 1.25rem;
-
-				[data-alerts-copy] {
-					display: flex;
-					align-items: center;
-					gap: 0.75rem;
-
-					[data-alerts-icon] {
-						display: grid;
-						place-items: center;
-						inline-size: 2.5rem;
-						block-size: 2.5rem;
-						border-radius: 50%;
-						background: #ecfdf5;
-						color: #047857;
-						flex: none;
-					}
-
-					h2 {
-						margin: 0;
-						font-size: 1rem;
-						font-weight: 700;
-						color: var(--ink-primary);
-					}
-					p {
-						margin: 0.125rem 0 0;
-						font-size: 0.8125rem;
-						color: var(--ink-muted);
-					}
-				}
-
-				push-subscription {
-					--push-subscription-accent: #047857;
-					--push-subscription-accent-soft: #ecfdf5;
-					--push-subscription-border: #10b981;
-					--push-subscription-text: var(--ink-primary);
-					--push-subscription-radius: 9999px;
-					margin: 0;
-				}
-			}
-
-			[data-sensitivity-card] {
+			[data-notifications-card] {
+				display: grid;
+				gap: 1rem;
 				padding: clamp(1.125rem, 3.5vw, 1.5rem);
+
+				[data-notifications-header] {
+					display: flex;
+					flex-wrap: wrap;
+					align-items: center;
+					justify-content: space-between;
+					gap: 0.75rem 1rem;
+
+					[data-notifications-copy] {
+						display: flex;
+						align-items: center;
+						gap: 0.75rem;
+
+						[data-notifications-icon] {
+							display: grid;
+							place-items: center;
+							inline-size: 2.5rem;
+							block-size: 2.5rem;
+							border-radius: 50%;
+							background: #ecfdf5;
+							color: #047857;
+							flex: none;
+						}
+
+						h2 {
+							margin: 0;
+							font-family: var(--font-display);
+							font-size: 1.25rem;
+							font-weight: 800;
+							letter-spacing: -0.02em;
+							color: var(--ink-primary);
+						}
+						p {
+							margin: 0.125rem 0 0;
+							font-size: 0.8125rem;
+							color: var(--ink-muted);
+						}
+					}
+
+					push-subscription {
+						--push-subscription-accent: #047857;
+						--push-subscription-accent-soft: #ecfdf5;
+						--push-subscription-border: #10b981;
+						--push-subscription-text: var(--ink-primary);
+						--push-subscription-radius: 9999px;
+						margin: 0;
+					}
+				}
+
+				[data-browser-status] {
+					margin: 0;
+					font-size: 0.84rem;
+					color: var(--ink-muted);
+				}
 
 				form[data-threshold-form] {
 					display: grid;
 					gap: 0.75rem;
 					margin: 0;
+					border-block-start: 1px solid var(--color-border);
+					padding-block-start: 1rem;
 
-					> [data-eyebrow] { justify-self: start; }
 					h3 {
 						margin: 0;
 						font-family: var(--font-display);
-						font-size: 1.25rem;
+						font-size: 1.05rem;
 						font-weight: 700;
-						letter-spacing: -0.02em;
+						letter-spacing: -0.015em;
 						color: var(--ink-primary);
 					}
 				}
@@ -1558,7 +1568,7 @@
 		[data-rainbow] :is(
 			[data-primary-cta],
 			[data-manual-form] button[type='submit'],
-			[data-alerts-bar] push-subscription :is(form > button:not([aria-pressed='true']), [data-push-instructions]),
+			[data-notifications-header] push-subscription :is(form > button:not([aria-pressed='true']), [data-push-instructions]),
 			[data-threshold-presets] a[aria-current='true']
 		),
 		rainbow-hour dialog[data-compose-dialog] [data-composer-submit] {
