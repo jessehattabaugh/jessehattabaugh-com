@@ -95,7 +95,9 @@ test('alert threshold slider and quick-select presets update the reactive infogr
 		assertVertexGeometry(highGeom, 16);
 		const highRainbowLeft = (await readVar('--sim-rainbow-x')) - 100 * (await readVar('--sim-rainbow-scale'));
 		expect(highRainbowLeft).toBeGreaterThan(280);
-		expect(await readVar('--sim-arc-opacity')).toBeGreaterThan(lowArcOpacity);
+		const highArcOpacity = await readVar('--sim-arc-opacity');
+		expect(highArcOpacity).toBeGreaterThan(lowArcOpacity);
+		expect(highArcOpacity).toBeLessThan(1);
 		const lowRainbowAngle = (Math.atan2(lowGeom.reflect.y1 - lowGeom.reflect.y2, lowGeom.reflect.x2 - lowGeom.reflect.x1) * 180) / Math.PI;
 		const highRainbowAngle = (Math.atan2(highGeom.reflect.y1 - highGeom.reflect.y2, highGeom.reflect.x2 - highGeom.reflect.x1) * 180) / Math.PI;
 		expect(highRainbowAngle).toBeGreaterThan(lowRainbowAngle);

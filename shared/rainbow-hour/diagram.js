@@ -52,7 +52,7 @@ export function describeScoreThreshold(rawThreshold) {
 	const rainbowX = rainX - 26;
 	const rainbowY = Math.round(74 + sunRatio * 54);
 	const rainbowScale = Number((1.08 - rainRatio * 0.36).toFixed(3));
-	const arcOpacity = Number((0.52 + t * 0.48).toFixed(2));
+	const arcOpacity = Number((0.46 + t * 0.36).toFixed(2));
 
 	const fmt = (/** @type {number} */ n) => { return Number(n.toFixed(1)); };
 	const rayStartX = fmt(sunX + 18 * Math.cos(sunRad));
@@ -162,7 +162,7 @@ export function describeLiveSkyDiagram(assessment) {
 
 	const rainbowX = rainX - 26;
 	const rainbowScale = Number((1.08 - rainRatio * 0.36).toFixed(3));
-	const arcOpacity = Number(Math.max(0.14, Math.min(1, assessment.score / 100 || (assessment.upcomingScore ?? 0) / 100 || 0.25)).toFixed(2));
+	const arcOpacity = Number(Math.max(0.14, Math.min(0.82, assessment.score / 100 || (assessment.upcomingScore ?? 0) / 100 || 0.25)).toFixed(2));
 
 	const shortDir = direction.split('-').map((part) => { return part[0]?.toUpperCase() ?? ''; }).join('');
 	let rainLabel = 'Dry opposite sun';
