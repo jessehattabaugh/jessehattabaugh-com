@@ -1,10 +1,6 @@
 import { sunPosition } from '../../../shared/rainbow-hour/solar.js';
 import {
 	RAINBOW_SUN_ALT_MIN_DEG,
-	RAINBOW_SUN_ALT_DEFAULT_MAX_DEG,
-	RAIN_RADIUS_DEFAULT_MI,
-	MAX_SUN_CLOUD_DEFAULT_PCT,
-	MIN_RAIN_PROB_DEFAULT_PCT,
 	MAX_AUTO_TERRAIN_ALLOWANCE_DEG,
 	altitudeSunAllowanceDeg,
 	normalizeMaxSunAngle,
@@ -14,10 +10,8 @@ import {
 	normalizeMinRainProbPct,
 	assessRainbowHour,
 } from '../../../shared/rainbow-hour/rainbow.js';
-import {
-	SCORE_THRESHOLD_DEFAULT,
-	normalizeScoreThreshold,
-} from '../../../shared/rainbow-hour/threshold.js';
+import { normalizeScoreThreshold } from '../../../shared/rainbow-hour/threshold.js';
+import { serializeForecastParams } from '../../../shared/rainbow-hour/params.js';
 import { fetchRainbowWeather } from '../../../shared/rainbow-hour/weather.js';
 import { paths } from '../../../shared/routes.js';
 import {
@@ -190,28 +184,16 @@ export async function rainbowWakeCron(env) {
 
 				const body = formatRainbowAlertBody(assessment);
 
-				const linkParams = new URLSearchParams({
-					lat: String(latitude),
-					lon: String(longitude),
+				const linkParams = serializeForecastParams({
+					latitude,
+					longitude,
+					maxSunAngle: sample.maxAlt,
+					altitudeM: sample.altitudeM,
+					rainRadiusMi: sample.rainRadiusMi,
+					maxSunCloudPct: sample.maxCloud,
+					minRainProbPct: sample.minRainProb,
+					scoreThreshold: sample.scoreThreshold,
 				});
-				if (sample.scoreThreshold !== null && sample.scoreThreshold !== SCORE_THRESHOLD_DEFAULT) {
-					linkParams.set('threshold', String(sample.scoreThreshold));
-				}
-				if (sample.maxAlt !== RAINBOW_SUN_ALT_DEFAULT_MAX_DEG) {
-					linkParams.set('maxAngle', String(sample.maxAlt));
-				}
-				if (sample.altitudeM !== null) {
-					linkParams.set('alt', String(sample.altitudeM));
-				}
-				if (sample.rainRadiusMi !== RAIN_RADIUS_DEFAULT_MI) {
-					linkParams.set('rainRadius', String(sample.rainRadiusMi));
-				}
-				if (sample.maxCloud !== MAX_SUN_CLOUD_DEFAULT_PCT) {
-					linkParams.set('maxCloud', String(sample.maxCloud));
-				}
-				if (sample.minRainProb !== MIN_RAIN_PROB_DEFAULT_PCT) {
-					linkParams.set('minRainProb', String(sample.minRainProb));
-				}
 
 				const payload = JSON.stringify({
 					type: 'rainbow-alert',

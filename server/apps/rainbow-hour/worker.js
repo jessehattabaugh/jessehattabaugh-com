@@ -30,6 +30,7 @@ import {
 	SCORE_THRESHOLD_MAX,
 	parseScoreThreshold,
 } from '../../../shared/rainbow-hour/threshold.js';
+import { readForecastValues } from '../../../shared/rainbow-hour/params.js';
 import { findCurrentOrNextRainbowHour } from '../../../shared/rainbow-hour/solar.js';
 import { fetchDirectionalRainbowWeather } from '../../../shared/rainbow-hour/weather.js';
 import {
@@ -125,34 +126,15 @@ function parseTuningParams({ rawMaxAngle, rawAlt, rawRainRadius, rawMaxCloud, ra
 async function loadForecastContext({ ctx, origin, params, nowMs }) {
 	const lat = params.get('lat');
 	const lon = params.get('lon');
-	const rawMaxAngle = params.get('maxAngle');
-	const rawAlt = params.get('alt');
-	const rawRainRadius = params.get('rainRadius');
-	const rawMaxCloud = params.get('maxCloud');
-	const rawMinRainProb = params.get('minRainProb');
-	const rawThreshold = params.get('threshold');
-	const rawFeed = params.get('feed');
-	const feed = rawFeed === 'nearby' || rawFeed === 'recent' ? rawFeed : undefined;
-
 	const tuning = parseTuningParams({
-		rawMaxAngle,
-		rawAlt,
-		rawRainRadius,
-		rawMaxCloud,
-		rawMinRainProb,
-		rawThreshold,
+		rawMaxAngle: params.get('maxAngle'),
+		rawAlt: params.get('alt'),
+		rawRainRadius: params.get('rainRadius'),
+		rawMaxCloud: params.get('maxCloud'),
+		rawMinRainProb: params.get('minRainProb'),
+		rawThreshold: params.get('threshold'),
 	});
-	const values = {
-		lat: lat ?? '',
-		lon: lon ?? '',
-		maxAngle: rawMaxAngle ?? '',
-		alt: rawAlt ?? '',
-		rainRadius: rawRainRadius ?? '',
-		maxCloud: rawMaxCloud ?? '',
-		minRainProb: rawMinRainProb ?? '',
-		threshold: rawThreshold ?? '',
-		...(feed ? { feed } : {}),
-	};
+	const values = readForecastValues(params);
 	const tuningProps = {
 		maxAngle: tuning.maxAngleValid ? tuning.maxAngle : undefined,
 		altitudeM: tuning.altitudeValid ? tuning.altitudeM : null,

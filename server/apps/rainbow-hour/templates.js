@@ -48,6 +48,10 @@ import {
 	SCORE_THRESHOLD_PRESETS,
 } from '../../../shared/rainbow-hour/threshold.js';
 import {
+	FORECAST_SETTING_FIELDS,
+	forecastValuesToParams,
+} from '../../../shared/rainbow-hour/params.js';
+import {
 	describeScoreThreshold,
 	describeLiveSkyDiagram,
 	formatMaxAngleHint,
@@ -58,18 +62,7 @@ import {
 } from '../../../shared/rainbow-hour/diagram.js';
 /** @import { RainbowPost } from './data.js' */
 
-/**
- * @typedef {object} RainbowValues
- * @property {string} [lat]
- * @property {string} [lon]
- * @property {string} [maxAngle]
- * @property {string} [alt]
- * @property {string} [rainRadius]
- * @property {string} [maxCloud]
- * @property {string} [minRainProb]
- * @property {string} [threshold]
- * @property {string} [feed]
- */
+/** @typedef {import('../../../shared/rainbow-hour/params.js').ForecastValues} RainbowValues */
 
 /**
  * @typedef {object} RainbowPostValues
@@ -170,16 +163,27 @@ function formatCompassLabel(direction) {
  * @param {Record<string, string | undefined>} [extra]
  */
 export function rainbowHref(values = {}, extra = {}) {
-	const params = new URLSearchParams();
-	for (const key of /** @type {const} */ (['lat', 'lon', 'maxAngle', 'alt', 'rainRadius', 'maxCloud', 'minRainProb', 'threshold', 'feed'])) {
-		const val = values[key];
-		if (val) { params.set(key, val); }
-	}
-	for (const [key, val] of Object.entries(extra)) {
-		if (val !== undefined && val !== '') { params.set(key, val); }
-		else if (val === undefined && key in extra) { params.delete(key); }
-	}
+	const params = forecastValuesToParams(values, extra);
 	return params.size ? `${paths.rainbow}?${params}` : paths.rainbow;
+}
+
+/**
+ * Render hidden inputs for active non-excluded forecast settings.
+ * @param {RainbowValues} values
+ * @param {Record<string, number | null | undefined>} resolved
+ * @param {readonly string[]} [exclude]
+ */
+function hiddenForecastSettings(values, resolved, exclude = []) {
+	const excluded = new Set(exclude);
+	return FORECAST_SETTING_FIELDS
+		.filter((field) => {
+			if (excluded.has(field.param)) { return false; }
+			const val = resolved[field.prop];
+			return Boolean(values[field.param]) && val !== null && val !== undefined;
+		})
+		.map((field) => {
+			return html`<input type="hidden" name="${field.param}" value="${String(resolved[field.prop])}" />`;
+		});
 }
 
 /** @param {string} id */
@@ -353,12 +357,14 @@ function manualLocationForm({ values = {}, openManual = false, maxAngle, altitud
 			<input id="lat" name="lat" type="number" step="any" min="-90" max="90" enterkeyhint="next" required value="${values.lat ?? ''}" />
 			<label for="lon">Longitude</label>
 			<input id="lon" name="lon" type="number" step="any" min="-180" max="180" enterkeyhint="done" required value="${values.lon ?? ''}" />
-			${values.maxAngle && maxAngle !== undefined ? html`<input type="hidden" name="maxAngle" value="${String(maxAngle)}" />` : html``}
-			${values.alt && altitudeM !== null && altitudeM !== undefined ? html`<input type="hidden" name="alt" value="${String(altitudeM)}" />` : html``}
-			${values.rainRadius && rainRadiusMi !== undefined ? html`<input type="hidden" name="rainRadius" value="${String(rainRadiusMi)}" />` : html``}
-			${values.maxCloud && maxSunCloudPct !== undefined ? html`<input type="hidden" name="maxCloud" value="${String(maxSunCloudPct)}" />` : html``}
-			${values.minRainProb && minRainProbPct !== undefined ? html`<input type="hidden" name="minRainProb" value="${String(minRainProbPct)}" />` : html``}
-			${values.threshold && scoreThreshold !== undefined ? html`<input type="hidden" name="threshold" value="${String(scoreThreshold)}" />` : html``}
+			${hiddenForecastSettings(values, {
+		maxSunAngle: maxAngle,
+		altitudeM,
+		rainRadiusMi,
+		maxSunCloudPct,
+		minRainProbPct,
+		scoreThreshold,
+	})}
 			<button type="submit" class="btn">${submitLabel}</button>
 		</form></search>
 	</div>`;
@@ -382,7 +388,7 @@ function tuningForm({ coords, values = {}, maxAngle, altitudeM, rainRadiusMi, ma
 	return html`<search><form method="get" action="${paths.rainbow}" data-target="#main" aria-label="Rainbow forecast settings" data-tuning-form>
 		<input type="hidden" name="lat" value="${values.lat || String(coords.latitude)}" />
 		<input type="hidden" name="lon" value="${values.lon || String(coords.longitude)}" />
-		${values.threshold && scoreThreshold !== undefined ? html`<input type="hidden" name="threshold" value="${String(scoreThreshold)}" />` : html``}
+		${hiddenForecastSettings(values, { scoreThreshold }, ['maxAngle', 'alt', 'rainRadius', 'maxCloud', 'minRainProb'])}
 		<fieldset><legend>Tune your rainbow radar</legend>
 		<div data-tuning-grid>
 			<div data-tuning-field>
@@ -659,11 +665,13 @@ function notificationsSection({ coords, assessment, user, vapidPublicKey, values
 			<form method="get" action="${paths.rainbow}" data-target="#main" data-threshold-form aria-label="Notification sensitivity">
 				<input type="hidden" name="lat" value="${values.lat || String(coords.latitude)}" />
 				<input type="hidden" name="lon" value="${values.lon || String(coords.longitude)}" />
-				${values.maxAngle && maxAngle !== undefined ? html`<input type="hidden" name="maxAngle" value="${String(maxAngle)}" />` : html``}
-				${values.alt && altitudeM !== null && altitudeM !== undefined ? html`<input type="hidden" name="alt" value="${String(altitudeM)}" />` : html``}
-				${values.rainRadius && rainRadiusMi !== undefined ? html`<input type="hidden" name="rainRadius" value="${String(rainRadiusMi)}" />` : html``}
-				${values.maxCloud && maxSunCloudPct !== undefined ? html`<input type="hidden" name="maxCloud" value="${String(maxSunCloudPct)}" />` : html``}
-				${values.minRainProb && minRainProbPct !== undefined ? html`<input type="hidden" name="minRainProb" value="${String(minRainProbPct)}" />` : html``}
+				${hiddenForecastSettings(values, {
+		maxSunAngle: maxAngle,
+		altitudeM,
+		rainRadiusMi,
+		maxSunCloudPct,
+		minRainProbPct,
+	}, ['threshold'])}
 				<h3>Notify me at Rainbow Score</h3>
 				<div data-threshold-readout>
 					<output for="score-threshold" data-threshold-output>${scoreThreshold}%+</output>

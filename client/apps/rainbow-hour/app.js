@@ -30,6 +30,7 @@ import {
 	parseScoreThreshold,
 	normalizeScoreThreshold,
 } from '../../../shared/rainbow-hour/threshold.js';
+import { serializeForecastParams } from '../../../shared/rainbow-hour/params.js';
 import {
 	describeScoreThreshold,
 	formatMaxAngleHint,
@@ -499,35 +500,18 @@ export class RainbowHour extends HTMLElement {
 	async #loadForecast(state, signal, { pushState }) {
 		const url = new URL(location.pathname, location.origin);
 		const currentParams = new URLSearchParams(location.search);
-		url.searchParams.set('lat', String(state.latitude));
-		url.searchParams.set('lon', String(state.longitude));
-		if (state.maxSunAngle !== RAINBOW_SUN_ALT_DEFAULT_MAX_DEG) {
-			url.searchParams.set('maxAngle', String(state.maxSunAngle));
-		}
-		if (state.altitudeM !== null) {
-			url.searchParams.set('alt', String(state.altitudeM));
-		}
-		if (state.rainRadiusMi !== RAIN_RADIUS_DEFAULT_MI) {
-			url.searchParams.set('rainRadius', String(state.rainRadiusMi));
-		}
-		if (state.maxSunCloudPct !== MAX_SUN_CLOUD_DEFAULT_PCT) {
-			url.searchParams.set('maxCloud', String(state.maxSunCloudPct));
-		}
-		if (state.minRainProbPct !== MIN_RAIN_PROB_DEFAULT_PCT) {
-			url.searchParams.set('minRainProb', String(state.minRainProbPct));
-		}
-		if (state.scoreThreshold !== SCORE_THRESHOLD_DEFAULT) {
-			url.searchParams.set('threshold', String(state.scoreThreshold));
-		}
 		const keysToPreserve = pushState
 			? PRESERVED_NAV_PARAMS
 			: [...PRESERVED_NAV_PARAMS, ...PRESERVED_RESTORE_PARAMS];
+		/** @type {Record<string, string>} */
+		const preserved = {};
 		for (const key of keysToPreserve) {
 			const val = currentParams.get(key);
 			if (val !== null && val !== '') {
-				url.searchParams.set(key, val);
+				preserved[key] = val;
 			}
 		}
+		url.search = serializeForecastParams(state, preserved).toString();
 		const requestedDialog = url.searchParams.has('compose') || url.searchParams.has('replyTo');
 		const target = document.querySelector('#main') ?? this.closest('main');
 		if (!target) {
