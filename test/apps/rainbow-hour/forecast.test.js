@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openSkyDetails } from './fixtures.js';
 
 // No weather fixtures or intercepted requests: use the deployed Worker and live
 // Open-Meteo. Both a forecast verdict and the documented service-unavailable
@@ -54,10 +55,7 @@ test('manual coordinates reveal hidden inputs and render a forecast with or with
 	await expect(page.getByRole('heading', { name: 'Notifications', exact: true })).toBeVisible();
 
 	// Off-hours compact mode tucks the diagram, factor breakdown, and solar note inside a disclosure.
-	const details = page.locator('details[data-sky-details]');
-	if ((await details.count()) > 0 && !(await details.evaluate((el) => { return el instanceof HTMLDetailsElement && el.open; }))) {
-		await details.locator('summary').click();
-	}
+	await openSkyDetails(page);
 	await expect(page.locator('[data-calculated-at]')).toContainText('sun height shifts daily with your latitude and the seasons');
 	await expect(page.locator('[data-solar-note]')).toContainText('Today’s sun peaks at');
 	await expect(page.locator('[data-solar-note]')).toContainText('20°');

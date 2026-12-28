@@ -1,6 +1,7 @@
 /**
  * Notification score threshold constants, validation, presets, and tier copy.
  */
+import { parseBoundedInt } from './geometry.js';
 
 /** Default minimum rainbow score (%) that triggers a push notification. */
 export const SCORE_THRESHOLD_DEFAULT = 70;
@@ -24,28 +25,8 @@ export const SCORE_THRESHOLD_PRESETS = /** @type {const} */ ([
  * @returns {number | null}
  */
 export function parseScoreThreshold(raw) {
-	if (raw === null || raw === undefined) {
-		return null;
-	}
-	if (typeof raw === 'string') {
-		const trimmed = raw.trim();
-		if (!trimmed) {
-			return null;
-		}
-		const parsed = Number(trimmed);
-		return Number.isInteger(parsed)
-			&& parsed >= SCORE_THRESHOLD_MIN
-			&& parsed <= SCORE_THRESHOLD_MAX
-			&& (parsed - SCORE_THRESHOLD_MIN) % SCORE_THRESHOLD_STEP === 0
-			? parsed
-			: null;
-	}
-	return Number.isInteger(raw)
-		&& raw >= SCORE_THRESHOLD_MIN
-		&& raw <= SCORE_THRESHOLD_MAX
-		&& (raw - SCORE_THRESHOLD_MIN) % SCORE_THRESHOLD_STEP === 0
-		? raw
-		: null;
+	const parsed = parseBoundedInt(raw, SCORE_THRESHOLD_MIN, SCORE_THRESHOLD_MAX);
+	return parsed !== null && (parsed - SCORE_THRESHOLD_MIN) % SCORE_THRESHOLD_STEP === 0 ? parsed : null;
 }
 
 /**

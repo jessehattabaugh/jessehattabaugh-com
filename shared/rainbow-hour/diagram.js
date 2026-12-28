@@ -28,7 +28,6 @@ export function describeScoreThreshold(rawThreshold) {
 	const clearSkyMinPct = 100 - maxBlockingCloudPct;
 	const minRainProbPct = Math.round(15 + t * 60);
 	const rainDistanceMi = Math.round(22 - t * 14);
-	const arcOpacity = Number((0.18 + t * 0.82).toFixed(2));
 
 	// Optical geometry in a 560×240 coordinate space for the 6-layer diagram + SVG overlay.
 	const sunRatio = (maxSunAngleDeg - 16) / 24;
@@ -92,7 +91,6 @@ export function describeScoreThreshold(rawThreshold) {
 		clearSkyMinPct,
 		minRainProbPct,
 		rainDistanceMi,
-		arcOpacity,
 		sunBarPct: Math.round(35 + t * 65),
 		cloudBarPct: clearSkyMinPct,
 		rainBarPct: minRainProbPct,

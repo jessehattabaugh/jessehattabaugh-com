@@ -1,20 +1,5 @@
 import { test, expect } from '@playwright/test';
-
-/** @param {import('@playwright/test').Page} page */
-async function openAdvanced(page) {
-	const drawer = page.locator('details[data-advanced-tuning]');
-	if (!(await drawer.evaluate((el) => { return el instanceof HTMLDetailsElement && el.open; }))) {
-		await drawer.locator('summary').click();
-	}
-}
-
-/** @param {import('@playwright/test').Page} page */
-async function openSkyDetails(page) {
-	const details = page.locator('details[data-sky-details]');
-	if ((await details.count()) > 0 && !(await details.evaluate((el) => { return el instanceof HTMLDetailsElement && el.open; }))) {
-		await details.locator('summary').click();
-	}
-}
+import { openAdvanced, openSkyDetails } from './fixtures.js';
 
 test('alert threshold slider and quick-select presets update the reactive infographic and persist', async ({ page, javaScriptEnabled }) => {
 	await page.goto('/apps/rainbow-hour/?lat=40.7128&lon=-74.006');
