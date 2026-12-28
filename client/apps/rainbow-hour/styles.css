@@ -19,13 +19,16 @@
 	/* Keep the outdoor-legible atmospheric light canvas in every OS theme. */
 	:root:has([data-app='rainbow-hour']) {
 		color-scheme: light;
-		--bg-sky-base: #f2f7fd;
-		--bg-sky:
-			radial-gradient(ellipse 75% 55% at 92% 14%, rgb(255 232 194 / 0.85), transparent 65%),
-			radial-gradient(ellipse 70% 55% at 10% 8%, rgb(214 235 255 / 0.92), transparent 65%),
-			radial-gradient(ellipse 65% 55% at 88% 82%, rgb(228 222 255 / 0.65), transparent 65%),
-			radial-gradient(ellipse 70% 55% at 12% 88%, rgb(219 238 255 / 0.78), transparent 65%),
-			var(--bg-sky-base);
+		--sky-blue: #d6ecff;
+		--sky-lavender: #dbe6fc;
+		--golden-hour: #fef0db;
+		--sky-base: #f7f8fc;
+		--bg-rainbow-hour:
+			radial-gradient(circle at 0% 0%, var(--sky-blue) 0%, transparent 55%),
+			radial-gradient(circle at 100% 0%, var(--golden-hour) 0%, transparent 55%),
+			radial-gradient(circle at 0% 100%, var(--golden-hour) 0%, transparent 55%),
+			radial-gradient(circle at 100% 100%, var(--sky-lavender) 0%, transparent 55%),
+			var(--sky-base);
 		--surface-card: rgb(255 255 255 / 0.88);
 		--ink-primary: #0f172a;
 		--ink-muted: #475569;
@@ -38,7 +41,7 @@
 		--spec-gradient: linear-gradient(90deg, #ff5e62 0%, #f79d2e 26%, #2ec78f 52%, #29a2ec 76%, #9562f4 100%);
 		--spec-cta-gradient: var(--spec-gradient);
 
-		--color-bg: var(--bg-sky-base);
+		--color-bg: var(--sky-base);
 		--color-surface: var(--surface-card);
 		--color-surface-subtle: rgb(241 245 249 / 0.82);
 		--color-text: var(--ink-primary);
@@ -59,37 +62,17 @@
 		--radius-lg: 1.5rem;
 		--radius-pill: 9999px;
 		accent-color: var(--color-accent);
-		background: var(--bg-sky-base);
+		background: var(--sky-base);
 	}
-	:root:has([data-sky='rainbow']) {
-		--bg-sky:
-			radial-gradient(ellipse 75% 55% at 92% 14%, rgb(255 224 204 / 0.88), transparent 65%),
-			radial-gradient(ellipse 70% 55% at 10% 8%, rgb(252 231 243 / 0.82), transparent 65%),
-			radial-gradient(ellipse 65% 55% at 88% 82%, rgb(221 214 254 / 0.72), transparent 65%),
-			radial-gradient(ellipse 70% 55% at 12% 88%, rgb(219 238 255 / 0.82), transparent 65%),
-			#f5f4fd;
-	}
-	:root:has([data-sky='too-cloudy']) {
-		--bg-sky:
-			radial-gradient(ellipse 75% 55% at 92% 14%, rgb(254 243 199 / 0.7), transparent 65%),
-			radial-gradient(ellipse 70% 55% at 10% 8%, rgb(226 232 240 / 0.92), transparent 65%),
-			radial-gradient(ellipse 70% 55% at 80% 84%, rgb(203 213 225 / 0.55), transparent 65%),
-			#eef2f6;
-	}
-	:root:has([data-sky='rain-soon']) {
-		--bg-sky:
-			radial-gradient(ellipse 75% 55% at 92% 14%, rgb(219 234 254 / 0.88), transparent 65%),
-			radial-gradient(ellipse 70% 55% at 10% 8%, rgb(224 242 254 / 0.9), transparent 65%),
-			radial-gradient(ellipse 65% 55% at 88% 82%, rgb(224 231 255 / 0.65), transparent 65%),
-			#eef5fc;
-	}
-	:root:has([data-sky='clear-sky']) {
-		--bg-sky:
-			radial-gradient(ellipse 75% 55% at 92% 14%, rgb(255 232 194 / 0.85), transparent 65%),
-			radial-gradient(ellipse 70% 55% at 10% 8%, rgb(214 235 255 / 0.92), transparent 65%),
-			radial-gradient(ellipse 65% 55% at 88% 82%, rgb(228 222 255 / 0.65), transparent 65%),
-			radial-gradient(ellipse 70% 55% at 12% 88%, rgb(219 238 255 / 0.78), transparent 65%),
-			#f2f7fd;
+	@supports (background: radial-gradient(circle in oklab at 0% 0%, white, transparent)) {
+		:root:has([data-app='rainbow-hour']) {
+			--bg-rainbow-hour:
+				radial-gradient(circle in oklab at 0% 0%, var(--sky-blue) 0%, transparent 55%),
+				radial-gradient(circle in oklab at 100% 0%, var(--golden-hour) 0%, transparent 55%),
+				radial-gradient(circle in oklab at 0% 100%, var(--golden-hour) 0%, transparent 55%),
+				radial-gradient(circle in oklab at 100% 100%, var(--sky-lavender) 0%, transparent 55%),
+				var(--sky-base);
+		}
 	}
 }
 
@@ -110,7 +93,7 @@
 			inset: 0;
 			z-index: -1;
 			pointer-events: none;
-			background: var(--bg-sky);
+			background: var(--bg-rainbow-hour);
 		}
 	}
 
