@@ -96,6 +96,7 @@ export class RainbowThreshold extends HTMLElement {
 			diagram.style.setProperty('--sim-rainbow-x', String(d.rainbowX));
 			diagram.style.setProperty('--sim-rainbow-y', String(d.rainbowY));
 			diagram.style.setProperty('--sim-rainbow-scale', String(d.rainbowScale));
+			diagram.style.setProperty('--sim-arc-opacity', String(d.arcOpacity));
 		}
 
 		setAttrs(this.querySelector('svg[data-sim-overlay]'), {

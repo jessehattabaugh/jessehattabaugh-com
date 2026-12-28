@@ -696,12 +696,20 @@
 				z-index: 1;
 			}
 
+			[data-sim-layer='cone'] {
+				display: block;
+				inset: 0;
+				inline-size: 100%;
+				block-size: 100%;
+				z-index: 2;
+			}
+
 			[data-sim-layer='sun'] {
 				inset-inline-start: calc(104 * var(--u));
 				inset-block-start: 0;
 				inline-size: calc(116 * var(--u));
 				block-size: calc(116 * var(--u));
-				z-index: 2;
+				z-index: 3;
 				transform: translate(-50%, calc(var(--sim-sun-y, 98) * var(--u) - 50%));
 				transition: transform 0.16s ease-out;
 			}
@@ -711,14 +719,14 @@
 				inset-block-start: 0;
 				inline-size: calc(240 * var(--u));
 				block-size: calc(135 * var(--u));
-				z-index: 3;
+				z-index: 4;
 				opacity: var(--sim-cloud-opacity, 0.5);
 				transform: translate(calc(var(--sim-cloud-x, 56) * var(--u) - 50%), calc(var(--sim-cloud-y, 106) * var(--u) - 50%));
 				transition: transform 0.16s ease-out, opacity 0.16s ease-out;
 			}
 
 			[data-sim-layer='landscape'] {
-				z-index: 4;
+				z-index: 5;
 			}
 
 			[data-sim-layer='rain'] {
@@ -726,7 +734,7 @@
 				inset-block-start: calc(64 * var(--u));
 				inline-size: calc(176 * var(--u));
 				block-size: calc(176 * var(--u));
-				z-index: 5;
+				z-index: 6;
 				transform: translateX(calc((var(--sim-rain-x, 468) - 10) * var(--u) - 50%));
 				transition: transform 0.16s ease-out;
 				overflow: visible;
@@ -745,17 +753,6 @@
 				}
 			}
 
-			[data-sim-layer='arc'] {
-				inset-inline-start: 0;
-				inset-block-start: 0;
-				inline-size: calc(248 * var(--u));
-				block-size: calc(139 * var(--u));
-				z-index: 6;
-				transform-origin: 91% 22%;
-				transform: translate(calc((var(--sim-rainbow-x, 472) - 226) * var(--u)), calc((var(--sim-rainbow-y, 96) - 31) * var(--u))) scale(var(--sim-rainbow-scale, 0.85));
-				transition: transform 0.16s ease-out;
-			}
-
 			[data-sim-layer='storm'] {
 				inset-inline-start: 0;
 				inset-block-start: calc(62 * var(--u));
@@ -767,12 +764,24 @@
 				transition: transform 0.16s ease-out;
 			}
 
+			[data-sim-layer='arc'] {
+				inset-inline-start: 0;
+				inset-block-start: 0;
+				inline-size: calc(220 * var(--u));
+				block-size: calc(124 * var(--u));
+				z-index: 8;
+				opacity: var(--sim-arc-opacity, 1);
+				transform-origin: 50% 11%;
+				transform: translate(calc((var(--sim-rainbow-x, 442) - 110) * var(--u)), calc((var(--sim-rainbow-y, 90) - 14) * var(--u))) scale(var(--sim-rainbow-scale, 0.98));
+				transition: transform 0.16s ease-out, opacity 0.16s ease-out;
+			}
+
 			svg:is([data-sky-overlay], [data-sim-overlay]) {
 				display: block;
 				inset: 0;
 				inline-size: 100%;
 				block-size: 100%;
-				z-index: 8;
+				z-index: 9;
 
 				text {
 					paint-order: stroke;
