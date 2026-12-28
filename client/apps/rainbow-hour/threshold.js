@@ -121,6 +121,14 @@ export class RainbowThreshold extends HTMLElement {
 			y2: d.refY,
 		});
 		setAttrs(this.querySelector('[data-sim-angle-arc]'), { d: d.arcPath });
+		setAttrs(this.querySelector('[data-sim-viewer]'), {
+			cx: d.rayEndX,
+			cy: d.rayEndY,
+		});
+		setAttrs(this.querySelector('[data-sim-rain-hit]'), {
+			cx: d.reflectEndX,
+			cy: d.reflectEndY,
+		});
 		const angleText = this.querySelector('[data-sim-angle-text]');
 		if (angleText) {
 			setAttrs(angleText, { x: d.angleTextX, y: d.angleTextY });

@@ -34,17 +34,59 @@ test('alert threshold slider and quick-select presets update the reactive infogr
 		await expect(page).toHaveURL(/threshold=61/);
 		await expect(page.locator('rainbow-hour')).toHaveAttribute('data-threshold', '61');
 
+		const readOverlayGeometry = () => {
+			return diagram.locator('svg[data-sim-overlay]').evaluate((svg) => {
+				const num = (/** @type {string} */ sel, /** @type {string} */ attr) => {
+					return Number(svg.querySelector(sel)?.getAttribute(attr));
+				};
+				const arcD = svg.querySelector('[data-sim-angle-arc]')?.getAttribute('d') ?? '';
+				const arcMatch = /^M\s+([-\d.]+)\s+([-\d.]+)\s+A\s+([-\d.]+)\s+([-\d.]+)\s+0\s+0\s+1\s+([-\d.]+)\s+([-\d.]+)$/.exec(arcD);
+				if (!arcMatch) { throw new Error(`Unexpected angle arc path: ${arcD}`); }
+				return {
+					ray: { x1: num('[data-sim-ray]', 'x1'), y1: num('[data-sim-ray]', 'y1'), x2: num('[data-sim-ray]', 'x2'), y2: num('[data-sim-ray]', 'y2') },
+					ref: { x1: num('[data-sim-ref]', 'x1'), y1: num('[data-sim-ref]', 'y1'), x2: num('[data-sim-ref]', 'x2'), y2: num('[data-sim-ref]', 'y2') },
+					reflect: { x1: num('[data-sim-reflect]', 'x1'), y1: num('[data-sim-reflect]', 'y1'), x2: num('[data-sim-reflect]', 'x2'), y2: num('[data-sim-reflect]', 'y2') },
+					arc: {
+						startX: Number(arcMatch[1]),
+						startY: Number(arcMatch[2]),
+						endX: Number(arcMatch[5]),
+						endY: Number(arcMatch[6]),
+					},
+				};
+			});
+		};
+		/** @param {Awaited<ReturnType<typeof readOverlayGeometry>>} g @param {number} expectedSunDeg */
+		const assertVertexGeometry = (g, expectedSunDeg) => {
+			expect(g.ray.x2).toBe(g.reflect.x1);
+			expect(g.ray.y2).toBe(g.reflect.y1);
+			expect(g.ref.y1).toBe(g.ray.y2);
+			expect(g.ref.y2).toBe(g.ray.y2);
+			expect(g.ref.x1).toBeLessThan(g.ray.x2);
+			expect(g.ref.x2).toBeGreaterThanOrEqual(g.reflect.x2);
+			expect(Math.abs(g.arc.startY - g.ray.y2)).toBeLessThan(0.5);
+			const arcAngleDeg = (Math.atan2(g.ray.y2 - g.arc.endY, g.ray.x2 - g.arc.endX) * 180) / Math.PI;
+			expect(Math.abs(arcAngleDeg - expectedSunDeg)).toBeLessThan(1.5);
+			expect(g.reflect.y2).toBeLessThan(g.reflect.y1);
+		};
+
 		await page.keyboard.press('Home');
 		await expect(output).toHaveText('0%+');
 		await expect(tier).toHaveText('Any Hint');
 		await expect(page).toHaveURL(/threshold=0/);
 		await expect(page.locator('rainbow-hour')).toHaveAttribute('data-threshold', '0');
+		const lowGeom = await readOverlayGeometry();
+		assertVertexGeometry(lowGeom, 40);
 
 		await page.keyboard.press('End');
 		await expect(output).toHaveText('100%+');
 		await expect(tier).toHaveText('Infrequent');
 		await expect(page).toHaveURL(/threshold=100/);
 		await expect(page.locator('rainbow-hour')).toHaveAttribute('data-threshold', '100');
+		const highGeom = await readOverlayGeometry();
+		assertVertexGeometry(highGeom, 16);
+		const lowRainbowAngle = (Math.atan2(lowGeom.reflect.y1 - lowGeom.reflect.y2, lowGeom.reflect.x2 - lowGeom.reflect.x1) * 180) / Math.PI;
+		const highRainbowAngle = (Math.atan2(highGeom.reflect.y1 - highGeom.reflect.y2, highGeom.reflect.x2 - highGeom.reflect.x1) * 180) / Math.PI;
+		expect(highRainbowAngle).toBeGreaterThan(lowRainbowAngle);
 	}
 
 	/** @param {string} name */

@@ -29,15 +29,21 @@ export function describeScoreThreshold(rawThreshold) {
 	const minRainProbPct = Math.round(15 + t * 60);
 	const rainDistanceMi = Math.round(22 - t * 14);
 
-	// Optical geometry in a 560×240 coordinate space for the 6-layer diagram + SVG overlay.
+	// Exact observer-perspective trigonometry in a 560×240 coordinate space for the 6-layer diagram + SVG overlay.
 	const sunRatio = (maxSunAngleDeg - 16) / 24;
 	const clearRatio = (clearSkyMinPct - 15) / 60;
 	const rainRatio = (rainDistanceMi - 8) / 14;
 
+	const viewerX = 244;
+	const viewerY = 186;
 	const sunX = 96;
-	const sunY = Math.round(122 - sunRatio * 84);
+	const dxSun = viewerX - sunX;
+	const sunRad = (maxSunAngleDeg * Math.PI) / 180;
+	const rainbowRad = ((42 - maxSunAngleDeg) * Math.PI) / 180;
+
+	const sunY = Math.round(viewerY - dxSun * Math.tan(sunRad));
 	const cloudX = Math.round(122 - clearRatio * 98);
-	const cloudY = Math.round(Math.max(74, Math.min(120, sunY + 8)));
+	const cloudY = Math.round(Math.max(70, Math.min(148, sunY + 8)));
 	const cloudOpacity = Number((0.96 - clearRatio * 0.74).toFixed(2));
 
 	const rainX = Math.round(404 + rainRatio * 84);
@@ -47,21 +53,21 @@ export function describeScoreThreshold(rawThreshold) {
 	const rainbowY = Math.round(52 + sunRatio * 52);
 	const rainbowScale = Number((1.12 - rainRatio * 0.34).toFixed(3));
 
-	const rayStartX = sunX + 18;
-	const rayStartY = sunY;
-	const rayEndX = rainX - 18;
-	const rayEndY = Math.round(78 + sunRatio * 102);
+	const fmt = (/** @type {number} */ n) => { return Number(n.toFixed(1)); };
+	const rayStartX = fmt(sunX + 18 * Math.cos(sunRad));
+	const rayStartY = fmt(sunY + 18 * Math.sin(sunRad));
+	const rayEndX = viewerX;
+	const rayEndY = viewerY;
 
-	const dx = rayEndX - sunX;
-	const dy = rayEndY - sunY;
+	const dx = viewerX - sunX;
+	const dy = viewerY - sunY;
 	const len = Math.hypot(dx, dy) || 1;
 	const px = -dy / len;
 	const py = dx / len;
-	const coneOriginX = sunX + 8;
-	const coneOriginY = sunY;
-	const r1 = 13;
-	const r2 = 44;
-	const fmt = (/** @type {number} */ n) => { return Number(n.toFixed(1)); };
+	const coneOriginX = sunX + 8 * Math.cos(sunRad);
+	const coneOriginY = sunY + 8 * Math.sin(sunRad);
+	const r1 = 12;
+	const r2 = 28;
 	const conePoints = [
 		`${fmt(coneOriginX + px * r1)},${fmt(coneOriginY + py * r1)}`,
 		`${fmt(rayEndX + px * r2)},${fmt(rayEndY + py * r2)}`,
@@ -69,18 +75,20 @@ export function describeScoreThreshold(rawThreshold) {
 		`${fmt(coneOriginX - px * r1)},${fmt(coneOriginY - py * r1)}`,
 	].join(' ');
 
-	const reflectEndX = Math.min(542, rayEndX + 38);
-	const reflectEndY = Math.max(46, rayEndY - 68);
+	const reflectEndX = rainX;
+	const reflectEndY = fmt(Math.max(46, viewerY - (rainX - viewerX) * Math.tan(rainbowRad)));
 
-	const midX = Math.round(rayStartX + (rayEndX - rayStartX) * 0.44);
-	const midY = Math.round(rayStartY + (rayEndY - rayStartY) * 0.44);
-	const refY = 176;
-	const refX1 = midX - 28;
-	const refX2 = midX + 36;
-	const arcMidY = Math.round((midY + refY) / 2);
-	const arcPath = `M ${midX - 4} ${refY} Q ${midX - 14} ${arcMidY} ${midX + 6} ${midY + 2}`;
-	const angleTextX = midX - 18;
-	const angleTextY = arcMidY + 5;
+	const refY = viewerY;
+	const refX1 = viewerX - 118;
+	const refX2 = rainX;
+	const arcR = 62;
+	const arcEndX = fmt(viewerX - arcR * Math.cos(sunRad));
+	const arcEndY = fmt(viewerY - arcR * Math.sin(sunRad));
+	const arcPath = `M ${fmt(viewerX - arcR)} ${viewerY} A ${arcR} ${arcR} 0 0 1 ${arcEndX} ${arcEndY}`;
+	const halfRad = sunRad / 2;
+	const labelR = arcR + 14;
+	const angleTextX = fmt(viewerX - labelR * Math.cos(halfRad));
+	const angleTextY = fmt(viewerY - labelR * Math.sin(halfRad) + 5);
 
 	return {
 		threshold,
