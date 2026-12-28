@@ -662,39 +662,124 @@
 			}
 		}
 
-		/* Sky cross-section SVG (live forecast & reactive slider) */
-		[data-sky-diagram],
-		[data-threshold-diagram] {
+		/* Shared 6-layer atmospheric diagram (live forecast & threshold simulator) */
+		:is([data-sky-diagram], [data-threshold-diagram]) {
+			position: relative;
 			margin: 0;
-			svg {
-				display: block;
+			aspect-ratio: 560 / 240;
+			container-type: inline-size;
+			overflow: hidden;
+			background: #e3f1fc;
+			--u: calc(100cqi / 560);
+
+			> [data-sim-layer],
+			> svg:is([data-sky-overlay], [data-sim-overlay]) {
+				position: absolute;
+				pointer-events: none;
+			}
+
+			[data-sim-layer='backdrop'] {
+				inset: 0;
 				inline-size: 100%;
-				block-size: auto;
+				block-size: 100%;
+				object-fit: cover;
+				z-index: 1;
+			}
+
+			[data-sim-layer='sun'] {
+				inset-inline-start: calc(96 * var(--u));
+				inset-block-start: 0;
+				inline-size: calc(116 * var(--u));
+				block-size: calc(116 * var(--u));
+				z-index: 2;
+				transform: translate(-50%, calc(var(--sim-sun-y, 98) * var(--u) - 50%));
+				transition: transform 0.16s ease-out;
+			}
+
+			[data-sim-layer='clouds'] {
+				inset-inline-start: 0;
+				inset-block-start: 0;
+				inline-size: calc(240 * var(--u));
+				block-size: calc(135 * var(--u));
+				z-index: 3;
+				opacity: var(--sim-cloud-opacity, 0.5);
+				transform: translate(calc(var(--sim-cloud-x, 56) * var(--u) - 50%), calc(var(--sim-cloud-y, 106) * var(--u) - 50%));
+				transition: transform 0.16s ease-out, opacity 0.16s ease-out;
+			}
+
+			[data-sim-layer='rain'] {
+				inset-inline-start: 0;
+				inset-block-start: calc(64 * var(--u));
+				inline-size: calc(176 * var(--u));
+				block-size: calc(176 * var(--u));
+				z-index: 4;
+				transform: translateX(calc((var(--sim-rain-x, 428) - 10) * var(--u) - 50%));
+				transition: transform 0.16s ease-out;
+				overflow: visible;
+
+				> img {
+					display: block;
+					inline-size: 100%;
+					block-size: 100%;
+					object-fit: contain;
+				}
+			}
+
+			@media (prefers-reduced-motion: no-preference) {
+				[data-sim-layer='rain'] > img {
+					animation: rh-rain-drift 2.8s ease-in-out infinite;
+				}
+			}
+
+			[data-sim-layer='arc'] {
+				inset-inline-start: 0;
+				inset-block-start: 0;
+				inline-size: calc(340 * var(--u));
+				block-size: calc(191 * var(--u));
+				z-index: 5;
+				transform-origin: 91% 22%;
+				transform: translate(calc((var(--sim-rainbow-x, 416) - 309) * var(--u)), calc((var(--sim-rainbow-y, 67) - 42) * var(--u))) scale(var(--sim-rainbow-scale, 1.02));
+				transition: transform 0.16s ease-out;
+			}
+
+			[data-sim-layer='storm'] {
+				inset-inline-start: 0;
+				inset-block-start: calc(62 * var(--u));
+				inline-size: calc(224 * var(--u));
+				block-size: calc(126 * var(--u));
+				z-index: 6;
+				transform-origin: center;
+				transform: translate(calc((var(--sim-rain-x, 428) + 4) * var(--u) - 50%), -50%) scale(var(--sim-storm-scale, 1.02));
+				transition: transform 0.16s ease-out;
+			}
+
+			svg:is([data-sky-overlay], [data-sim-overlay]) {
+				display: block;
+				inset: 0;
+				inline-size: 100%;
+				block-size: 100%;
+				z-index: 7;
+
+				text {
+					paint-order: stroke;
+					stroke: rgb(255 255 255 / 0.88);
+					stroke-width: 3.5px;
+					stroke-linejoin: round;
+				}
 			}
 		}
 
 		[data-sky-diagram] {
 			border-radius: 1.125rem;
-			overflow: hidden;
 			border: 1px solid rgb(15 23 42 / 0.08);
 
-			[data-sky-layer='sun'] {
-				transform-box: fill-box;
-				transform-origin: center;
-				transform: translateY(calc((18 - var(--sun-angle, 18)) * 0.65px));
-				transition: transform 0.35s ease-out;
+			[data-sim-layer='arc'] {
+				opacity: var(--sim-arc-opacity, 1);
+				transition: transform 0.35s ease-out, opacity 0.35s ease-out;
 			}
-			[data-sky-layer='clouds'] {
-				opacity: calc(0.28 + var(--cloud-cover, 0.3) * 0.72);
-				transition: opacity 0.35s ease-out;
-			}
-			[data-sky-layer='arc'] {
-				opacity: var(--arc-opacity, 0.8);
-				transition: opacity 0.35s ease-out;
-			}
-			[data-sky-layer='rain'] {
-				transform: translateX(calc((var(--rain-distance, 0.5) - 0.5) * 28px));
-				transition: transform 0.35s ease-out;
+
+			:is([data-sim-layer='rain'], [data-sim-layer='storm']) {
+				opacity: var(--sim-rain-opacity, 1);
 			}
 		}
 
@@ -1025,109 +1110,7 @@
 					background: rgb(255 255 255 / 0.92);
 				}
 
-				[data-threshold-diagram] {
-					position: relative;
-					aspect-ratio: 560 / 240;
-					container-type: inline-size;
-					overflow: hidden;
-					background: #e3f1fc;
-					--u: calc(100cqi / 560);
 
-					> [data-sim-layer],
-					> svg[data-sim-overlay] {
-						position: absolute;
-						pointer-events: none;
-					}
-
-					[data-sim-layer='backdrop'] {
-						inset: 0;
-						inline-size: 100%;
-						block-size: 100%;
-						object-fit: cover;
-						z-index: 1;
-					}
-
-					[data-sim-layer='sun'] {
-						inset-inline-start: calc(96 * var(--u));
-						inset-block-start: 0;
-						inline-size: calc(116 * var(--u));
-						block-size: calc(116 * var(--u));
-						z-index: 2;
-						transform: translate(-50%, calc(var(--sim-sun-y, 98) * var(--u) - 50%));
-						transition: transform 0.16s ease-out;
-					}
-
-					[data-sim-layer='clouds'] {
-						inset-inline-start: 0;
-						inset-block-start: 0;
-						inline-size: calc(240 * var(--u));
-						block-size: calc(135 * var(--u));
-						z-index: 3;
-						opacity: var(--sim-cloud-opacity, 0.5);
-						transform: translate(calc(var(--sim-cloud-x, 56) * var(--u) - 50%), calc(var(--sim-cloud-y, 106) * var(--u) - 50%));
-						transition: transform 0.16s ease-out, opacity 0.16s ease-out;
-					}
-
-					[data-sim-layer='rain'] {
-						inset-inline-start: 0;
-						inset-block-start: calc(64 * var(--u));
-						inline-size: calc(176 * var(--u));
-						block-size: calc(176 * var(--u));
-						z-index: 4;
-						transform: translateX(calc((var(--sim-rain-x, 428) - 10) * var(--u) - 50%));
-						transition: transform 0.16s ease-out;
-						overflow: visible;
-
-						> img {
-							display: block;
-							inline-size: 100%;
-							block-size: 100%;
-							object-fit: contain;
-						}
-					}
-
-					@media (prefers-reduced-motion: no-preference) {
-						[data-sim-layer='rain'] > img {
-							animation: rh-rain-drift 2.8s ease-in-out infinite;
-						}
-					}
-
-					[data-sim-layer='arc'] {
-						inset-inline-start: 0;
-						inset-block-start: 0;
-						inline-size: calc(340 * var(--u));
-						block-size: calc(191 * var(--u));
-						z-index: 5;
-						transform-origin: 91% 22%;
-						transform: translate(calc((var(--sim-rainbow-x, 416) - 309) * var(--u)), calc((var(--sim-rainbow-y, 67) - 42) * var(--u))) scale(var(--sim-rainbow-scale, 1.02));
-						transition: transform 0.16s ease-out;
-					}
-
-					[data-sim-layer='storm'] {
-						inset-inline-start: 0;
-						inset-block-start: calc(62 * var(--u));
-						inline-size: calc(224 * var(--u));
-						block-size: calc(126 * var(--u));
-						z-index: 6;
-						transform-origin: center;
-						transform: translate(calc((var(--sim-rain-x, 428) + 4) * var(--u) - 50%), -50%) scale(var(--sim-storm-scale, 1.02));
-						transition: transform 0.16s ease-out;
-					}
-
-					svg[data-sim-overlay] {
-						inset: 0;
-						inline-size: 100%;
-						block-size: 100%;
-						z-index: 7;
-
-						[data-sim-angle-text] {
-							paint-order: stroke;
-							stroke: rgb(255 255 255 / 0.86);
-							stroke-width: 3.5px;
-							stroke-linejoin: round;
-						}
-					}
-				}
 
 				[data-threshold-bars] {
 					display: grid;
@@ -1697,7 +1680,6 @@
 
 	@media (prefers-reduced-motion: reduce) {
 		[data-rainbow] [data-gauge-arc],
-		[data-rainbow] [data-sky-layer],
 		[data-rainbow] [data-sim-layer],
 		[data-rainbow] header[data-app-header],
 		[data-rainbow] nav[data-section-nav],
