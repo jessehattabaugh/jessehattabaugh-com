@@ -271,7 +271,7 @@ async function renderRainbowPage({
 		: Number.NaN;
 	const pageSize = Number.isInteger(rawPageSize) && rawPageSize >= 1 && rawPageSize < PHOTOS_PAGE_SIZE ? rawPageSize : PHOTOS_PAGE_SIZE;
 	const customPageSize = pageSize !== PHOTOS_PAGE_SIZE ? String(pageSize) : undefined;
-	const rawFeed = (url.searchParams.get('feed') ?? '').trim();
+	const rawFeed = (forecastParams.get('feed') ?? '').trim();
 	const feedFilter = rawFeed === 'nearby' || rawFeed === 'recent' ? rawFeed : undefined;
 	const before = (beforeOverride ?? url.searchParams.get('before') ?? '').trim() || undefined;
 	const queryReplyTo = (url.searchParams.get('replyTo') ?? '').trim();
@@ -322,6 +322,7 @@ async function renderRainbowPage({
 			pageSize,
 			before,
 			nearby,
+			feedFilter,
 		}),
 	]);
 
