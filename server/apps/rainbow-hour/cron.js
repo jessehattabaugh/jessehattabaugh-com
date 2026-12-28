@@ -5,7 +5,6 @@ import {
 	RAIN_RADIUS_DEFAULT_MI,
 	MAX_SUN_CLOUD_DEFAULT_PCT,
 	MIN_RAIN_PROB_DEFAULT_PCT,
-	SCORE_THRESHOLD_DEFAULT,
 	MAX_AUTO_TERRAIN_ALLOWANCE_DEG,
 	altitudeSunAllowanceDeg,
 	normalizeMaxSunAngle,
@@ -13,9 +12,12 @@ import {
 	normalizeRainRadiusMi,
 	normalizeMaxSunCloudPct,
 	normalizeMinRainProbPct,
-	normalizeScoreThreshold,
 	assessRainbowHour,
 } from '../../../shared/rainbow-hour/rainbow.js';
+import {
+	SCORE_THRESHOLD_DEFAULT,
+	normalizeScoreThreshold,
+} from '../../../shared/rainbow-hour/threshold.js';
 import { fetchRainbowWeather } from '../../../shared/rainbow-hour/weather.js';
 import { paths } from '../../../shared/routes.js';
 import {

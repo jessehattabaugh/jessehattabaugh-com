@@ -37,20 +37,25 @@ import {
 	MIN_RAIN_PROB_DEFAULT_PCT,
 	MIN_RAIN_PROB_MIN_PCT,
 	MIN_RAIN_PROB_MAX_PCT,
+	ALTITUDE_MIN_M,
+	ALTITUDE_MAX_M,
+} from '../../../shared/rainbow-hour/rainbow.js';
+import {
 	SCORE_THRESHOLD_DEFAULT,
 	SCORE_THRESHOLD_MIN,
 	SCORE_THRESHOLD_MAX,
 	SCORE_THRESHOLD_STEP,
 	SCORE_THRESHOLD_PRESETS,
-	ALTITUDE_MIN_M,
-	ALTITUDE_MAX_M,
+} from '../../../shared/rainbow-hour/threshold.js';
+import {
 	describeScoreThreshold,
+	describeLiveSkyDiagram,
 	formatMaxAngleHint,
 	formatRainRadiusHint,
 	formatMaxSunCloudHint,
 	formatMinRainProbHint,
 	formatAltitudeHint,
-} from '../../../shared/rainbow-hour/rainbow.js';
+} from '../../../shared/rainbow-hour/diagram.js';
 /** @import { RainbowPost } from './data.js' */
 
 /**
@@ -272,49 +277,14 @@ function solarWindowNote(assessment) {
 
 /** @param {import('../../../shared/rainbow-hour/rainbow.js').RainbowAssessment} assessment */
 function skyCrossSectionSvg(assessment) {
-	const { sunCorridor, rainCurtain, currentSunAltitudeDeg, direction } = assessment;
-	const sunAngleClamped = Math.max(0, Math.min(42, currentSunAltitudeDeg));
-	const sunRatio = Math.max(0, Math.min(1, (sunAngleClamped - 6) / 36));
-	const sunY = Math.round(128 - sunRatio * 90);
-	const rainbowY = Math.round(48 + sunRatio * 56);
-
-	const blockingCloudPct = sunCorridor ? sunCorridor.blockingCloudPct : 30;
-	const clearRatio = Math.max(0, Math.min(1, (100 - blockingCloudPct) / 100));
-	const cloudX = Math.round(128 - clearRatio * 102);
-	const cloudY = Math.round(Math.max(74, Math.min(122, sunY + 8)));
-	const cloudOpacity = Number((0.96 - clearRatio * 0.74).toFixed(2));
-
-	const hasRain = Boolean(rainCurtain?.hasVisibleRain);
-	const rainDist = rainCurtain?.distanceMi !== null && rainCurtain?.distanceMi !== undefined
-		? Math.max(4, Math.min(25, rainCurtain.distanceMi))
-		: 16;
-	const rainRatio = (rainDist - 4) / 21;
-	const rainX = Math.round(396 + rainRatio * 92);
-	const stormScale = Number((1.06 - rainRatio * 0.14).toFixed(3));
-	const rainOpacity = hasRain ? 1 : 0.28;
-
-	const rainbowX = rainX - 12;
-	const rainbowScale = Number((1.12 - rainRatio * 0.34).toFixed(3));
-	const arcOpacity = Number(Math.max(0.14, Math.min(1, assessment.score / 100 || (assessment.upcomingScore ?? 0) / 100 || 0.25)).toFixed(2));
-
-	const shortDir = direction.split('-').map((part) => { return part[0]?.toUpperCase() ?? ''; }).join('');
-	let rainLabel = 'Dry opposite sun';
-	if (rainCurtain?.hasVisibleRain) {
-		rainLabel = rainCurtain.sourceRole === 'observer' ? 'Overhead rain' : `${rainCurtain.distanceMi} mi ${shortDir}`;
-	} else if (rainCurtain?.hiddenByCurvature) {
-		rainLabel = `${rainCurtain.distanceMi} mi · below horizon`;
-	} else if (!rainCurtain) {
-		rainLabel = 'No rain data';
-	}
-	const ariaLabel = `Sky cross-section: sun at ${Math.round(currentSunAltitudeDeg)} degrees, ${sunCorridor ? `${sunCorridor.blockingCloudPct}% sun-side clouds` : 'clouds unknown'}, rain curtain ${rainLabel}.`;
-
-	return html`<figure data-sky-diagram style="--sim-sun-y: ${sunY}; --sim-cloud-x: ${cloudX}; --sim-cloud-y: ${cloudY}; --sim-cloud-opacity: ${cloudOpacity}; --sim-rain-x: ${rainX}; --sim-storm-scale: ${stormScale}; --sim-rain-opacity: ${rainOpacity}; --sim-rainbow-x: ${rainbowX}; --sim-rainbow-y: ${rainbowY}; --sim-rainbow-scale: ${rainbowScale}; --sim-arc-opacity: ${arcOpacity};">
+	const d = describeLiveSkyDiagram(assessment);
+	return html`<figure data-sky-diagram style="--sim-sun-y: ${d.sunY}; --sim-cloud-x: ${d.cloudX}; --sim-cloud-y: ${d.cloudY}; --sim-cloud-opacity: ${d.cloudOpacity}; --sim-rain-x: ${d.rainX}; --sim-storm-scale: ${d.stormScale}; --sim-rain-opacity: ${d.rainOpacity}; --sim-rainbow-x: ${d.rainbowX}; --sim-rainbow-y: ${d.rainbowY}; --sim-rainbow-scale: ${d.rainbowScale}; --sim-arc-opacity: ${d.arcOpacity};">
 		${skyDiagramLayers()}
-		<svg viewBox="0 0 560 240" width="560" height="240" role="img" aria-label="${ariaLabel}" data-sky-overlay>
-			<text x="24" y="32" fill="#1e293b" font-size="15" font-weight="700">Sun (${Math.round(currentSunAltitudeDeg)}°)</text>
+		<svg viewBox="0 0 560 240" width="560" height="240" role="img" aria-label="${d.ariaLabel}" data-sky-overlay>
+			<text x="24" y="32" fill="#1e293b" font-size="15" font-weight="700">Sun (${d.sunDeg}°)</text>
 			<text x="280" y="160" fill="#1e293b" font-size="14.5" font-weight="700" text-anchor="middle">Rainbow arc</text>
 			<text x="476" y="30" fill="#1e293b" font-size="14" font-weight="700" text-anchor="middle">Rain curtain</text>
-			<text x="476" y="49" fill="#334155" font-size="13" font-weight="600" text-anchor="middle">(${rainLabel})</text>
+			<text x="476" y="49" fill="#334155" font-size="13" font-weight="600" text-anchor="middle">(${d.rainLabel})</text>
 		</svg>
 	</figure>`;
 }
