@@ -79,7 +79,7 @@ const OCTANTS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-we
  * @param {number} max
  * @returns {number | null}
  */
-function parseBoundedInt(raw, min, max) {
+export function parseBoundedInt(raw, min, max) {
 	if (raw === null || raw === undefined) {
 		return null;
 	}

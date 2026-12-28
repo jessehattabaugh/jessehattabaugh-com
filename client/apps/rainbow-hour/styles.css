@@ -1162,10 +1162,6 @@
 				input[type='range']#score-threshold {
 					--slider-track-size: 0.625rem;
 					--slider-thumb-size: 1.75rem;
-					--attr-min: attr(min type(<number>), 0);
-					--attr-max: attr(max type(<number>), 100);
-					--control-value: attr(value type(<number>), 70);
-					--slider-progress: calc(progress(var(--control-value), var(--attr-min), var(--attr-max)) * 100%);
 
 					appearance: none;
 					inline-size: 100%;
@@ -1180,12 +1176,6 @@
 						outline: 2px solid var(--color-accent);
 						outline-offset: 4px;
 						border-radius: var(--radius-pill);
-					}
-				}
-
-				@supports not (opacity: progress(1, 0, 100)) {
-					input[type='range']#score-threshold {
-						--slider-progress: calc((var(--control-value) - var(--attr-min)) / (var(--attr-max) - var(--attr-min)) * 100%);
 					}
 				}
 

@@ -71,9 +71,6 @@ export class RainbowThreshold extends HTMLElement {
 		const slider = this.querySelector('#score-threshold');
 		if (slider instanceof HTMLInputElement) {
 			slider.value = String(desc.threshold);
-			slider.style.setProperty('--attr-min', slider.min || '0');
-			slider.style.setProperty('--attr-max', slider.max || '100');
-			slider.style.setProperty('--control-value', String(desc.threshold));
 			slider.setAttribute('aria-valuetext', `${desc.threshold}% — ${desc.tierLabel}`);
 		}
 

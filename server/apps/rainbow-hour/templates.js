@@ -517,7 +517,7 @@ function forecastSection(data) {
 	}
 
 	const calculatedIso = new Date(assessment.calculatedAtMs).toISOString();
-	if (assessment.isOffHours) {
+	if (!assessment.isActive) {
 		return html`<section id="forecast" tabindex="-1" aria-labelledby="forecast-heading" data-forecast data-mode="compact">
 			<div data-hero-intro>
 				<h2 id="forecast-heading">Live Sky Forecast</h2>
@@ -682,7 +682,7 @@ function notificationsSection({ coords, assessment, user, vapidPublicKey, values
 				${thresholdDiagramSvg(desc)}
 				<div data-slider-wrap>
 					<label for="score-threshold" class="sr-only">Minimum rainbow score for notifications</label>
-					<input id="score-threshold" name="threshold" type="range" min="${SCORE_THRESHOLD_MIN}" max="${SCORE_THRESHOLD_MAX}" step="${SCORE_THRESHOLD_STEP}" value="${scoreThreshold}" aria-valuetext="${scoreThreshold}% — ${desc.tierLabel}" style="--control-value: ${scoreThreshold}; --attr-min: ${SCORE_THRESHOLD_MIN}; --attr-max: ${SCORE_THRESHOLD_MAX};" />
+					<input id="score-threshold" name="threshold" type="range" min="${SCORE_THRESHOLD_MIN}" max="${SCORE_THRESHOLD_MAX}" step="${SCORE_THRESHOLD_STEP}" value="${scoreThreshold}" aria-valuetext="${scoreThreshold}% — ${desc.tierLabel}" />
 					<div data-slider-scale aria-hidden="true"><span>0%</span><span>100%</span></div>
 				</div>
 				<div data-threshold-presets role="group" aria-label="Score presets">

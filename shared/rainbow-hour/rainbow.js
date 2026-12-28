@@ -335,7 +335,6 @@ function isBetterRainCandidate(current, candidate) {
  * @typedef {object} RainbowAssessment
  * @property {RainbowAssessmentState} state
  * @property {boolean} isActive
- * @property {boolean} isOffHours
  * @property {boolean} hasRain
  * @property {number} score
  * @property {number | null} upcomingScore
@@ -420,7 +419,6 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 		return {
 			state: 'no-window',
 			isActive: false,
-			isOffHours: true,
 			hasRain: false,
 			score: 0,
 			upcomingScore: null,
@@ -459,7 +457,6 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 		return {
 			state: 'unavailable',
 			isActive: timing.isActive,
-			isOffHours: !timing.isActive,
 			hasRain: false,
 			score: 0,
 			upcomingScore: null,
@@ -813,7 +810,6 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 	return {
 		state,
 		isActive: timing.isActive,
-		isOffHours,
 		hasRain,
 		score: liveScore,
 		upcomingScore,

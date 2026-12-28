@@ -73,28 +73,24 @@ function parseTuningParams({ rawMaxAngle, rawAlt, rawRainRadius, rawMaxCloud, ra
 	const parsedMinRainProb = minRainProbText === '' ? MIN_RAIN_PROB_DEFAULT_PCT : parseMinRainProbPct(minRainProbText);
 	const parsedThreshold = thresholdText === '' ? SCORE_THRESHOLD_DEFAULT : parseScoreThreshold(thresholdText);
 
-	const errors = [];
-	let advancedError = false;
+	const advancedErrors = [];
 	if (parsedMaxAngle === null) {
-		advancedError = true;
-		errors.push(`Enter a maximum sun angle between ${RAINBOW_SUN_ALT_MIN_MAX_DEG}° and ${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}°.`);
+		advancedErrors.push(`Enter a maximum sun angle between ${RAINBOW_SUN_ALT_MIN_MAX_DEG}° and ${RAINBOW_SUN_ALT_PHYSICAL_MAX_DEG}°.`);
 	}
 	if (Number.isNaN(parsedAlt)) {
-		advancedError = true;
-		errors.push(`Enter an altitude between ${ALTITUDE_MIN_M} and ${ALTITUDE_MAX_M} meters (or leave blank for auto).`);
+		advancedErrors.push(`Enter an altitude between ${ALTITUDE_MIN_M} and ${ALTITUDE_MAX_M} meters (or leave blank for auto).`);
 	}
 	if (parsedRainRadius === null) {
-		advancedError = true;
-		errors.push(`Enter a rain search radius between ${RAIN_RADIUS_MIN_MI} and ${RAIN_RADIUS_MAX_MI} miles.`);
+		advancedErrors.push(`Enter a rain search radius between ${RAIN_RADIUS_MIN_MI} and ${RAIN_RADIUS_MAX_MI} miles.`);
 	}
 	if (parsedMaxCloud === null) {
-		advancedError = true;
-		errors.push(`Enter a max sun-side cloud cover between ${MAX_SUN_CLOUD_MIN_PCT}% and ${MAX_SUN_CLOUD_MAX_PCT}%.`);
+		advancedErrors.push(`Enter a max sun-side cloud cover between ${MAX_SUN_CLOUD_MIN_PCT}% and ${MAX_SUN_CLOUD_MAX_PCT}%.`);
 	}
 	if (parsedMinRainProb === null) {
-		advancedError = true;
-		errors.push(`Enter a minimum rain chance between ${MIN_RAIN_PROB_MIN_PCT}% and ${MIN_RAIN_PROB_MAX_PCT}%.`);
+		advancedErrors.push(`Enter a minimum rain chance between ${MIN_RAIN_PROB_MIN_PCT}% and ${MIN_RAIN_PROB_MAX_PCT}%.`);
 	}
+	const advancedError = advancedErrors.length > 0;
+	const errors = [...advancedErrors];
 	if (parsedThreshold === null) {
 		errors.push(`Enter a rainbow score threshold between ${SCORE_THRESHOLD_MIN}% and ${SCORE_THRESHOLD_MAX}%.`);
 	}
