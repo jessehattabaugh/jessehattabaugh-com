@@ -175,7 +175,7 @@ export function rainbowHref(values = {}, extra = {}) {
  */
 function hiddenForecastSettings(values, resolved, exclude = []) {
 	const excluded = new Set(exclude);
-	return FORECAST_SETTING_FIELDS
+	const inputs = FORECAST_SETTING_FIELDS
 		.filter((field) => {
 			if (excluded.has(field.param)) { return false; }
 			const val = resolved[field.prop];
@@ -184,6 +184,10 @@ function hiddenForecastSettings(values, resolved, exclude = []) {
 		.map((field) => {
 			return html`<input type="hidden" name="${field.param}" value="${String(resolved[field.prop])}" />`;
 		});
+	if (values.feed && !excluded.has('feed')) {
+		inputs.push(html`<input type="hidden" name="feed" value="${values.feed}" />`);
+	}
+	return inputs;
 }
 
 /** @param {string} id */

@@ -67,6 +67,8 @@ test('alert threshold slider and quick-select presets update the reactive infogr
 	await openAdvanced(page);
 	await page.getByRole('button', { name: 'Apply settings', exact: true }).click();
 	await expect(page).toHaveURL(/threshold=85/, { timeout: 20000 });
+	await expect(page).toHaveURL(/feed=recent/);
+	await expect(page.locator('nav[data-feed-tabs]').getByRole('link', { name: 'Most Recent', exact: true })).toHaveAttribute('aria-current', 'page');
 	await expect(page.locator('[data-threshold-output]')).toHaveText('85%+');
 	await expect(page.locator('[data-threshold-tier]')).toHaveText('Infrequent');
 
