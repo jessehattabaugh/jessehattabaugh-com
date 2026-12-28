@@ -113,6 +113,7 @@ export class PushSubscriptionControl extends HTMLElement {
 	/** @type {string | null} */
 	#instructionsHref = null;
 	#submitting = false;
+	#subscribed = false;
 	#pendingSync = false;
 	/** @type {PermissionState | null} */
 	#pendingPermission = null;
@@ -129,6 +130,7 @@ export class PushSubscriptionControl extends HTMLElement {
 		this.#syncController?.abort();
 		this.#syncController = null;
 		this.#submitting = false;
+		this.#subscribed = false;
 		this.#pendingSync = false;
 		this.#pendingPermission = null;
 		this.#connection?.abort();
@@ -159,6 +161,7 @@ export class PushSubscriptionControl extends HTMLElement {
 		this.#syncController?.abort();
 		this.#syncController = null;
 		this.#submitting = false;
+		this.#subscribed = false;
 		this.#pendingSync = false;
 		this.#pendingPermission = null;
 		this.#connection?.abort();
@@ -196,6 +199,7 @@ export class PushSubscriptionControl extends HTMLElement {
 				instructions.hidden = true;
 			}
 		}
+		this.#subscribed = false;
 		this.dispatchEvent(new CustomEvent('push-change', {
 			bubbles: true,
 			composed: true,
@@ -256,6 +260,7 @@ export class PushSubscriptionControl extends HTMLElement {
 
 	/** @param {HTMLButtonElement} button @param {boolean} enabled */
 	#reflect(button, enabled) {
+		this.#subscribed = enabled;
 		button.setAttribute('aria-pressed', String(enabled));
 		const label = button.querySelector('[data-label]') ?? button;
 		label.textContent = enabled ? 'Disable notifications' : (this.#enableLabel ?? 'Enable notifications');
@@ -493,14 +498,15 @@ export class PushSubscriptionControl extends HTMLElement {
 	 * @returns {Promise<boolean>}
 	 */
 	async syncFields(fields, signal) {
+		if (!this.#subscribed) { return false; }
 		const form = this.querySelector('form[data-push]');
 		if (!(form instanceof HTMLFormElement)) { return false; }
 		const reg = await resolveWorker(this);
 		const subscription = await reg?.pushManager.getSubscription();
-		if (!subscription || signal?.aborted || !this.isConnected) { return false; }
+		if (!this.#subscribed || !subscription || signal?.aborted || !this.isConnected) { return false; }
 		const body = new FormData(form);
 		body.set('endpoint', subscription.endpoint);
-		body.set('operation', 'subscribe');
+		body.set('operation', 'update');
 		const { keys } = subscription.toJSON();
 		body.set('p256dh', keys?.p256dh ?? '');
 		body.set('auth', keys?.auth ?? '');

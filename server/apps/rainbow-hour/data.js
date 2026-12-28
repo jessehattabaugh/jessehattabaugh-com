@@ -90,6 +90,49 @@ export async function saveRainbowSubscription(db, sub) {
 }
 
 /**
+ * Update an existing Rainbow Hour push subscription owned by `sub.userId`.
+ * Never inserts a new row or reassigns an endpoint owned by another account.
+ * @param {D1Database} db
+ * @param {Omit<NewRainbowSubscription, 'id'>} sub
+ * @returns {Promise<boolean>}
+ */
+export async function updateRainbowSubscription(db, sub) {
+	const result = await db
+		.prepare(
+			`UPDATE rainbow_subscriptions
+			 SET p256dh = ?,
+			     auth = ?,
+			     latitude = ?,
+			     longitude = ?,
+			     timezone = ?,
+			     max_sun_angle = ?,
+			     altitude_m = ?,
+			     rain_radius_mi = ?,
+			     max_sun_cloud_pct = ?,
+			     min_rain_prob_pct = ?,
+			     score_threshold = ?
+			 WHERE endpoint = ? AND user_id = ?`,
+		)
+		.bind(
+			sub.p256dh,
+			sub.auth,
+			sub.latitude,
+			sub.longitude,
+			sub.timezone,
+			sub.maxSunAngle,
+			sub.altitudeM,
+			sub.rainRadiusMi,
+			sub.maxSunCloudPct,
+			sub.minRainProbPct,
+			sub.scoreThreshold,
+			sub.endpoint,
+			sub.userId,
+		)
+		.run();
+	return (result.meta?.changes ?? 0) > 0;
+}
+
+/**
  * @param {D1Database} db
  * @param {string} endpoint
  * @param {string} [userId]

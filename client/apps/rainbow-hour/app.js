@@ -189,6 +189,7 @@ export class RainbowHour extends HTMLElement {
 	/** @type {StoredRainbowState | null} */
 	#pendingPushSync = null;
 	#syncingPush = false;
+	#pushSubscribed = false;
 	/** @type {AbortController | null} */
 	#pushSyncAbort = null;
 	#timer = 0;
@@ -199,6 +200,7 @@ export class RainbowHour extends HTMLElement {
 		this.#pushSyncAbort?.abort();
 		this.#pushSyncAbort = null;
 		this.#syncingPush = false;
+		this.#pushSubscribed = false;
 		this.#connection?.abort();
 		const { signal } = (this.#connection = new AbortController());
 
@@ -253,14 +255,23 @@ export class RainbowHour extends HTMLElement {
 		}, { signal });
 
 		this.addEventListener('push-unsubscribe', () => {
+			this.#pushSubscribed = false;
 			this.#pendingPushSync = null;
 			this.#pushSyncAbort?.abort();
 			removeStoredLocation(PUSH_LOCATION_STORAGE_KEY);
 		}, { signal });
 
 		this.addEventListener('push-change', (event) => {
-			if (!(event instanceof CustomEvent) || !event.detail?.subscribed) { return; }
-			const state = this.#datasetState();
+			if (!(event instanceof CustomEvent)) { return; }
+			const subscribed = event.detail?.subscribed === true;
+			this.#pushSubscribed = subscribed;
+			if (!subscribed) {
+				this.#pendingPushSync = null;
+				this.#pushSyncAbort?.abort();
+				removeStoredLocation(PUSH_LOCATION_STORAGE_KEY);
+				return;
+			}
+			const state = this.#activeState();
 			if (!state) { return; }
 			const rounded = this.#normalizeForPush(state);
 			const previous = readStoredLocation(PUSH_LOCATION_STORAGE_KEY);
@@ -305,6 +316,7 @@ export class RainbowHour extends HTMLElement {
 		this.#pushSyncAbort?.abort();
 		this.#pushSyncAbort = null;
 		this.#syncingPush = false;
+		this.#pushSubscribed = false;
 		this.#connection?.abort();
 		this.#connection = null;
 		if (this.#timer) {
@@ -559,7 +571,7 @@ export class RainbowHour extends HTMLElement {
 
 	/** @param {StoredRainbowState} rounded @param {AbortSignal} signal */
 	async #syncPushLocation(rounded, signal) {
-		if (signal.aborted || !this.isConnected) { return; }
+		if (!this.#pushSubscribed || signal.aborted || !this.isConnected) { return; }
 		this.#pendingPushSync = rounded;
 		if (this.#syncingPush) { return; }
 		this.#syncingPush = true;
@@ -568,7 +580,7 @@ export class RainbowHour extends HTMLElement {
 		const onParentAbort = () => { controller.abort(); };
 		signal.addEventListener('abort', onParentAbort, { once: true });
 		try {
-			while (this.#pendingPushSync && !controller.signal.aborted && this.isConnected) {
+			while (this.#pendingPushSync && this.#pushSubscribed && !controller.signal.aborted && this.isConnected) {
 				const next = this.#pendingPushSync;
 				this.#pendingPushSync = null;
 				try {
@@ -583,7 +595,7 @@ export class RainbowHour extends HTMLElement {
 						if (this.#pendingPushSync && sameState(next, this.#pendingPushSync)) {
 							this.#pendingPushSync = null;
 						}
-						if (!this.#pendingPushSync && readStoredLocation(PUSH_LOCATION_STORAGE_KEY)) {
+						if (!this.#pendingPushSync && this.#pushSubscribed) {
 							writeStoredLocation(PUSH_LOCATION_STORAGE_KEY, next);
 						}
 					}
@@ -743,7 +755,7 @@ export class RainbowHour extends HTMLElement {
 				const next = { ...state, scoreThreshold: threshold };
 				writeStoredLocation(LOCATION_STORAGE_KEY, next);
 				const rounded = this.#normalizeForPush(next);
-				if (readStoredLocation(PUSH_LOCATION_STORAGE_KEY)) {
+				if (this.#pushSubscribed) {
 					void this.#syncPushLocation(rounded, signal);
 				}
 			}
