@@ -197,7 +197,8 @@
 		}
 	}
 
-	rainbow-hour { display: block; }
+	rainbow-hour,
+	rainbow-threshold { display: block; }
 
 	@media (scripting: none) {
 		[data-check-rainbow],

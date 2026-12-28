@@ -662,7 +662,8 @@ function notificationsSection({ coords, assessment, user, vapidPublicKey, values
 		: html`<a href="${paths.login}?returnTo=${encodeURIComponent(paths.rainbow)}" class="btn" data-primary-cta>Enable Rainbow Hour Notifications</a>`}
 			</div>
 			${user && html`<p role="status" aria-label="Browser features" data-browser-status></p>`}
-			<form method="get" action="${paths.rainbow}" data-target="#main" data-threshold-form aria-label="Notification sensitivity">
+			<rainbow-threshold>
+				<form method="get" action="${paths.rainbow}" data-target="#main" data-threshold-form aria-label="Notification sensitivity">
 				<input type="hidden" name="lat" value="${values.lat || String(coords.latitude)}" />
 				<input type="hidden" name="lon" value="${values.lon || String(coords.longitude)}" />
 				${hiddenForecastSettings(values, {
@@ -691,7 +692,8 @@ function notificationsSection({ coords, assessment, user, vapidPublicKey, values
 	})}
 				</div>
 				<button type="submit" class="btn btn--outline" data-nojs-only>Save notification threshold</button>
-			</form>
+				</form>
+			</rainbow-threshold>
 		</div>
 	</section>`;
 }

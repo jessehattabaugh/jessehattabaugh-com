@@ -539,14 +539,6 @@
 							"description": "Sticky section jump navigation toolbar tracked via scroll-target-group or IntersectionObserver."
 						},
 						{
-							"name": "data-threshold-form",
-							"description": "Form wrapping the 0–100% Rainbow Score alert threshold slider and quick-select presets."
-						},
-						{
-							"name": "data-threshold-diagram",
-							"description": "Reactive sky SVG cross-section updated live as the score threshold slider moves."
-						},
-						{
 							"name": "data-tuning-form",
 							"description": "Advanced radar form for customizing sun angle, rain radius, sun-side cloud cover, rain probability, and altitude."
 						},
@@ -623,6 +615,10 @@
 						{
 							"name": "composer-file-change",
 							"description": "Reads EXIF GPS coordinates and capture date/time from selected photos and populates modal inputs."
+						},
+						{
+							"name": "threshold-change",
+							"description": "Persists committed score threshold updates to the URL, links/forms, localStorage, and active push subscriptions."
 						}
 					],
 					"tagName": "rainbow-hour",
@@ -644,6 +640,75 @@
 					"declaration": {
 						"name": "RainbowHour",
 						"module": "client/apps/rainbow-hour/app.js"
+					}
+				}
+			]
+		},
+		{
+			"kind": "javascript-module",
+			"path": "client/apps/rainbow-hour/threshold.js",
+			"declarations": [
+				{
+					"kind": "class",
+					"description": "Manages the Rainbow Score notification threshold slider, quick-select presets, reactive 6-layer sky diagram, factor bars, and accessibility labels.\nEmits `threshold-change` when the user commits a selection via slider release or preset click; the parent `<rainbow-hour>` owns persistence, URL/form sync, and push updates.",
+					"name": "RainbowThreshold",
+					"events": [
+						{
+							"name": "threshold-change",
+							"type": {
+								"text": "CustomEvent<{ threshold: number }>"
+							},
+							"description": "Bubbles and is composed. Dispatched when the user commits a threshold selection via slider release or preset click."
+						}
+					],
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-threshold-form",
+							"description": "Form wrapping the threshold slider, reactive diagram, and preset links."
+						},
+						{
+							"name": "data-threshold-output",
+							"description": "Output element displaying the active threshold percentage."
+						},
+						{
+							"name": "data-threshold-tier",
+							"description": "Badge element displaying the active sensitivity tier label."
+						},
+						{
+							"name": "data-threshold-hint",
+							"description": "Hint text describing expected notification frequency for the active threshold."
+						},
+						{
+							"name": "data-threshold-diagram",
+							"description": "Reactive 6-layer sky cross-section driven by CSS custom properties."
+						},
+						{
+							"name": "data-threshold-presets",
+							"description": "Container holding quick-select preset links with `data-preset` values."
+						}
+					],
+					"tagName": "rainbow-threshold",
+					"customElement": true
+				}
+			],
+			"exports": [
+				{
+					"kind": "js",
+					"name": "RainbowThreshold",
+					"declaration": {
+						"name": "RainbowThreshold",
+						"module": "client/apps/rainbow-hour/threshold.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "rainbow-threshold",
+					"declaration": {
+						"name": "RainbowThreshold",
+						"module": "client/apps/rainbow-hour/threshold.js"
 					}
 				}
 			]
