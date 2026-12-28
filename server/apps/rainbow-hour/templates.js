@@ -591,6 +591,7 @@ function forecastSection(data) {
 				</div>
 			</div>
 			<p data-compass-cue>${arrowIcon} <span>Look ${formatCompassLabel(assessment.direction)}${assessment.window ? html` · Until <time data-local-time="time" datetime="${new Date(assessment.window.endMs).toISOString()}">${utcTime(assessment.window.endMs)}</time><span data-utc-label> UTC</span>` : html``}</span></p>
+			${assessment.upcomingScore !== null && html`<p data-upcoming-badge>Later in this window: up to ${assessment.upcomingScore}%${assessment.bestMomentMs ? html` around <time data-local-time="time" datetime="${new Date(assessment.bestMomentMs).toISOString()}">${utcTime(assessment.bestMomentMs)}</time><span data-utc-label> UTC</span>` : html``}</p>`}
 			<p role="status" data-verdict>${assessment.message}</p>
 			${assessment.factors && skyCrossSectionSvg(assessment)}
 			${skyChecksSummary(assessment)}
