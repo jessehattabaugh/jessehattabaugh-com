@@ -736,7 +736,7 @@ function isBetterRainCandidate(current, candidate) {
 
 /**
  * @typedef {object} RainCurtainSummary
- * @property {number} distanceMi
+ * @property {number | null} distanceMi
  * @property {import('./geometry.js').SamplePointRole | null} sourceRole
  * @property {number} cloudBaseM
  * @property {number} maxProbability
@@ -1145,7 +1145,7 @@ export function assessRainbowHour(nowMs, latitudeDeg, longitudeDeg, weather, opt
 			isClear: slot.sunClear,
 		};
 		const rainCurtain = {
-			distanceMi: selectedRain ? selectedRain.point.distanceMi : rainRadiusMi,
+			distanceMi: selectedRain ? selectedRain.point.distanceMi : null,
 			sourceRole: selectedRain ? selectedRain.point.role : null,
 			cloudBaseM: displayCloudBase || DEFAULT_CLOUD_BASE_M,
 			maxProbability: selectedRain ? selectedRain.probability : Math.round(slot.slotMaxProb),

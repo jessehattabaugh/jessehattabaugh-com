@@ -284,7 +284,9 @@ function skyCrossSectionSvg(assessment) {
 	const cloudOpacity = Number((0.96 - clearRatio * 0.74).toFixed(2));
 
 	const hasRain = Boolean(rainCurtain?.hasVisibleRain);
-	const rainDist = rainCurtain ? Math.max(4, Math.min(25, rainCurtain.distanceMi)) : 16;
+	const rainDist = rainCurtain?.distanceMi !== null && rainCurtain?.distanceMi !== undefined
+		? Math.max(4, Math.min(25, rainCurtain.distanceMi))
+		: 16;
 	const rainRatio = (rainDist - 4) / 21;
 	const rainX = Math.round(396 + rainRatio * 92);
 	const stormScale = Number((1.06 - rainRatio * 0.14).toFixed(3));
@@ -295,9 +297,13 @@ function skyCrossSectionSvg(assessment) {
 	const arcOpacity = Number(Math.max(0.14, Math.min(1, assessment.score / 100 || (assessment.upcomingScore ?? 0) / 100 || 0.25)).toFixed(2));
 
 	const shortDir = direction.split('-').map((part) => { return part[0]?.toUpperCase() ?? ''; }).join('');
-	let rainLabel = 'No rain data';
-	if (rainCurtain) {
+	let rainLabel = 'Dry opposite sun';
+	if (rainCurtain?.hasVisibleRain) {
 		rainLabel = rainCurtain.sourceRole === 'observer' ? 'Overhead rain' : `${rainCurtain.distanceMi} mi ${shortDir}`;
+	} else if (rainCurtain?.hiddenByCurvature) {
+		rainLabel = `${rainCurtain.distanceMi} mi · below horizon`;
+	} else if (!rainCurtain) {
+		rainLabel = 'No rain data';
 	}
 	const ariaLabel = `Sky cross-section: sun at ${Math.round(currentSunAltitudeDeg)} degrees, ${sunCorridor ? `${sunCorridor.blockingCloudPct}% sun-side clouds` : 'clouds unknown'}, rain curtain ${rainLabel}.`;
 
