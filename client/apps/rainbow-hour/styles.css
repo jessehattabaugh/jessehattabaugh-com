@@ -669,7 +669,7 @@
 			font-variant-numeric: tabular-nums;
 		}
 
-		/* Shared 6-layer atmospheric diagram (live forecast & threshold simulator) */
+		/* Shared 7-layer atmospheric diagram (live forecast & threshold simulator) */
 		:is([data-sky-diagram], [data-threshold-diagram]) {
 			position: relative;
 			margin: 0;
@@ -685,16 +685,19 @@
 				pointer-events: none;
 			}
 
-			[data-sim-layer='backdrop'] {
+			:is([data-sim-layer='sky'], [data-sim-layer='landscape']) {
 				inset: 0;
 				inline-size: 100%;
 				block-size: 100%;
 				object-fit: cover;
+			}
+
+			[data-sim-layer='sky'] {
 				z-index: 1;
 			}
 
 			[data-sim-layer='sun'] {
-				inset-inline-start: calc(96 * var(--u));
+				inset-inline-start: calc(104 * var(--u));
 				inset-block-start: 0;
 				inline-size: calc(116 * var(--u));
 				block-size: calc(116 * var(--u));
@@ -714,13 +717,17 @@
 				transition: transform 0.16s ease-out, opacity 0.16s ease-out;
 			}
 
+			[data-sim-layer='landscape'] {
+				z-index: 4;
+			}
+
 			[data-sim-layer='rain'] {
 				inset-inline-start: 0;
 				inset-block-start: calc(64 * var(--u));
 				inline-size: calc(176 * var(--u));
 				block-size: calc(176 * var(--u));
-				z-index: 4;
-				transform: translateX(calc((var(--sim-rain-x, 428) - 10) * var(--u) - 50%));
+				z-index: 5;
+				transform: translateX(calc((var(--sim-rain-x, 468) - 10) * var(--u) - 50%));
 				transition: transform 0.16s ease-out;
 				overflow: visible;
 
@@ -741,11 +748,11 @@
 			[data-sim-layer='arc'] {
 				inset-inline-start: 0;
 				inset-block-start: 0;
-				inline-size: calc(340 * var(--u));
-				block-size: calc(191 * var(--u));
-				z-index: 5;
+				inline-size: calc(248 * var(--u));
+				block-size: calc(139 * var(--u));
+				z-index: 6;
 				transform-origin: 91% 22%;
-				transform: translate(calc((var(--sim-rainbow-x, 416) - 309) * var(--u)), calc((var(--sim-rainbow-y, 67) - 42) * var(--u))) scale(var(--sim-rainbow-scale, 1.02));
+				transform: translate(calc((var(--sim-rainbow-x, 472) - 226) * var(--u)), calc((var(--sim-rainbow-y, 96) - 31) * var(--u))) scale(var(--sim-rainbow-scale, 0.85));
 				transition: transform 0.16s ease-out;
 			}
 
@@ -754,9 +761,9 @@
 				inset-block-start: calc(62 * var(--u));
 				inline-size: calc(224 * var(--u));
 				block-size: calc(126 * var(--u));
-				z-index: 6;
+				z-index: 7;
 				transform-origin: center;
-				transform: translate(calc((var(--sim-rain-x, 428) + 4) * var(--u) - 50%), -50%) scale(var(--sim-storm-scale, 1.02));
+				transform: translate(calc((var(--sim-rain-x, 468) + 4) * var(--u) - 50%), -50%) scale(var(--sim-storm-scale, 0.98));
 				transition: transform 0.16s ease-out;
 			}
 
@@ -765,7 +772,7 @@
 				inset: 0;
 				inline-size: 100%;
 				block-size: 100%;
-				z-index: 7;
+				z-index: 8;
 
 				text {
 					paint-order: stroke;

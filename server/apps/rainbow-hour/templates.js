@@ -142,9 +142,10 @@ const sparkleIcon = rainbowIcon('sparkle', 13, '0 0 16 16');
 const sightingsIcon = rainbowIcon('sightings', 18, '0 0 20 20');
 
 function skyDiagramLayers() {
-	return html`<img src="./diagram/sky-hills.webp" width="1120" height="480" alt="" loading="lazy" decoding="async" data-sim-layer="backdrop" />
+	return html`<img src="./diagram/sky.webp" width="1120" height="480" alt="" loading="lazy" decoding="async" data-sim-layer="sky" />
 		<img src="./diagram/sun.webp" width="400" height="400" alt="" loading="lazy" decoding="async" data-sim-layer="sun" />
 		<img src="./diagram/sun-clouds.webp" width="720" height="405" alt="" loading="lazy" decoding="async" data-sim-layer="clouds" />
+		<img src="./diagram/landscape.webp" width="1120" height="480" alt="" loading="lazy" decoding="async" data-sim-layer="landscape" />
 		<div data-sim-layer="rain" aria-hidden="true"><img src="./diagram/rain-curtain.webp" width="640" height="640" alt="" loading="lazy" decoding="async" /></div>
 		<img src="./diagram/rainbow-arc.webp" width="960" height="540" alt="" loading="lazy" decoding="async" data-sim-layer="arc" />
 		<img src="./diagram/storm-cloud.webp" width="720" height="405" alt="" loading="lazy" decoding="async" data-sim-layer="storm" />`;
