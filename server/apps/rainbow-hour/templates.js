@@ -668,92 +668,29 @@ function forecastSection(data) {
 
 /** @param {ReturnType<typeof describeScoreThreshold>} desc */
 function thresholdDiagramSvg(desc) {
+	const d = desc.diagram;
 	return html`<div data-threshold-frame>
-		<div data-threshold-diagram style="--sim-sun-angle: ${desc.maxSunAngleDeg}; --sim-cloud-cover: ${(desc.maxBlockingCloudPct / 100).toFixed(2)}; --sim-rain-distance: ${((desc.rainDistanceMi - 8) / 14).toFixed(2)}; --sim-arc-opacity: ${desc.arcOpacity};">
-			<svg viewBox="0 0 560 185" width="560" height="185" role="img" aria-label="Preview of minimum conditions for a ${desc.threshold}% alert threshold">
+		<div data-threshold-diagram style="--sim-sun-y: ${d.sunY}; --sim-cloud-x: ${d.cloudX}; --sim-cloud-y: ${d.cloudY}; --sim-cloud-opacity: ${d.cloudOpacity}; --sim-rain-x: ${d.rainX}; --sim-storm-scale: ${d.stormScale}; --sim-rainbow-x: ${d.rainbowX}; --sim-rainbow-y: ${d.rainbowY}; --sim-rainbow-scale: ${d.rainbowScale};">
+			<img src="./diagram/sky-hills.webp" width="1120" height="480" alt="" loading="lazy" decoding="async" data-sim-layer="backdrop" />
+			<img src="./diagram/sun.webp" width="400" height="400" alt="" loading="lazy" decoding="async" data-sim-layer="sun" />
+			<img src="./diagram/sun-clouds.webp" width="720" height="405" alt="" loading="lazy" decoding="async" data-sim-layer="clouds" />
+			<div data-sim-layer="rain" aria-hidden="true"><img src="./diagram/rain-curtain.webp" width="640" height="640" alt="" loading="lazy" decoding="async" /></div>
+			<img src="./diagram/rainbow-arc.webp" width="960" height="540" alt="" loading="lazy" decoding="async" data-sim-layer="arc" />
+			<img src="./diagram/storm-cloud.webp" width="720" height="405" alt="" loading="lazy" decoding="async" data-sim-layer="storm" />
+			<svg viewBox="0 0 560 240" width="560" height="240" role="img" aria-label="Preview of minimum conditions for a ${desc.threshold}% notification threshold: sun angle ${desc.maxSunAngleDeg} degrees, ${desc.clearSkyMinPct}% sun-side clear sky, rain within ${desc.rainDistanceMi} miles" data-sim-overlay>
 				<defs>
-					<linearGradient id="rh-sim-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-						<stop offset="0%" stop-color="#e3f1fc"/>
-						<stop offset="48%" stop-color="#fff4d6"/>
-						<stop offset="100%" stop-color="#c3d4e3"/>
-					</linearGradient>
-					<radialGradient id="rh-sim-sun-halo" cx="50%" cy="50%" r="50%">
-						<stop offset="0%" stop-color="#fde047" stop-opacity="0.72"/>
-						<stop offset="50%" stop-color="#fbbf24" stop-opacity="0.24"/>
-						<stop offset="100%" stop-color="#fbbf24" stop-opacity="0"/>
-					</radialGradient>
-					<radialGradient id="rh-sim-sun" cx="44%" cy="38%" r="60%">
-						<stop offset="0%" stop-color="#fff7b2"/>
-						<stop offset="52%" stop-color="#fcc737"/>
-						<stop offset="100%" stop-color="#f59e0b"/>
-					</radialGradient>
-					<linearGradient id="rh-sim-beams" x1="0%" y1="0%" x2="100%" y2="85%">
-						<stop offset="0%" stop-color="#fef08a" stop-opacity="0.46"/>
-						<stop offset="68%" stop-color="#fef3c7" stop-opacity="0.16"/>
+					<linearGradient id="rh-sim-beams" x1="0%" y1="50%" x2="100%" y2="50%">
+						<stop offset="0%" stop-color="#fde68a" stop-opacity="0.56"/>
+						<stop offset="68%" stop-color="#fef3c7" stop-opacity="0.2"/>
 						<stop offset="100%" stop-color="#fef3c7" stop-opacity="0"/>
 					</linearGradient>
-					<linearGradient id="rh-sim-cloud-light" x1="0%" y1="0%" x2="0%" y2="100%">
-						<stop offset="0%" stop-color="#ffffff"/>
-						<stop offset="100%" stop-color="#e2e8f0"/>
-					</linearGradient>
-					<linearGradient id="rh-sim-cloud-storm" x1="0%" y1="0%" x2="0%" y2="100%">
-						<stop offset="0%" stop-color="#dbe4ee"/>
-						<stop offset="58%" stop-color="#b2c2d4"/>
-						<stop offset="100%" stop-color="#879db5"/>
-					</linearGradient>
-					<linearGradient id="rh-sim-rain-mist" x1="0%" y1="0%" x2="0%" y2="100%">
-						<stop offset="0%" stop-color="#64748b" stop-opacity="0.34"/>
-						<stop offset="100%" stop-color="#94a3b8" stop-opacity="0.08"/>
-					</linearGradient>
-					<linearGradient id="rh-sim-hill-back" x1="0%" y1="0%" x2="100%" y2="0%">
-						<stop offset="0%" stop-color="#b8dc98"/>
-						<stop offset="55%" stop-color="#96c29d"/>
-						<stop offset="100%" stop-color="#809dad"/>
-					</linearGradient>
-					<linearGradient id="rh-sim-hill-front" x1="0%" y1="0%" x2="100%" y2="0%">
-						<stop offset="0%" stop-color="#a2ce84"/>
-						<stop offset="58%" stop-color="#7faf8b"/>
-						<stop offset="100%" stop-color="#6f8da1"/>
-					</linearGradient>
-					<filter id="rh-sim-arc-soft" x="-12%" y="-20%" width="124%" height="140%">
-						<feGaussianBlur stdDeviation="2.4"/>
-					</filter>
-					<clipPath id="rh-sim-clip">
-						<rect width="560" height="185"/>
-					</clipPath>
 				</defs>
-				<g clip-path="url(#rh-sim-clip)">
-					<rect width="560" height="185" fill="url(#rh-sim-bg)"/>
-					<polygon points="104,64 432,158 188,180" fill="url(#rh-sim-beams)" data-sim-layer="beams"/>
-					<g data-sim-layer="sun">
-						<circle cx="104" cy="64" r="52" fill="url(#rh-sim-sun-halo)"/>
-						<circle cx="104" cy="64" r="24" fill="url(#rh-sim-sun)"/>
-						<line x1="122" y1="69" x2="424" y2="148" stroke="#d97706" stroke-width="2" stroke-dasharray="7 6" opacity="0.78"/>
-					</g>
-					<g fill="none" stroke-linecap="round" data-sim-layer="arc" filter="url(#rh-sim-arc-soft)">
-						<path d="M236 168a165 130 0 0 1 286 -20" stroke="#f25c54" stroke-width="8" opacity="0.88"/>
-						<path d="M244 168a157 123 0 0 1 270 -20" stroke="#fbbf36" stroke-width="8" opacity="0.88"/>
-						<path d="M252 168a149 116 0 0 1 254 -20" stroke="#47c99b" stroke-width="8" opacity="0.88"/>
-						<path d="M260 168a141 109 0 0 1 238 -20" stroke="#45a1ed" stroke-width="8" opacity="0.88"/>
-						<path d="M268 168a133 102 0 0 1 222 -20" stroke="#9e68f0" stroke-width="8" opacity="0.88"/>
-					</g>
-					<g data-sim-layer="clouds" fill="url(#rh-sim-cloud-light)">
-						<path d="M18 106h88a18 18 0 0 0 2-35.8 24 24 0 0 0-47-3 19 19 0 0 0-43 38.8Z" opacity="0.96"/>
-						<path d="M174 52h46a9.5 9.5 0 0 0 1-18.8 13.5 13.5 0 0 0-26-2 10.5 10.5 0 0 0-21 20.8Z" opacity="0.88"/>
-					</g>
-					<g data-sim-layer="rain">
-						<polygon points="390,82 558,82 536,178 360,178" fill="url(#rh-sim-rain-mist)"/>
-						<g stroke="#0284c7" stroke-width="1.3" stroke-linecap="round" opacity="0.48">
-							<path d="M398 86l-18 76M416 88l-18 76M434 84l-18 80M452 87l-18 76M470 85l-18 78M488 88l-18 74M506 86l-18 76M524 88l-16 70"/>
-						</g>
-						<path d="M366 86h166a24 24 0 0 0 3-47.8 32 32 0 0 0-62-6 27 27 0 0 0-52 11 21 21 0 0 0-55 42.8Z" fill="url(#rh-sim-cloud-storm)"/>
-						<line x1="424" y1="148" x2="466" y2="52" stroke="#0284c7" stroke-width="2" stroke-dasharray="6 5" opacity="0.72"/>
-					</g>
-					<path d="M0 160 Q 170 132 355 154 T 560 152 V 185 H 0 Z" fill="url(#rh-sim-hill-back)" opacity="0.62"/>
-					<path d="M0 172 Q 190 144 410 164 T 560 166 V 185 H 0 Z" fill="url(#rh-sim-hill-front)"/>
-					<path d="M236 164 A 46 46 0 0 1 250 108" fill="none" stroke="#ea580c" stroke-width="2" opacity="0.88"/>
-					<text x="226" y="138" fill="#b45309" font-size="16" font-weight="700" text-anchor="end" data-sim-angle-text>${desc.maxSunAngleDeg}°</text>
-				</g>
+				<polygon points="${d.conePoints}" fill="url(#rh-sim-beams)" data-sim-cone />
+				<line x1="${d.rayStartX}" y1="${d.rayStartY}" x2="${d.rayEndX}" y2="${d.rayEndY}" stroke="#d97706" stroke-width="2" stroke-dasharray="7 6" opacity="0.86" data-sim-ray />
+				<line x1="${d.rayEndX}" y1="${d.rayEndY}" x2="${d.reflectEndX}" y2="${d.reflectEndY}" stroke="#0284c7" stroke-width="2" stroke-dasharray="6 5" opacity="0.78" data-sim-reflect />
+				<line x1="${d.refX1}" y1="${d.refY}" x2="${d.refX2}" y2="${d.refY}" stroke="#b45309" stroke-width="1.4" stroke-dasharray="4 4" opacity="0.55" data-sim-ref />
+				<path d="${d.arcPath}" fill="none" stroke="#ea580c" stroke-width="2" stroke-linecap="round" opacity="0.92" data-sim-angle-arc />
+				<text x="${d.angleTextX}" y="${d.angleTextY}" fill="#9a3412" font-size="15.5" font-weight="800" text-anchor="end" data-sim-angle-text>${desc.maxSunAngleDeg}°</text>
 			</svg>
 		</div>
 		<dl data-threshold-bars>
@@ -762,7 +699,7 @@ function thresholdDiagramSvg(desc) {
 				<dd data-sim-cloud-label>${desc.cloudLabel}</dd>
 			</div>
 			<div style="--bar-pct: ${desc.sunBarPct}%; --bar-color: #f59e0b;">
-				<dt>Sun Low</dt>
+				<dt>Sun Angle</dt>
 				<dd data-sim-sun-label>${desc.sunLabel}</dd>
 			</div>
 			<div style="--bar-pct: ${desc.rainBarPct}%; --bar-color: #0ea5e9;">

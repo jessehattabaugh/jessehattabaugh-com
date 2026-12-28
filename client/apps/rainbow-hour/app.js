@@ -614,19 +614,61 @@ export class RainbowHour extends HTMLElement {
 			const output = this.querySelector('[data-threshold-output]');
 			if (output) { output.textContent = `${desc.threshold}%+`; }
 			const tier = this.querySelector('[data-threshold-tier]');
-			if (tier) { tier.textContent = desc.tierLabel; }
+			if (tier) {
+				const tierLabel = tier.querySelector('span') ?? tier;
+				tierLabel.textContent = desc.tierLabel;
+			}
 			const hint = this.querySelector('[data-threshold-hint]');
 			if (hint) { hint.textContent = desc.frequencyHint; }
 
+			const d = desc.diagram;
 			const diagram = this.querySelector('[data-threshold-diagram]');
 			if (diagram instanceof HTMLElement) {
-				diagram.style.setProperty('--sim-sun-angle', String(desc.maxSunAngleDeg));
-				diagram.style.setProperty('--sim-cloud-cover', (desc.maxBlockingCloudPct / 100).toFixed(2));
-				diagram.style.setProperty('--sim-rain-distance', ((desc.rainDistanceMi - 8) / 14).toFixed(2));
-				diagram.style.setProperty('--sim-arc-opacity', String(desc.arcOpacity));
+				diagram.style.setProperty('--sim-sun-y', String(d.sunY));
+				diagram.style.setProperty('--sim-cloud-x', String(d.cloudX));
+				diagram.style.setProperty('--sim-cloud-y', String(d.cloudY));
+				diagram.style.setProperty('--sim-cloud-opacity', String(d.cloudOpacity));
+				diagram.style.setProperty('--sim-rain-x', String(d.rainX));
+				diagram.style.setProperty('--sim-storm-scale', String(d.stormScale));
+				diagram.style.setProperty('--sim-rainbow-x', String(d.rainbowX));
+				diagram.style.setProperty('--sim-rainbow-y', String(d.rainbowY));
+				diagram.style.setProperty('--sim-rainbow-scale', String(d.rainbowScale));
 			}
+			const overlay = this.querySelector('svg[data-sim-overlay]');
+			if (overlay) {
+				overlay.setAttribute('aria-label', `Preview of minimum conditions for a ${desc.threshold}% notification threshold: sun angle ${desc.maxSunAngleDeg} degrees, ${desc.clearSkyMinPct}% sun-side clear sky, rain within ${desc.rainDistanceMi} miles`);
+			}
+			const cone = this.querySelector('[data-sim-cone]');
+			if (cone) { cone.setAttribute('points', d.conePoints); }
+			const ray = this.querySelector('[data-sim-ray]');
+			if (ray) {
+				ray.setAttribute('x1', String(d.rayStartX));
+				ray.setAttribute('y1', String(d.rayStartY));
+				ray.setAttribute('x2', String(d.rayEndX));
+				ray.setAttribute('y2', String(d.rayEndY));
+			}
+			const reflect = this.querySelector('[data-sim-reflect]');
+			if (reflect) {
+				reflect.setAttribute('x1', String(d.rayEndX));
+				reflect.setAttribute('y1', String(d.rayEndY));
+				reflect.setAttribute('x2', String(d.reflectEndX));
+				reflect.setAttribute('y2', String(d.reflectEndY));
+			}
+			const refLine = this.querySelector('[data-sim-ref]');
+			if (refLine) {
+				refLine.setAttribute('x1', String(d.refX1));
+				refLine.setAttribute('y1', String(d.refY));
+				refLine.setAttribute('x2', String(d.refX2));
+				refLine.setAttribute('y2', String(d.refY));
+			}
+			const angleArc = this.querySelector('[data-sim-angle-arc]');
+			if (angleArc) { angleArc.setAttribute('d', d.arcPath); }
 			const angleText = this.querySelector('[data-sim-angle-text]');
-			if (angleText) { angleText.textContent = `${desc.maxSunAngleDeg}°`; }
+			if (angleText) {
+				angleText.setAttribute('x', String(d.angleTextX));
+				angleText.setAttribute('y', String(d.angleTextY));
+				angleText.textContent = `${desc.maxSunAngleDeg}°`;
+			}
 			const cloudLabel = this.querySelector('[data-sim-cloud-label]');
 			if (cloudLabel) { cloudLabel.textContent = desc.cloudLabel; cloudLabel.parentElement?.style.setProperty('--bar-pct', `${desc.cloudBarPct}%`); }
 			const sunLabel = this.querySelector('[data-sim-sun-label]');
