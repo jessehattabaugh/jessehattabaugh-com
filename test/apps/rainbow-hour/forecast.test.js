@@ -36,7 +36,7 @@ test('manual coordinates reveal hidden inputs and render a forecast with or with
 	const sectionNav = page.getByRole('navigation', { name: 'Rainbow Hour sections', exact: true });
 	await expect(sectionNav.getByRole('link', { name: 'Forecast', exact: true })).toBeVisible();
 	await expect(sectionNav.getByRole('link', { name: 'Alerts', exact: true })).toBeVisible();
-	await expect(sectionNav.getByRole('link', { name: 'Photos', exact: true })).toBeVisible();
+	await expect(sectionNav.getByRole('link', { name: 'Sightings', exact: true })).toBeVisible();
 
 	// Off-hours compact mode tucks the diagram, factor breakdown, and solar note inside a disclosure.
 	const details = page.locator('details[data-sky-details]');
