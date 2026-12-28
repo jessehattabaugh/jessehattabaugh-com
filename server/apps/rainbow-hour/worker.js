@@ -12,9 +12,6 @@ import {
 	MIN_RAIN_PROB_DEFAULT_PCT,
 	MIN_RAIN_PROB_MIN_PCT,
 	MIN_RAIN_PROB_MAX_PCT,
-	SCORE_THRESHOLD_DEFAULT,
-	SCORE_THRESHOLD_MIN,
-	SCORE_THRESHOLD_MAX,
 	ALTITUDE_MIN_M,
 	ALTITUDE_MAX_M,
 	MAX_AUTO_TERRAIN_ALLOWANCE_DEG,
@@ -26,8 +23,13 @@ import {
 	parseRainRadiusMi,
 	parseMaxSunCloudPct,
 	parseMinRainProbPct,
-	parseScoreThreshold,
 } from '../../../shared/rainbow-hour/rainbow.js';
+import {
+	SCORE_THRESHOLD_DEFAULT,
+	SCORE_THRESHOLD_MIN,
+	SCORE_THRESHOLD_MAX,
+	parseScoreThreshold,
+} from '../../../shared/rainbow-hour/threshold.js';
 import { findCurrentOrNextRainbowHour } from '../../../shared/rainbow-hour/solar.js';
 import { fetchDirectionalRainbowWeather } from '../../../shared/rainbow-hour/weather.js';
 import {

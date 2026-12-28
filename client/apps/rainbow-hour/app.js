@@ -12,7 +12,6 @@ import {
 	RAIN_RADIUS_DEFAULT_MI,
 	MAX_SUN_CLOUD_DEFAULT_PCT,
 	MIN_RAIN_PROB_DEFAULT_PCT,
-	SCORE_THRESHOLD_DEFAULT,
 	ALTITUDE_MIN_M,
 	ALTITUDE_MAX_M,
 	parseMaxSunAngle,
@@ -23,17 +22,22 @@ import {
 	normalizeMaxSunCloudPct,
 	parseMinRainProbPct,
 	normalizeMinRainProbPct,
-	parseScoreThreshold,
-	normalizeScoreThreshold,
-	describeScoreThreshold,
 	parseOptionalAltitudeM,
 	normalizeAltitudeM,
+} from '../../../shared/rainbow-hour/rainbow.js';
+import {
+	SCORE_THRESHOLD_DEFAULT,
+	parseScoreThreshold,
+	normalizeScoreThreshold,
+} from '../../../shared/rainbow-hour/threshold.js';
+import {
+	describeScoreThreshold,
 	formatMaxAngleHint,
 	formatRainRadiusHint,
 	formatMaxSunCloudHint,
 	formatMinRainProbHint,
 	formatAltitudeHint,
-} from '../../../shared/rainbow-hour/rainbow.js';
+} from '../../../shared/rainbow-hour/diagram.js';
 import { registerAppWorker } from '../../enhance/worker.js';
 
 void registerAppWorker();
