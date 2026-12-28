@@ -12,6 +12,7 @@ const assets = [
 	['shared/rainbow-hour/solar.js', '/shared/rainbow-hour/solar.js'],
 	['shared/messages/composer.js', '/shared/messages/composer.js'],
 	['client/apps/rainbow-hour/icon.svg', '/apps/rainbow-hour/icon.svg'],
+	['client/apps/rainbow-hour/icons.svg', '/apps/rainbow-hour/icons.svg'],
 	['client/apps/rainbow-hour/manifest.webmanifest', '/apps/rainbow-hour/manifest.webmanifest'],
 	['client/games/aether-wing/tilemaps.json', '/games/aether-wing/tilemaps.json'],
 ];

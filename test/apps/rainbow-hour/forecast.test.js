@@ -64,6 +64,7 @@ test('manual coordinates reveal hidden inputs and render a forecast with or with
 
 	const isUnavailable = (await page.locator('#rainbow-error[role="alert"]').count()) > 0;
 	if (!isUnavailable) {
+		await expect(page.locator('[data-sky-diagram] img')).toHaveCount(6);
 		await expect(page.locator('[data-sky-diagram] svg')).toBeVisible();
 		const skyChecks = page.locator('[data-sky-checks]');
 		await expect(skyChecks).toBeVisible();

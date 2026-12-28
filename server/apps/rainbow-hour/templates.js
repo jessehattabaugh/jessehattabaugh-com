@@ -120,18 +120,36 @@ import {
 const rainbowPhotoAccept = [...RAINBOW_PHOTO_TYPES].join(',');
 const rainbowPhotoHint = 'JPEG, PNG, WebP, or GIF photo up to 20 MB. Location and date/time are read from photo metadata before the server strips EXIF tags from the published image.';
 
-const miniRainbowIcon = html`<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M3 17a9 9 0 0 1 18 0" fill="none" stroke="#f25c54" stroke-width="2.2" stroke-linecap="round"/><path d="M6 17a6 6 0 0 1 12 0" fill="none" stroke="#fbbf36" stroke-width="2.2" stroke-linecap="round"/><path d="M9 17a3 3 0 0 1 6 0" fill="none" stroke="#45a1ed" stroke-width="2.2" stroke-linecap="round"/></svg>`;
-const compassIcon = html`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><polygon points="15.5,8.5 13.5,13.5 8.5,15.5 10.5,10.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
-const pinIcon = html`<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 1 1 13 0C18.5 15.4 12 21 12 21Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="10.5" r="2.2" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>`;
-const arrowIcon = html`<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="m3 11 18-8-8 18-2-8-8-2Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>`;
-const bellIcon = html`<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M18 16v-5a6 6 0 1 0-12 0v5l-2 2h16l-2-2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 18a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>`;
-const cameraIcon = html`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h2l1.4-2h4.2l1.4 2h2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5v-8Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="12.5" r="3.2" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>`;
-const sunFactorIcon = html`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4.8" fill="#fbbf24"/><g stroke="#f59e0b" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></g></svg>`;
-const skyFactorIcon = html`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><circle cx="9" cy="9" r="4.2" fill="#fbbf24"/><g stroke="#f59e0b" stroke-width="1.6" stroke-linecap="round"><path d="M9 2.2v1.6M2.2 9h1.6M4.2 4.2l1.2 1.2M13.8 4.2l-1.2 1.2"/></g><path d="M8.2 18.5h9.3a3.5 3.5 0 0 0 .5-6.95A4.8 4.8 0 0 0 8.9 10.4a3.6 3.6 0 0 0-.7 8.1Z" fill="#e2e8f0"/></svg>`;
-const rainFactorIcon = html`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M6.5 14h11a3.2 3.2 0 0 0 .4-6.38A4.6 4.6 0 0 0 9 6.6a3.4 3.4 0 0 0-2.5 7.4Z" fill="#cbd5e1"/><path d="M9 16.5l-1 3.2M12.7 16.5l-1 3.2M16.4 16.5l-1 3.2" stroke="#0ea5e9" stroke-width="1.9" stroke-linecap="round"/></svg>`;
-const horizonFactorIcon = html`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="m4 13.5 14-6 1.6 3.5L5.6 17 4 13.5Z" fill="#64748b"/><path d="M11.2 14.3 7.5 21M13 13.8l3.5 7.2" stroke="#475569" stroke-width="1.8" stroke-linecap="round"/><circle cx="18.6" cy="9.2" r="1.4" fill="#334155"/></svg>`;
-const sparkleIcon = html`<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false"><path d="M8 1.5 9.6 6.4 14.5 8l-4.9 1.6L8 14.5 6.4 9.6 1.5 8l4.9-1.6Z" fill="currentColor"/></svg>`;
-const sightingsIcon = html`<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="7.2" cy="8.2" r="1.3" fill="currentColor"/><path d="m3.5 14 4-4 3 3 2.5-2.5 3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+/**
+ * @param {string} name
+ * @param {number} size
+ * @param {string} [viewBox]
+ */
+function rainbowIcon(name, size, viewBox = '0 0 24 24') {
+	return html`<svg viewBox="${viewBox}" width="${size}" height="${size}" aria-hidden="true" focusable="false"><use href="${paths.rainbow}icons.svg#${name}" /></svg>`;
+}
+
+const miniRainbowIcon = rainbowIcon('mini-rainbow', 16);
+const compassIcon = rainbowIcon('compass', 18);
+const pinIcon = rainbowIcon('pin', 16);
+const arrowIcon = rainbowIcon('arrow', 16);
+const bellIcon = rainbowIcon('bell', 20);
+const cameraIcon = rainbowIcon('camera', 18);
+const sunFactorIcon = rainbowIcon('factor-sun', 24);
+const skyFactorIcon = rainbowIcon('factor-sky', 24);
+const rainFactorIcon = rainbowIcon('factor-rain', 24);
+const horizonFactorIcon = rainbowIcon('factor-horizon', 24);
+const sparkleIcon = rainbowIcon('sparkle', 13, '0 0 16 16');
+const sightingsIcon = rainbowIcon('sightings', 18, '0 0 20 20');
+
+function skyDiagramLayers() {
+	return html`<img src="./diagram/sky-hills.webp" width="1120" height="480" alt="" loading="lazy" decoding="async" data-sim-layer="backdrop" />
+		<img src="./diagram/sun.webp" width="400" height="400" alt="" loading="lazy" decoding="async" data-sim-layer="sun" />
+		<img src="./diagram/sun-clouds.webp" width="720" height="405" alt="" loading="lazy" decoding="async" data-sim-layer="clouds" />
+		<div data-sim-layer="rain" aria-hidden="true"><img src="./diagram/rain-curtain.webp" width="640" height="640" alt="" loading="lazy" decoding="async" /></div>
+		<img src="./diagram/rainbow-arc.webp" width="960" height="540" alt="" loading="lazy" decoding="async" data-sim-layer="arc" />
+		<img src="./diagram/storm-cloud.webp" width="720" height="405" alt="" loading="lazy" decoding="async" data-sim-layer="storm" />`;
+}
 
 /** @param {string} direction */
 function formatCompassLabel(direction) {
@@ -255,9 +273,27 @@ function solarWindowNote(assessment) {
 function skyCrossSectionSvg(assessment) {
 	const { sunCorridor, rainCurtain, currentSunAltitudeDeg, direction } = assessment;
 	const sunAngleClamped = Math.max(0, Math.min(42, currentSunAltitudeDeg));
-	const cloudCover = sunCorridor ? sunCorridor.blockingCloudPct / 100 : 0.3;
-	const rainDistanceRatio = rainCurtain ? Math.max(0, Math.min(1, rainCurtain.distanceMi / 25)) : 0.6;
-	const arcOpacity = Math.max(0.14, Math.min(1, assessment.score / 100 || (assessment.upcomingScore ?? 0) / 100 || 0.25));
+	const sunRatio = Math.max(0, Math.min(1, (sunAngleClamped - 6) / 36));
+	const sunY = Math.round(128 - sunRatio * 90);
+	const rainbowY = Math.round(48 + sunRatio * 56);
+
+	const blockingCloudPct = sunCorridor ? sunCorridor.blockingCloudPct : 30;
+	const clearRatio = Math.max(0, Math.min(1, (100 - blockingCloudPct) / 100));
+	const cloudX = Math.round(128 - clearRatio * 102);
+	const cloudY = Math.round(Math.max(74, Math.min(122, sunY + 8)));
+	const cloudOpacity = Number((0.96 - clearRatio * 0.74).toFixed(2));
+
+	const hasRain = Boolean(rainCurtain?.hasVisibleRain);
+	const rainDist = rainCurtain ? Math.max(4, Math.min(25, rainCurtain.distanceMi)) : 16;
+	const rainRatio = (rainDist - 4) / 21;
+	const rainX = Math.round(396 + rainRatio * 92);
+	const stormScale = Number((1.06 - rainRatio * 0.14).toFixed(3));
+	const rainOpacity = hasRain ? 1 : 0.28;
+
+	const rainbowX = rainX - 12;
+	const rainbowScale = Number((1.12 - rainRatio * 0.34).toFixed(3));
+	const arcOpacity = Number(Math.max(0.14, Math.min(1, assessment.score / 100 || (assessment.upcomingScore ?? 0) / 100 || 0.25)).toFixed(2));
+
 	const shortDir = direction.split('-').map((part) => { return part[0]?.toUpperCase() ?? ''; }).join('');
 	let rainLabel = 'No rain data';
 	if (rainCurtain) {
@@ -265,102 +301,13 @@ function skyCrossSectionSvg(assessment) {
 	}
 	const ariaLabel = `Sky cross-section: sun at ${Math.round(currentSunAltitudeDeg)} degrees, ${sunCorridor ? `${sunCorridor.blockingCloudPct}% sun-side clouds` : 'clouds unknown'}, rain curtain ${rainLabel}.`;
 
-	return html`<figure data-sky-diagram style="--sun-angle: ${sunAngleClamped}; --cloud-cover: ${cloudCover.toFixed(2)}; --rain-distance: ${rainDistanceRatio.toFixed(2)}; --arc-opacity: ${arcOpacity.toFixed(2)};">
-		<svg viewBox="0 0 560 210" width="560" height="210" role="img" aria-label="${ariaLabel}">
-			<defs>
-				<linearGradient id="rh-sky-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-					<stop offset="0%" stop-color="#fff4d6"/>
-					<stop offset="46%" stop-color="#e3f1fc"/>
-					<stop offset="100%" stop-color="#c3d4e3"/>
-				</linearGradient>
-				<radialGradient id="rh-sky-sun-halo" cx="50%" cy="50%" r="50%">
-					<stop offset="0%" stop-color="#fde047" stop-opacity="0.7"/>
-					<stop offset="48%" stop-color="#fbbf24" stop-opacity="0.22"/>
-					<stop offset="100%" stop-color="#fbbf24" stop-opacity="0"/>
-				</radialGradient>
-				<radialGradient id="rh-sky-sun" cx="44%" cy="38%" r="60%">
-					<stop offset="0%" stop-color="#fff7b2"/>
-					<stop offset="52%" stop-color="#fcc737"/>
-					<stop offset="100%" stop-color="#f59e0b"/>
-				</radialGradient>
-				<linearGradient id="rh-sky-beams" x1="0%" y1="0%" x2="100%" y2="85%">
-					<stop offset="0%" stop-color="#fef08a" stop-opacity="0.46"/>
-					<stop offset="70%" stop-color="#fef3c7" stop-opacity="0.16"/>
-					<stop offset="100%" stop-color="#fef3c7" stop-opacity="0"/>
-				</linearGradient>
-				<linearGradient id="rh-sky-rain-mist" x1="0%" y1="0%" x2="0%" y2="100%">
-					<stop offset="0%" stop-color="#64748b" stop-opacity="0.34"/>
-					<stop offset="100%" stop-color="#94a3b8" stop-opacity="0.08"/>
-				</linearGradient>
-				<linearGradient id="rh-sky-cloud-light" x1="0%" y1="0%" x2="0%" y2="100%">
-					<stop offset="0%" stop-color="#ffffff"/>
-					<stop offset="100%" stop-color="#e2e8f0"/>
-				</linearGradient>
-				<linearGradient id="rh-sky-cloud-storm" x1="0%" y1="0%" x2="0%" y2="100%">
-					<stop offset="0%" stop-color="#dbe4ee"/>
-					<stop offset="55%" stop-color="#b6c6d6"/>
-					<stop offset="100%" stop-color="#8fa3b8"/>
-				</linearGradient>
-				<linearGradient id="rh-sky-hill-back" x1="0%" y1="0%" x2="100%" y2="0%">
-					<stop offset="0%" stop-color="#bae097"/>
-					<stop offset="58%" stop-color="#9cc99b"/>
-					<stop offset="100%" stop-color="#8da7b5"/>
-				</linearGradient>
-				<linearGradient id="rh-sky-hill-front" x1="0%" y1="0%" x2="100%" y2="0%">
-					<stop offset="0%" stop-color="#a7d288"/>
-					<stop offset="60%" stop-color="#85b58d"/>
-					<stop offset="100%" stop-color="#7695a8"/>
-				</linearGradient>
-				<filter id="rh-sky-arc-soft" x="-12%" y="-20%" width="124%" height="140%">
-					<feGaussianBlur stdDeviation="2.6"/>
-				</filter>
-				<clipPath id="rh-sky-clip">
-					<rect width="560" height="210" rx="18"/>
-				</clipPath>
-			</defs>
-			<g clip-path="url(#rh-sky-clip)">
-				<rect width="560" height="210" fill="url(#rh-sky-bg)"/>
-				<!-- Soft sunlit beam cone -->
-				<polygon points="82,92 380,185 112,208 28,150" fill="url(#rh-sky-beams)" data-sky-layer="beams"/>
-				<!-- Sun halo, disc, and subtle rays -->
-				<g data-sky-layer="sun">
-					<circle cx="82" cy="92" r="54" fill="url(#rh-sky-sun-halo)"/>
-					<g stroke="#f59e0b" stroke-width="2.4" stroke-linecap="round" opacity="0.58">
-						<path d="M82 48v8M82 128v8M38 92h8M118 92h8M51 61l6 6M107 117l6 6M113 61l-6 6M57 117l-6 6"/>
-					</g>
-					<circle cx="82" cy="92" r="24" fill="url(#rh-sky-sun)"/>
-				</g>
-				<!-- Feathered translucent 5-band rainbow arc -->
-				<g fill="none" stroke-linecap="round" data-sky-layer="arc" filter="url(#rh-sky-arc-soft)">
-					<path d="M116 184a164 128 0 0 1 328 0" stroke="#f25c54" stroke-width="8" opacity="0.78"/>
-					<path d="M124 184a156 121 0 0 1 312 0" stroke="#fbbf36" stroke-width="8" opacity="0.78"/>
-					<path d="M132 184a148 114 0 0 1 296 0" stroke="#47c99b" stroke-width="8" opacity="0.78"/>
-					<path d="M140 184a140 107 0 0 1 280 0" stroke="#45a1ed" stroke-width="8" opacity="0.78"/>
-					<path d="M148 184a132 100 0 0 1 264 0" stroke="#9e68f0" stroke-width="8" opacity="0.78"/>
-				</g>
-				<!-- Soft sunlit clouds (no harsh outline) -->
-				<g data-sky-layer="clouds" fill="url(#rh-sky-cloud-light)">
-					<path d="M-6 124h76a16 16 0 0 0 2-31.8 22 22 0 0 0-43-2 18 18 0 0 0-35 33.8Z" opacity="0.96"/>
-					<path d="M142 66h46a10 10 0 0 0 1-19.8 14 14 0 0 0-27-2 11 11 0 0 0-20 21.8Z" opacity="0.88"/>
-					<path d="M352 62h44a9.5 9.5 0 0 0 1-18.8 13 13 0 0 0-25-2 10.5 10.5 0 0 0-20 20.8Z" opacity="0.85"/>
-				</g>
-				<!-- Misty rain shaft, soft streaks & dimensional storm clouds -->
-				<g data-sky-layer="rain">
-					<polygon points="418,116 556,116 532,198 386,198" fill="url(#rh-sky-rain-mist)"/>
-					<g stroke="#0284c7" stroke-width="1.35" stroke-linecap="round" opacity="0.45">
-						<path d="M424 120l-16 62M440 124l-15 58M456 118l-16 66M472 122l-16 62M488 119l-16 65M504 123l-16 60M520 120l-16 64M536 122l-15 58"/>
-					</g>
-					<path d="M402 122h140a21 21 0 0 0 3-41.8 29 29 0 0 0-56-6 25 25 0 0 0-46 11 19 19 0 0 0-41 36.8Z" fill="url(#rh-sky-cloud-storm)"/>
-				</g>
-				<!-- Two-layer atmospheric rolling horizon -->
-				<path d="M0 176 Q 160 144 335 166 T 560 174 V 210 H 0 Z" fill="url(#rh-sky-hill-back)" opacity="0.62"/>
-				<path d="M0 186 Q 195 148 395 178 T 560 182 V 210 H 0 Z" fill="url(#rh-sky-hill-front)"/>
-				<!-- Crisp airy diagram labels -->
-				<text x="26" y="34" fill="#334155" font-size="15" font-weight="600">Sun (${Math.round(currentSunAltitudeDeg)}°)</text>
-				<text x="280" y="138" fill="#334155" font-size="14.5" font-weight="600" text-anchor="middle">Rainbow arc</text>
-				<text x="478" y="32" fill="#1e293b" font-size="14" font-weight="600" text-anchor="middle">Rain curtain</text>
-				<text x="478" y="50" fill="#334155" font-size="13" font-weight="500" text-anchor="middle">(${rainLabel})</text>
-			</g>
+	return html`<figure data-sky-diagram style="--sim-sun-y: ${sunY}; --sim-cloud-x: ${cloudX}; --sim-cloud-y: ${cloudY}; --sim-cloud-opacity: ${cloudOpacity}; --sim-rain-x: ${rainX}; --sim-storm-scale: ${stormScale}; --sim-rain-opacity: ${rainOpacity}; --sim-rainbow-x: ${rainbowX}; --sim-rainbow-y: ${rainbowY}; --sim-rainbow-scale: ${rainbowScale}; --sim-arc-opacity: ${arcOpacity};">
+		${skyDiagramLayers()}
+		<svg viewBox="0 0 560 240" width="560" height="240" role="img" aria-label="${ariaLabel}" data-sky-overlay>
+			<text x="24" y="32" fill="#1e293b" font-size="15" font-weight="700">Sun (${Math.round(currentSunAltitudeDeg)}°)</text>
+			<text x="280" y="160" fill="#1e293b" font-size="14.5" font-weight="700" text-anchor="middle">Rainbow arc</text>
+			<text x="476" y="30" fill="#1e293b" font-size="14" font-weight="700" text-anchor="middle">Rain curtain</text>
+			<text x="476" y="49" fill="#334155" font-size="13" font-weight="600" text-anchor="middle">(${rainLabel})</text>
 		</svg>
 	</figure>`;
 }
@@ -671,12 +618,7 @@ function thresholdDiagramSvg(desc) {
 	const d = desc.diagram;
 	return html`<div data-threshold-frame>
 		<div data-threshold-diagram style="--sim-sun-y: ${d.sunY}; --sim-cloud-x: ${d.cloudX}; --sim-cloud-y: ${d.cloudY}; --sim-cloud-opacity: ${d.cloudOpacity}; --sim-rain-x: ${d.rainX}; --sim-storm-scale: ${d.stormScale}; --sim-rainbow-x: ${d.rainbowX}; --sim-rainbow-y: ${d.rainbowY}; --sim-rainbow-scale: ${d.rainbowScale};">
-			<img src="./diagram/sky-hills.webp" width="1120" height="480" alt="" loading="lazy" decoding="async" data-sim-layer="backdrop" />
-			<img src="./diagram/sun.webp" width="400" height="400" alt="" loading="lazy" decoding="async" data-sim-layer="sun" />
-			<img src="./diagram/sun-clouds.webp" width="720" height="405" alt="" loading="lazy" decoding="async" data-sim-layer="clouds" />
-			<div data-sim-layer="rain" aria-hidden="true"><img src="./diagram/rain-curtain.webp" width="640" height="640" alt="" loading="lazy" decoding="async" /></div>
-			<img src="./diagram/rainbow-arc.webp" width="960" height="540" alt="" loading="lazy" decoding="async" data-sim-layer="arc" />
-			<img src="./diagram/storm-cloud.webp" width="720" height="405" alt="" loading="lazy" decoding="async" data-sim-layer="storm" />
+			${skyDiagramLayers()}
 			<svg viewBox="0 0 560 240" width="560" height="240" role="img" aria-label="Preview of minimum conditions for a ${desc.threshold}% notification threshold: sun angle ${desc.maxSunAngleDeg} degrees, ${desc.clearSkyMinPct}% sun-side clear sky, rain within ${desc.rainDistanceMi} miles" data-sim-overlay>
 				<defs>
 					<linearGradient id="rh-sim-beams" x1="0%" y1="50%" x2="100%" y2="50%">
