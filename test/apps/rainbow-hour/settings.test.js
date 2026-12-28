@@ -79,6 +79,15 @@ test('alert threshold slider and quick-select presets update the reactive infogr
 	}
 });
 
+test('non-multiple-of-5 score threshold is preserved without rounding', { tag: '@desktop' }, async ({ page }) => {
+	const response = await page.goto('/apps/rainbow-hour/?lat=40.7128&lon=-74.006&threshold=72');
+	expect(response?.status()).toBe(200);
+	await expect(page).toHaveURL(/threshold=72/);
+	await expect(page.locator('#score-threshold')).toHaveValue('72', { timeout: 20000 });
+	await expect(page.locator('rainbow-hour')).toHaveAttribute('data-threshold', '72');
+	await expect(page.locator('[data-threshold-output]')).toHaveText('72%+');
+});
+
 test('invalid score threshold returns 422 and explains the valid range', { tag: '@once' }, async ({ page }) => {
 	const response = await page.goto('/apps/rainbow-hour/?lat=40.7128&lon=-74.006&threshold=150');
 	expect(response?.status()).toBe(422);

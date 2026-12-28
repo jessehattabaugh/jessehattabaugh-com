@@ -102,6 +102,8 @@ export const SCORE_THRESHOLD_DEFAULT = 70;
 export const SCORE_THRESHOLD_MIN = 0;
 /** Maximum selectable rainbow score threshold (%). */
 export const SCORE_THRESHOLD_MAX = 100;
+/** Increment step (%) shared between the threshold slider and server validation. */
+export const SCORE_THRESHOLD_STEP = 1;
 
 /** Quick-select alert sensitivity presets shown beneath the score threshold slider. */
 export const SCORE_THRESHOLD_PRESETS = /** @type {const} */ ([
@@ -125,11 +127,17 @@ export function parseScoreThreshold(raw) {
 			return null;
 		}
 		const parsed = Number(trimmed);
-		return Number.isInteger(parsed) && parsed >= SCORE_THRESHOLD_MIN && parsed <= SCORE_THRESHOLD_MAX
+		return Number.isInteger(parsed)
+			&& parsed >= SCORE_THRESHOLD_MIN
+			&& parsed <= SCORE_THRESHOLD_MAX
+			&& (parsed - SCORE_THRESHOLD_MIN) % SCORE_THRESHOLD_STEP === 0
 			? parsed
 			: null;
 	}
-	return Number.isInteger(raw) && raw >= SCORE_THRESHOLD_MIN && raw <= SCORE_THRESHOLD_MAX
+	return Number.isInteger(raw)
+		&& raw >= SCORE_THRESHOLD_MIN
+		&& raw <= SCORE_THRESHOLD_MAX
+		&& (raw - SCORE_THRESHOLD_MIN) % SCORE_THRESHOLD_STEP === 0
 		? raw
 		: null;
 }
