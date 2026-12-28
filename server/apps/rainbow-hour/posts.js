@@ -125,6 +125,7 @@ function parseRainbowReturnTo(raw, origin, { allowPageSize = false } = {}) {
  *   pageSize: number,
  *   before?: string,
  *   nearby?: { latitude: number, longitude: number, radiusMi: number },
+ *   feedFilter?: 'nearby' | 'recent',
  * }} options
  */
 export async function loadPostsContext({
@@ -138,6 +139,7 @@ export async function loadPostsContext({
 	pageSize,
 	before,
 	nearby,
+	feedFilter,
 }) {
 	const replyToPromise = existingReplyToPost === undefined && replyToId
 		? getRainbowPostById(db, replyToId, viewerUserId)
@@ -167,13 +169,22 @@ export async function loadPostsContext({
 		return { notFound: /** @type {const} */ (false), ...feed, nearbyPosts: /** @type {import('./data.js').RainbowPost[]} */ ([]), replyToPost };
 	}
 
+	const loadNearby = Boolean(nearby) && feedFilter !== 'recent';
+	const loadRecent = !(feedFilter === 'nearby' && Boolean(nearby));
+	const emptyFeed = {
+		posts: /** @type {import('./data.js').RainbowPost[]} */ ([]),
+		hasOlder: false,
+		olderCursor: /** @type {string | null} */ (null),
+		isPaginated: false,
+	};
 	const [replyToPost, feed, nearbyPosts] = await Promise.all([
 		replyToPromise,
-		getRainbowPosts(db, { limit: pageSize, viewerUserId, before }),
-		nearby ? getNearbyRainbowPosts(db, { ...nearby, viewerUserId }) : Promise.resolve(/** @type {import('./data.js').RainbowPost[]} */ ([])),
+		loadRecent ? getRainbowPosts(db, { limit: pageSize, viewerUserId, before }) : Promise.resolve(emptyFeed),
+		loadNearby && nearby ? getNearbyRainbowPosts(db, { ...nearby, viewerUserId }) : Promise.resolve(/** @type {import('./data.js').RainbowPost[]} */ ([])),
 	]);
 	if (replyToId && !replyToPost && statusOverride !== 404) {
-		return { notFound: /** @type {const} */ (true), posts: feed.posts, replyToPost: null };
+		const fallbackFeed = loadRecent ? feed : await getRainbowPosts(db, { limit: pageSize, viewerUserId });
+		return { notFound: /** @type {const} */ (true), posts: fallbackFeed.posts, replyToPost: null };
 	}
 	return { notFound: /** @type {const} */ (false), ...feed, nearbyPosts, replyToPost };
 }
