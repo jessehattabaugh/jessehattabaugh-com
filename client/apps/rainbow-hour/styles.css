@@ -77,8 +77,13 @@
 }
 
 @layer app {
-	html:has([data-section-nav]) {
-		scroll-padding-top: 4.5rem;
+	html:has([data-header-shell]) {
+		scroll-padding-top: 5.5rem;
+	}
+	@media (width < 40rem) {
+		html:has([data-section-nav]) {
+			scroll-padding-top: 8rem;
+		}
 	}
 
 	body[data-app='rainbow-hour'] {
@@ -183,18 +188,28 @@
 		grid-template-columns: minmax(0, 1fr);
 		gap: 1.25rem;
 
-		/* Full-bleed frosted header bar */
-		> header[data-app-header] {
+		/* Full-bleed sticky frosted header bar with inline section navigation */
+		> [data-header-shell] {
+			position: sticky;
+			inset-block-start: 0;
+			z-index: 20;
+			margin-inline: calc(50% - 50vw);
+			container-type: scroll-state;
+			container-name: rainbow-header;
+		}
+
+		header[data-app-header] {
 			display: flex;
+			flex-wrap: wrap;
 			align-items: center;
 			justify-content: space-between;
-			gap: 0.75rem;
-			margin-inline: calc(50% - 50vw);
+			gap: 0.5rem 0.875rem;
 			padding-inline: max(1rem, calc(50vw - 22rem));
-			padding-block: 0.6rem;
-			background: rgb(255 255 255 / 0.74);
+			padding-block: 0.55rem;
+			background: rgb(255 255 255 / 0.78);
 			border-block-end: 1px solid rgb(15 23 42 / 0.08);
 			backdrop-filter: blur(18px);
+			transition: background-color 0.2s, box-shadow 0.2s;
 
 			[data-brand-lockup] {
 				display: inline-flex;
@@ -203,6 +218,7 @@
 				text-decoration: none;
 				color: var(--ink-primary);
 				min-block-size: 44px;
+				flex-shrink: 0;
 
 				img {
 					flex: none;
@@ -216,102 +232,118 @@
 			h1 {
 				margin: 0;
 				font-family: var(--font-display);
-				font-size: clamp(1.3rem, 1.1rem + 0.9vw, 1.55rem);
+				font-size: clamp(1.2rem, 1.05rem + 0.6vw, 1.45rem);
 				font-weight: 800;
 				letter-spacing: -0.03em;
 				color: var(--ink-primary);
+				white-space: nowrap;
+			}
+
+			nav[data-section-nav] {
+				flex: 0 1 auto;
+				display: flex;
+				align-items: center;
+				gap: 0.2rem;
+				padding: 0.2rem;
+				border-radius: var(--radius-pill);
+				background: rgb(15 23 42 / 0.06);
+				scroll-target-group: auto;
+
+				a {
+					flex: 1 1 0;
+					display: inline-flex;
+					align-items: center;
+					justify-content: center;
+					min-block-size: 44px;
+					padding: 0.25rem 0.85rem;
+					border-radius: var(--radius-pill);
+					font-size: 0.84rem;
+					font-weight: 600;
+					white-space: nowrap;
+					text-decoration: none;
+					color: var(--ink-muted);
+					transition: background-color 0.15s, color 0.15s, box-shadow 0.15s;
+
+					&:hover {
+						color: var(--ink-primary);
+					}
+
+					@media (scripting: enabled) {
+						&[aria-current='true'] {
+							background: #ffffff;
+							color: var(--ink-primary);
+							box-shadow: 0 2px 10px rgb(15 23 42 / 0.1);
+						}
+					}
+
+					@media (scripting: none) {
+						&:target-current {
+							background: #ffffff;
+							color: var(--ink-primary);
+							box-shadow: 0 2px 10px rgb(15 23 42 / 0.1);
+						}
+					}
+				}
+			}
+
+			@media (width < 40rem) {
+				nav[data-section-nav] {
+					order: 3;
+					flex: 1 0 100%;
+				}
 			}
 
 			[data-header-compass] {
 				display: inline-grid;
 				place-items: center;
-				inline-size: 2.5rem;
-				block-size: 2.5rem;
+				inline-size: 2.75rem;
+				block-size: 2.75rem;
 				border-radius: var(--radius-pill);
 				background: rgb(255 255 255 / 0.92);
 				border: 1px solid rgb(15 23 42 / 0.12);
 				color: var(--ink-muted);
 				text-decoration: none;
 				box-shadow: 0 2px 10px rgb(15 23 42 / 0.06);
+				flex-shrink: 0;
 			}
 
 			[data-coords] {
 				display: inline-flex;
 				align-items: center;
 				gap: 0.35rem;
-				min-block-size: 2.5rem;
-				padding: 0.35rem 0.9rem;
+				min-block-size: 2.75rem;
+				padding: 0.35rem 0.85rem;
 				border-radius: var(--radius-pill);
 				background: #ffffff;
 				border: 1px solid rgb(15 23 42 / 0.1);
 				color: var(--ink-primary);
-				font-size: 0.85rem;
+				font-size: 0.8125rem;
 				font-weight: 600;
 				font-variant-numeric: tabular-nums;
+				white-space: nowrap;
 				text-decoration: none;
 				box-shadow: 0 3px 12px rgb(15 23 42 / 0.07);
+				flex-shrink: 0;
 				svg { color: #e86b4a; flex: none; }
 			}
 		}
 
-		/* Refined light sticky section jump toolbar */
-		[data-section-nav-shell] {
-			position: sticky;
-			inset-block-start: 0.5rem;
-			z-index: 20;
-			container-type: scroll-state;
-			container-name: rainbow-nav;
-		}
-
-		nav[data-section-nav] {
-			display: flex;
-			align-items: center;
-			gap: 0.25rem;
-			padding: 0.25rem;
-			border-radius: var(--radius-pill);
-			background: rgb(15 23 42 / 0.06);
-			backdrop-filter: blur(14px);
-			scroll-target-group: auto;
-			transition: box-shadow 0.2s, background-color 0.2s;
-
-			a {
-				flex: 1 1 0;
-				display: inline-flex;
-				align-items: center;
-				justify-content: center;
-				min-block-size: 40px;
-				padding: 0.35rem 0.75rem;
-				border-radius: var(--radius-pill);
-				font-size: 0.85rem;
-				font-weight: 600;
-				text-decoration: none;
-				color: var(--ink-muted);
-				transition: background-color 0.15s, color 0.15s, box-shadow 0.15s;
-
-				&:hover {
-					color: var(--ink-primary);
-				}
-
-				&:is(:target-current, [aria-current='true']) {
-					background: #ffffff;
-					color: var(--ink-primary);
-					box-shadow: 0 2px 10px rgb(15 23 42 / 0.1);
-				}
-			}
-		}
-
-		@container rainbow-nav scroll-state(stuck: top) {
-			nav[data-section-nav] {
-				background: rgb(255 255 255 / 0.82);
-				box-shadow: 0 8px 24px rgb(15 23 42 / 0.12);
+		@container rainbow-header scroll-state(stuck: top) {
+			header[data-app-header] {
+				background: rgb(255 255 255 / 0.92);
+				box-shadow: 0 8px 24px rgb(15 23 42 / 0.1);
 			}
 		}
 
 		> section {
-			scroll-margin-block-start: 4.5rem;
+			scroll-margin-block-start: 5.5rem;
 			display: grid;
 			gap: 0.875rem;
 			overflow-anchor: none;
+
+			@media (width < 40rem) {
+				scroll-margin-block-start: 8rem;
+			}
 		}
 
 		.card {
@@ -1524,6 +1556,7 @@
 		[data-rainbow] [data-gauge-arc],
 		[data-rainbow] [data-sky-layer],
 		[data-rainbow] [data-sim-layer],
+		[data-rainbow] header[data-app-header],
 		[data-rainbow] nav[data-section-nav],
 		[data-rainbow] nav[data-section-nav] a,
 		[data-rainbow] [data-threshold-presets] a,

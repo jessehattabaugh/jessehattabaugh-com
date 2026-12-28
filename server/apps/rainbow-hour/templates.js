@@ -518,13 +518,11 @@ function sectionNav({ coords, assessment, vapidPublicKey }) {
 	if (!coords || !assessment) {
 		return html``;
 	}
-	return html`<div data-section-nav-shell>
-		<nav aria-label="Rainbow Hour sections" data-section-nav>
-			<a href="#forecast" aria-current="true">Forecast</a>
-			${vapidPublicKey ? html`<a href="#alerts">Alerts</a>` : html``}
-			<a href="#photos">Photos</a>
-		</nav>
-	</div>`;
+	return html`<nav aria-label="Rainbow Hour sections" data-section-nav>
+		<a href="#forecast" aria-current="true">Forecast</a>
+		${vapidPublicKey ? html`<a href="#alerts">Alerts</a>` : html``}
+		<a href="#photos">Photos</a>
+	</nav>`;
 }
 
 /** @param {number} score */
@@ -1231,16 +1229,18 @@ export function rainbowHourFragment(data = {}) {
 	return html`<rainbow-hour${accepted && coords && maxAngle !== undefined
 		? html` data-lat="${String(coords.latitude)}" data-lon="${String(coords.longitude)}" data-max-angle="${String(maxAngle)}" data-rain-radius="${String(rainRadiusMi)}" data-max-cloud="${String(maxSunCloudPct)}" data-min-rain-prob="${String(minRainProbPct)}" data-threshold="${String(scoreThreshold)}"${altitudeM !== null ? html` data-alt="${String(altitudeM)}"` : html``}${autoElevationM !== null ? html` data-auto-elev="${String(autoElevationM)}"` : html``}`
 		: html``}><article data-rainbow data-sky="${skyState}">
-		<header data-app-header>
-			<a href="${paths.rainbow}" data-brand-lockup>
-				<img src="./icon.svg" alt="" width="44" height="44" />
-				<h1>Rainbow Hour</h1>
-			</a>
-			${coords
+		<div data-header-shell>
+			<header data-app-header>
+				<a href="${paths.rainbow}" data-brand-lockup>
+					<img src="./icon.svg" alt="" width="44" height="44" />
+					<h1>Rainbow Hour</h1>
+				</a>
+				${sectionNav(data)}
+				${coords
 		? html`<a href="#location-controls" data-coords>${pinIcon} <span>${values.lat || String(coords.latitude)}°, ${values.lon || String(coords.longitude)}°</span></a>`
 		: html`<a href="#forecast" data-header-compass aria-label="Check your sky">${compassIcon}</a>`}
-		</header>
-		${sectionNav(data)}
+			</header>
+		</div>
 		${forecastSection(data)}
 		${notificationsSection({ ...data, maxAngle: maxAngle ?? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG, scoreThreshold })}
 		${photosSection(data)}
