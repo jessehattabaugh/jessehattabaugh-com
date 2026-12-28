@@ -7,6 +7,7 @@ import '../../components/post-composer/index.js';
 import '../../components/compose-dialog/index.js';
 import '../../components/image-lightbox/index.js';
 import '../../components/relative-time/index.js';
+import './threshold.js';
 import {
 	RAINBOW_SUN_ALT_DEFAULT_MAX_DEG,
 	RAIN_RADIUS_DEFAULT_MI,
@@ -32,7 +33,6 @@ import {
 } from '../../../shared/rainbow-hour/threshold.js';
 import { serializeForecastParams } from '../../../shared/rainbow-hour/params.js';
 import {
-	describeScoreThreshold,
 	formatMaxAngleHint,
 	formatRainRadiusHint,
 	formatMaxSunCloudHint,
@@ -166,8 +166,6 @@ function sameState(a, b) {
  * @markup data-manual-toggle - Link toggling visibility of the manual latitude/longitude form.
  * @markup data-manual-form - Container for the manual latitude/longitude form.
  * @markup data-section-nav - Sticky section jump navigation toolbar tracked via scroll-target-group or IntersectionObserver.
- * @markup data-threshold-form - Form wrapping the 0–100% Rainbow Score alert threshold slider and quick-select presets.
- * @markup data-threshold-diagram - Reactive sky SVG cross-section updated live as the score threshold slider moves.
  * @markup data-tuning-form - Advanced radar form for customizing sun angle, rain radius, sun-side cloud cover, rain probability, and altitude.
  * @markup data-angle-hint - Live hint text describing window length and minimum rainbow arc height for the chosen angle.
  * @markup data-radius-hint - Live hint text describing the directional rain search radius.
@@ -187,6 +185,7 @@ function sameState(a, b) {
  * @listens push-change - Syncs updated coordinates and tuning preferences to an active push subscription.
  * @listens compose-open - Switches compose dialog labels and metadata field visibility between photo-post and reply modes.
  * @listens composer-file-change - Reads EXIF GPS coordinates and capture date/time from selected photos and populates modal inputs.
+ * @listens threshold-change - Persists committed score threshold updates to the URL, links/forms, localStorage, and active push subscriptions.
  */
 export class RainbowHour extends HTMLElement {
 	/** @type {AbortController | null} */
@@ -286,7 +285,13 @@ export class RainbowHour extends HTMLElement {
 		}, { signal });
 
 		this.#bindPhotoComposer(signal);
-		this.#bindThresholdSlider(signal);
+		this.addEventListener('threshold-change', (event) => {
+			if (!(event instanceof CustomEvent)) { return; }
+			const threshold = Number(event.detail?.threshold);
+			if (Number.isFinite(threshold)) {
+				this.#commitThreshold(threshold, signal);
+			}
+		}, { signal });
 		this.#bindScrollSpy(signal);
 
 		document.addEventListener('visibilitychange', () => {
@@ -641,131 +646,29 @@ export class RainbowHour extends HTMLElement {
 		}
 	}
 
-	/** @param {AbortSignal} signal */
-	#bindThresholdSlider(signal) {
-		const slider = this.querySelector('#score-threshold');
-		if (!(slider instanceof HTMLInputElement)) { return; }
-
-		const applyThreshold = (/** @type {number} */ rawValue) => {
-			const desc = describeScoreThreshold(rawValue);
-			slider.value = String(desc.threshold);
-			slider.style.setProperty('--attr-min', slider.min || '0');
-			slider.style.setProperty('--attr-max', slider.max || '100');
-			slider.style.setProperty('--control-value', String(desc.threshold));
-			slider.setAttribute('aria-valuetext', `${desc.threshold}% — ${desc.tierLabel}`);
-
-			const output = this.querySelector('[data-threshold-output]');
-			if (output) { output.textContent = `${desc.threshold}%+`; }
-			const tier = this.querySelector('[data-threshold-tier]');
-			if (tier) {
-				const tierLabel = tier.querySelector('span') ?? tier;
-				tierLabel.textContent = desc.tierLabel;
+	/**
+	 * Persist a committed score threshold selection to the URL, links/forms, localStorage, and active push subscription.
+	 * @param {number} threshold
+	 * @param {AbortSignal} signal
+	 */
+	#commitThreshold(threshold, signal) {
+		this.dataset.threshold = String(threshold);
+		const url = new URL(location.href);
+		if (threshold === SCORE_THRESHOLD_DEFAULT) {
+			url.searchParams.delete('threshold');
+		} else {
+			url.searchParams.set('threshold', String(threshold));
+		}
+		history.replaceState(history.state, '', `${url.pathname}${url.search}${url.hash}`);
+		this.#syncThresholdControls(threshold);
+		const state = this.#activeState();
+		if (state) {
+			const next = { ...state, scoreThreshold: threshold };
+			writeStoredLocation(LOCATION_STORAGE_KEY, next);
+			const rounded = this.#normalizeForPush(next);
+			if (this.#pushSubscribed) {
+				void this.#syncPushLocation(rounded, signal);
 			}
-			const hint = this.querySelector('[data-threshold-hint]');
-			if (hint) { hint.textContent = desc.frequencyHint; }
-
-			const d = desc.diagram;
-			const diagram = this.querySelector('[data-threshold-diagram]');
-			if (diagram instanceof HTMLElement) {
-				diagram.style.setProperty('--sim-sun-y', String(d.sunY));
-				diagram.style.setProperty('--sim-cloud-x', String(d.cloudX));
-				diagram.style.setProperty('--sim-cloud-y', String(d.cloudY));
-				diagram.style.setProperty('--sim-cloud-opacity', String(d.cloudOpacity));
-				diagram.style.setProperty('--sim-rain-x', String(d.rainX));
-				diagram.style.setProperty('--sim-storm-scale', String(d.stormScale));
-				diagram.style.setProperty('--sim-rainbow-x', String(d.rainbowX));
-				diagram.style.setProperty('--sim-rainbow-y', String(d.rainbowY));
-				diagram.style.setProperty('--sim-rainbow-scale', String(d.rainbowScale));
-			}
-			const overlay = this.querySelector('svg[data-sim-overlay]');
-			if (overlay) {
-				overlay.setAttribute('aria-label', `Preview of minimum conditions for a ${desc.threshold}% notification threshold: sun angle ${desc.maxSunAngleDeg} degrees, ${desc.clearSkyMinPct}% sun-side clear sky, rain within ${desc.rainDistanceMi} miles`);
-			}
-			const cone = this.querySelector('[data-sim-cone]');
-			if (cone) { cone.setAttribute('points', d.conePoints); }
-			const ray = this.querySelector('[data-sim-ray]');
-			if (ray) {
-				ray.setAttribute('x1', String(d.rayStartX));
-				ray.setAttribute('y1', String(d.rayStartY));
-				ray.setAttribute('x2', String(d.rayEndX));
-				ray.setAttribute('y2', String(d.rayEndY));
-			}
-			const reflect = this.querySelector('[data-sim-reflect]');
-			if (reflect) {
-				reflect.setAttribute('x1', String(d.rayEndX));
-				reflect.setAttribute('y1', String(d.rayEndY));
-				reflect.setAttribute('x2', String(d.reflectEndX));
-				reflect.setAttribute('y2', String(d.reflectEndY));
-			}
-			const refLine = this.querySelector('[data-sim-ref]');
-			if (refLine) {
-				refLine.setAttribute('x1', String(d.refX1));
-				refLine.setAttribute('y1', String(d.refY));
-				refLine.setAttribute('x2', String(d.refX2));
-				refLine.setAttribute('y2', String(d.refY));
-			}
-			const angleArc = this.querySelector('[data-sim-angle-arc]');
-			if (angleArc) { angleArc.setAttribute('d', d.arcPath); }
-			const angleText = this.querySelector('[data-sim-angle-text]');
-			if (angleText) {
-				angleText.setAttribute('x', String(d.angleTextX));
-				angleText.setAttribute('y', String(d.angleTextY));
-				angleText.textContent = `${desc.maxSunAngleDeg}°`;
-			}
-			const cloudLabel = this.querySelector('[data-sim-cloud-label]');
-			if (cloudLabel) { cloudLabel.textContent = desc.cloudLabel; cloudLabel.parentElement?.style.setProperty('--bar-pct', `${desc.cloudBarPct}%`); }
-			const sunLabel = this.querySelector('[data-sim-sun-label]');
-			if (sunLabel) { sunLabel.textContent = desc.sunLabel; sunLabel.parentElement?.style.setProperty('--bar-pct', `${desc.sunBarPct}%`); }
-			const rainLabel = this.querySelector('[data-sim-rain-label]');
-			if (rainLabel) { rainLabel.textContent = desc.rainLabel; rainLabel.parentElement?.style.setProperty('--bar-pct', `${desc.rainBarPct}%`); }
-
-			for (const preset of this.querySelectorAll('[data-threshold-presets] a[data-preset]')) {
-				const matches = Number(preset.getAttribute('data-preset')) === desc.threshold;
-				if (matches) { preset.setAttribute('aria-current', 'true'); }
-				else { preset.removeAttribute('aria-current'); }
-			}
-			this.dataset.threshold = String(desc.threshold);
-			return desc.threshold;
-		};
-
-		const commitThreshold = (/** @type {number} */ value) => {
-			const threshold = applyThreshold(value);
-			const url = new URL(location.href);
-			if (threshold === SCORE_THRESHOLD_DEFAULT) {
-				url.searchParams.delete('threshold');
-			} else {
-				url.searchParams.set('threshold', String(threshold));
-			}
-			history.replaceState(history.state, '', `${url.pathname}${url.search}${url.hash}`);
-			this.#syncThresholdControls(threshold);
-			const state = this.#activeState();
-			if (state) {
-				const next = { ...state, scoreThreshold: threshold };
-				writeStoredLocation(LOCATION_STORAGE_KEY, next);
-				const rounded = this.#normalizeForPush(next);
-				if (this.#pushSubscribed) {
-					void this.#syncPushLocation(rounded, signal);
-				}
-			}
-		};
-
-		applyThreshold(Number(slider.value));
-
-		slider.addEventListener('input', () => {
-			applyThreshold(Number(slider.value));
-		}, { signal });
-		slider.addEventListener('change', () => {
-			commitThreshold(Number(slider.value));
-		}, { signal });
-
-		for (const preset of this.querySelectorAll('[data-threshold-presets] a[data-preset]')) {
-			preset.addEventListener('click', (event) => {
-				event.preventDefault();
-				const value = Number(preset.getAttribute('data-preset'));
-				if (Number.isFinite(value)) {
-					commitThreshold(value);
-				}
-			}, { signal });
 		}
 	}
 

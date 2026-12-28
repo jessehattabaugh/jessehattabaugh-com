@@ -27,6 +27,22 @@ test('alert threshold slider and quick-select presets update the reactive infogr
 	await expect(page.locator('[data-threshold-bars]')).toContainText('Sun Angle');
 	await expect(page.locator('[data-threshold-bars]')).not.toContainText('Sun Low');
 
+	if (javaScriptEnabled) {
+		const slider = page.locator('#score-threshold');
+		await slider.evaluate((el) => {
+			if (!(el instanceof HTMLInputElement)) { return; }
+			el.value = '60';
+			el.dispatchEvent(new Event('input', { bubbles: true }));
+		});
+		await expect(output).toHaveText('60%+');
+		expect(page.url()).not.toContain('threshold=60');
+		await slider.evaluate((el) => {
+			el.dispatchEvent(new Event('change', { bubbles: true }));
+		});
+		await expect(page).toHaveURL(/threshold=60/);
+		await expect(page.locator('rainbow-hour')).toHaveAttribute('data-threshold', '60');
+	}
+
 	/** @param {string} name */
 	const readVar = (name) => {
 		return diagram.evaluate((el, prop) => { return Number(getComputedStyle(el).getPropertyValue(prop)); }, name);
