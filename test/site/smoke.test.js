@@ -36,6 +36,26 @@ test('home shows the main navigation, site icon and app links', async ({ page })
 	await expect(main.getByRole('link', { name: 'Send me a message', exact: true })).toHaveAttribute('href', paths.messages);
 	await expect(main.locator(`a[href="${paths.games}"], a[href="${paths.aetherWing}"], a[href="${paths.gameKit}"]`)).toHaveCount(0);
 
+	const rainbowLink = main.getByRole('link', { name: 'Rainbow Hour', exact: true });
+	await expect(rainbowLink).toBeVisible();
+	await expect(rainbowLink).toHaveAttribute('href', paths.rainbow);
+	const rainbowArt = main.locator('[data-card="wide"] img');
+	await rainbowArt.scrollIntoViewIfNeeded();
+	await expect(rainbowArt).toBeVisible();
+	await expect(rainbowArt).toHaveAttribute('src', `${paths.rainbow}icon.svg`);
+	await expectImageLoaded(rainbowArt);
+	const rainbowArtBox = await rainbowArt.boundingBox();
+	if (!rainbowArtBox) { throw new Error('Expected Rainbow Hour card artwork bounding box'); }
+	expect(rainbowArtBox.width).toBeGreaterThan(100);
+	expect(rainbowArtBox.height).toBeGreaterThan(100);
+	const rainbowArtX = rainbowArtBox.x + rainbowArtBox.width / 2;
+	const rainbowArtY = rainbowArtBox.y + rainbowArtBox.height / 2;
+	await page.mouse.move(rainbowArtX, rainbowArtY);
+	await page.mouse.click(rainbowArtX, rainbowArtY);
+	await expect(page.getByRole('heading', { name: 'Rainbow Hour', level: 1, exact: true })).toBeVisible();
+	await page.goBack();
+	await expect(page.getByRole('heading', { name: routes.home.heading, level: 1, exact: true })).toBeVisible();
+
 	const launcher = page.getByRole('complementary', { name: 'Jessages', exact: true }).getByRole('link', { name: 'Open Jessages', exact: true });
 	await expect(launcher).toBeVisible();
 	await expect(launcher).toHaveAttribute('href', paths.messages);
