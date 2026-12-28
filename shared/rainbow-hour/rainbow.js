@@ -107,7 +107,7 @@ export const SCORE_THRESHOLD_MAX = 100;
 export const SCORE_THRESHOLD_PRESETS = /** @type {const} */ ([
 	{ id: 'frequent', label: 'Frequent', value: 45 },
 	{ id: 'balanced', label: 'Balanced', value: 70 },
-	{ id: 'vivid', label: 'Vivid Only', value: 85 },
+	{ id: 'infrequent', label: 'Infrequent', value: 85 },
 ]);
 
 /**
@@ -144,7 +144,7 @@ export function normalizeScoreThreshold(raw) {
 }
 
 /**
- * Translate a 0–100% notification score threshold into plain-English copy and reactive SVG parameters.
+ * Translate a 0–100% notification score threshold into plain-English copy and layered diagram geometry.
  * @param {number} rawThreshold
  */
 export function describeScoreThreshold(rawThreshold) {
@@ -155,14 +155,14 @@ export function describeScoreThreshold(rawThreshold) {
 	let tierLabel = 'Any Hint';
 	let frequencyHint = 'Sends frequent nudges for faint or borderline rainbow setups.';
 	if (threshold >= 80) {
-		tierLabel = 'Vivid Only';
-		frequencyHint = 'Rare alerts reserved for low-sun, bright, high-confidence rainbows.';
+		tierLabel = 'Infrequent';
+		frequencyHint = 'Infrequent notifications reserved for low-sun, bright, high-confidence rainbows.';
 	} else if (threshold >= 60) {
 		tierLabel = 'Balanced';
-		frequencyHint = 'Only alerts when sunlight breaks through and nearby rain aligns well.';
+		frequencyHint = 'Only notifies when sunlight breaks through and nearby rain aligns well.';
 	} else if (threshold >= 35) {
 		tierLabel = 'Frequent';
-		frequencyHint = 'Alerts for moderate chances, including partly cloudy or distant showers.';
+		frequencyHint = 'Notifies for moderate chances, including partly cloudy or distant showers.';
 	}
 
 	const maxSunAngleDeg = Math.round(40 - t * 24);
@@ -171,6 +171,59 @@ export function describeScoreThreshold(rawThreshold) {
 	const minRainProbPct = Math.round(15 + t * 60);
 	const rainDistanceMi = Math.round(22 - t * 14);
 	const arcOpacity = Number((0.18 + t * 0.82).toFixed(2));
+
+	// Optical geometry in a 560×240 coordinate space for the 6-layer diagram + SVG overlay.
+	const sunRatio = (maxSunAngleDeg - 16) / 24;
+	const clearRatio = (clearSkyMinPct - 15) / 60;
+	const rainRatio = (rainDistanceMi - 8) / 14;
+
+	const sunX = 96;
+	const sunY = Math.round(122 - sunRatio * 84);
+	const cloudX = Math.round(122 - clearRatio * 98);
+	const cloudY = Math.round(Math.max(74, Math.min(120, sunY + 8)));
+	const cloudOpacity = Number((0.96 - clearRatio * 0.74).toFixed(2));
+
+	const rainX = Math.round(404 + rainRatio * 84);
+	const stormScale = Number((1.06 - rainRatio * 0.14).toFixed(3));
+
+	const rainbowX = rainX - 12;
+	const rainbowY = Math.round(52 + sunRatio * 52);
+	const rainbowScale = Number((1.12 - rainRatio * 0.34).toFixed(3));
+
+	const rayStartX = sunX + 18;
+	const rayStartY = sunY;
+	const rayEndX = rainX - 18;
+	const rayEndY = Math.round(78 + sunRatio * 102);
+
+	const dx = rayEndX - sunX;
+	const dy = rayEndY - sunY;
+	const len = Math.hypot(dx, dy) || 1;
+	const px = -dy / len;
+	const py = dx / len;
+	const coneOriginX = sunX + 8;
+	const coneOriginY = sunY;
+	const r1 = 13;
+	const r2 = 44;
+	const fmt = (/** @type {number} */ n) => { return Number(n.toFixed(1)); };
+	const conePoints = [
+		`${fmt(coneOriginX + px * r1)},${fmt(coneOriginY + py * r1)}`,
+		`${fmt(rayEndX + px * r2)},${fmt(rayEndY + py * r2)}`,
+		`${fmt(rayEndX - px * r2)},${fmt(rayEndY - py * r2)}`,
+		`${fmt(coneOriginX - px * r1)},${fmt(coneOriginY - py * r1)}`,
+	].join(' ');
+
+	const reflectEndX = Math.min(542, rayEndX + 38);
+	const reflectEndY = Math.max(46, rayEndY - 68);
+
+	const midX = Math.round(rayStartX + (rayEndX - rayStartX) * 0.44);
+	const midY = Math.round(rayStartY + (rayEndY - rayStartY) * 0.44);
+	const refY = 176;
+	const refX1 = midX - 28;
+	const refX2 = midX + 36;
+	const arcMidY = Math.round((midY + refY) / 2);
+	const arcPath = `M ${midX - 4} ${refY} Q ${midX - 14} ${arcMidY} ${midX + 6} ${midY + 2}`;
+	const angleTextX = midX - 18;
+	const angleTextY = arcMidY + 5;
 
 	return {
 		threshold,
@@ -188,6 +241,30 @@ export function describeScoreThreshold(rawThreshold) {
 		sunLabel: `${maxSunAngleDeg}°`,
 		cloudLabel: `${clearSkyMinPct}%`,
 		rainLabel: `${rainDistanceMi} mi`,
+		diagram: {
+			sunY,
+			cloudX,
+			cloudY,
+			cloudOpacity,
+			rainX,
+			stormScale,
+			rainbowX,
+			rainbowY,
+			rainbowScale,
+			conePoints,
+			rayStartX,
+			rayStartY,
+			rayEndX,
+			rayEndY,
+			reflectEndX,
+			reflectEndY,
+			refX1,
+			refX2,
+			refY,
+			arcPath,
+			angleTextX,
+			angleTextY,
+		},
 	};
 }
 

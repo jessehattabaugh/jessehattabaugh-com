@@ -23,18 +23,43 @@ test('alert threshold slider and quick-select presets update the reactive infogr
 	const diagram = page.locator('[data-threshold-diagram]');
 	await expect(output).toHaveText('70%+', { timeout: 20000 });
 	await expect(tier).toHaveText('Balanced');
-	await expect(diagram.locator('svg')).toBeVisible();
+	await expect(diagram.locator('svg[data-sim-overlay]')).toBeVisible();
+	await expect(page.locator('[data-threshold-bars]')).toContainText('Sun Angle');
+	await expect(page.locator('[data-threshold-bars]')).not.toContainText('Sun Low');
 
-	await page.getByRole('link', { name: 'Vivid Only 85%', exact: true }).click();
+	/** @param {string} name */
+	const readVar = (name) => {
+		return diagram.evaluate((el, prop) => { return Number(getComputedStyle(el).getPropertyValue(prop)); }, name);
+	};
+
+	await page.getByRole('link', { name: 'Frequent 45%', exact: true }).click();
+	await expect(page).toHaveURL(/threshold=45/, { timeout: 20000 });
+	await expect(output).toHaveText('45%+');
+	await expect(tier).toHaveText('Frequent');
+	const freqSunY = await readVar('--sim-sun-y');
+	const freqCloudX = await readVar('--sim-cloud-x');
+	const freqCloudOpacity = await readVar('--sim-cloud-opacity');
+	const freqRainX = await readVar('--sim-rain-x');
+	const freqRainbowY = await readVar('--sim-rainbow-y');
+	const freqRainbowScale = await readVar('--sim-rainbow-scale');
+	await expect(diagram.locator('[data-sim-angle-text]')).toHaveText('29°');
+
+	await page.getByRole('link', { name: 'Infrequent 85%', exact: true }).click();
 	await expect(page).toHaveURL(/threshold=85/, { timeout: 20000 });
 	await expect(output).toHaveText('85%+');
-	await expect(tier).toHaveText('Vivid Only');
-	const vividOpacity = await diagram.getAttribute('style');
-	expect(vividOpacity).toContain('--sim-arc-opacity');
+	await expect(tier).toHaveText('Infrequent');
+	// Higher threshold = lower sun (larger sunY), higher rainbow (smaller rainbowY), clearer sky (smaller cloudX/opacity), closer rain (smaller rainX, larger rainbowScale).
+	expect(await readVar('--sim-sun-y')).toBeGreaterThan(freqSunY);
+	expect(await readVar('--sim-rainbow-y')).toBeLessThan(freqRainbowY);
+	expect(await readVar('--sim-cloud-x')).toBeLessThan(freqCloudX);
+	expect(await readVar('--sim-cloud-opacity')).toBeLessThan(freqCloudOpacity);
+	expect(await readVar('--sim-rain-x')).toBeLessThan(freqRainX);
+	expect(await readVar('--sim-rainbow-scale')).toBeGreaterThan(freqRainbowScale);
+	await expect(diagram.locator('[data-sim-angle-text]')).toHaveText('20°');
 
 	await page.reload();
 	await expect(page.locator('[data-threshold-output]')).toHaveText('85%+');
-	await expect(page.locator('[data-threshold-tier]')).toHaveText('Vivid Only');
+	await expect(page.locator('[data-threshold-tier]')).toHaveText('Infrequent');
 
 	if (javaScriptEnabled) {
 		await page.goto('/apps/rainbow-hour/');
