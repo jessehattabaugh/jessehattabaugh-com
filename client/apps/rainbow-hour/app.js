@@ -186,10 +186,19 @@ function sameState(a, b) {
 export class RainbowHour extends HTMLElement {
 	/** @type {AbortController | null} */
 	#connection = null;
+	/** @type {StoredRainbowState | null} */
+	#pendingPushSync = null;
+	#syncingPush = false;
+	/** @type {AbortController | null} */
+	#pushSyncAbort = null;
 	#timer = 0;
 
 	/** @internal */
 	connectedCallback() {
+		this.#pendingPushSync = null;
+		this.#pushSyncAbort?.abort();
+		this.#pushSyncAbort = null;
+		this.#syncingPush = false;
 		this.#connection?.abort();
 		const { signal } = (this.#connection = new AbortController());
 
@@ -237,12 +246,15 @@ export class RainbowHour extends HTMLElement {
 				event.detail.error = 'Choose a location before enabling Rainbow Hour notifications.';
 				return;
 			}
+			this.#pendingPushSync = null;
 			const rounded = this.#normalizeForPush(state);
 			writeStoredLocation(PUSH_LOCATION_STORAGE_KEY, rounded);
 			Object.assign(event.detail.fields, toPushFields(rounded));
 		}, { signal });
 
 		this.addEventListener('push-unsubscribe', () => {
+			this.#pendingPushSync = null;
+			this.#pushSyncAbort?.abort();
 			removeStoredLocation(PUSH_LOCATION_STORAGE_KEY);
 		}, { signal });
 
@@ -289,6 +301,10 @@ export class RainbowHour extends HTMLElement {
 
 	/** @internal */
 	disconnectedCallback() {
+		this.#pendingPushSync = null;
+		this.#pushSyncAbort?.abort();
+		this.#pushSyncAbort = null;
+		this.#syncingPush = false;
 		this.#connection?.abort();
 		this.#connection = null;
 		if (this.#timer) {
@@ -543,17 +559,44 @@ export class RainbowHour extends HTMLElement {
 
 	/** @param {StoredRainbowState} rounded @param {AbortSignal} signal */
 	async #syncPushLocation(rounded, signal) {
+		if (signal.aborted || !this.isConnected) { return; }
+		this.#pendingPushSync = rounded;
+		if (this.#syncingPush) { return; }
+		this.#syncingPush = true;
+		const controller = new AbortController();
+		this.#pushSyncAbort = controller;
+		const onParentAbort = () => { controller.abort(); };
+		signal.addEventListener('abort', onParentAbort, { once: true });
 		try {
-			const pushEl = /** @type {(HTMLElement & { syncFields?: (fields: Record<string, string>, signal?: AbortSignal) => Promise<boolean> }) | null} */ (
-				this.querySelector('push-subscription')
-			);
-			if (!pushEl?.syncFields) { return; }
-			const synced = await pushEl.syncFields(toPushFields(rounded), signal);
-			if (synced) {
-				writeStoredLocation(PUSH_LOCATION_STORAGE_KEY, rounded);
+			while (this.#pendingPushSync && !controller.signal.aborted && this.isConnected) {
+				const next = this.#pendingPushSync;
+				this.#pendingPushSync = null;
+				try {
+					const pushEl = /** @type {(HTMLElement & { syncFields?: (fields: Record<string, string>, signal?: AbortSignal) => Promise<boolean> }) | null} */ (
+						this.querySelector('push-subscription')
+					);
+					if (!pushEl?.syncFields) { break; }
+					// eslint-disable-next-line no-await-in-loop
+					const synced = await pushEl.syncFields(toPushFields(next), controller.signal);
+					if (controller.signal.aborted || !this.isConnected) { break; }
+					if (synced) {
+						if (this.#pendingPushSync && sameState(next, this.#pendingPushSync)) {
+							this.#pendingPushSync = null;
+						}
+						if (!this.#pendingPushSync && readStoredLocation(PUSH_LOCATION_STORAGE_KEY)) {
+							writeStoredLocation(PUSH_LOCATION_STORAGE_KEY, next);
+						}
+					}
+				} catch {
+					// Best-effort sync; keep draining if a newer selection arrived.
+				}
 			}
-		} catch {
-			// Best-effort sync; user can still toggle notifications explicitly.
+		} finally {
+			signal.removeEventListener('abort', onParentAbort);
+			if (this.#pushSyncAbort === controller) {
+				this.#pushSyncAbort = null;
+			}
+			this.#syncingPush = false;
 		}
 	}
 
