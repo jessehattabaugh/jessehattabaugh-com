@@ -32,6 +32,7 @@ import { findCurrentOrNextRainbowHour } from '../../../shared/rainbow-hour/solar
 import { fetchDirectionalRainbowWeather } from '../../../shared/rainbow-hour/weather.js';
 import {
 	saveRainbowSubscription,
+	updateRainbowSubscription,
 	deleteRainbowSubscription,
 	hasRainbowSubscription,
 	PHOTOS_PAGE_SIZE,
@@ -461,10 +462,11 @@ export const rainbowHandlers = {
 		if (!validPushEndpoint(endpoint, [url.origin, env.SITE_ORIGIN])) {
 			return page(request, { user, values, vapidPublicKey, error: 'A valid push subscription is required.' }, 422);
 		}
-		if (form.get('operation') === 'status') {
+		const operation = String(form.get('operation') ?? 'subscribe');
+		if (operation === 'status') {
 			return json({ enabled: await hasRainbowSubscription(env.DB, endpoint, user.id) });
 		}
-		if (form.get('operation') === 'unsubscribe') {
+		if (operation === 'unsubscribe') {
 			await deleteRainbowSubscription(env.DB, endpoint, user.id);
 		} else {
 			const latitude = Number(latRaw);
@@ -512,8 +514,7 @@ export const rainbowHandlers = {
 					error: `Valid coordinates, timezone, forecast tuning settings, and subscription keys are required. ${tuning.error}`.trim(),
 				}, 422);
 			}
-			await saveRainbowSubscription(env.DB, {
-				id: crypto.randomUUID(),
+			const subData = {
 				userId: user.id,
 				endpoint,
 				p256dh,
@@ -527,7 +528,18 @@ export const rainbowHandlers = {
 				maxSunCloudPct: tuning.maxSunCloudPct,
 				minRainProbPct: tuning.minRainProbPct,
 				scoreThreshold: tuning.scoreThreshold,
-			});
+			};
+			if (operation === 'update') {
+				const updated = await updateRainbowSubscription(env.DB, subData);
+				if (!updated) {
+					return new Response(null, { status: 404 });
+				}
+			} else {
+				await saveRainbowSubscription(env.DB, {
+					id: crypto.randomUUID(),
+					...subData,
+				});
+			}
 		}
 
 		return redirect(rainbowHref(values));
