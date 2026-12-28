@@ -565,7 +565,7 @@ function forecastSection(data) {
 				${error && html`<p role="alert">${error}</p>`}
 				<button type="button" class="btn" data-primary-cta data-check-rainbow>${pinIcon} <span>Check My Sky</span></button>
 				<p data-manual-link><a href="#manual-location" data-manual-toggle>Manually input latitude/longitude</a></p>
-				${!user && html`<p data-signin-link><a href="${paths.login}?returnTo=${encodeURIComponent(paths.rainbow)}" data-onboarding-signin>Sign in for alerts &amp; photos</a></p>`}
+				${!user && html`<p data-signin-link><a href="${paths.login}?returnTo=${encodeURIComponent(paths.rainbow)}" class="btn" data-primary-cta data-onboarding-signin>Sign in for alerts &amp; photos</a></p>`}
 				<p data-helper-copy>Requires location access to calculate sun angle &amp; rain direction.</p>
 				<p role="status" aria-label="Location" data-location></p>
 				${manualLocationForm({ ...data, values, openManual }, 'Check this location')}
@@ -795,7 +795,7 @@ function notificationsSection({ coords, assessment, user, vapidPublicKey, values
 			vapidPublicKey,
 			label: 'Enable Rainbow Hour Notifications',
 		})
-		: html`<a href="${paths.login}?returnTo=${encodeURIComponent(paths.rainbow)}" class="btn btn--outline">Enable Rainbow Hour Notifications</a>`}
+		: html`<a href="${paths.login}?returnTo=${encodeURIComponent(paths.rainbow)}" class="btn" data-primary-cta>Enable Rainbow Hour Notifications</a>`}
 		</div>
 		${user && html`<p role="status" aria-label="Browser features" data-browser-status></p>`}
 
@@ -1189,7 +1189,7 @@ function photosSection(data) {
 				${coords ? html`<p>${canPost ? 'Spotted a rainbow?' : 'Recent sightings shared by the community.'}</p>` : html``}
 			</div>
 			${canPost ? html`<a href="${composeHref}" class="btn" data-primary-cta data-compose-trigger>${cameraIcon} <span>Post a Rainbow Photo</span></a>` : html``}
-			${!isSignedIn && coords ? html`<a href="${paths.login}?returnTo=${encodeURIComponent(backHref)}" class="btn btn--outline">Sign in to share</a>` : html``}
+			${!isSignedIn && coords ? html`<a href="${paths.login}?returnTo=${encodeURIComponent(backHref)}" class="btn" data-primary-cta>Sign in to share</a>` : html``}
 		</div>
 		${coords && !data.feedBefore && html`<nav aria-label="Photo feed filter" data-feed-tabs>
 			<a href="${nearbyTabHref}" data-target="#main"${activeTab === 'nearby' ? html` aria-current="page"` : html``}>Nearby</a>
