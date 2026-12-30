@@ -246,10 +246,7 @@
 		border-radius: var(--radius-lg);
 	}
 	.meta {
-		font-family: var(--font-mono);
-		font-size: 0.75rem;
-		text-transform: uppercase;
-		letter-spacing: 0.12em;
+		font-size: 0.875rem;
 		color: var(--color-text-muted);
 	}
 

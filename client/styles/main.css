@@ -114,33 +114,12 @@
 		--aero-heading-shadow:
 			0 1px 6px light-dark(color-mix(in oklab, var(--aero-shadow) 40%, transparent), color-mix(in oklab, var(--aero-cyan) 36%, transparent)),
 			0 0 18px light-dark(color-mix(in oklab, var(--aero-shadow) 22%, transparent), color-mix(in oklab, var(--aero-lavender) 24%, transparent));
-		--aero-heading-stroke: light-dark(rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.32));
 		--gradient-prism: linear-gradient(
 			105deg var(--in-oklch),
 			var(--aero-cyan) 0%,
 			var(--aero-mint) 38%,
 			var(--aero-lavender) 74%,
 			var(--aero-pink) 100%
-		);
-		--aero-headline-gradient: linear-gradient(
-			90deg var(--in-oklab),
-			light-dark(color-mix(in oklab, var(--aero-cyan) 55%, #ffffff), var(--aero-cyan)) 0%,
-			light-dark(color-mix(in oklab, var(--aero-mint) 55%, #ffffff), var(--aero-mint)) 18%,
-			light-dark(color-mix(in oklab, var(--aero-gold) 55%, #ffffff), var(--aero-gold)) 34%,
-			light-dark(color-mix(in oklab, var(--aero-pink) 55%, #ffffff), var(--aero-pink)) 54%,
-			light-dark(color-mix(in oklab, var(--aero-lavender) 55%, #ffffff), var(--aero-lavender)) 72%,
-			light-dark(color-mix(in oklab, var(--aero-cyan) 35%, #ffffff), color-mix(in oklab, var(--aero-cyan) 70%, var(--aero-lavender))) 88%,
-			light-dark(color-mix(in oklab, var(--aero-cyan) 55%, #ffffff), var(--aero-cyan)) 100%
-		);
-		--aero-card-headline-gradient: linear-gradient(
-			90deg var(--in-oklab),
-			light-dark(color-mix(in oklab, var(--aero-cyan) 42%, #000000), var(--aero-cyan)) 0%,
-			light-dark(color-mix(in oklab, var(--aero-mint) 42%, #000000), var(--aero-mint)) 18%,
-			light-dark(color-mix(in oklab, var(--aero-mid) 58%, #000000), var(--aero-gold)) 34%,
-			light-dark(color-mix(in oklab, var(--aero-pink) 42%, #000000), var(--aero-pink)) 54%,
-			light-dark(color-mix(in oklab, var(--aero-lavender) 42%, #000000), var(--aero-lavender)) 72%,
-			light-dark(color-mix(in oklab, var(--color-bg) 52%, #000000), color-mix(in oklab, var(--aero-cyan) 70%, var(--aero-lavender))) 88%,
-			light-dark(color-mix(in oklab, var(--aero-cyan) 42%, #000000), var(--aero-cyan)) 100%
 		);
 		--aero-cta-a: light-dark(color-mix(in oklab, var(--aero-lime) 70%, var(--aero-mint)), color-mix(in oklab, var(--aero-cyan) 72%, var(--aero-mint)));
 		--aero-cta-b: light-dark(color-mix(in oklab, var(--aero-lime) 78%, var(--aero-gold)), color-mix(in oklab, var(--aero-mint) 80%, var(--aero-lime)));
@@ -155,6 +134,10 @@
 		--font-display: 'Plus Jakarta Sans', 'Outfit', 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
 		--font-sans: 'Inter', 'Geist Sans', 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
 		--font-mono: 'JetBrains Mono', 'Geist Mono', 'IBM Plex Mono', ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, monospace;
+		--text-heading: clamp(1.375rem, 1.1rem + 1vw, 1.75rem);
+		--text-body: 1rem;
+		--text-sm: 0.875rem;
+		--ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 		--radius: 0.875rem;
 		--radius-lg: 1.375rem;
 		--site-width: 72rem;
@@ -206,7 +189,7 @@
 	}
 
 	body {
-		font-size: 0.9375rem;
+		font-size: var(--text-body);
 		line-height: 1.6;
 		background: transparent;
 		isolation: isolate;
@@ -328,21 +311,17 @@
 			display: inline-flex;
 			align-items: center;
 			min-block-size: 44px;
-			padding: 0.35rem;
+			padding: 0.35rem 0.75rem;
 			border-radius: var(--radius-pill);
 			text-decoration: none;
 			font-family: var(--font-sans);
-			font-size: 0.6875rem;
+			font-size: var(--text-sm);
 			font-weight: 600;
-			text-transform: uppercase;
-			letter-spacing: 0.07em;
 			color: var(--color-text-muted);
-			transition: color 0.15s, background-color 0.15s, box-shadow 0.15s;
+			transition: color 180ms var(--ease-out), background-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
 
 			@media (min-width: 48rem) {
-				padding: 0.35rem 0.9rem;
-				font-size: 0.8125rem;
-				letter-spacing: 0.1em;
+				padding: 0.35rem 0.95rem;
 			}
 
 			&:hover {
@@ -378,7 +357,7 @@
 
 			img {
 				filter: drop-shadow(0 3px 8px rgb(0 0 0 / 0.28));
-				transition: filter 0.15s, transform 0.15s;
+				transition: filter 180ms var(--ease-out), transform 180ms var(--ease-out);
 			}
 			&:hover {
 				background: transparent;
@@ -409,36 +388,23 @@
 		h3 {
 			text-shadow: var(--aero-heading-shadow);
 		}
-		h2 { font-weight: 700; }
+		h2 {
+			font-size: var(--text-heading);
+			font-weight: 700;
+		}
+		h3 {
+			font-family: var(--font-display);
+			font-size: var(--text-body);
+			font-weight: 700;
+			letter-spacing: -0.01em;
+		}
 		h1 {
-			font-size: clamp(2rem, 1.15rem + 2.8vw, 3.35rem);
+			font-size: clamp(2rem, 1.25rem + 2.6vw, 3.25rem);
 			font-weight: 800;
-			text-transform: uppercase;
-			letter-spacing: -0.02em;
-			font-size-adjust: cap-height from-font;
-			line-height: 1.15;
-			padding-block-end: 0.14em;
-			color: var(--color-text);
-
-			@supports (background-clip: text) or (-webkit-background-clip: text) {
-				background-image: var(--aero-headline-gradient);
-				background-size: 200% 100%;
-				background-repeat: repeat-x;
-				background-clip: text;
-				-webkit-background-clip: text;
-				-webkit-text-fill-color: transparent;
-				filter:
-					drop-shadow(1px 0 0 var(--aero-heading-stroke))
-					drop-shadow(-1px 0 0 var(--aero-heading-stroke))
-					drop-shadow(0 1px 0 var(--aero-heading-stroke))
-					drop-shadow(0 -1px 0 var(--aero-heading-stroke))
-					drop-shadow(0 2px 8px light-dark(color-mix(in oklab, var(--aero-shadow) 44%, transparent), color-mix(in oklab, var(--aero-cyan) 42%, transparent)))
-					drop-shadow(0 0 22px light-dark(color-mix(in oklab, var(--aero-shadow) 24%, transparent), color-mix(in oklab, var(--aero-lavender) 30%, transparent)));
-
-				@media (prefers-reduced-motion: no-preference) {
-					animation: aero-heading-flow 10s linear infinite;
-				}
-			}
+			letter-spacing: -0.03em;
+			line-height: 1.08;
+			color: light-dark(#ffffff, var(--aero-ink-light));
+			text-shadow: 0 2px 16px light-dark(color-mix(in oklab, var(--aero-shadow) 32%, transparent), color-mix(in oklab, var(--aero-cyan) 28%, transparent));
 		}
 	}
 
@@ -446,7 +412,7 @@
 		border-block-start: 1px solid var(--color-border);
 		padding: var(--space-md) clamp(1rem, 4vw, 2rem);
 		color: var(--color-text-muted);
-		font-size: 0.875rem;
+		font-size: var(--text-sm);
 		background: light-dark(
 			color-mix(in oklab, var(--aero-glass) 46%, transparent),
 			color-mix(in oklab, var(--color-bg) 82%, transparent)
@@ -467,17 +433,13 @@
 		p { max-inline-size: none; }
 		web-counter { margin-block: 0; }
 		web-counter [slot='label'] {
-			font-family: var(--font-mono);
-			font-size: 0.6875rem;
-			text-transform: uppercase;
-			letter-spacing: 0.13em;
+			font-family: var(--font-sans);
+			font-size: var(--text-sm);
 		}
 	}
 
 	time {
-		font-family: var(--font-mono);
-		text-transform: uppercase;
-		letter-spacing: 0.13em;
+		font-family: var(--font-sans);
 		font-variant-numeric: tabular-nums;
 	}
 }
@@ -542,7 +504,7 @@
 	}
 
 	.card-lift {
-		transition: transform 0.18s, border-color 0.18s, box-shadow 0.18s;
+		transition: transform 180ms var(--ease-out), border-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
 
 		&:hover,
 		&:focus-within {
@@ -559,10 +521,8 @@
 		background: var(--aero-cta-gradient);
 		color: var(--color-on-accent);
 		font-family: var(--font-sans);
-		font-size: 0.8125rem;
+		font-size: var(--text-sm);
 		font-weight: 600;
-		text-transform: uppercase;
-		letter-spacing: 0.09em;
 		border: 1px solid rgb(255 255 255 / 0.55);
 		box-shadow:
 			inset 0 1px 0 rgb(255 255 255 / 0.75),
@@ -770,7 +730,7 @@
 
 		> h2 {
 			margin-block: 0 var(--space-md);
-			font-size: clamp(1.5rem, 1.15rem + 1.5vw, 2.125rem);
+			font-size: var(--text-heading);
 			color: #ffffff;
 		}
 
@@ -813,8 +773,9 @@
 			h3 {
 				margin-block: 0 0.4rem;
 				font-family: var(--font-display);
-				font-size: 1.375rem;
-				letter-spacing: -0.015em;
+				font-size: var(--text-body);
+				font-weight: 700;
+				letter-spacing: -0.01em;
 
 				a {
 					color: var(--color-text);
@@ -832,7 +793,7 @@
 
 			p {
 				color: var(--color-text-muted);
-				font-size: 0.875rem;
+				font-size: var(--text-body);
 			}
 
 			[data-card-action] {
@@ -841,6 +802,7 @@
 				gap: 0.35rem;
 				margin-block-start: auto;
 				padding-block-start: 0.25rem;
+				font-size: var(--text-sm);
 				font-weight: 600;
 				color: var(--color-accent);
 			}
@@ -864,7 +826,7 @@
 				border: 1px solid var(--color-inner-border);
 				box-shadow: 0 12px 28px -8px rgb(0 0 0 / 0.34);
 				pointer-events: none;
-				transition: transform 0.18s;
+				transition: transform 180ms var(--ease-out);
 			}
 
 			&:is(:hover, :focus-within) > [data-card-art] {
@@ -928,7 +890,7 @@
 
 		> h2 {
 			margin-block: 0 var(--space-md);
-			font-size: clamp(1.375rem, 1.1rem + 1vw, 1.75rem);
+			font-size: var(--text-heading);
 			color: #ffffff;
 		}
 
@@ -945,12 +907,12 @@
 
 		h3 {
 			margin-block: 0 0.35rem;
-			font-size: 1.0625rem;
+			font-size: var(--text-body);
 			color: var(--color-text);
 		}
 
 		p {
-			font-size: 0.875rem;
+			font-size: var(--text-body);
 			color: var(--color-text-muted);
 		}
 	}
@@ -968,8 +930,7 @@
 	[data-prose] {
 		max-inline-size: 72ch;
 
-		> p:first-of-type:not([data-eyebrow]) {
-			font-size: 1.125rem;
+		> p:first-of-type {
 			color: var(--color-text-muted);
 		}
 	}
@@ -1038,19 +999,8 @@
 		padding: clamp(1.5rem, 4vw, 2.5rem);
 
 		h1 {
-			@supports (background-clip: text) or (-webkit-background-clip: text) {
-				background-image: var(--aero-card-headline-gradient);
-				background-clip: text;
-				-webkit-background-clip: text;
-				-webkit-text-fill-color: transparent;
-				filter:
-					drop-shadow(1px 0 0 var(--aero-heading-stroke))
-					drop-shadow(-1px 0 0 var(--aero-heading-stroke))
-					drop-shadow(0 1px 0 var(--aero-heading-stroke))
-					drop-shadow(0 -1px 0 var(--aero-heading-stroke))
-					drop-shadow(0 2px 5px light-dark(color-mix(in oklab, var(--aero-shadow) 22%, transparent), color-mix(in oklab, var(--aero-cyan) 40%, transparent)))
-					drop-shadow(0 0 22px light-dark(transparent, color-mix(in oklab, var(--aero-lavender) 28%, transparent)));
-			}
+			color: var(--color-text);
+			text-shadow: var(--aero-heading-shadow);
 		}
 	}
 
@@ -1085,9 +1035,9 @@
 				box-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.78), rgb(255 255 255 / 0.12));
 				color: light-dark(var(--aero-ink-dark), var(--aero-ink-light));
 				font-weight: 600;
-				font-size: 0.9375rem;
+				font-size: var(--text-body);
 				text-decoration: none;
-				transition: border-color 0.15s, color 0.15s, background-color 0.15s, box-shadow 0.15s;
+				transition: border-color 180ms var(--ease-out), color 180ms var(--ease-out), background-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
 
 				&:hover {
 					border-color: light-dark(color-mix(in oklab, var(--aero-mid) 58%, #000000), var(--aero-cyan));
@@ -1115,13 +1065,11 @@
 	/* ── Apps gallery ── */
 	[data-apps] {
 		> h1 {
-			font-size: clamp(2.25rem, 1.35rem + 3vw, 3.5rem);
 			margin-block-end: var(--space-sm);
 		}
 
-		> p:not([data-eyebrow]) {
+		> p {
 			color: var(--color-text-muted);
-			font-size: 1.125rem;
 		}
 
 		> ul {
@@ -1180,7 +1128,7 @@
 
 		h2 {
 			margin: 0;
-			font-size: 1.375rem;
+			font-size: var(--text-heading);
 			align-self: center;
 			color: var(--color-text);
 		}
@@ -1193,12 +1141,10 @@
 			padding: 0.35rem 1.05rem;
 			border-radius: var(--radius-pill);
 			font-family: var(--font-sans);
-			font-size: 0.8125rem;
+			font-size: var(--text-sm);
 			font-weight: 600;
-			text-transform: uppercase;
-			letter-spacing: 0.09em;
 			text-decoration: none;
-			transition: background-color 0.15s, color 0.15s, border-color 0.15s, box-shadow 0.15s;
+			transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out), border-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
 			background: var(--card-accent, var(--color-accent));
 			color: var(--color-on-accent);
 			border: 1px solid light-dark(color-mix(in oklab, var(--aero-ink-dark) 18%, transparent), rgb(255 255 255 / 0.45));
@@ -1295,8 +1241,7 @@
 
 	/* ── Components & kits ── */
 	[data-components] {
-		> p:first-of-type:not([data-eyebrow]) {
-			font-size: 1.125rem;
+		> p:first-of-type {
 			color: var(--color-text-muted);
 		}
 		section { margin-block: var(--space-lg); }
@@ -1310,13 +1255,13 @@
 			h3 {
 				margin-block: 0 0.4rem;
 				font-family: var(--font-display);
-				font-size: 1.375rem;
+				font-size: var(--text-body);
 			}
 			> p:last-child {
 				display: flex;
 				flex-wrap: wrap;
 				gap: 0.4rem 0.85rem;
-				font-size: 0.9rem;
+				font-size: var(--text-sm);
 				margin-block-start: var(--space-md);
 			}
 		}
@@ -1487,9 +1432,4 @@ body:has(> [data-jessages-launcher]) > footer {
 @keyframes aero-bg-parallax {
 	from { transform: translate3d(0, 0, 0); }
 	to { transform: translate3d(0, -32lvh, 0); }
-}
-
-@keyframes aero-heading-flow {
-	from { background-position: 200% 50%; }
-	to { background-position: 0% 50%; }
 }
