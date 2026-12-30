@@ -138,6 +138,12 @@
 		margin-block-start: var(--space-md);
 	}
 
+	hr {
+		border: 0;
+		border-block-start: 1px solid var(--color-border);
+		margin-block: var(--space-lg);
+	}
+
 	p {
 		max-inline-size: var(--max-width);
 		text-wrap: pretty;
@@ -331,6 +337,9 @@
 		[role='status'],
 		[role='alert'] {
 			border: 1px solid CanvasText;
+		}
+		hr {
+			border-color: CanvasText;
 		}
 		:focus-visible {
 			outline: 2px solid Highlight;

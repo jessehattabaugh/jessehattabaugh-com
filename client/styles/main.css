@@ -1316,22 +1316,12 @@
 		nav, p { overflow-wrap: anywhere; }
 		summary { min-block-size: 44px; padding-block: var(--space-sm); }
 
-		[data-component-card] {
-			padding: clamp(1.25rem, 3vw, 1.75rem);
-			margin-block: var(--space-md);
-
-			h3 {
-				margin-block: 0 0.4rem;
-				font-family: var(--font-display);
-				font-size: 1.375rem;
-			}
-			> p:last-child {
-				display: flex;
-				flex-wrap: wrap;
-				gap: 0.4rem 0.85rem;
-				font-size: 0.9rem;
-				margin-block-start: var(--space-md);
-			}
+		> section[aria-label] > p:last-child {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0.4rem 0.85rem;
+			font-size: 0.9rem;
+			margin-block-start: var(--space-md);
 		}
 
 		table {
@@ -1391,6 +1381,36 @@
 				block-size: auto;
 				border-radius: var(--radius);
 			}
+		}
+
+		[data-live-example]:not([data-game-demo]) {
+			--color-surface: light-dark(
+				color-mix(in oklab, var(--aero-ice) 48%, transparent),
+				color-mix(in oklab, var(--aero-glass) 76%, transparent)
+			);
+			--color-surface-subtle: light-dark(
+				rgb(255 255 255 / 0.26),
+				color-mix(in oklab, var(--color-bg) 82%, transparent)
+			);
+			--color-text: light-dark(var(--aero-ink-dark), var(--aero-ink-light));
+			--color-text-muted: light-dark(
+				color-mix(in oklab, var(--aero-ink-dark) 90%, var(--aero-ice)),
+				color-mix(in oklab, var(--aero-ink-light) 78%, var(--aero-glass))
+			);
+			--color-accent: light-dark(color-mix(in oklab, var(--aero-mid) 58%, #000000), var(--aero-cyan));
+			--color-accent-hover: light-dark(color-mix(in oklab, var(--aero-mid) 40%, #000000), color-mix(in oklab, var(--aero-cyan) 52%, #ffffff));
+			--color-border: light-dark(
+				rgb(255 255 255 / 0.56),
+				color-mix(in oklab, var(--aero-edge) 20%, transparent)
+			);
+			--color-border-strong: light-dark(
+				color-mix(in oklab, var(--aero-ink-dark) 34%, transparent),
+				color-mix(in oklab, var(--aero-edge) 36%, transparent)
+			);
+			--color-inner-border: light-dark(
+				color-mix(in oklab, var(--aero-ink-dark) 22%, transparent),
+				color-mix(in oklab, var(--aero-edge) 20%, transparent)
+			);
 		}
 	}
 

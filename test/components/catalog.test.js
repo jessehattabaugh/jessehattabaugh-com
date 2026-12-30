@@ -12,16 +12,25 @@ async function expectPublished(request, files) {
 
 test('catalog showcases components and links to documentation', async ({ page }) => {
 	await page.goto(paths.components);
-	await expect(page.getByRole('region', { name: 'app-install', exact: true })).toBeVisible();
-	await expect(page.getByRole('region', { name: 'code-block', exact: true })).toBeVisible();
-	await expect(page.getByRole('region', { name: 'compose-dialog', exact: true })).toBeVisible();
-	await expect(page.getByRole('region', { name: 'image-lightbox', exact: true })).toBeVisible();
-	await expect(page.getByRole('region', { name: 'post-composer', exact: true })).toBeVisible();
-	await expect(page.getByRole('region', { name: 'post-like', exact: true })).toBeVisible();
-	await expect(page.getByRole('region', { name: 'push-subscription', exact: true })).toBeVisible();
-	await expect(page.getByRole('region', { name: 'relative-time', exact: true })).toBeVisible();
-	await expect(page.getByRole('region', { name: 'site-account', exact: true })).toBeVisible();
-	await expect(page.getByRole('region', { name: 'web-counter', exact: true })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Elements', exact: true })).toHaveCount(0);
+	await expect(page.locator('[data-components] .card')).toHaveCount(0);
+	await expect(page.getByRole('separator')).toHaveCount(10);
+	await Promise.all([
+		['app-install', 'App Install'],
+		['code-block', 'Code Block'],
+		['compose-dialog', 'Compose Dialog'],
+		['image-lightbox', 'Image Lightbox'],
+		['post-composer', 'Post Composer'],
+		['post-like', 'Post Like'],
+		['push-subscription', 'Push Subscription'],
+		['relative-time', 'Relative Time'],
+		['site-account', 'Site Account'],
+		['web-counter', 'Web Counter'],
+	].map(async ([tag, name]) => {
+		const region = page.getByRole('region', { name: tag, exact: true });
+		await expect(region).toBeVisible();
+		await expect(region.getByRole('heading', { name, level: 2, exact: true })).toBeVisible();
+	}));
 	await expect(page.getByRole('region', { name: 'Kits' })).toHaveCount(0);
 	await expect(page.getByRole('link', { name: /Game Kit/i })).toHaveCount(0);
 	await page.getByRole('region', { name: 'web-counter', exact: true }).getByRole('link', { name: 'Documentation and examples for Web Counter' }).click();
@@ -30,11 +39,11 @@ test('catalog showcases components and links to documentation', async ({ page })
 
 test('catalog image-lightbox Close link stays on the catalog page without JS', { tag: ['@no-js', '@desktop'] }, async ({ page }) => {
 	await page.goto(paths.components);
-	const card = page.getByRole('region', { name: 'image-lightbox', exact: true });
-	await card.getByRole('link', { name: 'View full image: Portrait of Jesse Hattabaugh', exact: true }).click();
+	const section = page.getByRole('region', { name: 'image-lightbox', exact: true });
+	await section.getByRole('link', { name: 'View full image: Portrait of Jesse Hattabaugh', exact: true }).click();
 	await expect(page).toHaveURL(new RegExp(`${paths.components}#media-catalog-demo$`));
-	await expect(card.locator('a[data-lightbox-backdrop]')).toHaveAttribute('href', '#catalog-lightbox-demo');
-	const closeLink = card.getByRole('link', { name: 'Close image', exact: true });
+	await expect(section.locator('a[data-lightbox-backdrop]')).toHaveAttribute('href', '#catalog-lightbox-demo');
+	const closeLink = section.getByRole('link', { name: 'Close image', exact: true });
 	await expect(closeLink).toBeVisible();
 	await expect(closeLink).toHaveAttribute('href', '#catalog-lightbox-demo');
 	await closeLink.click();
