@@ -56,12 +56,17 @@ test('home shows the main navigation, site icon and app links', async ({ page })
 	await page.goBack();
 	await expect(page.getByRole('heading', { name: routes.home.heading, level: 1, exact: true })).toBeVisible();
 
-	const footerPadding = await page.getByRole('contentinfo').evaluate((footer) => {
-		const { paddingTop, paddingBottom } = getComputedStyle(footer);
+	const footer = page.getByRole('contentinfo');
+	const footerPadding = await footer.evaluate((el) => {
+		const { paddingTop, paddingBottom } = getComputedStyle(el);
 		return { top: Number.parseFloat(paddingTop), bottom: Number.parseFloat(paddingBottom) };
 	});
 	expect(footerPadding.top).toBeGreaterThan(0);
 	expect(footerPadding.bottom).toBe(footerPadding.top);
+	const footerBox = await footer.boundingBox();
+	const counterBox = await footer.locator('web-counter').boundingBox();
+	if (!footerBox || !counterBox) { throw new Error('Expected footer and web-counter bounding boxes'); }
+	expect(Math.abs((counterBox.x + counterBox.width / 2) - (footerBox.x + footerBox.width / 2))).toBeLessThanOrEqual(2);
 
 	const launcher = page.getByRole('complementary', { name: 'Jessages', exact: true }).getByRole('link', { name: 'Open Jessages', exact: true });
 	await expect(launcher).toBeVisible();
