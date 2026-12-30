@@ -110,15 +110,15 @@ function homeFragment() {
 		<section aria-labelledby="principles-heading" data-principles>
 			<h2 id="principles-heading">How everything here is built</h2>
 			<ul class="list-plain">
-				<li class="card">
+				<li>
 					<h3>No-JS baseline</h3>
 					<p>Every form, message thread, lightbox, and route planner works with plain HTML before any script loads.</p>
 				</li>
-				<li class="card">
+				<li>
 					<h3>Raw web platform</h3>
 					<p>ES modules, CSS nesting, <code>@layer</code>, View Transitions, and Custom Elements&mdash;shipped to your browser byte-for-byte.</p>
 				</li>
-				<li class="card">
+				<li>
 					<h3>Edge-rendered HTML</h3>
 					<p>Static pages pre-rendered at build time; live apps rendered on Cloudflare Workers and D1 from the exact same templates.</p>
 				</li>

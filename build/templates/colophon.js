@@ -20,12 +20,12 @@ export const colophon = () => {
 					for you—without writing a JSON API.
 				</p>
 				<dl data-specs aria-label="Site architecture">
-					<div class="card"><dt class="meta">Runtime</dt><dd>Cloudflare Workers</dd></div>
-					<div class="card"><dt class="meta">Database</dt><dd>Cloudflare D1</dd></div>
-					<div class="card"><dt class="meta">Static Pages</dt><dd>Hono SSG</dd></div>
-					<div class="card"><dt class="meta">Bundler</dt><dd>None</dd></div>
-					<div class="card"><dt class="meta">Framework</dt><dd>None</dd></div>
-					<div class="card"><dt class="meta">Templates</dt><dd>Tagged HTML</dd></div>
+					<div><dt class="meta">Runtime</dt><dd>Cloudflare Workers</dd></div>
+					<div><dt class="meta">Database</dt><dd>Cloudflare D1</dd></div>
+					<div><dt class="meta">Static Pages</dt><dd>Hono SSG</dd></div>
+					<div><dt class="meta">Bundler</dt><dd>None</dd></div>
+					<div><dt class="meta">Framework</dt><dd>None</dd></div>
+					<div><dt class="meta">Templates</dt><dd>Tagged HTML</dd></div>
 				</dl>
 				<h2>What do you refresh?</h2>
 				<p>

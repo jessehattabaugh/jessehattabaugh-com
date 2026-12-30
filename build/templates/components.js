@@ -111,7 +111,7 @@ export function components() {
 				<h2 id="elements">Elements</h2>
 				${componentCatalog.map((component) => {
 					const showcase = showcases.get(component.tag);
-					return html`<section aria-label="${component.tag}" data-component-card class="card">
+					return html`<section aria-label="${component.tag}" data-component-card>
 						<h3><a href="${component.path}">${component.name ?? component.tag}</a></h3>
 						<p>${component.description}</p>
 						${showcase && html`<div data-live-example>${showcase()}</div>`}
