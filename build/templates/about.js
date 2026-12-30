@@ -10,10 +10,11 @@ function aboutFragment() {
 				<p data-eyebrow class="chip">Software Engineer</p>
 				<h1>About Me</h1>
 				<p>
-					I’m <a href="mailto:me@jessehattabaugh.com">Jesse Hattabaugh</a>, a software engineer.
+					I’m <a href="mailto:webmaster@jessehattabaugh.com">Jesse Hattabaugh</a>, a software engineer.
 					I write JavaScript&mdash;mostly for browsers, some for servers, and a bit that
 					printed the HTML you’re reading right now.
 				</p>
+				<p><a href="mailto:webmaster@jessehattabaugh.com">webmaster@jessehattabaugh.com</a></p>
 				<h2>What I do</h2>
 				<p>
 					I build web apps, design APIs, and wire up other people’s APIs. I also help teams
@@ -27,11 +28,9 @@ function aboutFragment() {
 				</p>
 				<h2>Elsewhere</h2>
 				<ul data-link-list class="list-plain">
-					<li><a href="mailto:me@jessehattabaugh.com">me@jessehattabaugh.com</a></li>
 					<li><a href="https://github.com/jessehattabaugh" rel="noopener noreferrer">GitHub</a></li>
 					<li><a href="https://x.com/jessehattabaugh" rel="noopener noreferrer">Twitter / X</a></li>
 					<li><a href="https://www.linkedin.com/in/jessehattabaugh/" rel="noopener noreferrer">LinkedIn</a></li>
-					<li><a href="${paths.colophon}">How I built this site</a></li>
 				</ul>
 			</div>
 			<figure data-portrait-card class="card">
