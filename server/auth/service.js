@@ -1,5 +1,5 @@
 import { getUserById, normalizeEmail } from '../data/accounts.js';
-import { createEmailVerification, deleteEmailVerification, hasActiveEmailVerificationCodeHash } from '../data/email-verification.js';
+import { createEmailVerification, deleteEmailVerification } from '../data/email-verification.js';
 import { getSessionUser } from './session.js';
 import { createEmailCode, createEmailToken, emailCodeHash } from './email-code.js';
 import { paths } from '../../shared/routes.js';
@@ -45,21 +45,26 @@ export async function sessionUser(request, env) {
 /** @param {string} email */
 export function validEmail(email) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254; }
 
-/** Allocate a 6-digit code that does not collide with any active verification record.
+/** Atomically reserve a unique active 6-digit code and verification token, retrying on conflicts.
  * @param {import('@cloudflare/workers-types').D1Database} db
- * @param {number} [attemptsLeft]
- * @returns {Promise<{ code: string, codeHash: string }>} */
-async function allocateEmailCode(db, attemptsLeft = 5) {
-	const code = createEmailCode();
+ * @param {{ userId: string, email: string, purpose: string, payload?: string | null }} data
+ * @param {{ generateCode?: () => string, attemptsLeft?: number }} [options]
+ * @returns {Promise<{ token: string, code: string }>} */
+export async function reserveEmailVerification(db, data, { generateCode = createEmailCode, attemptsLeft = 5 } = {}) {
+	const token = createEmailToken();
+	const code = generateCode();
 	const codeHash = await emailCodeHash(code);
 	if (!codeHash) { throw new Error('Invalid generated email code'); }
-	if (!(await hasActiveEmailVerificationCodeHash(db, codeHash))) {
-		return { code, codeHash };
+	const reserved = await createEmailVerification(db, {
+		id: token, codeHash, userId: data.userId, email: data.email, purpose: data.purpose, payload: data.payload,
+	});
+	if (reserved) {
+		return { token, code };
 	}
 	if (attemptsLeft <= 1) {
-		throw new Error('Could not allocate unique email code');
+		throw new Error('Could not reserve unique email code');
 	}
-	return allocateEmailCode(db, attemptsLeft - 1);
+	return reserveEmailVerification(db, data, { generateCode, attemptsLeft: attemptsLeft - 1 });
 }
 
 /**
@@ -74,13 +79,11 @@ export async function emailVerification(env, request, data) {
 	if (!skipDelivery && !env.EMAIL) { throw new ServiceError('EMAIL_BINDING_MISSING'); }
 	if (!skipDelivery && !env.EMAIL_FROM) { throw new ServiceError('EMAIL_SENDER_MISSING'); }
 	if (!env.SESSION_SECRET) { throw new ServiceError('SESSION_SECRET_MISSING'); }
-	const token = createEmailToken();
-	const { code, codeHash } = await allocateEmailCode(env.DB);
 	const payload = data.passkey
 		? { returnTo: returnTarget(data.returnTo), passkey: data.passkey }
 		: { returnTo: returnTarget(data.returnTo) };
-	await createEmailVerification(env.DB, {
-		id: token, codeHash, userId: data.userId, email: data.email, purpose: data.purpose,
+	const { token, code } = await reserveEmailVerification(env.DB, {
+		userId: data.userId, email: data.email, purpose: data.purpose,
 		payload: JSON.stringify(payload),
 	});
 	if (skipDelivery) { return; }
