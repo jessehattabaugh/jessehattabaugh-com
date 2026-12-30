@@ -3309,6 +3309,44 @@
 					"kind": "class",
 					"description": "Renders a supplied page view count on rolling digits inside a shadow root.",
 					"name": "WebCounter",
+					"cssProperties": [
+						{
+							"description": "Wheel surface background color (falls back to host `--color-surface` or a tint of `Canvas`).",
+							"name": "--web-counter-surface"
+						},
+						{
+							"description": "Digit text color (falls back to host `--color-text` or `currentColor`).",
+							"name": "--web-counter-ink"
+						},
+						{
+							"description": "Accent color used to tint and underline the ones wheel (falls back to host `--color-accent` or `AccentColor`).",
+							"name": "--web-counter-accent"
+						},
+						{
+							"description": "Ones wheel background color (defaults to a subtle blend of `--web-counter-accent` and `--web-counter-surface`).",
+							"name": "--web-counter-ones-surface"
+						},
+						{
+							"description": "Outer border color of the reel housing (falls back to host `--color-border-strong`, `--color-border`, or a tint of `currentColor`).",
+							"name": "--web-counter-border"
+						},
+						{
+							"description": "Vertical divider background visible between digit wheels (falls back to host `--color-border` or a tint of `currentColor`).",
+							"name": "--web-counter-divider"
+						},
+						{
+							"description": "Corner radius of the reel housing (falls back to a clamped fraction of host `--radius`).",
+							"name": "--web-counter-radius"
+						},
+						{
+							"description": "Font family for digits (falls back to host `--font-mono` or `ui-monospace, monospace`).",
+							"name": "--web-counter-font"
+						},
+						{
+							"description": "Font size for digits.",
+							"name": "--web-counter-size"
+						}
+					],
 					"slots": [
 						{
 							"description": "Optional visible caption. Defaults to Page views.",

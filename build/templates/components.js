@@ -303,6 +303,7 @@ export function webCounterPage() {
 <web-counter value="1234"></web-counter>`)}
 				<p>Keep <code>styles.css</code> next to <code>index.js</code>; the element loads it inside its shadow root. <code>value</code> accepts decimal integers from <code>0</code> through <code>Number.MAX_SAFE_INTEGER</code>, stays blank until a valid count arrives, and ignores invalid updates.</p>
 				<p><code>leading-zeros</code> accepts <code>0</code> through <code>16</code> (<code>0</code> hides leading zeros; absent or invalid defaults to one). Reels roll once on arrival and skip motion under <code>prefers-reduced-motion: reduce</code>.</p>
+				<p>The counter automatically inherits host <code>--color-surface</code>, <code>--color-text</code>, <code>--color-accent</code>, <code>--color-border</code>, <code>--color-border-strong</code>, <code>--font-mono</code>, and <code>--radius</code> tokens (falling back to system colors on standalone pages), and exposes <code>--web-counter-*</code> custom properties for targeted overrides.</p>
 			</section>
 			<section aria-labelledby="web-counter-ssr">
 				<h2 id="web-counter-ssr">Server rendering and fallback</h2>
@@ -312,6 +313,7 @@ export function webCounterPage() {
 				<h2 id="web-counter-api">API</h2>
 				${apiTable('Attributes', api.attributes, 'web-counter')}
 				${apiTable('Slots', api.slots, 'web-counter')}
+				${apiTable('CSS custom properties', api.cssProperties, 'web-counter')}
 			</section>`}
 			<p><a href="${paths.webCounter}index.js">ES module</a> &middot; <a href="${paths.webCounter}styles.css">Stylesheet</a> &middot; <a href="${paths.webCounter}custom-elements.json">Custom Elements Manifest</a> &middot; <a href="${paths.webCounter}README.md">Component README</a> &middot; <a href="${paths.webCounter}LICENSE">MIT License</a></p>
 		</article>` });

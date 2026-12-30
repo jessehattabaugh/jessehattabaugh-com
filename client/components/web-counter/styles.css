@@ -2,9 +2,38 @@
 @layer web-counter {
 	web-counter,
 	:host {
-		--reel-ink: #fff3d8;
-		--reel-base: #2c221d;
-		--reel-ones: #67251c;
+		--_surface: var(
+			--web-counter-surface,
+			var(--color-surface, color-mix(in oklab, currentColor 6%, Canvas))
+		);
+		--_ink: var(
+			--web-counter-ink,
+			var(--color-text, currentColor)
+		);
+		--_accent: var(
+			--web-counter-accent,
+			var(--color-accent, AccentColor)
+		);
+		--_ones: var(
+			--web-counter-ones-surface,
+			color-mix(in oklab, var(--_accent) 12%, var(--_surface))
+		);
+		--_border: var(
+			--web-counter-border,
+			var(--color-border-strong, var(--color-border, color-mix(in oklab, currentColor 22%, transparent)))
+		);
+		--_divider: var(
+			--web-counter-divider,
+			var(--color-border, color-mix(in oklab, currentColor 16%, transparent))
+		);
+		--_radius: var(
+			--web-counter-radius,
+			clamp(0px, calc(var(--radius, .625rem) * 0.45), .45rem)
+		);
+		--_font: var(
+			--web-counter-font,
+			var(--font-mono, ui-monospace, monospace)
+		);
 		display: inline-flex;
 		flex-wrap: wrap;
 		align-items: center;
@@ -18,15 +47,19 @@
 			position: relative;
 			display: inline-flex;
 			align-items: center;
-			color: var(--reel-ink);
-			font: 700 clamp(.875rem, .75rem + 1.25vw, 1.25rem)/1.45 ui-monospace, monospace;
+			color: var(--_ink);
+			font-family: var(--_font);
+			font-size: var(--web-counter-size, clamp(.875rem, .78rem + .45vw, 1.0625rem));
+			font-weight: 700;
+			line-height: 1.45;
 			font-variant-numeric: tabular-nums;
-			text-shadow: 0 1px color-mix(in oklab, var(--reel-base) 65%, #000);
 		}
 
 		> output:not(:has([data-reels])) {
-			padding: .2em .32em;
-			background: color-mix(in oklab, var(--reel-base) 90%, #fff);
+			padding: .15em .45em;
+			border: 1px solid var(--_border);
+			border-radius: var(--_radius);
+			background: var(--_surface);
 		}
 
 		/* Keep the formatted count available to assistive technology. */
@@ -43,22 +76,27 @@
 			display: inline-flex;
 			gap: 1px;
 			overflow: hidden;
-			border: 1px solid color-mix(in oklab, var(--reel-base) 60%, #000);
-			border-radius: .1em;
-			background: color-mix(in oklab, var(--reel-base) 50%, #000);
+			border: 1px solid var(--_border);
+			border-radius: var(--_radius);
+			background: var(--_divider);
+			box-shadow:
+				inset 0 1px 2px rgb(0 0 0 / 0.12),
+				0 1px 0 rgb(255 255 255 / 0.14);
 		}
 
 		[data-reels] > span {
 			position: relative;
 			display: block;
-			inline-size: .8em;
+			inline-size: .95em;
 			block-size: 1.45em;
 			overflow: hidden;
-			background: linear-gradient(
-				color-mix(in oklab, var(--reel-base) 45%, #000),
-				color-mix(in oklab, var(--reel-base) 82%, #fff) 47%,
-				var(--reel-base) 53%,
-				color-mix(in oklab, var(--reel-base) 55%, #000)
+			background-color: color-mix(in oklab, var(--_ink) 4%, var(--_surface));
+			background-image: linear-gradient(
+				rgb(0 0 0 / 0.12) 0%,
+				transparent 34%,
+				rgb(255 255 255 / 0.14) 50%,
+				transparent 66%,
+				rgb(0 0 0 / 0.14) 100%
 			);
 			text-align: center;
 
@@ -75,17 +113,14 @@
 				content: "";
 				position: absolute;
 				inset: 0;
-				background: linear-gradient(transparent 48%, color-mix(in oklab, var(--reel-base) 30%, rgb(0 0 0 / 0.33)) 49% 52%, transparent 53%);
-				box-shadow: inset 1px 0 rgb(255 255 255 / 0.09), inset -1px 0 rgb(0 0 0 / 0.4);
+				pointer-events: none;
+				background: linear-gradient(transparent 48%, rgb(0 0 0 / 0.1) 49% 51%, transparent 52%);
+				box-shadow: inset 1px 0 rgb(255 255 255 / 0.14), inset -1px 0 rgb(0 0 0 / 0.08);
 			}
 
-			&:last-child {
-				background: linear-gradient(
-					color-mix(in oklab, var(--reel-ones) 58%, #000),
-					color-mix(in oklab, var(--reel-ones) 78%, var(--reel-ink)) 47%,
-					var(--reel-ones) 53%,
-					color-mix(in oklab, var(--reel-ones) 68%, #000)
-				);
+			&:last-child:not([data-empty]) {
+				background-color: var(--_ones);
+				box-shadow: inset 0 -2px 0 color-mix(in oklab, var(--_accent) 70%, transparent);
 			}
 		}
 	}
@@ -93,6 +128,30 @@
 	@media (prefers-reduced-motion: no-preference) {
 		:is(web-counter, :host) [data-reels] > span:not([data-empty])::before {
 			animation: web-counter-roll 560ms steps(12, end) calc(var(--wheel) * 48ms) backwards;
+		}
+	}
+
+	@media (forced-colors: active) {
+		:is(web-counter, :host) {
+			> output {
+				color: CanvasText;
+			}
+
+			[data-reels],
+			> output:not(:has([data-reels])) {
+				border-color: CanvasText;
+				background: Canvas;
+				box-shadow: none;
+			}
+
+			[data-reels] > span {
+				background: Canvas;
+				box-shadow: none;
+
+				&::after {
+					display: none;
+				}
+			}
 		}
 	}
 }
