@@ -108,22 +108,20 @@ export function components() {
 				attributes down, events up&mdash;drop them into a static site, a framework app,
 				or a single HTML file with zero build step.
 			</p>
-			<section aria-labelledby="elements">
-				<h2 id="elements">Elements</h2>
-				${componentCatalog.map((component) => {
-					const showcase = showcases.get(component.tag);
-					return html`<section aria-label="${component.tag}" data-component-card class="card">
-						<h3><a href="${component.path}">${component.name ?? component.tag}</a></h3>
-						<p>${component.description}</p>
-						${showcase && html`<div data-live-example>${showcase()}</div>`}
-						<p>
-							<a href="${component.path}" aria-label="Documentation and examples for ${component.name ?? component.tag}">Documentation and examples</a> &middot;
-							<a href="${component.source}" aria-label="Source on GitHub for ${component.name ?? component.tag}">Source on GitHub</a> &middot;
-							<a href="${component.manifest}" aria-label="Custom Elements Manifest for ${component.name ?? component.tag}">Custom Elements Manifest</a>
-						</p>
-					</section>`;
-				})}
-			</section>
+			${componentCatalog.map((component) => {
+				const showcase = showcases.get(component.tag);
+				return html`<section aria-label="${component.tag}">
+					<h2><a href="${component.path}">${component.name ?? component.tag}</a></h2>
+					<p>${component.description}</p>
+					${showcase && html`<div data-live-example>${showcase()}</div>`}
+					<p>
+						<a href="${component.path}" aria-label="Documentation and examples for ${component.name ?? component.tag}">Documentation and examples</a> &middot;
+						<a href="${component.source}" aria-label="Source on GitHub for ${component.name ?? component.tag}">Source on GitHub</a> &middot;
+						<a href="${component.manifest}" aria-label="Custom Elements Manifest for ${component.name ?? component.tag}">Custom Elements Manifest</a>
+					</p>
+				</section>
+				<hr />`;
+			})}
 			<section aria-labelledby="usage">
 				<h2 id="usage">Use them on your own site</h2>
 				<p>
