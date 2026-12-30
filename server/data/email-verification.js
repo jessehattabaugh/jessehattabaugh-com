@@ -13,21 +13,29 @@ export function cleanExpiredEmailVerifications(db) {
 }
 
 /**
+ * Atomically purge expired rows and reserve a verification record.
+ * Returns false when an active (unconsumed) record already holds `codeHash`.
  * @param {D1Database} db
  * @param {{ id: string, codeHash?: string | null, userId: string, email: string, purpose: string, payload?: string | null, ttlMs?: number }} opts
+ * @returns {Promise<boolean>}
  */
 export async function createEmailVerification(
 	db,
 	{ id, codeHash = null, userId, email, purpose = 'register', payload = null, ttlMs = 15 * 60 * 1000 },
 ) {
-	// Opportunistic maintenance runs on every email request, including previews
-	// without scheduled triggers. Valid and retryable proofs remain untouched.
+	// Opportunistic maintenance runs in the same transaction so expired rows
+	// release their 6-digit codes atomically before the uniqueness check.
 	const now = Date.now();
-	await db.batch([
+	const results = await db.batch([
 		db.prepare('DELETE FROM email_verifications WHERE expires_at < ?').bind(now),
-		db.prepare('INSERT INTO email_verifications (id, code_hash, user_id, email, purpose, payload, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-			.bind(id, codeHash, userId, normalizeEmail(email), purpose, payload, now + ttlMs),
+		db.prepare(
+			`INSERT INTO email_verifications (id, code_hash, user_id, email, purpose, payload, expires_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT(code_hash) WHERE code_hash IS NOT NULL AND consumed_at IS NULL DO NOTHING
+			RETURNING id`,
+		).bind(id, codeHash, userId, normalizeEmail(email), purpose, payload, now + ttlMs),
 	]);
+	return Boolean(results.at(-1)?.results.length);
 }
 
 /**
@@ -46,8 +54,8 @@ export function getEmailVerification(db, id) {
 }
 
 /**
- * Look up a verification record by the SHA-256 hash of its 6-digit code.
- * Prefers active rows so an older expired or consumed record sharing a code never shadows a fresh one.
+ * Look up the active verification record by the SHA-256 hash of its 6-digit code.
+ * Uniqueness of active code hashes is enforced by `idx_email_verifications_active_code_hash`.
  * @param {D1Database} db
  * @param {string} codeHash
  * @returns {Promise<EmailVerification | null>}
@@ -57,27 +65,11 @@ export function getEmailVerificationByCodeHash(db, codeHash) {
 		.prepare(
 			`SELECT id, code_hash, user_id, email, purpose, payload, expires_at, consumed_at
 			FROM email_verifications
-			WHERE code_hash = ?
-			ORDER BY (consumed_at IS NULL AND expires_at >= ?) DESC, expires_at DESC
+			WHERE code_hash = ? AND consumed_at IS NULL
 			LIMIT 1`,
 		)
-		.bind(codeHash, Date.now())
+		.bind(codeHash)
 		.first();
-}
-
-/**
- * @param {D1Database} db
- * @param {string} codeHash
- * @returns {Promise<boolean>}
- */
-export async function hasActiveEmailVerificationCodeHash(db, codeHash) {
-	const row = await db
-		.prepare(
-			'SELECT 1 AS found FROM email_verifications WHERE code_hash = ? AND consumed_at IS NULL AND expires_at >= ? LIMIT 1',
-		)
-		.bind(codeHash, Date.now())
-		.first();
-	return Boolean(row);
 }
 
 /**

@@ -143,6 +143,9 @@ CREATE INDEX IF NOT EXISTS idx_email_verifications_expires
   ON email_verifications(expires_at);
 CREATE INDEX IF NOT EXISTS idx_email_verifications_code_hash
   ON email_verifications(code_hash) WHERE code_hash IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_email_verifications_active_code_hash
+  ON email_verifications(code_hash)
+  WHERE code_hash IS NOT NULL AND consumed_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS email_code_attempts (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,

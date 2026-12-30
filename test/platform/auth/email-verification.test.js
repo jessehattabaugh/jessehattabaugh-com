@@ -6,6 +6,7 @@ import { paths } from '../../../shared/routes.js';
 import { createUser } from '../../../server/data/accounts.js';
 import { createEmailVerification } from '../../../server/data/email-verification.js';
 import { createEmailCode, createEmailToken, emailCodeHash } from '../../../server/auth/email-code.js';
+import { reserveEmailVerification } from '../../../server/auth/service.js';
 
 /** @param {string} code */
 function differentCode(code) {
@@ -41,13 +42,9 @@ async function expectCodeValues(page, code) {
 async function pendingSignIn(visitor) {
 	const db = await previewDatabase();
 	const userId = randomUUID();
-	const code = createEmailCode();
-	const id = createEmailToken();
-	const codeHash = await emailCodeHash(code);
-	if (!codeHash) { throw new Error('Expected a valid email code'); }
 	await createUser(db, { id: userId, displayName: visitor.name, email: visitor.email });
-	await createEmailVerification(db, {
-		id, codeHash, userId, email: visitor.email, purpose: 'login', payload: JSON.stringify({ returnTo: paths.rainbow }),
+	const { token: id, code } = await reserveEmailVerification(db, {
+		userId, email: visitor.email, purpose: 'login', payload: JSON.stringify({ returnTo: paths.rainbow }),
 	});
 	return { id, code, link: `${paths.verify}?token=${id}` };
 }
@@ -206,6 +203,91 @@ test('repeated incorrect codes are rate limited while the verification link rema
 	await page.getByRole('button', { name: 'Confirm email', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'Rainbow Hour', exact: true })).toBeVisible();
 	await expect(page.getByRole('button', { name: `Account menu for ${visitor.name}`, exact: true })).toBeVisible();
+});
+
+test('active verification codes are reserved atomically and retry on conflict', { tag: '@once' }, async ({ page, identities }) => {
+	const db = await previewDatabase();
+	const userA = identities.create();
+	const userB = identities.create();
+	const userAId = randomUUID();
+	const userBId = randomUUID();
+	await createUser(db, { id: userAId, displayName: userA.name, email: userA.email });
+	await createUser(db, { id: userBId, displayName: userB.name, email: userB.email });
+
+	const codeA = createEmailCode();
+	const codeB = differentCode(codeA);
+	const codeHashA = await emailCodeHash(codeA);
+	if (!codeHashA) { throw new Error('Expected a valid email code'); }
+
+	// User A reserves codeA atomically.
+	const reservedA = await createEmailVerification(db, {
+		id: createEmailToken(),
+		codeHash: codeHashA,
+		userId: userAId,
+		email: userA.email,
+		purpose: 'login',
+		payload: JSON.stringify({ returnTo: paths.rainbow }),
+	});
+	expect(reservedA).toBe(true);
+
+	// User B cannot reserve the same active codeHash.
+	const conflictingB = await createEmailVerification(db, {
+		id: createEmailToken(),
+		codeHash: codeHashA,
+		userId: userBId,
+		email: userB.email,
+		purpose: 'login',
+		payload: JSON.stringify({ returnTo: paths.rainbow }),
+	});
+	expect(conflictingB).toBe(false);
+
+	// reserveEmailVerification retries when the first generated code conflicts.
+	const candidates = [codeA, codeB];
+	let attempts = 0;
+	const reservedB = await reserveEmailVerification(
+		db,
+		{ userId: userBId, email: userB.email, purpose: 'login', payload: JSON.stringify({ returnTo: paths.rainbow }) },
+		{
+			generateCode() {
+				const next = candidates[attempts] ?? createEmailCode();
+				attempts += 1;
+				return next;
+			},
+		},
+	);
+	expect(attempts).toBe(2);
+	expect(reservedB.code).toBe(codeB);
+
+	// Entering codeA signs into User A, never User B.
+	await page.goto(`${paths.login}?checkEmail=1`);
+	await fillCodeFields(page, codeA);
+	await page.getByRole('button', { name: 'Use code', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'Rainbow Hour', exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: `Account menu for ${userA.name}`, exact: true })).toBeVisible();
+
+	// Once consumed, codeA can be reserved again.
+	const reusedId = createEmailToken();
+	const reservedAfterConsume = await createEmailVerification(db, {
+		id: reusedId,
+		codeHash: codeHashA,
+		userId: userAId,
+		email: userA.email,
+		purpose: 'login',
+		payload: JSON.stringify({ returnTo: paths.rainbow }),
+	});
+	expect(reservedAfterConsume).toBe(true);
+
+	// Once expired, opportunistic cleanup in createEmailVerification frees codeA atomically.
+	await expireVerification(db, reusedId);
+	const reservedAfterExpire = await createEmailVerification(db, {
+		id: createEmailToken(),
+		codeHash: codeHashA,
+		userId: userBId,
+		email: userB.email,
+		purpose: 'login',
+		payload: JSON.stringify({ returnTo: paths.rainbow }),
+	});
+	expect(reservedAfterExpire).toBe(true);
 });
 
 test('invalid confirmation links offer a fresh sign-in', async ({ page }) => {
