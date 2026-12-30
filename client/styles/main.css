@@ -41,7 +41,7 @@
 	:root {
 		color-scheme: light dark;
 		/* Sky, glass, and neutral root primitives */
-		--color-bg: light-dark(#1e52ab, #030c18);
+		--color-bg: light-dark(#113670, #040a18);
 		--aero-mid: light-dark(#177a9e, #04111f);
 		--aero-iris: light-dark(#6956bd, #070d1e);
 		--aero-glass: light-dark(#124478, #142034);
@@ -181,27 +181,71 @@
 		font-family: var(--font-sans);
 		font-size-adjust: from-font;
 		background-color: var(--color-bg);
-		background-image: linear-gradient(
-			135deg var(--in-oklab),
-			var(--color-bg) 0%,
-			var(--aero-mid) 52%,
-			var(--aero-iris) 100%
-		);
-		background-repeat: no-repeat;
-		background-size: 100% 100%;
 	}
 
-	/* Ambient drifting cerulean, cobalt, and iris-violet orbs on the compositor thread. */
+	/* Layered aurora mesh background for light mode and bioluminescent deep-sea mesh for dark mode. */
 	html::before {
 		content: '';
 		position: fixed;
-		inset: -16%;
+		inset: -6%;
 		z-index: -2;
 		pointer-events: none;
-		background:
-			radial-gradient(ellipse 52% 46% at 14% 18%, color-mix(in oklab, var(--color-bg) 89%, transparent), transparent 68%),
-			radial-gradient(ellipse 54% 48% at 86% 84%, light-dark(color-mix(in oklab, var(--aero-iris) 86%, transparent), color-mix(in oklab, var(--aero-lavender) 22%, transparent)), transparent 68%),
-			radial-gradient(ellipse 46% 42% at 16% 86%, light-dark(color-mix(in oklab, var(--aero-mid) 82%, transparent), color-mix(in oklab, var(--aero-mid) 72%, transparent)), transparent 70%);
+		background-color: #113670;
+		background-image:
+			radial-gradient(circle at 85% 5%, rgba(16, 225, 145, 0.45) 0%, transparent 55%),
+			radial-gradient(circle at 75% 25%, rgba(13, 211, 190, 0.35) 0%, transparent 50%),
+			radial-gradient(circle at 65% 45%, rgba(0, 218, 255, 0.4) 0%, transparent 60%),
+			radial-gradient(circle at 90% 85%, rgba(120, 50, 200, 0.55) 0%, transparent 55%),
+			radial-gradient(circle at 80% 95%, rgba(85, 30, 160, 0.5) 0%, transparent 50%),
+			radial-gradient(circle at 25% 40%, rgba(0, 194, 255, 0.45) 0%, transparent 60%),
+			radial-gradient(circle at 10% 15%, rgba(20, 85, 175, 0.7) 0%, transparent 55%),
+			radial-gradient(circle at 15% 90%, rgba(10, 50, 110, 0.8) 0%, transparent 50%),
+			linear-gradient(135deg, #0d2c5e 0%, #11427a 40%, #155e9c 75%, #2d4585 100%);
+		background-blend-mode: screen, screen, screen, normal, normal, screen, normal, normal, normal;
+		background-size: cover;
+
+		@media (prefers-color-scheme: dark) {
+			background-color: #040a18;
+			background-image:
+				radial-gradient(
+					circle at 72% 45%,
+					rgba(0, 242, 255, 0.18) 0%,
+					rgba(0, 168, 204, 0.1) 35%,
+					rgba(0, 77, 102, 0.05) 60%,
+					transparent 80%
+				),
+				radial-gradient(
+					circle at 88% 25%,
+					rgba(168, 85, 247, 0.15) 0%,
+					rgba(236, 72, 153, 0.06) 45%,
+					transparent 70%
+				),
+				radial-gradient(
+					circle at 15% 25%,
+					rgba(27, 72, 186, 0.22) 0%,
+					rgba(14, 43, 115, 0.1) 45%,
+					transparent 75%
+				),
+				radial-gradient(
+					circle at 35% 65%,
+					rgba(0, 255, 157, 0.04) 0%,
+					rgba(0, 242, 255, 0.03) 40%,
+					transparent 70%
+				),
+				radial-gradient(
+					circle at 85% 85%,
+					rgba(139, 92, 246, 0.07) 0%,
+					rgba(6, 182, 212, 0.04) 50%,
+					transparent 80%
+				),
+				linear-gradient(
+					135deg,
+					#040a18 0%,
+					#071129 45%,
+					#050d20 100%
+				);
+			background-blend-mode: normal;
+		}
 
 		@media (prefers-reduced-motion: no-preference) {
 			will-change: transform;
@@ -214,40 +258,6 @@
 		line-height: 1.6;
 		background: transparent;
 		isolation: isolate;
-	}
-
-	/* Scroll-driven parallax bloom layer moving slower than foreground content. */
-	body::after {
-		--aero-bloom-yg-alpha: 0.34;
-		--aero-bloom-yg-mid-alpha: 0.20;
-		--aero-bloom-aqua-alpha: 0.28;
-		content: '';
-		position: fixed;
-		inset-inline: -12%;
-		inset-block-start: -8%;
-		block-size: 160lvh;
-		z-index: -1;
-		pointer-events: none;
-		background:
-			radial-gradient(ellipse 48rem 30rem at 92% 8%, light-dark(color-mix(in oklab, color-mix(in oklab, var(--aero-mint) 62%, var(--aero-mid)) calc(var(--aero-bloom-yg-alpha) * 100%), transparent), color-mix(in oklab, color-mix(in oklab, var(--aero-cyan) 28%, var(--aero-mid)) 56%, transparent)), transparent 70%),
-			radial-gradient(ellipse 44rem 28rem at 70% 28%, light-dark(color-mix(in oklab, color-mix(in oklab, var(--aero-mint) 48%, var(--aero-mid)) calc(var(--aero-bloom-yg-mid-alpha) * 100%), transparent), color-mix(in oklab, color-mix(in oklab, var(--aero-cyan) 20%, var(--aero-mid)) 24%, transparent)), transparent 70%),
-			radial-gradient(ellipse 48rem 34rem at 60% 44%, light-dark(color-mix(in oklab, color-mix(in oklab, var(--aero-cyan) 32%, var(--aero-mid)) calc(var(--aero-bloom-aqua-alpha) * 100%), transparent), color-mix(in oklab, color-mix(in oklab, var(--aero-cyan) 12%, var(--aero-mid)) 22%, transparent)), transparent 70%),
-			radial-gradient(ellipse 44rem 30rem at 18% 74%, light-dark(color-mix(in oklab, var(--aero-mid) 56%, transparent), color-mix(in oklab, var(--aero-mid) 46%, transparent)), transparent 70%),
-			radial-gradient(ellipse 50rem 34rem at 86% 92%, light-dark(color-mix(in oklab, var(--aero-iris) 66%, transparent), color-mix(in oklab, var(--aero-lavender) 18%, transparent)), transparent 70%);
-
-		@media (min-width: 48rem) {
-			--aero-bloom-yg-alpha: 0.68;
-			--aero-bloom-yg-mid-alpha: 0.42;
-			--aero-bloom-aqua-alpha: 0.50;
-		}
-
-		@supports ((animation-timeline: scroll()) and (animation-range: entry)) {
-			@media (prefers-reduced-motion: no-preference) {
-				will-change: transform;
-				animation: aero-bg-parallax linear both;
-				animation-timeline: scroll(root);
-			}
-		}
 	}
 
 	:not(pre) > code {
@@ -1470,8 +1480,7 @@
 	}
 
 	@media (forced-colors: active) {
-		html::before,
-		body::after {
+		html::before {
 			display: none;
 		}
 		main h1 {
@@ -1515,11 +1524,6 @@
 	0% { transform: translate3d(-2.5%, -2%, 0) scale(1); }
 	50% { transform: translate3d(2%, 1.5%, 0) scale(1.04); }
 	100% { transform: translate3d(-1.5%, 2.5%, 0) scale(1.02); }
-}
-
-@keyframes aero-bg-parallax {
-	from { transform: translate3d(0, 0, 0); }
-	to { transform: translate3d(0, -32lvh, 0); }
 }
 
 @keyframes aero-heading-flow {
