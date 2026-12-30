@@ -5,25 +5,37 @@ import { expireVerification } from '../../shared/fixtures.js';
 import { paths } from '../../../shared/routes.js';
 import { createUser } from '../../../server/data/accounts.js';
 import { createEmailVerification } from '../../../server/data/email-verification.js';
-import { createEmailCode, emailCodeToken } from '../../../server/auth/email-code.js';
+import { createEmailCode, createEmailToken, emailCodeHash } from '../../../server/auth/email-code.js';
+
+/** @param {string} code */
+function differentCode(code) {
+	return `${code[0] === '0' ? '1' : '0'}${code.slice(1)}`;
+}
 
 /** @param {{name: string, email: string}} visitor */
 async function pendingSignIn(visitor) {
 	const db = await previewDatabase();
 	const userId = randomUUID();
 	const code = createEmailCode();
-	const id = await emailCodeToken(code);
-	if (!id) { throw new Error('Expected a valid email code'); }
+	const id = createEmailToken();
+	const codeHash = await emailCodeHash(code);
+	if (!codeHash) { throw new Error('Expected a valid email code'); }
 	await createUser(db, { id: userId, displayName: visitor.name, email: visitor.email });
 	await createEmailVerification(db, {
-		id, userId, email: visitor.email, purpose: 'login', payload: JSON.stringify({ returnTo: paths.rainbow }),
+		id, codeHash, userId, email: visitor.email, purpose: 'login', payload: JSON.stringify({ returnTo: paths.rainbow }),
 	});
 	return { id, code, link: `${paths.verify}?token=${id}` };
 }
 
+test.afterEach(async () => {
+	const db = await previewDatabase();
+	await db.prepare('DELETE FROM email_code_attempts').run();
+});
+
 test('a code signs in the chosen browser and invalidates the link in another browser', async ({ page, browser, identities }, testInfo) => {
 	const visitor = identities.create();
 	const { code, link } = await pendingSignIn(visitor);
+	expect(code).toMatch(/^\d{6}$/);
 	const other = await browser.newContext({ ...testInfo.project.use });
 	try {
 		const mail = await other.newPage();
@@ -33,12 +45,12 @@ test('a code signs in the chosen browser and invalidates the link in another bro
 		await page.getByRole('link', { name: 'I already have a code' }).click();
 		const input = page.getByRole('textbox', { name: 'Email code' });
 		const submit = page.getByRole('button', { name: 'Use code' });
-		const wrong = (code.startsWith('A') ? 'B' : 'A') + code.slice(1);
+		const wrong = differentCode(code);
 		await input.fill(wrong);
 		await submit.click();
 		await expect(page.getByRole('alert')).toContainText('That code is invalid');
 		await expect(input).toHaveValue(wrong);
-		await input.fill(` ${code.toLowerCase().replaceAll('-', ' ')} `);
+		await input.fill(` ${code.slice(0, 3)} ${code.slice(3)} `);
 		await submit.click();
 		await expect(page.getByRole('heading', { name: 'Rainbow Hour', exact: true })).toBeVisible();
 		await expect(page.getByRole('button', { name: `Account menu for ${visitor.name}`, exact: true })).toBeVisible();

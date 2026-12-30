@@ -1,7 +1,7 @@
 import { getUserById, normalizeEmail } from '../data/accounts.js';
-import { createEmailVerification, deleteEmailVerification } from '../data/email-verification.js';
+import { createEmailVerification, deleteEmailVerification, hasActiveEmailVerificationCodeHash } from '../data/email-verification.js';
 import { getSessionUser } from './session.js';
-import { createEmailCode, emailCodeToken } from './email-code.js';
+import { createEmailCode, createEmailToken, emailCodeHash } from './email-code.js';
 import { paths } from '../../shared/routes.js';
 import { html } from '../../shared/html.js';
 import { ServiceError } from '../http/request.js';
@@ -45,6 +45,23 @@ export async function sessionUser(request, env) {
 /** @param {string} email */
 export function validEmail(email) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254; }
 
+/** Allocate a 6-digit code that does not collide with any active verification record.
+ * @param {import('@cloudflare/workers-types').D1Database} db
+ * @param {number} [attemptsLeft]
+ * @returns {Promise<{ code: string, codeHash: string }>} */
+async function allocateEmailCode(db, attemptsLeft = 5) {
+	const code = createEmailCode();
+	const codeHash = await emailCodeHash(code);
+	if (!codeHash) { throw new Error('Invalid generated email code'); }
+	if (!(await hasActiveEmailVerificationCodeHash(db, codeHash))) {
+		return { code, codeHash };
+	}
+	if (attemptsLeft <= 1) {
+		throw new Error('Could not allocate unique email code');
+	}
+	return allocateEmailCode(db, attemptsLeft - 1);
+}
+
 /**
  * Delivery failures are failures, never a misleading "check your inbox" success.
  * No raw binding errors are shown to the user; the outer Worker renders 500.
@@ -57,14 +74,13 @@ export async function emailVerification(env, request, data) {
 	if (!skipDelivery && !env.EMAIL) { throw new ServiceError('EMAIL_BINDING_MISSING'); }
 	if (!skipDelivery && !env.EMAIL_FROM) { throw new ServiceError('EMAIL_SENDER_MISSING'); }
 	if (!env.SESSION_SECRET) { throw new ServiceError('SESSION_SECRET_MISSING'); }
-	const code = createEmailCode();
-	const token = await emailCodeToken(code);
-	if (!token) { throw new Error('Invalid generated email code'); }
+	const token = createEmailToken();
+	const { code, codeHash } = await allocateEmailCode(env.DB);
 	const payload = data.passkey
 		? { returnTo: returnTarget(data.returnTo), passkey: data.passkey }
 		: { returnTo: returnTarget(data.returnTo) };
 	await createEmailVerification(env.DB, {
-		id: token, userId: data.userId, email: data.email, purpose: data.purpose,
+		id: token, codeHash, userId: data.userId, email: data.email, purpose: data.purpose,
 		payload: JSON.stringify(payload),
 	});
 	if (skipDelivery) { return; }
@@ -78,7 +94,7 @@ export async function emailVerification(env, request, data) {
 		profile: 'Change your recovery email',
 	}[data.purpose];
 	const subject = `${action} on ${link.host}`;
-	const instructions = `Paste this code into the app or browser where you want to sign in. Only enter it on ${link.host}.`;
+	const instructions = `Enter or paste this 6-digit code in the app or browser where you want to sign in. Only enter it on ${link.host}.`;
 	const alternative = 'You can also use the link below. You’ll sign in where the link opens.';
 	const warning = 'Use the code or the link once within 15 minutes. Never share either one. If you didn’t request this, ignore this email.';
 	try {
@@ -87,7 +103,7 @@ export async function emailVerification(env, request, data) {
 			subject,
 			text: [subject, instructions, code, warning, alternative, link.href].join('\n\n'),
 			html: html`<p>${subject}</p><p>${instructions}</p>
-				<p><strong style="font: bold 1.25em monospace">${code}</strong></p>
+				<p><strong style="font: bold 1.5em monospace; letter-spacing: 0.25em">${code}</strong></p>
 				<p>${warning}</p><p>${alternative}</p>
 				<p><a href="${link.href}" style="overflow-wrap:anywhere">${link.href}</a></p>`.value,
 		});

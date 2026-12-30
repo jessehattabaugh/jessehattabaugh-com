@@ -127,6 +127,7 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
 
 CREATE TABLE IF NOT EXISTS email_verifications (
   id         TEXT    PRIMARY KEY,  -- single-use verification link token
+  code_hash  TEXT,                 -- SHA-256 base64url digest of the 6-digit email code
   user_id    TEXT    NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   email      TEXT    NOT NULL,
   purpose    TEXT    NOT NULL DEFAULT 'register',
@@ -140,6 +141,17 @@ CREATE INDEX IF NOT EXISTS idx_email_verifications_user
   ON email_verifications(user_id);
 CREATE INDEX IF NOT EXISTS idx_email_verifications_expires
   ON email_verifications(expires_at);
+CREATE INDEX IF NOT EXISTS idx_email_verifications_code_hash
+  ON email_verifications(code_hash) WHERE code_hash IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS email_code_attempts (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  client_key TEXT    NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_email_code_attempts_key_created
+  ON email_code_attempts(client_key, created_at);
 
 CREATE INDEX IF NOT EXISTS idx_messages_conversation
   ON messages(conversation_id, created_at);
