@@ -88,3 +88,32 @@ test('contact redirects permanently to Jessages', { tag: '@once' }, async ({ pag
 	await expect(page).toHaveURL(new URL(paths.messages, page.url()).href);
 	await expect(page.getByRole('heading', { name: 'Jessages', level: 1, exact: true })).toBeVisible();
 });
+
+test('about page places webmaster email after intro and trims Elsewhere links', { tag: '@once' }, async ({ page }) => {
+	await page.goto(paths.about);
+	const main = page.getByRole('main');
+	await expect(main.getByRole('link', { name: 'Jesse Hattabaugh', exact: true })).toHaveAttribute('href', 'mailto:webmaster@jessehattabaugh.com');
+	const emailLink = main.getByRole('link', { name: 'webmaster@jessehattabaugh.com', exact: true });
+	await expect(emailLink).toBeVisible();
+	await expect(emailLink).toHaveAttribute('href', 'mailto:webmaster@jessehattabaugh.com');
+	await expect(page.locator('a[href*="me@jessehattabaugh.com"]')).toHaveCount(0);
+	const emailPlacement = await emailLink.evaluate((link) => {
+		const paragraph = link.closest('p');
+		const previous = paragraph?.previousElementSibling;
+		const next = paragraph?.nextElementSibling;
+		return {
+			prevTag: previous?.tagName,
+			prevPrevTag: previous?.previousElementSibling?.tagName,
+			nextTag: next?.tagName,
+			nextText: next?.textContent?.trim(),
+		};
+	});
+	expect(emailPlacement).toEqual({
+		prevTag: 'P',
+		prevPrevTag: 'H1',
+		nextTag: 'H2',
+		nextText: 'What I do',
+	});
+	await expect(main.locator('[data-link-list] a')).toHaveText(['GitHub', 'Twitter / X', 'LinkedIn']);
+	await expect(main.getByRole('link', { name: 'How I built this site' })).toHaveCount(0);
+});
