@@ -101,7 +101,6 @@ export function components() {
 		description:
 			'Reusable Custom Elements by Jesse Hattabaugh. Native HTML, ES modules, attributes down and events up.',
 		body: html`<article data-components>
-			<p data-eyebrow class="chip">Web Standard Custom Elements</p>
 			<h1>Components</h1>
 			<p>
 				These are the actual Custom Elements running this site. Plain HTML underneath,

@@ -34,7 +34,6 @@ function homeFragment() {
 				<li>
 					<article data-card="wide" class="card card-lift">
 						<div>
-							<p data-eyebrow class="chip">Featured App</p>
 							<h3><a href="${paths.rainbow}">Rainbow Hour</a></h3>
 							<p>
 								Live 0&ndash;100% sky score from sun angle, directional rain, and
@@ -55,7 +54,6 @@ function homeFragment() {
 				<li>
 					<article data-card="apps" class="card card-lift">
 						<div>
-							<p data-eyebrow class="chip">Installable PWAs</p>
 							<h3><a href="${paths.apps}">Apps</a></h3>
 							<p>
 								Private messaging with passkeys, local rainbow alerts, a sit-up-powered
@@ -74,7 +72,6 @@ function homeFragment() {
 				<li>
 					<article data-card="standard" class="card card-lift">
 						<div>
-							<p data-eyebrow class="chip">Custom Elements</p>
 							<h3><a href="${paths.components}">Components</a></h3>
 							<p>
 								Drop-in Web Standard Custom Elements&mdash;including the odometer in
@@ -87,7 +84,6 @@ function homeFragment() {
 				<li>
 					<article data-card="standard" class="card card-lift">
 						<div>
-							<p data-eyebrow class="chip">Colophon</p>
 							<h3><a href="${paths.colophon}">How this site works</a></h3>
 							<p>
 								How Jessages checks for replies by fetching the same HTML link you
@@ -100,7 +96,6 @@ function homeFragment() {
 				<li>
 					<article data-card="standard" class="card card-lift">
 						<div>
-							<p data-eyebrow class="chip">Background</p>
 							<h3><a href="${paths.about}">About me</a></h3>
 							<p>
 								What I do for a living, why I obsess over turning JavaScript off, and
@@ -114,23 +109,20 @@ function homeFragment() {
 		</section>
 		<section aria-labelledby="principles-heading" data-principles>
 			<h2 id="principles-heading">How everything here is built</h2>
-			<ol class="list-plain">
+			<ul class="list-plain">
 				<li class="card">
-					<span data-num class="chip">01</span>
 					<h3>No-JS baseline</h3>
 					<p>Every form, message thread, lightbox, and route planner works with plain HTML before any script loads.</p>
 				</li>
 				<li class="card">
-					<span data-num class="chip">02</span>
 					<h3>Raw web platform</h3>
 					<p>ES modules, CSS nesting, <code>@layer</code>, View Transitions, and Custom Elements&mdash;shipped to your browser byte-for-byte.</p>
 				</li>
 				<li class="card">
-					<span data-num class="chip">03</span>
 					<h3>Edge-rendered HTML</h3>
 					<p>Static pages pre-rendered at build time; live apps rendered on Cloudflare Workers and D1 from the exact same templates.</p>
 				</li>
-			</ol>
+			</ul>
 		</section>
 	`;
 }

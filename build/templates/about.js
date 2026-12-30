@@ -7,7 +7,6 @@ function aboutFragment() {
 	return html`
 		<article data-about>
 			<div>
-				<p data-eyebrow class="chip">Software Engineer</p>
 				<h1>About Me</h1>
 				<p>
 					I’m <a href="mailto:me@jessehattabaugh.com">Jesse Hattabaugh</a>, a software engineer.
@@ -42,11 +41,7 @@ function aboutFragment() {
 					height="${PORTRAIT_DIMENSIONS.height}"
 					fetchpriority="high"
 				/>
-				<figcaption>
-					<span class="chip">Web standards</span>
-					<span class="chip">Accessibility</span>
-					<span class="chip">Performance</span>
-				</figcaption>
+				<figcaption>Web standards &middot; Accessibility &middot; Performance</figcaption>
 			</figure>
 		</article>
 	`;

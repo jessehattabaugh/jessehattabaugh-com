@@ -41,7 +41,6 @@ export const apps = () => {
 		description: 'Four installable web apps built on raw web standards: Jessages, Rainbow Hour, Crunch Time, and Lightsfinder.',
 		body: html`
 			<article data-apps>
-				<p data-eyebrow class="chip">Installable Web Apps</p>
 				<h1>Apps</h1>
 				<p>Four small apps built on raw web standards. Use them right in your browser or install them to your home screen.</p>
 				<ul class="list-plain">
@@ -52,7 +51,7 @@ export const apps = () => {
 								<h2>${item.name}</h2>
 								<p>${item.description}</p>
 								<ul class="list-plain" aria-label="Web platform features">
-									${item.tags.map((tag) => { return html`<li class="chip">${tag}</li>`; })}
+									${item.tags.map((tag) => { return html`<li>${tag}</li>`; })}
 								</ul>
 								<div data-app-actions>
 									<a href="${item.href}" aria-label="Open ${item.name}">Open</a>

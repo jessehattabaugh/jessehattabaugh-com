@@ -245,20 +245,6 @@
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-lg);
 	}
-	.chip {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.4rem;
-		padding: 0.2rem 0.65rem;
-		border-radius: var(--radius-pill);
-		background: var(--color-surface-subtle);
-		border: 1px solid var(--color-border);
-		font-family: var(--font-mono);
-		font-size: 0.6875rem;
-		font-weight: 600;
-		letter-spacing: 0.13em;
-		text-transform: uppercase;
-	}
 	.meta {
 		font-family: var(--font-mono);
 		font-size: 0.75rem;

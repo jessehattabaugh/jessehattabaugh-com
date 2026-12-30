@@ -196,14 +196,14 @@ export function games() {
 	return layout({ head, path: paths.games, title: 'Games',
 		description: 'Original browser games built with Game Kit.',
 		body: html`<article data-games>
-			<p data-eyebrow class="chip">Made with Game Kit</p><h1>Games</h1>
+			<h1>Games</h1>
 			<p>Small arcade worlds authored straight in HTML.</p>
 			<section aria-labelledby="aether-card" class="card">
 				<a href="${paths.aetherWing}"><img src="${assets}/cover.png" width="640" height="400" fetchpriority="high" alt="Fly Aether Wing above a perspective grid."></a>
 				<div data-game-meta>
 					<h2 id="aether-card"><a href="${paths.aetherWing}">Aether Wing</a></h2>
 					<p>A forward-scrolling faux-3D arcade shooter. Weave through pine forests, crystal dunes, and a violet citadel—with keyboard, touch, gamepad, or plain HTML radio buttons when JavaScript is off.</p>
-					<ul data-game-tags class="list-plain" aria-label="Supported controls"><li class="chip">Keyboard</li><li class="chip">Touch</li><li class="chip">Gamepad</li><li class="chip">Zero-JS mode</li></ul>
+					<ul data-game-tags class="list-plain" aria-label="Supported controls"><li>Keyboard</li><li>Touch</li><li>Gamepad</li><li>Zero-JS mode</li></ul>
 					<p><a href="${paths.gameKit}">Build a game with these components</a></p>
 				</div>
 			</section>

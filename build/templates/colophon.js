@@ -12,7 +12,6 @@ export const colophon = () => {
 		description: 'How I use the same HTML to show you a page of messages and to check for new ones in the background.',
 		body: html`
 			<article data-prose>
-				<p data-eyebrow class="chip">Colophon</p>
 				<h1>How this site is built</h1>
 				<p>
 					How do you know if I’ve replied to a message you sent me on
