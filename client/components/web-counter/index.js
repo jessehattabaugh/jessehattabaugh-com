@@ -5,6 +5,15 @@ import sheet from './styles.css' with { type: 'css' };
  * @attr {string} value - A decimal nonnegative safe integer. Starts blank until a valid count is supplied. Invalid updates preserve the displayed count.
  * @attr {string} [leading-zeros=1] - Number of zero wheels before the count, from 0 through 16. An absent or invalid setting uses one.
  * @slot label - Optional visible caption. Defaults to Page views.
+ * @cssprop --web-counter-surface - Wheel surface background color (falls back to host `--color-surface` or a tint of `Canvas`).
+ * @cssprop --web-counter-ink - Digit text color (falls back to host `--color-text` or `currentColor`).
+ * @cssprop --web-counter-accent - Accent color used to tint and underline the ones wheel (falls back to host `--color-accent` or `AccentColor`).
+ * @cssprop --web-counter-ones-surface - Ones wheel background color (defaults to a subtle blend of `--web-counter-accent` and `--web-counter-surface`).
+ * @cssprop --web-counter-border - Outer border color of the reel housing (falls back to host `--color-border-strong`, `--color-border`, or a tint of `currentColor`).
+ * @cssprop --web-counter-divider - Vertical divider background visible between digit wheels (falls back to host `--color-border` or a tint of `currentColor`).
+ * @cssprop --web-counter-radius - Corner radius of the reel housing (falls back to a clamped fraction of host `--radius`).
+ * @cssprop --web-counter-font - Font family for digits (falls back to host `--font-mono` or `ui-monospace, monospace`).
+ * @cssprop --web-counter-size - Font size for digits.
  */
 export class WebCounter extends HTMLElement {
 	/** @internal */
