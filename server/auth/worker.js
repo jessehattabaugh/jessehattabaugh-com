@@ -2,10 +2,11 @@ import { timingSafeEqualStrings } from '../crypto/timing-safe.js';
 import { claimOwner, getOwner, getOrCreateUserByEmail, getUserById, getUserByEmailAny, normalizeEmail } from '../data/accounts.js';
 import { createPasskey, getPasskeyById, getPasskeysByUserId, updatePasskeyCounter, createChallenge, consumeChallenge } from '../data/passkeys.js';
 import { getOrCreateConversation } from '../apps/messages/data.js';
-import { getEmailVerification, completeEmailVerification, hasPendingPasskeyVerification } from '../data/email-verification.js';
+import { getEmailVerification, getEmailVerificationByCodeHash, countRecentEmailCodeFailures, recordEmailCodeFailure, completeEmailVerification, hasPendingPasskeyVerification } from '../data/email-verification.js';
 import { verifyRegistration, verifyAuthentication, createRegistrationOptions, createAuthenticationOptions } from './webauthn.js';
 import { createSession, sessionCookieHeader } from './session.js';
-import { emailCodeToken } from './email-code.js';
+import { EMAIL_CODE_LENGTH, emailCodeHash } from './email-code.js';
+import { toBase64url } from '../crypto/encoding.js';
 import { sessionUser, emailVerification, validEmail, returnTarget, loginRedirect } from './service.js';
 import { notifyNewMessage } from '../apps/messages/notifications.js';
 import { authPage, authFragment } from '../templates/auth.js';
@@ -14,6 +15,30 @@ import { readForm, readJson } from '../http/request.js';
 import { createPageRenderer, json, redirect } from '../http/responses.js';
 import { logError } from '../log.js';
 /** @import { RouteContext } from '../types.js' */
+
+const MAX_FAILED_CODE_ATTEMPTS = 10;
+const CODE_ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
+
+/** Hash the client IP so failed-code throttling never persists raw addresses.
+ * @param {Request} request */
+async function clientAttemptKey(request) {
+	const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
+	const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip));
+	return toBase64url(new Uint8Array(digest));
+}
+
+/** Combine repeated single-digit `code` inputs or a single pasted code string.
+ * @param {FormData | null} form */
+function extractSubmittedCode(form) {
+	if (!form?.has('code')) { return null; }
+	const parts = form.getAll('code').map((value) => { return String(value); });
+	const raw = parts.join('');
+	const compact = raw.replace(/[\s-]/g, '');
+	const digits = parts.length === EMAIL_CODE_LENGTH && parts.every((part) => { return part.length <= 1; })
+		? parts
+		: Array.from({ length: EMAIL_CODE_LENGTH }, (_, index) => { return compact[index] ?? ''; });
+	return { raw, digits };
+}
 
 const authResponse = createPageRenderer(authPage, authFragment);
 
@@ -160,26 +185,43 @@ export const authHandlers = {
 	 * @param {RouteContext} context */
 	async verify({ request, env, ctx, url }) {
 		const form = request.method === 'POST' ? await readForm(request) : null;
-		const code = form?.has('code') ? String(form.get('code')) : null;
+		const submittedCode = extractSubmittedCode(form);
 		const linkToken = form ? String(form.get('token') ?? '') : url.searchParams.get('token');
-		const token = code !== null ? await emailCodeToken(code) : linkToken;
+		let clientKey = '';
+		/** @type {import('../data/email-verification.js').EmailVerification | null} */
+		let verification;
+		if (submittedCode !== null) {
+			clientKey = await clientAttemptKey(request);
+			if (await countRecentEmailCodeFailures(env.DB, clientKey, CODE_ATTEMPT_WINDOW_MS) >= MAX_FAILED_CODE_ATTEMPTS) {
+				return authResponse(request, {
+					user: await sessionUser(request, env), screen: 'login', step: 'check-email', returnTo: returnTarget(form?.get('returnTo')),
+					error: 'Too many incorrect codes. Wait a few minutes, request a new code, or use the link in your email.',
+					values: { code: submittedCode.raw },
+				}, 429);
+			}
+			const codeHash = await emailCodeHash(submittedCode.raw);
+			verification = codeHash ? await getEmailVerificationByCodeHash(env.DB, codeHash) : null;
+		} else {
+			verification = linkToken ? await getEmailVerification(env.DB, linkToken) : null;
+		}
 		/** @param {string} linkError */
 		const invalid = async (linkError) => {
 			const user = await sessionUser(request, env);
-			if (code !== null) {
+			if (submittedCode !== null) {
+				await recordEmailCodeFailure(env.DB, clientKey, CODE_ATTEMPT_WINDOW_MS);
 				return authResponse(request, {
 					user, screen: 'login', step: 'check-email', returnTo: returnTarget(form?.get('returnTo')),
-					error: 'That code is invalid, expired or already used. Check the code or request a new one.', values: { code },
+					error: 'That code is invalid, expired or already used. Check the code or request a new one.',
+					values: { code: submittedCode.raw },
 				}, 422);
 			}
 			return authResponse(request, { user, screen: 'verify', error: linkError }, 400);
 		};
-		const verification = token ? await getEmailVerification(env.DB, token) : null;
 		if (!verification || verification.expires_at < Date.now() || verification.consumed_at) {
 			return invalid('That verification link has expired or is invalid.');
 		}
 		// Entering a code to sign in must never silently authorize an account change.
-		if (request.method === 'GET' || (code !== null && verification.purpose !== 'login')) {
+		if (request.method === 'GET' || (submittedCode !== null && verification.purpose !== 'login')) {
 			return authResponse(request, { user: await sessionUser(request, env), screen: 'verify', token: verification.id, purpose: verification.purpose });
 		}
 		if (!env.SESSION_SECRET) { throw new Error('Session signing is not configured'); }

@@ -4,7 +4,7 @@ import { normalizeEmail } from './accounts.js';
 /** Email proof and held-message approval share one transaction; keep that atomic boundary intact. */
 
 /**
- * @typedef {{ id: string, user_id: string, email: string, purpose: string, payload: string | null, expires_at: number, consumed_at: number | null }} EmailVerification
+ * @typedef {{ id: string, code_hash?: string | null, user_id: string, email: string, purpose: string, payload: string | null, expires_at: number, consumed_at: number | null }} EmailVerification
  */
 
 /** Remove stale verification records to keep the table small. @param {D1Database} db */
@@ -14,19 +14,19 @@ export function cleanExpiredEmailVerifications(db) {
 
 /**
  * @param {D1Database} db
- * @param {{ id: string, userId: string, email: string, purpose: string, payload?: string | null, ttlMs?: number }} opts
+ * @param {{ id: string, codeHash?: string | null, userId: string, email: string, purpose: string, payload?: string | null, ttlMs?: number }} opts
  */
 export async function createEmailVerification(
 	db,
-	{ id, userId, email, purpose = 'register', payload = null, ttlMs = 15 * 60 * 1000 },
+	{ id, codeHash = null, userId, email, purpose = 'register', payload = null, ttlMs = 15 * 60 * 1000 },
 ) {
 	// Opportunistic maintenance runs on every email request, including previews
 	// without scheduled triggers. Valid and retryable proofs remain untouched.
 	const now = Date.now();
 	await db.batch([
 		db.prepare('DELETE FROM email_verifications WHERE expires_at < ?').bind(now),
-		db.prepare('INSERT INTO email_verifications (id, user_id, email, purpose, payload, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
-			.bind(id, userId, normalizeEmail(email), purpose, payload, now + ttlMs),
+		db.prepare('INSERT INTO email_verifications (id, code_hash, user_id, email, purpose, payload, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+			.bind(id, codeHash, userId, normalizeEmail(email), purpose, payload, now + ttlMs),
 	]);
 }
 
@@ -39,10 +39,72 @@ export async function createEmailVerification(
 export function getEmailVerification(db, id) {
 	return db
 		.prepare(
-			'SELECT id, user_id, email, purpose, payload, expires_at, consumed_at FROM email_verifications WHERE id = ?',
+			'SELECT id, code_hash, user_id, email, purpose, payload, expires_at, consumed_at FROM email_verifications WHERE id = ?',
 		)
 		.bind(id)
 		.first();
+}
+
+/**
+ * Look up a verification record by the SHA-256 hash of its 6-digit code.
+ * Prefers active rows so an older expired or consumed record sharing a code never shadows a fresh one.
+ * @param {D1Database} db
+ * @param {string} codeHash
+ * @returns {Promise<EmailVerification | null>}
+ */
+export function getEmailVerificationByCodeHash(db, codeHash) {
+	return db
+		.prepare(
+			`SELECT id, code_hash, user_id, email, purpose, payload, expires_at, consumed_at
+			FROM email_verifications
+			WHERE code_hash = ?
+			ORDER BY (consumed_at IS NULL AND expires_at >= ?) DESC, expires_at DESC
+			LIMIT 1`,
+		)
+		.bind(codeHash, Date.now())
+		.first();
+}
+
+/**
+ * @param {D1Database} db
+ * @param {string} codeHash
+ * @returns {Promise<boolean>}
+ */
+export async function hasActiveEmailVerificationCodeHash(db, codeHash) {
+	const row = await db
+		.prepare(
+			'SELECT 1 AS found FROM email_verifications WHERE code_hash = ? AND consumed_at IS NULL AND expires_at >= ? LIMIT 1',
+		)
+		.bind(codeHash, Date.now())
+		.first();
+	return Boolean(row);
+}
+
+/**
+ * @param {D1Database} db
+ * @param {string} clientKey
+ * @param {number} [windowMs]
+ * @returns {Promise<number>}
+ */
+export async function countRecentEmailCodeFailures(db, clientKey, windowMs = 15 * 60 * 1000) {
+	const row = await db
+		.prepare('SELECT COUNT(*) AS count FROM email_code_attempts WHERE client_key = ? AND created_at >= ?')
+		.bind(clientKey, Date.now() - windowMs)
+		.first();
+	return Number(row?.count ?? 0);
+}
+
+/**
+ * @param {D1Database} db
+ * @param {string} clientKey
+ * @param {number} [windowMs]
+ */
+export async function recordEmailCodeFailure(db, clientKey, windowMs = 15 * 60 * 1000) {
+	const now = Date.now();
+	await db.batch([
+		db.prepare('DELETE FROM email_code_attempts WHERE created_at < ?').bind(now - windowMs),
+		db.prepare('INSERT INTO email_code_attempts (client_key, created_at) VALUES (?, ?)').bind(clientKey, now),
+	]);
 }
 
 /**
