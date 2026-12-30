@@ -1470,10 +1470,6 @@ html:has([data-jessages-launcher]) {
 	scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
 }
 
-body:has(> [data-jessages-launcher]) > footer {
-	padding-block-end: calc(5.5rem + env(safe-area-inset-bottom, 0px));
-}
-
 [data-jessages-launcher] {
 	position: fixed;
 	inset-inline-end: max(1.25rem, env(safe-area-inset-right, 0px));
