@@ -15,7 +15,7 @@ import { accountSettings } from '../../shared/templates/account.js';
  * @property {string} [token]
  * @property {string} [purpose]
  * @property {string} [returnTo]
- * @property {{name?: string, email?: string, setupToken?: string, code?: string}} [values]
+ * @property {{name?: string, email?: string, setupToken?: string, codeDigits?: string[]}} [values]
  */
 
 /** @param {AuthData} data */
@@ -29,14 +29,41 @@ function heading(data) {
 function content(data) {
 	const { screen = 'login', step = 'email', values = {}, returnTo = paths.messages } = data;
 	if (step === 'check-email') {
+		const digits = Array.from({ length: 6 }, (_, index) => { return values.codeDigits?.[index] ?? ''; });
+		const describedBy = data.error ? 'code-hint auth-error' : 'code-hint';
 		return html`
 			<form method="post" action="${paths.verify}" aria-label="Verify email code" data-no-enhance>
 				<input type="hidden" name="returnTo" value="${returnTo}" />
-				<label for="email-code">Email code</label>
-				<p id="code-hint">Paste the code here to sign in. It expires in 15 minutes and works once.</p>
-				<input id="email-code" name="code" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done"
-					aria-describedby="${data.error ? 'code-hint auth-error' : 'code-hint'}" ${data.error && html`aria-invalid="true"`}
-					required value="${values.code ?? ''}" />
+				<email-code-input>
+					<fieldset>
+						<legend>Email code</legend>
+						<p id="code-hint">Enter or paste the 6-digit code from your email. It expires in 15 minutes and works once.</p>
+						<div data-code-fields>
+							${digits.map((digit, index) => {
+								const number = index + 1;
+								return html`<input
+									id="email-code-${number}"
+									name="code"
+									type="text"
+									inputmode="numeric"
+									pattern="[0-9]"
+									maxlength="1"
+									autocomplete="${index === 0 ? 'one-time-code' : 'off'}"
+									autocapitalize="none"
+									autocorrect="off"
+									spellcheck="false"
+									enterkeyhint="${index === 5 ? 'done' : 'next'}"
+									aria-label="Digit ${number} of 6"
+									aria-describedby="${describedBy}"
+									${index === 0 && html`autofocus`}
+									${data.error && html`aria-invalid="true"`}
+									required
+									value="${digit}"
+								/>`;
+							})}
+						</div>
+					</fieldset>
+				</email-code-input>
 				<button type="submit" class="btn">Use code</button>
 			</form>
 			<p><a href="${paths.login}?returnTo=${encodeURIComponent(returnTo)}">Request a new sign-in code</a></p>

@@ -26,7 +26,7 @@
 
 @layer base {
 	/* Explicit layout applies before Custom Elements upgrade and with JS off. */
-	account-settings, email-sign-in { display: block; }
+	account-settings, email-sign-in, email-code-input { display: block; }
 
 	body > footer {
 		display: flex;
@@ -180,7 +180,7 @@
 			&:focus-visible {
 				border-color: var(--color-accent);
 			}
-			&:user-invalid {
+			&:user-invalid, &[aria-invalid='true'] {
 				border-color: var(--color-error);
 				border-width: 2px;
 			}

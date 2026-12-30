@@ -196,7 +196,7 @@ export const authHandlers = {
 				return authResponse(request, {
 					user: await sessionUser(request, env), screen: 'login', step: 'check-email', returnTo: returnTarget(form?.get('returnTo')),
 					error: 'Too many incorrect codes. Wait a few minutes, request a new code, or use the link in your email.',
-					values: { code: submittedCode.raw },
+					values: { codeDigits: submittedCode.digits },
 				}, 429);
 			}
 			const codeHash = await emailCodeHash(submittedCode.raw);
@@ -212,7 +212,7 @@ export const authHandlers = {
 				return authResponse(request, {
 					user, screen: 'login', step: 'check-email', returnTo: returnTarget(form?.get('returnTo')),
 					error: 'That code is invalid, expired or already used. Check the code or request a new one.',
-					values: { code: submittedCode.raw },
+					values: { codeDigits: submittedCode.digits },
 				}, 422);
 			}
 			return authResponse(request, { user, screen: 'verify', error: linkError }, 400);
