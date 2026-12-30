@@ -146,16 +146,12 @@ export const layout = ({
 					${app ? html`${siteAccount({ user, returnTo: appScope })}${webCounter()}${appInstall()}` : html`<div>
 						<p>
 							&copy; Jesse Hattabaugh &middot;
-							<a href="${paths.colophon}">How this site is built</a>
+							<a href="${paths.colophon}">How this site is built</a> &middot;
+							<a href="${paths.messages}">Jessages</a>
 						</p>
 						${webCounter()}
 					</div>`}
 				</footer>`}
-				${!app && html`<aside aria-label="Jessages" data-jessages-launcher>
-					<a href="${paths.messages}" aria-label="Open Jessages" title="Jessages">
-						<img src="${paths.messages}icon.svg" alt="" width="56" height="56" />
-					</a>
-				</aside>`}
 				<script type="module" src="/enhance/index.js"></script>
 				${scripts}
 			</body>

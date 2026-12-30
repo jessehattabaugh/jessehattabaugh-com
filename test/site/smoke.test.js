@@ -64,19 +64,12 @@ test('home shows the main navigation, site icon and app links', async ({ page })
 	await page.goBack();
 	await expect(page.getByRole('heading', { name: routes.home.heading, level: 1, exact: true })).toBeVisible();
 
-	const launcher = page.getByRole('complementary', { name: 'Jessages', exact: true }).getByRole('link', { name: 'Open Jessages', exact: true });
-	await expect(launcher).toBeVisible();
-	await expect(launcher).toHaveAttribute('href', paths.messages);
-	await expectImageLoaded(launcher.locator('img'));
-	const viewport = page.viewportSize();
-	if (!viewport) { throw new Error('Expected viewport size'); }
-	const launcherBox = await launcher.boundingBox();
-	if (!launcherBox) { throw new Error('Expected Jessages launcher bounding box'); }
-	expect(launcherBox.x + launcherBox.width).toBeGreaterThanOrEqual(viewport.width - 40);
-	expect(launcherBox.y + launcherBox.height).toBeGreaterThanOrEqual(viewport.height - 40);
-	await launcher.click();
-	await expect(page.getByRole('heading', { name: 'Jessages', level: 1, exact: true })).toBeVisible();
 	await expect(page.locator('[data-jessages-launcher]')).toHaveCount(0);
+	const footerMessagesLink = page.getByRole('contentinfo').getByRole('link', { name: 'Jessages', exact: true });
+	await expect(footerMessagesLink).toBeVisible();
+	await expect(footerMessagesLink).toHaveAttribute('href', paths.messages);
+	await footerMessagesLink.click();
+	await expect(page.getByRole('heading', { name: 'Jessages', level: 1, exact: true })).toBeVisible();
 });
 
 test('unknown URLs show the site’s 404 page and link back home', async ({ page }) => {
