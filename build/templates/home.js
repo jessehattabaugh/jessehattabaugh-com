@@ -6,21 +6,14 @@ function homeFragment() {
 	return html`
 		<section data-hero>
 			<div data-hero-copy>
-				<p data-eyebrow class="chip">Jesse Hattabaugh &middot; Software Engineer</p>
 				<h1>${routes.home.heading}</h1>
 				<p>
-					I build web apps and standalone HTML components&mdash;no frameworks,
-					no bundlers, and they still work with JavaScript turned off.
+					Web apps and standalone HTML components built on raw web standards.
+					No frameworks, no bundlers, and everything works with JavaScript off.
 				</p>
-				<p>
-					Want to say hi? I could’ve just dropped my email address here. Actually,
-					<a href="${paths.about}">I did</a>. But then I wouldn’t have had an excuse
-					to write a messaging app and call it <a href="${paths.messages}">Jessages</a>.
-				</p>
-				<nav aria-label="Quick links">
+				<p data-hero-actions>
 					<a href="${paths.messages}" class="btn">Send me a message</a>
-					<a href="${paths.apps}" class="btn btn--outline">Explore the apps</a>
-				</nav>
+				</p>
 			</div>
 			<figure data-hero-art>
 				<picture>
@@ -33,11 +26,6 @@ function homeFragment() {
 						fetchpriority="high"
 					/>
 				</picture>
-				<figcaption>
-					<span class="chip">0 bundlers</span>
-					<span class="chip">0 frameworks</span>
-					<span class="chip">4 PWAs</span>
-				</figcaption>
 			</figure>
 		</section>
 		<section aria-labelledby="explore-heading" data-bento>
