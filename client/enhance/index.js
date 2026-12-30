@@ -27,8 +27,8 @@ function upgradeElements() {
 	if (!customElements.get('relative-time') && document.querySelector('relative-time')) {
 		import('../components/relative-time/index.js').catch((error) => { console.error('Relative time enhancement unavailable', error); });
 	}
-	if ((!customElements.get('account-settings') || !customElements.get('email-sign-in'))
-		&& document.querySelector('account-settings, email-sign-in')) {
+	if ((!customElements.get('account-settings') || !customElements.get('email-sign-in') || !customElements.get('email-code-input'))
+		&& document.querySelector('account-settings, email-sign-in, email-code-input')) {
 		import('./auth.js').catch((error) => { console.error('Account enhancement unavailable', error); });
 	}
 	if (!customElements.get('push-subscription') && document.querySelector('push-subscription')) {

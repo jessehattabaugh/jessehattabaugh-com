@@ -241,5 +241,251 @@ class AccountSettings extends AccountControl {}
  */
 class EmailSignIn extends AccountControl {}
 
+/**
+ * Enhances a 6-field numeric email verification code group with first-field focus,
+ * automatic cursor advance while typing, backspace navigation, and multi-digit paste/autofill.
+ * @markup data-code-fields - Container holding the six single-digit `input[name="code"]` fields.
+ */
+export class EmailCodeInput extends HTMLElement {
+	/** @type {AbortController | null} */
+	#connection = null;
+
+	/** @internal */
+	connectedCallback() {
+		this.#connection?.abort();
+		const { signal } = (this.#connection = new AbortController());
+		const inputs = this.#inputs();
+		if (!inputs.length) { return; }
+		for (const input of inputs) {
+			// Remove maxlength so autocomplete="one-time-code" and programmatic fills are not truncated before input runs.
+			input.removeAttribute('maxlength');
+		}
+		const activeIndex = inputs.findIndex((input) => { return input === document.activeElement; });
+		this.#setTabStop(inputs, activeIndex === -1 ? 0 : activeIndex);
+		this.addEventListener('focusin', this.#onFocusIn, { signal });
+		this.addEventListener('focusout', this.#onFocusOut, { signal });
+		this.addEventListener('click', this.#onClick, { signal });
+		this.addEventListener('paste', this.#onPaste, { signal });
+		this.addEventListener('input', this.#onInput, { signal });
+		this.addEventListener('keydown', this.#onKeyDown, { signal });
+		this.addEventListener('beforeinput', this.#onBeforeInput, { signal });
+		this.closest('form')?.addEventListener('reset', this.#onReset, { signal });
+	}
+
+	/** @internal */
+	disconnectedCallback() {
+		this.#connection?.abort();
+		this.#connection = null;
+	}
+
+	/** Focuses the first empty digit field, or the first field when complete.
+	 * @param {FocusOptions} [options] */
+	focus(options) {
+		const inputs = this.#inputs();
+		if (!inputs.length) { return; }
+		const firstEmpty = this.#firstEmptyIndex(inputs);
+		const target = firstEmpty === -1 ? 0 : firstEmpty;
+		this.#focusField(inputs, target, { select: Boolean(inputs[target].value), options });
+	}
+
+	/** @returns {HTMLInputElement[]} */
+	#inputs() {
+		return Array.from(this.querySelectorAll('input[name="code"]')).filter((element) => {
+			return element instanceof HTMLInputElement;
+		});
+	}
+
+	/** @param {HTMLInputElement[]} inputs @param {number} activeIndex */
+	#setTabStop(inputs, activeIndex) {
+		for (const [index, input] of inputs.entries()) {
+			input.tabIndex = index === activeIndex ? 0 : -1;
+		}
+	}
+
+	/** @param {HTMLInputElement[]} inputs */
+	#firstEmptyIndex(inputs) {
+		return inputs.findIndex((input) => { return !input.value; });
+	}
+
+	/** @param {HTMLInputElement[]} inputs */
+	#clearInvalid(inputs) {
+		for (const input of inputs) {
+			input.removeAttribute('aria-invalid');
+		}
+	}
+
+	/** @param {HTMLInputElement[]} inputs @param {number} index @param {{ select?: boolean, options?: FocusOptions }} [config] */
+	#focusField(inputs, index, { select = true, options } = {}) {
+		const clamped = Math.max(0, Math.min(index, inputs.length - 1));
+		this.#setTabStop(inputs, clamped);
+		inputs[clamped].focus(options);
+		if (select && inputs[clamped].value) {
+			inputs[clamped].select();
+		}
+	}
+
+	/** @param {HTMLInputElement[]} inputs @param {number} startIndex @param {string} digits */
+	#applyDigits(inputs, startIndex, digits) {
+		if (!digits) { return; }
+		const effectiveStart = digits.length >= inputs.length ? 0 : startIndex;
+		const chars = Array.from(digits);
+		for (let offset = 0; offset < chars.length && effectiveStart + offset < inputs.length; offset += 1) {
+			inputs[effectiveStart + offset].value = chars[offset];
+		}
+		this.#clearInvalid(inputs);
+		const nextIndex = Math.min(effectiveStart + chars.length, inputs.length - 1);
+		this.#focusField(inputs, nextIndex, { select: Boolean(inputs[nextIndex].value) });
+	}
+
+	/** @param {FocusEvent} event */
+	#onFocusIn = (event) => {
+		const inputs = this.#inputs();
+		const index = event.target instanceof HTMLInputElement ? inputs.indexOf(event.target) : -1;
+		if (index === -1) { return; }
+		const firstEmpty = this.#firstEmptyIndex(inputs);
+		if (firstEmpty !== -1 && index > firstEmpty) {
+			this.#focusField(inputs, firstEmpty, { select: false });
+			return;
+		}
+		this.#setTabStop(inputs, index);
+		if (inputs[index].value) {
+			inputs[index].select();
+		}
+	};
+
+	/** @param {FocusEvent} event */
+	#onFocusOut = (event) => {
+		if (event.relatedTarget instanceof Node && this.contains(event.relatedTarget)) { return; }
+		queueMicrotask(() => {
+			if (this.isConnected && document.hasFocus() && !this.contains(document.activeElement)) {
+				const inputs = this.#inputs();
+				if (inputs.length) { this.#setTabStop(inputs, 0); }
+			}
+		});
+	};
+
+	/** @param {MouseEvent} event */
+	#onClick = (event) => {
+		const inputs = this.#inputs();
+		if (event.target instanceof HTMLInputElement && inputs.includes(event.target)) {
+			if (event.target.value) { event.target.select(); }
+			return;
+		}
+		this.focus();
+	};
+
+	/** @param {ClipboardEvent} event */
+	#onPaste = (event) => {
+		const inputs = this.#inputs();
+		if (!inputs.length) { return; }
+		const index = event.target instanceof HTMLInputElement ? inputs.indexOf(event.target) : 0;
+		event.preventDefault();
+		const digits = (event.clipboardData?.getData('text') ?? '').replace(/\D/g, '');
+		this.#applyDigits(inputs, index === -1 ? 0 : index, digits);
+	};
+
+	/** @param {Event} event */
+	#onInput = (event) => {
+		const inputs = this.#inputs();
+		const index = event.target instanceof HTMLInputElement ? inputs.indexOf(event.target) : -1;
+		if (index === -1) { return; }
+		const field = inputs[index];
+		if (
+			event instanceof InputEvent &&
+			(event.inputType === 'insertText' || event.inputType === 'insertCompositionText') &&
+			typeof event.data === 'string' &&
+			event.data.replace(/\D/g, '').length <= 1
+		) {
+			const typed = event.data.replace(/\D/g, '');
+			if (typed.length === 1) {
+				field.value = typed;
+				this.#clearInvalid(inputs);
+				if (index < inputs.length - 1) {
+					this.#focusField(inputs, index + 1);
+				}
+			} else {
+				field.value = field.value.replace(/\D/g, '').slice(0, 1);
+			}
+			return;
+		}
+		if (event instanceof InputEvent && event.inputType.startsWith('delete')) {
+			field.value = field.value.replace(/\D/g, '').slice(0, 1);
+			this.#clearInvalid(inputs);
+			return;
+		}
+		const digits = field.value.replace(/\D/g, '');
+		if (digits.length === 0) {
+			field.value = '';
+			this.#clearInvalid(inputs);
+		} else if (digits.length === 1) {
+			field.value = digits;
+			this.#clearInvalid(inputs);
+			if (index < inputs.length - 1) {
+				this.#focusField(inputs, index + 1);
+			}
+		} else {
+			this.#applyDigits(inputs, index, digits);
+		}
+	};
+
+	/** @param {KeyboardEvent} event */
+	#onKeyDown = (event) => {
+		if (event.isComposing) { return; }
+		const inputs = this.#inputs();
+		const index = event.target instanceof HTMLInputElement ? inputs.indexOf(event.target) : -1;
+		if (index === -1) { return; }
+		const field = inputs[index];
+		const firstEmpty = this.#firstEmptyIndex(inputs);
+		const limit = firstEmpty === -1 ? inputs.length - 1 : firstEmpty;
+		if (event.key === 'Backspace') {
+			event.preventDefault();
+			if (field.value) {
+				field.value = '';
+				this.#clearInvalid(inputs);
+			} else if (index > 0) {
+				inputs[index - 1].value = '';
+				this.#clearInvalid(inputs);
+				this.#focusField(inputs, index - 1, { select: false });
+			}
+		} else if (event.key === 'Delete') {
+			event.preventDefault();
+			field.value = '';
+			this.#clearInvalid(inputs);
+		} else if (event.key === 'ArrowLeft') {
+			event.preventDefault();
+			if (index > 0) { this.#focusField(inputs, index - 1); }
+		} else if (event.key === 'ArrowRight') {
+			event.preventDefault();
+			if (index < limit) { this.#focusField(inputs, index + 1); }
+		} else if (event.key === 'Home') {
+			event.preventDefault();
+			this.#focusField(inputs, 0);
+		} else if (event.key === 'End') {
+			event.preventDefault();
+			this.#focusField(inputs, limit);
+		}
+	};
+
+	/** @param {InputEvent} event */
+	#onBeforeInput = (event) => {
+		if (event.inputType !== 'deleteContentBackward' || !(event.target instanceof HTMLInputElement)) { return; }
+		const inputs = this.#inputs();
+		const index = inputs.indexOf(event.target);
+		if (index > 0 && !inputs[index].value) {
+			event.preventDefault();
+			inputs[index - 1].value = '';
+			this.#clearInvalid(inputs);
+			this.#focusField(inputs, index - 1, { select: false });
+		}
+	};
+
+	#onReset = () => {
+		const inputs = this.#inputs();
+		this.#clearInvalid(inputs);
+		if (inputs.length) { this.#setTabStop(inputs, 0); }
+	};
+}
+
 if (!customElements.get('account-settings')) { customElements.define('account-settings', AccountSettings); }
 if (!customElements.get('email-sign-in')) { customElements.define('email-sign-in', EmailSignIn); }
+if (!customElements.get('email-code-input')) { customElements.define('email-code-input', EmailCodeInput); }

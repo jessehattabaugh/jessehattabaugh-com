@@ -19,7 +19,8 @@ test.describe('real email delivery and verification', () => {
 		await page.getByLabel('Name', { exact: true }).fill(visitor.name);
 		await page.getByRole('button', { name: 'Email me a sign-in code', exact: true }).click();
 		await expect(page.getByRole('status').filter({ hasText: 'Check your email' })).toBeVisible();
-		await expect(page.getByLabel('Email code')).toBeVisible();
+		await expect(page.getByRole('group', { name: 'Email code' })).toBeVisible();
+		await expect(page.getByRole('textbox', { name: 'Digit 1 of 6' })).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Email me a sign-in code', exact: true })).toHaveCount(0);
 		await page.goto(await confirmationLink(page, visitor.email));
 		await page.getByRole('button', { name: 'Confirm email', exact: true }).click();

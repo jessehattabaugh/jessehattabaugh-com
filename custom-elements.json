@@ -3479,6 +3479,38 @@
 					],
 					"tagName": "email-sign-in",
 					"customElement": true
+				},
+				{
+					"kind": "class",
+					"description": "Enhances a 6-field numeric email verification code group with first-field focus,\nautomatic cursor advance while typing, backspace navigation, and multi-digit paste/autofill.",
+					"name": "EmailCodeInput",
+					"members": [
+						{
+							"kind": "method",
+							"name": "focus",
+							"parameters": [
+								{
+									"name": "options",
+									"optional": true,
+									"type": {
+										"text": "FocusOptions"
+									}
+								}
+							],
+							"description": "Focuses the first empty digit field, or the first field when complete."
+						}
+					],
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-code-fields",
+							"description": "Container holding the six single-digit `input[name=\"code\"]` fields."
+						}
+					],
+					"tagName": "email-code-input",
+					"customElement": true
 				}
 			],
 			"exports": [
@@ -3487,6 +3519,14 @@
 					"name": "AccountControl",
 					"declaration": {
 						"name": "AccountControl",
+						"module": "client/enhance/auth.js"
+					}
+				},
+				{
+					"kind": "js",
+					"name": "EmailCodeInput",
+					"declaration": {
+						"name": "EmailCodeInput",
 						"module": "client/enhance/auth.js"
 					}
 				},
@@ -3503,6 +3543,14 @@
 					"name": "email-sign-in",
 					"declaration": {
 						"name": "EmailSignIn",
+						"module": "client/enhance/auth.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "email-code-input",
+					"declaration": {
+						"name": "EmailCodeInput",
 						"module": "client/enhance/auth.js"
 					}
 				}
