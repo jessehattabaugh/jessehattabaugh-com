@@ -128,7 +128,7 @@ export const layout = ({
 			</head>
 			<body data-app="${app ?? ''}"${appScope && html` data-app-scope="${appScope}"`}>
 				<a class="skip-link" href="#main">Skip to content</a>
-				${!app && html`<header>
+				${!app && html`<div data-site-header><header>
 					<nav aria-label="Main">
 						<a href="/"${normalizedPath === '/' && html` aria-current="page"`}
 							><img src="${paths.siteIcon}" alt="" width="40" height="40" />Jesse Hattabaugh</a
@@ -140,7 +140,7 @@ export const layout = ({
 							})}
 						</ul>
 					</nav>
-				</header>`}
+				</header></div>`}
 				<main id="main">${body}</main>
 				${!sidebarControls && html`<footer>
 					${app ? html`${siteAccount({ user, returnTo: appScope })}${webCounter()}${appInstall()}` : html`<div>
