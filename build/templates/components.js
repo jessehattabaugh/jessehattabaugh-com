@@ -1,9 +1,10 @@
 import { siteAccount } from '../../shared/templates/account.js';
 import { appInstall } from '../../shared/templates/app-install.js';
 import { codeBlockHead, codeExample } from '../../shared/templates/code-example.js';
-import { composeDialog, postTime, replyControl } from '../../shared/templates/compose-dialog.js';
+import { composeDialog, postAuthor, postAvatar, postTime, replyControl } from '../../shared/templates/compose-dialog.js';
 import { geoLocation } from '../../shared/templates/geo-location.js';
 import { imageLightbox, imageLightboxFigure } from '../../shared/templates/image-lightbox.js';
+import { photoMetadataDetails, postBadge, postCard } from '../../shared/templates/post-card.js';
 import { html } from '../../shared/html.js';
 import { layout } from '../../shared/templates/layout.js';
 import { mediaPicker, uploadFeedback } from '../../shared/templates/post-composer.js';
@@ -16,7 +17,7 @@ import { componentCatalog, componentDeclarations } from '../component-catalog.js
 import { apiTable } from '../shared/cem-docs.js';
 import { breadcrumb } from '../shared/breadcrumb.js';
 
-const componentsHead = html`${codeBlockHead}<link rel="stylesheet" href="${paths.appInstall}styles.css" /><link rel="stylesheet" href="${paths.pushSubscription}styles.css" /><link rel="stylesheet" href="${paths.siteAccount}styles.css" /><link rel="stylesheet" href="${paths.postLike}styles.css" /><link rel="stylesheet" href="${paths.postComposer}styles.css" /><link rel="stylesheet" href="${paths.composeDialog}styles.css" /><link rel="stylesheet" href="${paths.geoLocation}styles.css" /><link rel="stylesheet" href="${paths.imageLightbox}styles.css" /><link rel="stylesheet" href="${paths.relativeTime}styles.css" />`;
+const componentsHead = html`${codeBlockHead}<link rel="stylesheet" href="${paths.appInstall}styles.css" /><link rel="stylesheet" href="${paths.pushSubscription}styles.css" /><link rel="stylesheet" href="${paths.siteAccount}styles.css" /><link rel="stylesheet" href="${paths.postCard}styles.css" /><link rel="stylesheet" href="${paths.postLike}styles.css" /><link rel="stylesheet" href="${paths.postComposer}styles.css" /><link rel="stylesheet" href="${paths.composeDialog}styles.css" /><link rel="stylesheet" href="${paths.geoLocation}styles.css" /><link rel="stylesheet" href="${paths.imageLightbox}styles.css" /><link rel="stylesheet" href="${paths.relativeTime}styles.css" />`;
 
 const sampleExif = {
 	camera: 'Fujifilm X-T5',
@@ -78,6 +79,34 @@ const showcases = new Map([
 			})}
 			${imageLightbox({ id: 'catalog-image-lightbox', scope: '[data-lightbox-demo]' })}
 		</div>`;
+	}],
+	['post-card', () => {
+		return html`<div id="post-card-catalog-demo">${postCard({
+			id: 'catalog-post-card',
+			avatar: postAvatar({ senderName: 'Jesse', senderIsOwner: 1, lazy: true }),
+			header: html`<div data-post-byline>${postAuthor({ senderName: 'Jesse', senderIsOwner: 1 })}<div data-post-submeta>${postTime('2026-12-26T12:00:00.000Z')}</div></div>`,
+			body: html`<p data-post-body>Captured a quick street portrait before sunset.</p>`,
+			photo: {
+				id: 'catalog-post-card',
+				src: paths.portrait,
+				alt: 'Sample post card photo',
+				width: 640,
+				height: 805,
+				exif: sampleExif,
+				closeHref: '#post-card-catalog-demo',
+			},
+			badge: postBadge({
+				id: 'post-badge-catalog-demo',
+				icon: '📷',
+				label: 'Shot on 35mm',
+				detail: 'Fujifilm X-T5 · f/2 · ISO 400',
+			}),
+			meta: photoMetadataDetails([
+				html`<li>Location: 45.5152°, -122.6784°</li>`,
+				html`<li>Taken <time datetime="2026-11-05T15:07-08:00">Nov 5, 2026, 3:07 PM</time></li>`,
+			]),
+			footer: replyControl({ href: paths.postCard, postId: 'catalog-post-card', replyCount: 2 }),
+		})}</div>`;
 	}],
 	['post-composer', () => {
 		return html`<post-composer><form method="post" action="${paths.components}" data-composer aria-label="Sample post composer">
@@ -500,6 +529,145 @@ export function imageLightboxPage() {
 				${apiTable('CSS custom properties', api.cssProperties, 'image-lightbox')}
 			</section>`}
 			<p><a href="${paths.imageLightbox}index.js">ES module</a> &middot; <a href="${paths.imageLightbox}styles.css">Stylesheet</a> &middot; <a href="${paths.imageLightbox}icons.svg">Icons sprite</a> &middot; <a href="${paths.imageLightbox}custom-elements.json">Custom Elements Manifest</a> &middot; <a href="${paths.imageLightbox}README.md">Component README</a> &middot; <a href="${paths.imageLightbox}LICENSE">MIT License</a></p>
+		</article>` });
+}
+
+export function postCardPage() {
+	const api = componentDeclarations.get('post-card');
+	const demoMeta = () => {
+		return photoMetadataDetails([
+			html`<li>Location: 45.5152°, -122.6784°</li>`,
+			html`<li>Taken <time datetime="2026-11-05T15:07-08:00">Nov 5, 2026, 3:07 PM</time></li>`,
+		]);
+	};
+	return layout({ head: componentsHead, title: 'Post Card', path: paths.postCard,
+		description: 'Display responsive post and photo cards with custom badge popovers, integrated image lightbox expansion, and collapsible photo metadata.',
+		body: html`<article data-components>
+			${breadcrumb([{ label: 'All components', href: paths.components }, { label: 'Post Card', href: paths.postCard }])}
+			<h1>Post Card</h1>
+			<p>${api?.description ?? 'Wraps a post or photo card to provide container-responsive layout for custom post badges, integrated image lightbox expansion, and collapsible photo metadata.'}</p>
+			<section aria-labelledby="post-card-wide">
+				<h2 id="post-card-wide">Wide photo post card</h2>
+				<div data-live-example>
+					${postCard({
+						id: 'demo-wide',
+						avatar: postAvatar({ senderName: 'Jesse', senderIsOwner: 1 }),
+						header: html`<div data-post-byline>${postAuthor({ senderName: 'Jesse', senderIsOwner: 1 })}<div data-post-submeta>${postTime('2026-12-26T12:00:00.000Z')}</div></div>`,
+						body: html`<p data-post-body>Quick test frame from an evening walk.</p>`,
+						photo: {
+							id: 'demo-wide',
+							src: paths.portrait,
+							alt: 'Wide sample photo',
+							width: 640,
+							height: 805,
+							exif: sampleExif,
+							closeHref: '#post-card-wide',
+							lazy: false,
+						},
+						badge: postBadge({
+							id: 'post-badge-demo-wide',
+							icon: '📷',
+							label: 'Shot on 35mm',
+							detail: 'Fujifilm X-T5 · f/2 · ISO 400',
+						}),
+						meta: demoMeta(),
+						footer: html`${replyControl({ href: paths.postCard, postId: 'demo-wide', replyCount: 3 })}${postLike({ action: paths.messagesLike, postId: 'demo-wide', likeCount: 5, likedByViewer: false })}`,
+					})}
+				</div>
+				<p>When the card container is at least <code>20rem</code> wide, custom post badges and photo metadata display inline with no toggle buttons. Click the photo to enlarge it in the integrated <code>&lt;image-lightbox&gt;</code>.</p>
+			</section>
+			<section aria-labelledby="post-card-narrow">
+				<h2 id="post-card-narrow">Narrow masonry photo post card</h2>
+				<div data-live-example>
+					<div data-post-card-narrow>
+						${postCard({
+							id: 'demo-narrow',
+							avatar: postAvatar({ senderName: 'Jesse', senderIsOwner: 1 }),
+							header: html`<div data-post-byline>${postAuthor({ senderName: 'Jesse', senderIsOwner: 1 })}<div data-post-submeta>${postTime('2026-12-26T12:00:00.000Z')}</div></div>`,
+							photo: {
+								id: 'demo-narrow',
+								src: paths.portrait,
+								alt: 'Narrow sample photo',
+								width: 640,
+								height: 805,
+								exif: sampleExif,
+								closeHref: '#post-card-narrow',
+								lazy: false,
+							},
+							badge: postBadge({
+								id: 'post-badge-demo-narrow',
+								icon: '📷',
+								label: 'Shot on 35mm',
+								detail: 'Fujifilm X-T5 · f/2 · ISO 400',
+							}),
+							meta: demoMeta(),
+							footer: replyControl({ href: paths.postCard, postId: 'demo-narrow', replyCount: 0 }),
+							masonryCard: true,
+						})}
+					</div>
+				</div>
+				<p>Below <code>20rem</code>, a custom badge collapses to its icon trigger button opening a native <code>popover</code>, and photo metadata folds into a native <code>&lt;details&gt;</code> disclosure—while clicking the photo enlarges it in <code>&lt;image-lightbox&gt;</code>, all working without JavaScript.</p>
+			</section>
+			<section aria-labelledby="post-card-text">
+				<h2 id="post-card-text">Standard text post card</h2>
+				<div data-live-example>
+					${postCard({
+						id: 'demo-text',
+						avatar: postAvatar({ senderName: 'Jesse', senderIsOwner: 1 }),
+						header: html`${postAuthor({ senderName: 'Jesse', senderIsOwner: 1 })} <a href="${paths.postCard}">${postTime('2026-12-26T12:00:00.000Z')}</a>`,
+						body: html`<p data-post-body>Shared layout works for text-only posts and replies too.</p>`,
+						footer: html`${replyControl({ href: paths.postCard, postId: 'demo-text', replyCount: 1 })}${postLike({ action: paths.messagesLike, postId: 'demo-text', likeCount: 2, likedByViewer: true })}`,
+					})}
+				</div>
+			</section>
+			<section aria-labelledby="post-card-usage">
+				<h2 id="post-card-usage">Usage</h2>
+				${code('Post Card HTML', 'HTML', `<link rel="stylesheet" href="../image-lightbox/styles.css">
+<link rel="stylesheet" href="./styles.css">
+<script type="module" src="./index.js"></script>
+
+<post-card>
+	<article id="post-1" data-post="1">
+		<div data-post-avatar><span aria-hidden="true">J</span></div>
+		<div data-post-content>
+			<header><strong>Jesse</strong></header>
+			<div data-photo-stage>
+				<figure id="media-1" data-media="image" data-lightbox-item="media-1">
+					<a href="#post-1" data-lightbox-backdrop tabindex="-1" aria-hidden="true"></a>
+					<a href="#post-1" data-lightbox-close aria-label="Close image">Close</a>
+					<a href="#media-1" data-lightbox-trigger aria-label="View full image: Sunset">
+						<img src="/photo.jpg" alt="Sunset" width="800" height="600" />
+					</a>
+				</figure>
+				<div data-post-badge>
+					<button type="button" popovertarget="post-badge-1" aria-label="Shot on 35mm" data-badge-trigger>
+						<span data-badge-icon aria-hidden="true">📷</span>
+					</button>
+					<div id="post-badge-1" popover="auto" data-badge-content>
+						<span data-badge-title><span data-badge-icon aria-hidden="true">📷</span> <strong>Shot on 35mm</strong></span>
+						<span>Fujifilm X-T5 · f/2 · ISO 400</span>
+					</div>
+				</div>
+			</div>
+			<details data-photo-meta-details>
+				<summary>Photo details</summary>
+				<ul class="list-plain" data-photo-meta aria-label="Photo details">
+					<li>Location: 45.5152°, -122.6784°</li>
+				</ul>
+			</details>
+			<footer>…</footer>
+		</div>
+	</article>
+</post-card>`)}
+				<p>Keep <code>styles.css</code> next to <code>index.js</code> alongside the sibling <code>image-lightbox</code> package. Apps can supply any custom badge using <code>[data-post-badge]</code> (such as Rainbow Hour’s solar-angle badge), and <code>&lt;post-card&gt;</code> automatically attaches a scoped <code>&lt;image-lightbox&gt;</code> when a card contains expandable photos not already covered by a page-level viewer. Without JavaScript, container queries still switch badges to their native <code>popovertarget</code> trigger, collapse <code>&lt;details&gt;</code> photo metadata on narrow cards (while CSS <code>::details-content</code> keeps metadata inline on wide cards), and open full-size photos with the <code>:target</code> lightbox fallback.</p>
+			</section>
+			${api && html`<section aria-labelledby="post-card-api">
+				<h2 id="post-card-api">API</h2>
+				${apiTable('Events', api.events, 'post-card')}
+				${apiTable('Light-DOM hooks', api['x-markup'], 'post-card')}
+				${apiTable('CSS custom properties', api.cssProperties, 'post-card')}
+			</section>`}
+			<p><a href="${paths.postCard}index.js">ES module</a> &middot; <a href="${paths.postCard}styles.css">Stylesheet</a> &middot; <a href="${paths.postCard}custom-elements.json">Custom Elements Manifest</a> &middot; <a href="${paths.postCard}README.md">Component README</a> &middot; <a href="${paths.postCard}LICENSE">MIT License</a></p>
 		</article>` });
 }
 

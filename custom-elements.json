@@ -2859,6 +2859,197 @@
 		},
 		{
 			"kind": "javascript-module",
+			"path": "client/components/post-card/index.js",
+			"declarations": [
+				{
+					"kind": "class",
+					"description": "Wraps a post or photo card to provide container-responsive layout for custom post\nbadges (inline pill when wide, icon trigger + top-layer popover when narrow),\nintegrated `<image-lightbox>` photo expansion, and collapsible photo metadata\n(`<details>` disclosure when narrow, inline when wide).",
+					"name": "PostCard",
+					"cssProperties": [
+						{
+							"description": "Outer padding of the card article.",
+							"name": "--post-card-padding"
+						},
+						{
+							"description": "Grid gap between avatar rail and content column.",
+							"name": "--post-card-gap"
+						},
+						{
+							"description": "Vertical gap between sections inside the content column.",
+							"name": "--post-card-content-gap"
+						},
+						{
+							"description": "Diameter of the circular avatar.",
+							"name": "--post-card-avatar-size"
+						},
+						{
+							"description": "Background color of the initial avatar fallback circle.",
+							"name": "--post-card-avatar-bg"
+						},
+						{
+							"description": "Text color of the initial avatar fallback circle.",
+							"name": "--post-card-avatar-color"
+						},
+						{
+							"description": "Color of the vertical reply connector line.",
+							"name": "--post-card-thread-line"
+						},
+						{
+							"description": "Primary text color inside the card.",
+							"name": "--post-card-text"
+						},
+						{
+							"description": "Secondary text color for timestamps, submeta, and photo details.",
+							"name": "--post-card-muted"
+						},
+						{
+							"description": "Accent color for focus indicators and links.",
+							"name": "--post-card-accent"
+						},
+						{
+							"description": "Soft tint for subtle accent surfaces.",
+							"name": "--post-card-accent-subtle"
+						},
+						{
+							"description": "Subtle divider border color.",
+							"name": "--post-card-border"
+						},
+						{
+							"description": "Background color for the Admin badge pill.",
+							"name": "--post-card-admin-bg"
+						},
+						{
+							"description": "Text color for the Admin badge pill.",
+							"name": "--post-card-admin-color"
+						},
+						{
+							"description": "Background color for the inline badge pill and narrow icon trigger.",
+							"name": "--post-card-badge-bg"
+						},
+						{
+							"description": "Border color for the badge and popover panel.",
+							"name": "--post-card-badge-border"
+						},
+						{
+							"description": "Primary text color for the badge and popover content.",
+							"name": "--post-card-badge-text"
+						},
+						{
+							"description": "Secondary text color for the badge detail line.",
+							"name": "--post-card-badge-muted"
+						},
+						{
+							"description": "Background color of the narrow badge popover panel.",
+							"name": "--post-card-popover-bg"
+						},
+						{
+							"description": "Box shadow of the narrow badge popover panel.",
+							"name": "--post-card-popover-shadow"
+						},
+						{
+							"description": "Horizontal alignment of footer actions.",
+							"name": "--post-card-footer-justify"
+						},
+						{
+							"description": "Gap between footer action controls.",
+							"name": "--post-card-footer-gap"
+						}
+					],
+					"events": [
+						{
+							"name": "post-badge-toggle",
+							"type": {
+								"text": "CustomEvent<{ open: boolean }>"
+							},
+							"description": "Bubbles and is composed. Dispatched when a custom post badge popover opens or closes."
+						}
+					],
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-post",
+							"description": "Inner `<article>` identifying the post card."
+						},
+						{
+							"name": "data-post-avatar",
+							"description": "Optional avatar and thread rail column."
+						},
+						{
+							"name": "data-thread-line",
+							"description": "Optional vertical connector line inside the avatar rail."
+						},
+						{
+							"name": "data-post-content",
+							"description": "Main content column holding header, body, media, badge, metadata, and footer."
+						},
+						{
+							"name": "data-post-byline",
+							"description": "Optional stacked author and submeta container inside the header."
+						},
+						{
+							"name": "data-post-submeta",
+							"description": "Optional timestamp and distance row inside the byline."
+						},
+						{
+							"name": "data-post-body",
+							"description": "Optional post text body paragraph."
+						},
+						{
+							"name": "data-photo-stage",
+							"description": "Optional photo container hosting an expandable `<image-lightbox>` figure and an optional overlaid custom badge."
+						},
+						{
+							"name": "data-post-badge",
+							"description": "Container holding a custom post badge trigger button and popover content."
+						},
+						{
+							"name": "data-badge-trigger",
+							"description": "Icon button revealed on narrow containers to toggle the custom badge popover."
+						},
+						{
+							"name": "data-badge-content",
+							"description": "Popover element rendered inline as a pill on wide containers and as a top-layer overlay on narrow containers."
+						},
+						{
+							"name": "data-photo-meta-details",
+							"description": "Native `<details>` disclosure wrapping photo metadata on narrow containers."
+						},
+						{
+							"name": "data-photo-meta",
+							"description": "List of photo metadata items (such as location and capture time)."
+						},
+						{
+							"name": "data-masonry-card",
+							"description": "Optional attribute on `article[data-post]` placing the photo stage above the header without an avatar rail."
+						}
+					],
+					"tagName": "post-card",
+					"customElement": true
+				}
+			],
+			"exports": [
+				{
+					"kind": "js",
+					"name": "PostCard",
+					"declaration": {
+						"name": "PostCard",
+						"module": "client/components/post-card/index.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "post-card",
+					"declaration": {
+						"name": "PostCard",
+						"module": "client/components/post-card/index.js"
+					}
+				}
+			]
+		},
+		{
+			"kind": "javascript-module",
 			"path": "client/components/post-composer/index.js",
 			"declarations": [
 				{
