@@ -44,11 +44,16 @@ export function findTriggerForHash(scope, hash) {
 }
 
 /**
- * Coordinate the lightbox URL fragment and whether dismissal should call `history.back()`.
+ * Coordinate the lightbox URL fragment across carousel steps and whether dismissal
+ * should unwind history back to the entry before the lightbox opened.
  * @param {ParentNode} scope
  */
 export function createLightboxHistory(scope) {
-	let canGoBack = false;
+	let sessionSeq = 0;
+	let activeSession = '';
+	let sessionDepth = 0;
+	/** @type {Set<string>} */
+	const knownSessions = new Set();
 
 	const currentTrigger = () => {
 		return findTriggerForHash(scope, location.hash);
@@ -57,27 +62,46 @@ export function createLightboxHistory(scope) {
 	/** @param {string} id */
 	const push = (id) => {
 		if (!id) {
-			canGoBack = false;
+			sessionDepth = 0;
+			activeSession = '';
 			return;
 		}
 		try {
-			history.pushState({ lightbox: id }, '', `#${encodeURIComponent(id)}`);
-			canGoBack = true;
+			if (sessionDepth > 0 && activeSession) {
+				sessionDepth += 1;
+				history.pushState({ lightbox: id, session: activeSession, depth: sessionDepth }, '', `#${encodeURIComponent(id)}`);
+			} else if (history.state?.lightbox || currentTrigger()) {
+				sessionDepth = 0;
+				activeSession = '';
+				history.pushState({ lightbox: id }, '', `#${encodeURIComponent(id)}`);
+			} else {
+				sessionSeq += 1;
+				activeSession = `lb-${sessionSeq}`;
+				knownSessions.add(activeSession);
+				sessionDepth = 1;
+				history.pushState({ lightbox: id, session: activeSession, depth: 1 }, '', `#${encodeURIComponent(id)}`);
+			}
 		} catch {
-			canGoBack = false;
+			sessionDepth = 0;
+			activeSession = '';
 		}
 	};
 
 	/**
-	 * Dismiss the active lightbox hash. Returns `true` when `history.back()` was triggered
+	 * Dismiss the active lightbox hash. Returns `true` when history navigation was triggered
 	 * (leaving `popstate` to close the dialog) and `false` when the caller must close directly.
 	 * @param {string} activeId
 	 * @returns {boolean}
 	 */
 	const dismiss = (activeId) => {
-		if (canGoBack) {
-			canGoBack = false;
-			history.back();
+		if (sessionDepth > 0) {
+			const steps = sessionDepth;
+			sessionDepth = 0;
+			if (steps === 1) {
+				history.back();
+			} else {
+				history.go(-steps);
+			}
 			return true;
 		}
 		if (activeId && location.hash === `#${encodeURIComponent(activeId)}`) {
@@ -98,13 +122,28 @@ export function createLightboxHistory(scope) {
 	const observe = (onChange, signal) => {
 		window.addEventListener('popstate', () => {
 			const trigger = currentTrigger();
-			canGoBack = Boolean(trigger && history.state?.lightbox === triggerItemId(trigger));
+			const { state } = history;
+			if (
+				trigger
+				&& state?.lightbox === triggerItemId(trigger)
+				&& typeof state.session === 'string'
+				&& knownSessions.has(state.session)
+				&& typeof state.depth === 'number'
+				&& state.depth > 0
+			) {
+				activeSession = state.session;
+				sessionDepth = state.depth;
+			} else {
+				sessionDepth = 0;
+			}
 			onChange(trigger);
 		}, { signal });
 	};
 
 	const reset = () => {
-		canGoBack = false;
+		activeSession = '';
+		sessionDepth = 0;
+		knownSessions.clear();
 	};
 
 	return { currentTrigger, push, dismiss, observe, reset };
