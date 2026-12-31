@@ -1,27 +1,29 @@
-/** URL hash matching and browser history state for `<image-lightbox>`. */
+/** URL hash matching and browser history state for `<image-thumbnail lightbox>`. */
 
 /**
  * Resolve the item ID used in the URL hash for Back-button dismissal.
- * @param {HTMLAnchorElement} trigger
+ * @param {HTMLElement} thumbnail
  * @returns {string}
  */
-export function triggerItemId(trigger) {
-	const item = trigger.closest('[data-lightbox-item]');
+export function thumbnailItemId(thumbnail) {
+	const item = thumbnail.querySelector('[data-lightbox-item]');
 	if (item?.id) { return item.id; }
 	const fromAttr = item?.getAttribute('data-lightbox-item');
 	if (fromAttr) { return fromAttr; }
-	return trigger.hash.startsWith('#') ? trigger.hash.slice(1) : '';
+	if (thumbnail.id) { return thumbnail.id; }
+	const trigger = thumbnail.querySelector('a[data-lightbox-trigger]');
+	return trigger instanceof HTMLAnchorElement && trigger.hash.startsWith('#') ? trigger.hash.slice(1) : '';
 }
 
 /**
- * Locate a lightbox trigger inside `scope` matching a URL hash.
- * Only elements that themselves carry `data-lightbox-item` match so container hashes
- * (such as `#post-...`) never open or reopen the lightbox.
- * @param {ParentNode} scope
+ * Locate an `<image-thumbnail lightbox>` matching a URL hash.
+ * Only elements that themselves carry `data-lightbox-item` inside an enabled
+ * `image-thumbnail[lightbox]` match so container hashes (such as `#post-...`)
+ * never open or reopen the lightbox.
  * @param {string} hash
- * @returns {HTMLAnchorElement | null}
+ * @returns {HTMLElement | null}
  */
-export function findTriggerForHash(scope, hash) {
+export function findThumbnailForHash(hash) {
 	if (!hash || hash === '#') { return null; }
 	let id = hash.slice(1);
 	try {
@@ -30,15 +32,15 @@ export function findTriggerForHash(scope, hash) {
 		return null;
 	}
 	if (!id) { return null; }
-	const item = scope.querySelector(`[data-lightbox-item="${CSS.escape(id)}"]`);
+	const item = document.querySelector(`image-thumbnail[lightbox] [data-lightbox-item="${CSS.escape(id)}"]`);
 	if (item) {
-		const trigger = item.querySelector('a[data-lightbox-trigger]');
-		return trigger instanceof HTMLAnchorElement ? trigger : null;
+		const host = item.closest('image-thumbnail[lightbox]');
+		return host instanceof HTMLElement ? host : null;
 	}
 	const byId = document.getElementById(id);
-	if (byId && byId.hasAttribute('data-lightbox-item') && scope.contains(byId)) {
-		const trigger = byId.querySelector('a[data-lightbox-trigger]');
-		return trigger instanceof HTMLAnchorElement ? trigger : null;
+	if (byId && byId.hasAttribute('data-lightbox-item')) {
+		const host = byId.closest('image-thumbnail[lightbox]');
+		return host instanceof HTMLElement ? host : null;
 	}
 	return null;
 }
@@ -46,17 +48,16 @@ export function findTriggerForHash(scope, hash) {
 /**
  * Coordinate the lightbox URL fragment across carousel steps and whether dismissal
  * should unwind history back to the entry before the lightbox opened.
- * @param {ParentNode} scope
  */
-export function createLightboxHistory(scope) {
+export function createLightboxHistory() {
 	let sessionSeq = 0;
 	let activeSession = '';
 	let sessionDepth = 0;
 	/** @type {Set<string>} */
 	const knownSessions = new Set();
 
-	const currentTrigger = () => {
-		return findTriggerForHash(scope, location.hash);
+	const currentThumbnail = () => {
+		return findThumbnailForHash(location.hash);
 	};
 
 	/** @param {string} id */
@@ -70,7 +71,7 @@ export function createLightboxHistory(scope) {
 			if (sessionDepth > 0 && activeSession) {
 				sessionDepth += 1;
 				history.pushState({ lightbox: id, session: activeSession, depth: sessionDepth }, '', `#${encodeURIComponent(id)}`);
-			} else if (history.state?.lightbox || currentTrigger()) {
+			} else if (history.state?.lightbox || currentThumbnail()) {
 				sessionDepth = 0;
 				activeSession = '';
 				history.pushState({ lightbox: id }, '', `#${encodeURIComponent(id)}`);
@@ -116,16 +117,16 @@ export function createLightboxHistory(scope) {
 
 	/**
 	 * Subscribe to `popstate` changes scoped to `signal`.
-	 * @param {(trigger: HTMLAnchorElement | null) => void} onChange
+	 * @param {(thumbnail: HTMLElement | null) => void} onChange
 	 * @param {AbortSignal} signal
 	 */
 	const observe = (onChange, signal) => {
 		window.addEventListener('popstate', () => {
-			const trigger = currentTrigger();
+			const thumbnail = currentThumbnail();
 			const { state } = history;
 			if (
-				trigger
-				&& state?.lightbox === triggerItemId(trigger)
+				thumbnail
+				&& state?.lightbox === thumbnailItemId(thumbnail)
 				&& typeof state.session === 'string'
 				&& knownSessions.has(state.session)
 				&& typeof state.depth === 'number'
@@ -136,7 +137,7 @@ export function createLightboxHistory(scope) {
 			} else {
 				sessionDepth = 0;
 			}
-			onChange(trigger);
+			onChange(thumbnail);
 		}, { signal });
 	};
 
@@ -146,5 +147,5 @@ export function createLightboxHistory(scope) {
 		knownSessions.clear();
 	};
 
-	return { currentTrigger, push, dismiss, observe, reset };
+	return { currentThumbnail, push, dismiss, observe, reset };
 }

@@ -195,8 +195,12 @@ export const routes = {
 	},
 	imageLightbox: {
 		path: '/components/image-lightbox/',
-		template: ['build/templates/components.js', 'imageLightboxPage'],
-		heading: 'Image Lightbox',
+		redirect: 'imageThumbnail',
+	},
+	imageThumbnail: {
+		path: '/components/image-thumbnail/',
+		template: ['build/templates/components.js', 'imageThumbnailPage'],
+		heading: 'Image Thumbnail',
 		sitemap: true,
 	},
 	postCard: {

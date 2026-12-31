@@ -20,7 +20,7 @@ test('catalog showcases components and links to documentation', async ({ page })
 		['code-block', 'Code Block'],
 		['compose-dialog', 'Compose Dialog'],
 		['geo-location', 'Geo Location'],
-		['image-lightbox', 'Image Lightbox'],
+		['image-thumbnail', 'Image Thumbnail'],
 		['post-card', 'Post Card'],
 		['post-composer', 'Post Composer'],
 		['post-like', 'Post Like'],
@@ -39,17 +39,17 @@ test('catalog showcases components and links to documentation', async ({ page })
 	await expect(page.getByRole('heading', { name: 'Web Counter', level: 1 })).toBeVisible();
 });
 
-test('catalog image-lightbox Close link stays on the catalog page without JS', { tag: ['@no-js', '@desktop'] }, async ({ page }) => {
+test('catalog image-thumbnail Close link stays on the catalog page without JS', { tag: ['@no-js', '@desktop'] }, async ({ page }) => {
 	await page.goto(paths.components);
-	const section = page.getByRole('region', { name: 'image-lightbox', exact: true });
+	const section = page.getByRole('region', { name: 'image-thumbnail', exact: true });
 	await section.getByRole('link', { name: 'View full image: Portrait of Jesse Hattabaugh', exact: true }).click();
 	await expect(page).toHaveURL(new RegExp(`${paths.components}#media-catalog-demo$`));
-	await expect(section.locator('a[data-lightbox-backdrop]')).toHaveAttribute('href', '#catalog-lightbox-demo');
+	await expect(section.locator('a[data-lightbox-backdrop]')).toHaveAttribute('href', '#catalog-thumbnail-demo');
 	const closeLink = section.getByRole('link', { name: 'Close image', exact: true });
 	await expect(closeLink).toBeVisible();
-	await expect(closeLink).toHaveAttribute('href', '#catalog-lightbox-demo');
+	await expect(closeLink).toHaveAttribute('href', '#catalog-thumbnail-demo');
 	await closeLink.click();
-	await expect(page).toHaveURL(new RegExp(`${paths.components}#catalog-lightbox-demo$`));
+	await expect(page).toHaveURL(new RegExp(`${paths.components}#catalog-thumbnail-demo$`));
 	await expect(page.getByRole('heading', { name: 'Components', level: 1 })).toBeVisible();
 	await expect(closeLink).toBeHidden();
 });
@@ -83,7 +83,7 @@ test('catalog exposes the site-wide IDE manifest with resolvable registrations',
 			'email-sign-in',
 			'game-world',
 			'geo-location',
-			'image-lightbox',
+			'image-thumbnail',
 			'post-card',
 			'post-composer',
 			'post-like',
@@ -111,7 +111,7 @@ test('published components and kits ship their manifests, modules, stylesheets, 
 		'code-block',
 		'compose-dialog',
 		'geo-location',
-		'image-lightbox',
+		'image-thumbnail',
 		'post-card',
 		'post-composer',
 		'post-like',
@@ -126,7 +126,7 @@ test('published components and kits ship their manifests, modules, stylesheets, 
 		['code-block', paths.codeBlock],
 		['compose-dialog', paths.composeDialog],
 		['geo-location', paths.geoLocation],
-		['image-lightbox', paths.imageLightbox],
+		['image-thumbnail', paths.imageThumbnail],
 		['post-card', paths.postCard],
 		['post-composer', paths.postComposer],
 		['post-like', paths.postLike],
@@ -147,7 +147,7 @@ test('published components and kits ship their manifests, modules, stylesheets, 
 		expect((await manifest.json()).modules.flatMap((/** @type {{ declarations?: unknown[] }} */ { declarations = [] }) => { return declarations; }))
 			.toContainEqual(expect.objectContaining({ tagName: tag }));
 		const files = [entry.module, entry.stylesheet, `${basePath}README.md`, `${basePath}LICENSE`];
-		if (['compose-dialog', 'image-lightbox', 'post-composer', 'post-like', 'site-account'].includes(tag)) {
+		if (['compose-dialog', 'image-thumbnail', 'post-composer', 'post-like', 'site-account'].includes(tag)) {
 			files.push(`${basePath}icons.svg`);
 		}
 		await expectPublished(request, files);

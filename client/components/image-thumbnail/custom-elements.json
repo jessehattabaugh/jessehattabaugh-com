@@ -1,0 +1,192 @@
+{
+	"schemaVersion": "1.0.0",
+	"readme": "README.md",
+	"modules": [
+		{
+			"kind": "javascript-module",
+			"path": "index.js",
+			"declarations": [
+				{
+					"kind": "class",
+					"description": "Displays a rounded image thumbnail. Add the boolean `lightbox` attribute to make it\nexpandable inside a shared full-width modal viewer with EXIF captions, carousel\nnavigation (when inside `<image-carousel>` or `[data-lightbox-gallery]`), light-dismiss,\nBack/Forward history, View Transition zoom, and a zero-JS `:target` fallback.",
+					"name": "ImageThumbnail",
+					"cssProperties": [
+						{
+							"description": "Border radius of the inline thumbnail image and focus ring.",
+							"name": "--image-thumbnail-radius"
+						},
+						{
+							"description": "Border shorthand applied around the inline thumbnail image.",
+							"name": "--image-thumbnail-border-line"
+						},
+						{
+							"description": "Placeholder background color behind the inline thumbnail image.",
+							"name": "--image-thumbnail-bg"
+						},
+						{
+							"description": "Aspect ratio of the inline thumbnail image (defaults to `auto`).",
+							"name": "--image-thumbnail-aspect"
+						},
+						{
+							"description": "Maximum block size of the inline thumbnail image (defaults to `none`).",
+							"name": "--image-thumbnail-max-height"
+						},
+						{
+							"description": "Object-fit mode for the inline thumbnail image (defaults to `cover`).",
+							"name": "--image-thumbnail-fit"
+						},
+						{
+							"description": "Translucent backdrop color behind the enlarged modal image.",
+							"name": "--image-thumbnail-backdrop"
+						},
+						{
+							"description": "Background color for the caption panel, controls, and Close button.",
+							"name": "--image-thumbnail-surface"
+						},
+						{
+							"description": "Primary text color inside the lightbox overlay.",
+							"name": "--image-thumbnail-text"
+						},
+						{
+							"description": "Secondary text color for EXIF metadata items.",
+							"name": "--image-thumbnail-muted"
+						},
+						{
+							"description": "Border color for the caption panel, controls, and Close button.",
+							"name": "--image-thumbnail-border"
+						},
+						{
+							"description": "Focus indicator color for thumbnails and lightbox controls.",
+							"name": "--image-thumbnail-accent"
+						}
+					],
+					"members": [
+						{
+							"kind": "field",
+							"name": "lightbox",
+							"description": "Whether clicking the thumbnail opens the shared modal lightbox.",
+							"parameters": [
+								{
+									"name": "value",
+									"type": {
+										"text": "boolean"
+									}
+								}
+							]
+						}
+					],
+					"events": [
+						{
+							"type": {
+								"text": "CustomEvent<{ id: string, trigger: HTMLElement | null, thumbnail: HTMLElement, dialog: HTMLDialogElement }>"
+							},
+							"description": "Bubbles and is composed. Dispatched when this thumbnail opens in the modal lightbox.",
+							"name": "lightbox-open"
+						},
+						{
+							"type": {
+								"text": "CustomEvent<{ id: string, thumbnail: HTMLElement, dialog: HTMLDialogElement }>"
+							},
+							"description": "Bubbles and is composed. Dispatched when this thumbnail closes in the modal lightbox.",
+							"name": "lightbox-close"
+						}
+					],
+					"attributes": [
+						{
+							"name": "lightbox",
+							"type": {
+								"text": "boolean"
+							},
+							"description": "Enables clicking the thumbnail to open the shared full-width modal lightbox."
+						}
+					],
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-lightbox-gallery",
+							"description": "Optional container grouping multiple `<image-thumbnail lightbox>` elements into a navigable lightbox carousel."
+						},
+						{
+							"name": "data-lightbox-item",
+							"description": "Inner figure wrapper identifying an expandable image and matching its URL hash target."
+						},
+						{
+							"name": "data-lightbox-trigger",
+							"description": "Anchor or button wrapping the inline image; links to the figure ID for zero-JS `:target` fallback."
+						},
+						{
+							"name": "data-lightbox-exif",
+							"description": "Optional caption inside the figure copied into the modal lightbox when opened."
+						},
+						{
+							"name": "data-lightbox-dialog",
+							"description": "Shared modal `<dialog>` element appended to `document.body` while at least one lightbox thumbnail is connected."
+						},
+						{
+							"name": "data-lightbox-toolbar",
+							"description": "Top bar inside the modal dialog holding the optional slide counter and Close button."
+						},
+						{
+							"name": "data-lightbox-stage",
+							"description": "Main modal area holding Previous/Next controls and the active figure."
+						},
+						{
+							"name": "data-lightbox-image",
+							"description": "Target `<img>` element inside the modal dialog."
+						},
+						{
+							"name": "data-lightbox-caption",
+							"description": "Target `<figcaption>` element inside the modal dialog."
+						},
+						{
+							"name": "data-lightbox-close",
+							"description": "Button closing the modal dialog (or fallback link inside `:target` figures)."
+						},
+						{
+							"name": "data-lightbox-prev",
+							"description": "Button stepping to the previous gallery image (or fallback link inside `:target` figures)."
+						},
+						{
+							"name": "data-lightbox-next",
+							"description": "Button stepping to the next gallery image (or fallback link inside `:target` figures)."
+						},
+						{
+							"name": "data-lightbox-counter",
+							"description": "Slide position indicator (such as `2 / 3`) shown for multi-image galleries."
+						},
+						{
+							"name": "data-lightbox-markers",
+							"description": "Marker navigation container with one button per gallery image."
+						},
+						{
+							"name": "data-lightbox-status",
+							"description": "Visually hidden polite live region announcing slide changes."
+						}
+					],
+					"tagName": "image-thumbnail",
+					"customElement": true
+				}
+			],
+			"exports": [
+				{
+					"kind": "js",
+					"name": "ImageThumbnail",
+					"declaration": {
+						"name": "ImageThumbnail",
+						"module": "index.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "image-thumbnail",
+					"declaration": {
+						"name": "ImageThumbnail",
+						"module": "index.js"
+					}
+				}
+			]
+		}
+	]
+}

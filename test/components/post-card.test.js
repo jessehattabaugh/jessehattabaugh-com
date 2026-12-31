@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { paths } from '../../shared/routes.js';
 
-test('Post Card renders custom badge and photo details inline when wide, collapses them when narrow, and enlarges photos in image-lightbox', async ({ page, javaScriptEnabled }) => {
+test('Post Card renders custom badge and photo details inline when wide, collapses them when narrow, and enlarges photos via image-thumbnail', async ({ page, javaScriptEnabled }) => {
 	await page.goto(paths.postCard);
 
 	const wideRegion = page.getByRole('region', { name: 'Wide photo post card', exact: true });
@@ -60,12 +60,12 @@ test('Post Card renders custom badge and photo details inline when wide, collaps
 	if (!wideDetailsBox) { throw new Error('Expected wide photo details bounding box'); }
 	expect(wideDetailsBox.height).toBeGreaterThanOrEqual(16);
 
-	// Wide photo enlarges via the integrated image-lightbox (modal with JS, :target fallback without JS).
+	// Wide photo enlarges via the integrated <image-thumbnail lightbox> (shared modal with JS, :target fallback without JS).
 	const widePhotoTrigger = wideCard.getByRole('link', { name: 'View full image: Wide sample photo', exact: true });
 	if (javaScriptEnabled) {
-		await expect(wideCard.locator('image-lightbox[data-auto-lightbox]:defined')).toHaveCount(1);
+		await expect(wideCard.locator('image-thumbnail[lightbox]:defined')).toHaveCount(1);
 		await widePhotoTrigger.click();
-		const dialog = wideCard.getByRole('dialog', { name: 'Image viewer', exact: true });
+		const dialog = page.getByRole('dialog', { name: 'Image viewer', exact: true });
 		await expect(dialog).toBeVisible();
 		await expect(dialog).toContainText('Fujifilm X-T5');
 		await dialog.getByRole('button', { name: 'Close', exact: true }).click();
@@ -120,12 +120,12 @@ test('Post Card renders custom badge and photo details inline when wide, collaps
 	await page.keyboard.press('Escape');
 	await expect(narrowBadgeContent).toBeHidden();
 
-	// Narrow photo enlarges via the integrated image-lightbox.
+	// Narrow photo enlarges via the integrated <image-thumbnail lightbox>.
 	const narrowPhotoTrigger = narrowCard.getByRole('link', { name: 'View full image: Narrow sample photo', exact: true });
 	if (javaScriptEnabled) {
-		await expect(narrowCard.locator('image-lightbox[data-auto-lightbox]:defined')).toHaveCount(1);
+		await expect(narrowCard.locator('image-thumbnail[lightbox]:defined')).toHaveCount(1);
 		await narrowPhotoTrigger.click();
-		const narrowDialog = narrowCard.getByRole('dialog', { name: 'Image viewer', exact: true });
+		const narrowDialog = page.getByRole('dialog', { name: 'Image viewer', exact: true });
 		await expect(narrowDialog).toBeVisible();
 		await expect(narrowDialog).toContainText('Fujifilm X-T5');
 		await narrowDialog.getByRole('button', { name: 'Close', exact: true }).click();
@@ -209,12 +209,12 @@ test('Post Card renders multiple photos in a 25%-peek carousel opening directly 
 
 	// Clicking directly on the visible peeking portion of thumbnail 2 opens image 2 in the lightbox.
 	if (javaScriptEnabled) {
-		await expect(card.locator('image-lightbox[data-auto-lightbox]:defined')).toHaveCount(1);
+		await expect(card.locator('image-thumbnail[lightbox]:defined')).toHaveCount(3);
 	}
 	await page.mouse.click(slide2Box.x + visibleSecondWidth / 2, slide2Box.y + slide2Box.height / 2);
 
 	if (javaScriptEnabled) {
-		const dialog = card.getByRole('dialog', { name: 'Image viewer', exact: true });
+		const dialog = page.getByRole('dialog', { name: 'Image viewer', exact: true });
 		const counter = dialog.locator('[data-lightbox-counter]');
 		await expect(dialog).toBeVisible();
 		await expect(page).toHaveURL(/#media-demo-carousel-2$/);

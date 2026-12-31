@@ -4,7 +4,7 @@
 	"type": "module",
 	"license": "MIT",
 	"dependencies": {
-		"@jessehattabaugh/image-lightbox": "1.0.0"
+		"@jessehattabaugh/image-thumbnail": "1.0.0"
 	},
 	"customElements": "./custom-elements.json",
 	"exports": {

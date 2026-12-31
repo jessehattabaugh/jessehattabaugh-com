@@ -3,7 +3,7 @@ import { appInstall } from '../../shared/templates/app-install.js';
 import { codeBlockHead, codeExample } from '../../shared/templates/code-example.js';
 import { composeDialog, postAuthor, postAvatar, postTime, replyControl } from '../../shared/templates/compose-dialog.js';
 import { geoLocation } from '../../shared/templates/geo-location.js';
-import { imageLightbox, imageLightboxFigure } from '../../shared/templates/image-lightbox.js';
+import { imageThumbnail } from '../../shared/templates/image-thumbnail.js';
 import { photoMetadataDetails, postBadge, postCard } from '../../shared/templates/post-card.js';
 import { html } from '../../shared/html.js';
 import { layout } from '../../shared/templates/layout.js';
@@ -17,7 +17,7 @@ import { componentCatalog, componentDeclarations } from '../component-catalog.js
 import { apiTable } from '../shared/cem-docs.js';
 import { breadcrumb } from '../shared/breadcrumb.js';
 
-const componentsHead = html`${codeBlockHead}<link rel="stylesheet" href="${paths.appInstall}styles.css" /><link rel="stylesheet" href="${paths.pushSubscription}styles.css" /><link rel="stylesheet" href="${paths.siteAccount}styles.css" /><link rel="stylesheet" href="${paths.postCard}styles.css" /><link rel="stylesheet" href="${paths.postLike}styles.css" /><link rel="stylesheet" href="${paths.postComposer}styles.css" /><link rel="stylesheet" href="${paths.composeDialog}styles.css" /><link rel="stylesheet" href="${paths.geoLocation}styles.css" /><link rel="stylesheet" href="${paths.imageLightbox}styles.css" /><link rel="stylesheet" href="${paths.relativeTime}styles.css" />`;
+const componentsHead = html`${codeBlockHead}<link rel="stylesheet" href="${paths.appInstall}styles.css" /><link rel="stylesheet" href="${paths.pushSubscription}styles.css" /><link rel="stylesheet" href="${paths.siteAccount}styles.css" /><link rel="stylesheet" href="${paths.imageThumbnail}styles.css" /><link rel="stylesheet" href="${paths.postCard}styles.css" /><link rel="stylesheet" href="${paths.postLike}styles.css" /><link rel="stylesheet" href="${paths.postComposer}styles.css" /><link rel="stylesheet" href="${paths.composeDialog}styles.css" /><link rel="stylesheet" href="${paths.geoLocation}styles.css" /><link rel="stylesheet" href="${paths.relativeTime}styles.css" />`;
 
 const sampleExif = {
 	camera: 'Fujifilm X-T5',
@@ -66,18 +66,17 @@ const showcases = new Map([
 			endpoint: paths.geocode,
 		});
 	}],
-	['image-lightbox', () => {
-		return html`<div id="catalog-lightbox-demo" data-lightbox-demo>
-			${imageLightboxFigure({
+	['image-thumbnail', () => {
+		return html`<div id="catalog-thumbnail-demo" data-lightbox-demo>
+			${imageThumbnail({
 				id: 'catalog-demo',
 				src: paths.portrait,
 				alt: 'Portrait of Jesse Hattabaugh',
 				width: 640,
 				height: 805,
 				exif: sampleExif,
-				closeHref: '#catalog-lightbox-demo',
+				closeHref: '#catalog-thumbnail-demo',
 			})}
-			${imageLightbox({ id: 'catalog-image-lightbox', scope: '[data-lightbox-demo]' })}
 		</div>`;
 	}],
 	['post-card', () => {
@@ -463,88 +462,100 @@ export function geoLocationPage() {
 		</article>` });
 }
 
-export function imageLightboxPage() {
-	const api = componentDeclarations.get('image-lightbox');
-	return layout({ head: componentsHead, title: 'Image Lightbox', path: paths.imageLightbox,
-		description: 'Expand post images into a modal lightbox with EXIF captions, light-dismiss, Back-button close, and View Transition zoom.',
+export function imageThumbnailPage() {
+	const api = componentDeclarations.get('image-thumbnail');
+	return layout({ head: componentsHead, title: 'Image Thumbnail', path: paths.imageThumbnail,
+		description: 'Display rounded image thumbnails with a toggleable lightbox modal, EXIF captions, carousel navigation, Back/Forward history, and View Transition zoom.',
 		body: html`<article data-components>
-			${breadcrumb([{ label: 'All components', href: paths.components }, { label: 'Image Lightbox', href: paths.imageLightbox }])}
-			<h1>Image Lightbox</h1>
-			<p>${api?.description ?? 'Upgrades linked images into a full-screen modal lightbox with EXIF captions, light-dismiss, Back-button close, and View Transition zoom.'}</p>
-			<section aria-labelledby="image-lightbox-example">
-				<h2 id="image-lightbox-example">Expandable image with EXIF caption</h2>
-				<div data-live-example id="lightbox-example-scope">
-					${imageLightboxFigure({
+			${breadcrumb([{ label: 'All components', href: paths.components }, { label: 'Image Thumbnail', href: paths.imageThumbnail }])}
+			<h1>Image Thumbnail</h1>
+			<p>${api?.description ?? 'Displays a rounded image thumbnail with an optional toggleable lightbox attribute for full-width modal expansion.'}</p>
+			<section aria-labelledby="image-thumbnail-example">
+				<h2 id="image-thumbnail-example">Expandable thumbnail with EXIF caption</h2>
+				<div data-live-example id="thumbnail-example-scope">
+					${imageThumbnail({
 						id: 'demo-photo',
 						src: paths.portrait,
 						alt: 'Portrait of Jesse Hattabaugh',
 						width: 640,
 						height: 805,
 						exif: sampleExif,
-						closeHref: '#image-lightbox-example',
+						closeHref: '#image-thumbnail-example',
 						lazy: false,
 					})}
-					${imageLightbox({ id: 'demo-image-lightbox', scope: '#lightbox-example-scope' })}
 				</div>
 			</section>
-			<section aria-labelledby="image-lightbox-carousel">
-				<h2 id="image-lightbox-carousel">Multi-image gallery carousel</h2>
-				<div data-live-example id="lightbox-gallery-scope">
+			<section aria-labelledby="image-thumbnail-plain">
+				<h2 id="image-thumbnail-plain">Thumbnail without lightbox</h2>
+				<div data-live-example id="thumbnail-plain-scope">
+					${imageThumbnail({
+						id: 'demo-plain',
+						src: paths.portrait,
+						alt: 'Static thumbnail without lightbox',
+						width: 640,
+						height: 805,
+						lightbox: false,
+						lazy: false,
+					})}
+				</div>
+				<p>Omit the <code>lightbox</code> attribute to render a clean rounded thumbnail without click-to-enlarge behavior. Toggling <code>lightbox</code> at runtime dynamically enables or disables the modal viewer.</p>
+			</section>
+			<section aria-labelledby="image-thumbnail-carousel">
+				<h2 id="image-thumbnail-carousel">Multi-image gallery carousel</h2>
+				<div data-live-example id="thumbnail-gallery-scope">
 					<div data-lightbox-gallery>
-						${imageLightboxFigure({
+						${imageThumbnail({
 							id: 'gallery-1',
 							src: paths.portrait,
 							alt: 'Gallery photo one',
 							width: 640,
 							height: 805,
 							exif: sampleExif,
-							closeHref: '#image-lightbox-carousel',
+							closeHref: '#image-thumbnail-carousel',
 							nextHref: '#media-gallery-2',
 							position: 1,
 							total: 3,
 							lazy: false,
 						})}
-						${imageLightboxFigure({
+						${imageThumbnail({
 							id: 'gallery-2',
 							src: `${paths.messages}banner.webp`,
 							alt: 'Gallery photo two',
 							width: 1200,
 							height: 400,
-							closeHref: '#image-lightbox-carousel',
+							closeHref: '#image-thumbnail-carousel',
 							prevHref: '#media-gallery-1',
 							nextHref: '#media-gallery-3',
 							position: 2,
 							total: 3,
 							lazy: false,
 						})}
-						${imageLightboxFigure({
+						${imageThumbnail({
 							id: 'gallery-3',
 							src: paths.heroArtLight,
 							alt: 'Gallery photo three',
 							width: 1024,
 							height: 1024,
-							closeHref: '#image-lightbox-carousel',
+							closeHref: '#image-thumbnail-carousel',
 							prevHref: '#media-gallery-2',
 							position: 3,
 							total: 3,
 							lazy: false,
 						})}
 					</div>
-					${imageLightbox({ id: 'demo-gallery-lightbox', scope: '#lightbox-gallery-scope' })}
 				</div>
-				<p>Wrap multiple figures in <code>data-lightbox-gallery</code> to enable Previous/Next controls, slide markers, keyboard arrow navigation, touch swiping, and browser Back/Forward history across the gallery.</p>
+				<p>Wrap multiple <code>&lt;image-thumbnail lightbox&gt;</code> elements in <code>data-lightbox-gallery</code> (or <code>&lt;image-carousel&gt;</code>) to enable Previous/Next controls, slide markers, keyboard arrow navigation, touch swiping, and browser Back/Forward history across the gallery.</p>
 			</section>
-			<section aria-labelledby="image-lightbox-usage">
-				<h2 id="image-lightbox-usage">Usage</h2>
-				${code('Image Lightbox HTML', 'HTML', `<link rel="stylesheet" href="./styles.css">
+			<section aria-labelledby="image-thumbnail-usage">
+				<h2 id="image-thumbnail-usage">Usage</h2>
+				${code('Image Thumbnail HTML', 'HTML', `<link rel="stylesheet" href="./styles.css">
 <script type="module" src="./index.js"></script>
 
-<div data-lightbox-gallery>
-	<figure id="media-1" data-lightbox-item="media-1">
+<!-- Expandable thumbnail with lightbox -->
+<image-thumbnail lightbox>
+	<figure id="media-1" data-media="image" data-lightbox-item="media-1">
 		<a href="#gallery" data-lightbox-backdrop tabindex="-1" aria-hidden="true"></a>
-		<p data-lightbox-counter>1 / 2</p>
 		<a href="#gallery" data-lightbox-close aria-label="Close image">Close</a>
-		<a href="#media-2" data-lightbox-next aria-label="Next image">Next</a>
 		<a href="#media-1" data-lightbox-trigger aria-label="View full image: Sunset">
 			<img src="/photo.jpg" alt="Sunset" width="1200" height="800" style="--img-ratio: 1200 / 800" />
 		</a>
@@ -559,36 +570,24 @@ export function imageLightboxPage() {
 			</ul>
 		</figcaption>
 	</figure>
-</div>
+</image-thumbnail>
 
-<image-lightbox>
-	<dialog closedby="any" data-lightbox-dialog aria-label="Image viewer">
-		<div data-lightbox-toolbar>
-			<p data-lightbox-counter hidden></p>
-			<button type="button" data-lightbox-close autofocus>Close</button>
-		</div>
-		<div data-lightbox-stage>
-			<button type="button" data-lightbox-prev aria-label="Previous image" hidden>Prev</button>
-			<figure data-lightbox-figure>
-				<img data-lightbox-image alt="" />
-				<figcaption data-lightbox-caption hidden></figcaption>
-			</figure>
-			<button type="button" data-lightbox-next aria-label="Next image" hidden>Next</button>
-		</div>
-		<nav data-lightbox-markers aria-label="Choose an image" hidden></nav>
-		<p class="sr-only" role="status" aria-live="polite" data-lightbox-status></p>
-	</dialog>
-</image-lightbox>`)}
-				<p>Keep <code>history.js</code>, <code>styles.css</code>, and <code>icons.svg</code> next to <code>index.js</code>. Without JavaScript, clicking an image navigates to its <code>#media-*</code> fragment and renders a CSS <code>:target</code> lightbox with backdrop, close, and optional Previous/Next links. With JavaScript, clicks open a full-width native modal <code>&lt;dialog&gt;</code> with View Transition zoom, carousel controls, outside-click dismissal, a visible Close button, keyboard navigation (<code>ArrowLeft</code>/<code>ArrowRight</code>/<code>Home</code>/<code>End</code>/<code>Escape</code>), and browser Back/Forward support.</p>
+<!-- Static thumbnail without lightbox -->
+<image-thumbnail>
+	<figure id="media-2" data-media="image">
+		<img src="/thumb.jpg" alt="Static preview" width="640" height="480" />
+	</figure>
+</image-thumbnail>`)}
+				<p>Keep <code>lightbox.js</code>, <code>history.js</code>, <code>styles.css</code>, and <code>icons.svg</code> next to <code>index.js</code>. Without JavaScript, thumbnails with <code>lightbox</code> navigate to their <code>#media-*</code> fragment and render a CSS <code>:target</code> overlay with backdrop, close, and optional Previous/Next links. With JavaScript, all connected <code>&lt;image-thumbnail lightbox&gt;</code> elements share a single full-width modal <code>&lt;dialog&gt;</code> appended to <code>document.body</code> with View Transition zoom, carousel controls, outside-click dismissal, keyboard navigation (<code>ArrowLeft</code>/<code>ArrowRight</code>/<code>Home</code>/<code>End</code>/<code>Escape</code>), and browser Back/Forward support.</p>
 			</section>
-			${api && html`<section aria-labelledby="image-lightbox-api">
-				<h2 id="image-lightbox-api">API</h2>
-				${apiTable('Attributes', api.attributes, 'image-lightbox')}
-				${apiTable('Events', api.events, 'image-lightbox')}
-				${apiTable('Light-DOM hooks', api['x-markup'], 'image-lightbox')}
-				${apiTable('CSS custom properties', api.cssProperties, 'image-lightbox')}
+			${api && html`<section aria-labelledby="image-thumbnail-api">
+				<h2 id="image-thumbnail-api">API</h2>
+				${apiTable('Attributes', api.attributes, 'image-thumbnail')}
+				${apiTable('Events', api.events, 'image-thumbnail')}
+				${apiTable('Light-DOM hooks', api['x-markup'], 'image-thumbnail')}
+				${apiTable('CSS custom properties', api.cssProperties, 'image-thumbnail')}
 			</section>`}
-			<p><a href="${paths.imageLightbox}index.js">ES module</a> &middot; <a href="${paths.imageLightbox}styles.css">Stylesheet</a> &middot; <a href="${paths.imageLightbox}icons.svg">Icons sprite</a> &middot; <a href="${paths.imageLightbox}custom-elements.json">Custom Elements Manifest</a> &middot; <a href="${paths.imageLightbox}README.md">Component README</a> &middot; <a href="${paths.imageLightbox}LICENSE">MIT License</a></p>
+			<p><a href="${paths.imageThumbnail}index.js">ES module</a> &middot; <a href="${paths.imageThumbnail}styles.css">Stylesheet</a> &middot; <a href="${paths.imageThumbnail}icons.svg">Icons sprite</a> &middot; <a href="${paths.imageThumbnail}custom-elements.json">Custom Elements Manifest</a> &middot; <a href="${paths.imageThumbnail}README.md">Component README</a> &middot; <a href="${paths.imageThumbnail}LICENSE">MIT License</a></p>
 		</article>` });
 }
 
@@ -634,7 +633,7 @@ export function postCardPage() {
 						footer: html`${replyControl({ href: paths.postCard, postId: 'demo-wide', replyCount: 3 })}${postLike({ action: paths.messagesLike, postId: 'demo-wide', likeCount: 5, likedByViewer: false })}`,
 					})}
 				</div>
-				<p>When the card container is at least <code>20rem</code> wide, custom post badges and photo metadata display inline with no toggle buttons. Click the photo to enlarge it in the integrated <code>&lt;image-lightbox&gt;</code>.</p>
+				<p>When the card container is at least <code>20rem</code> wide, custom post badges and photo metadata display inline with no toggle buttons. Click the photo to enlarge it via <code>&lt;image-thumbnail lightbox&gt;</code>.</p>
 			</section>
 			<section aria-labelledby="post-card-narrow">
 				<h2 id="post-card-narrow">Narrow masonry photo post card</h2>
@@ -666,7 +665,7 @@ export function postCardPage() {
 						})}
 					</div>
 				</div>
-				<p>Below <code>20rem</code>, a custom badge collapses to its icon trigger button opening a native <code>popover</code>, and photo metadata folds into a native <code>&lt;details&gt;</code> disclosure—while clicking the photo enlarges it in <code>&lt;image-lightbox&gt;</code>, all working without JavaScript.</p>
+				<p>Below <code>20rem</code>, a custom badge collapses to its icon trigger button opening a native <code>popover</code>, and photo metadata folds into a native <code>&lt;details&gt;</code> disclosure—while clicking the photo enlarges it via <code>&lt;image-thumbnail lightbox&gt;</code>, all working without JavaScript.</p>
 			</section>
 			<section aria-labelledby="post-card-carousel">
 				<h2 id="post-card-carousel">Multi-photo carousel post card</h2>
@@ -709,7 +708,7 @@ export function postCardPage() {
 						footer: html`${replyControl({ href: paths.postCard, postId: 'demo-carousel', replyCount: 4 })}${postLike({ action: paths.messagesLike, postId: 'demo-carousel', likeCount: 9, likedByViewer: false })}`,
 					})}
 				</div>
-				<p>With multiple photos, rounded thumbnails sit side by side in a horizontal peek carousel showing 25% of the next image on the right. Click any thumbnail directly to open that photo in the full-width <code>&lt;image-lightbox&gt;</code> carousel with Back/Forward history.</p>
+				<p>With multiple photos, rounded thumbnails sit side by side in a horizontal peek carousel showing 25% of the next image on the right. Click any thumbnail directly to open that photo in the full-width <code>&lt;image-thumbnail lightbox&gt;</code> viewer with Back/Forward history.</p>
 			</section>
 			<section aria-labelledby="post-card-text">
 				<h2 id="post-card-text">Standard text post card</h2>
@@ -725,7 +724,7 @@ export function postCardPage() {
 			</section>
 			<section aria-labelledby="post-card-usage">
 				<h2 id="post-card-usage">Usage</h2>
-				${code('Post Card HTML', 'HTML', `<link rel="stylesheet" href="../image-lightbox/styles.css">
+				${code('Post Card HTML', 'HTML', `<link rel="stylesheet" href="../image-thumbnail/styles.css">
 <link rel="stylesheet" href="./styles.css">
 <script type="module" src="./index.js"></script>
 
@@ -735,13 +734,15 @@ export function postCardPage() {
 		<div data-post-content>
 			<header><strong>Jesse</strong></header>
 			<div data-photo-stage>
-				<figure id="media-1" data-media="image" data-lightbox-item="media-1">
-					<a href="#post-1" data-lightbox-backdrop tabindex="-1" aria-hidden="true"></a>
-					<a href="#post-1" data-lightbox-close aria-label="Close image">Close</a>
-					<a href="#media-1" data-lightbox-trigger aria-label="View full image: Sunset">
-						<img src="/photo.jpg" alt="Sunset" width="800" height="600" />
-					</a>
-				</figure>
+				<image-thumbnail lightbox>
+					<figure id="media-1" data-media="image" data-lightbox-item="media-1">
+						<a href="#post-1" data-lightbox-backdrop tabindex="-1" aria-hidden="true"></a>
+						<a href="#post-1" data-lightbox-close aria-label="Close image">Close</a>
+						<a href="#media-1" data-lightbox-trigger aria-label="View full image: Sunset">
+							<img src="/photo.jpg" alt="Sunset" width="800" height="600" />
+						</a>
+					</figure>
+				</image-thumbnail>
 				<div data-post-badge>
 					<button type="button" popovertarget="post-badge-1" aria-label="Shot on 35mm" data-badge-trigger>
 						<span data-badge-icon aria-hidden="true">📷</span>
@@ -762,7 +763,7 @@ export function postCardPage() {
 		</div>
 	</article>
 </post-card>`)}
-				<p>Keep <code>styles.css</code> next to <code>index.js</code> alongside the sibling <code>image-lightbox</code> package. Single photos fill the content column with rounded corners and matching right padding, while passing <code>photos</code> with two or more images renders a side-by-side horizontal peek carousel showing 25% of the next image on the right. Apps can supply any custom badge using <code>[data-post-badge]</code> (such as Rainbow Hour’s solar-angle badge), and <code>&lt;post-card&gt;</code> automatically attaches a scoped <code>&lt;image-lightbox&gt;</code> when a card contains expandable photos not already covered by a page-level viewer. Without JavaScript, container queries still switch badges to their native <code>popovertarget</code> trigger, collapse <code>&lt;details&gt;</code> photo metadata on narrow cards (while CSS <code>::details-content</code> keeps metadata inline on wide cards), keep the carousel natively scrollable, and open full-size photos with the <code>:target</code> lightbox fallback and Previous/Next links.</p>
+				<p>Keep <code>styles.css</code> next to <code>index.js</code> alongside the sibling <code>image-thumbnail</code> package. Single photos fill the content column with rounded corners and matching right padding, while passing <code>photos</code> with two or more images renders a side-by-side horizontal peek carousel showing 25% of the next image on the right. Apps can supply any custom badge using <code>[data-post-badge]</code> (such as Rainbow Hour’s solar-angle badge), and <code>&lt;post-card&gt;</code> composes <code>&lt;image-thumbnail&gt;</code> directly so photos share the single modal viewer without duplicating dialog markup. Without JavaScript, container queries still switch badges to their native <code>popovertarget</code> trigger, collapse <code>&lt;details&gt;</code> photo metadata on narrow cards (while CSS <code>::details-content</code> keeps metadata inline on wide cards), keep the carousel natively scrollable, and open full-size photos with the <code>:target</code> lightbox fallback and Previous/Next links.</p>
 			</section>
 			${api && html`<section aria-labelledby="post-card-api">
 				<h2 id="post-card-api">API</h2>

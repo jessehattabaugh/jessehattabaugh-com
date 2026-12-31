@@ -8,7 +8,7 @@
 			"declarations": [
 				{
 					"kind": "class",
-					"description": "Wraps a post or photo card to provide container-responsive layout for custom post\nbadges (inline pill when wide, icon trigger + top-layer popover when narrow),\nintegrated `<image-lightbox>` photo expansion, multi-image side-by-side peek carousel,\nand collapsible photo metadata (`<details>` disclosure when narrow, inline when wide).",
+					"description": "Wraps a post or photo card to provide container-responsive layout for custom post\nbadges (inline pill when wide, icon trigger + top-layer popover when narrow),\nintegrated `<image-thumbnail>` photos, multi-image side-by-side peek carousel,\nand collapsible photo metadata (`<details>` disclosure when narrow, inline when wide).",
 					"name": "PostCard",
 					"cssProperties": [
 						{
@@ -163,7 +163,7 @@
 						},
 						{
 							"name": "data-photo-stage",
-							"description": "Optional photo container hosting an expandable `<image-lightbox>` figure or multi-image carousel and an optional overlaid custom badge."
+							"description": "Optional photo container hosting an `<image-thumbnail>` or multi-image carousel and an optional overlaid custom badge."
 						},
 						{
 							"name": "data-post-carousel",

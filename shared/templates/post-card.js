@@ -1,9 +1,9 @@
 import { html } from '../html.js';
 import { paths } from '../routes.js';
-import { imageLightboxFigure } from './image-lightbox.js';
+import { imageThumbnail } from './image-thumbnail.js';
 
-const prevIcon = html`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="${paths.imageLightbox}icons.svg#prev" /></svg>`;
-const nextIcon = html`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="${paths.imageLightbox}icons.svg#next" /></svg>`;
+const prevIcon = html`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="${paths.imageThumbnail}icons.svg#prev" /></svg>`;
+const nextIcon = html`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="${paths.imageThumbnail}icons.svg#next" /></svg>`;
 
 /**
  * @typedef {object} PostCardPhoto
@@ -15,6 +15,7 @@ const nextIcon = html`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidde
  * @property {import('../media/exif.js').PhotoExif | null} [exif] Validated non-GPS EXIF metadata shown in the lightbox caption.
  * @property {{ latitude: number, longitude: number, label?: string | null, resolved?: boolean, endpoint?: string, precision?: number } | null} [location] Optional geocoded location metadata shown in the lightbox caption.
  * @property {string} [closeHref] Fallback URL navigated to when dismissing in no-JS `:target` mode (defaults to `#post-${id}`).
+ * @property {boolean} [lightbox] Enable expandable modal lightbox for this photo (defaults to `true`).
  * @property {boolean} [lazy] Use lazy image loading (defaults to `true`).
  */
 
@@ -60,7 +61,7 @@ export function photoMetadataDetails(items, { summary = 'Photo details', label =
 function renderPhotoStageContent(postId, photoList) {
 	if (photoList.length === 1) {
 		const [item] = photoList;
-		return imageLightboxFigure({
+		return imageThumbnail({
 			id: item.id ?? postId,
 			src: item.src,
 			alt: item.alt,
@@ -69,6 +70,7 @@ function renderPhotoStageContent(postId, photoList) {
 			exif: item.exif,
 			location: item.location,
 			closeHref: item.closeHref ?? `#post-${postId}`,
+			lightbox: item.lightbox ?? true,
 			lazy: item.lazy,
 		});
 	}
@@ -82,7 +84,7 @@ function renderPhotoStageContent(postId, photoList) {
 		<div data-carousel-track tabindex="0" role="group" aria-label="Photos">
 			${photoList.map((item, index) => {
 				return html`<div data-carousel-slide role="group" aria-roledescription="slide" aria-label="${index + 1} of ${total}">
-					${imageLightboxFigure({
+					${imageThumbnail({
 						id: slideIds[index],
 						src: item.src,
 						alt: item.alt,
@@ -95,6 +97,7 @@ function renderPhotoStageContent(postId, photoList) {
 						nextHref: index < total - 1 ? `#media-${slideIds[index + 1]}` : null,
 						position: index + 1,
 						total,
+						lightbox: item.lightbox ?? true,
 						lazy: item.lazy,
 					})}
 				</div>`;
@@ -115,8 +118,8 @@ function renderPhotoStageContent(postId, photoList) {
 
 /**
  * Shared `<post-card>` shell wrapping a semantic `<article data-post>`.
- * Photos passed via `photo` or `photos` are rendered with rounded corners and `<image-lightbox>`
- * figure markup; multiple photos display side-by-side in a peek carousel.
+ * Photos passed via `photo` or `photos` are rendered with `<image-thumbnail>` elements;
+ * multiple photos display side-by-side in a peek carousel.
  * @param {object} opts
  * @param {string} opts.id Post identifier used for `id="post-${id}"` and `data-post`.
  * @param {import('../html.js').Raw} opts.avatar Avatar element rendered in the rail column.
