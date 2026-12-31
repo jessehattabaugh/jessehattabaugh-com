@@ -21,6 +21,7 @@ import {
 	composeDialog,
 } from '../../../shared/templates/compose-dialog.js';
 import { imageLightbox, imageLightboxFigure } from '../../../shared/templates/image-lightbox.js';
+import { postCard as sharedPostCard } from '../../../shared/templates/post-card.js';
 import { extractYouTubeVideos, parseYouTubeUrl } from './youtube.js';
 
 /**
@@ -308,13 +309,18 @@ function visibilityControl(post, { returnTo = 'feed', returnPostId } = {}) {
 }
 
 /** @param {FeedPost} message @param {string} closeHref */
-function messageBody({ content, media, previews }, closeHref) {
+function messageExtras({ content, media, previews }, closeHref) {
 	const videos = extractYouTubeVideos(content);
 	const excludedYouTubeIds = new Set(videos.map((video) => { return video.id; }));
-	return html`${content && html`<p data-post-body>${linkify(content)}</p>`}
-		${mediaAttachments(media, closeHref)}
+	return html`${mediaAttachments(media, closeHref)}
 		${youtubeEmbeds(videos, previews)}
 		${linkPreviewCards(previews, excludedYouTubeIds)}`;
+}
+
+/** @param {FeedPost} message @param {string} closeHref */
+function messageBody(message, closeHref) {
+	return html`${message.content && html`<p data-post-body>${linkify(message.content)}</p>`}
+		${messageExtras(message, closeHref)}`;
 }
 
 /** @param {FeedPost} message @param {boolean} isOwner @param {import('../../../shared/templates/relative-time.js').RelativeTimeOptions} [timeOptions] */
@@ -353,29 +359,24 @@ function postCard(post, { origin, isOwner, isSignedIn = false, single = false, i
 	const actionReturnTo = single ? 'post' : returnTo;
 	const actionReturnPostId = single ? post.id : returnPostId;
 	const actionReturnPostSlug = single ? post.slug : returnPostSlug;
-	return html`<article id="post-${post.id}" data-post="${post.id}"${threadPrev && html` data-thread-prev`}${threadNext && html` data-thread-next`}>
-		<div data-post-avatar>
-			${postAvatar(post, true)}
-			${threadNext && html`<span data-thread-line aria-hidden="true"></span>`}
-		</div>
-		<div data-post-content>
-			<header>
-				${postAuthor(post)}
-				${!isPublic && html`<span data-badge="private">Private</span>`}
-				<a href="${permalink}" data-target="#main">${postTime(post, timeOptions)}</a>
-			</header>
-			${messageBody(post, `#post-${post.id}`)}
-			<footer>
-				${isPublic && replyControl(post, { returnTo: actionReturnTo, returnPostId: actionReturnPostId, returnPostSlug: actionReturnPostSlug })}
-				${isSignedIn && likeControl(post, { returnTo: actionReturnTo })}
-				${isPublic && shareControls(post, origin)}
-				${canDm && html`<a href="${paths.messages}?conversationId=${encodeURIComponent(post.conversationId ?? '')}" data-target="#main" data-action-link aria-label="${dmAriaLabel}">
-					${actionContent('reply', dmLabel)}
-				</a>`}
-				${isOwner && !single && visibilityControl(post, { returnTo, returnPostId })}
-			</footer>
-		</div>
-	</article>`;
+	return sharedPostCard({
+		id: post.id,
+		avatar: postAvatar(post, true),
+		header: html`${postAuthor(post)}
+			${!isPublic && html`<span data-badge="private">Private</span>`}
+			<a href="${permalink}" data-target="#main">${postTime(post, timeOptions)}</a>`,
+		body: post.content ? html`<p data-post-body>${linkify(post.content)}</p>` : null,
+		media: messageExtras(post, `#post-${post.id}`),
+		footer: html`${isPublic && replyControl(post, { returnTo: actionReturnTo, returnPostId: actionReturnPostId, returnPostSlug: actionReturnPostSlug })}
+			${isSignedIn && likeControl(post, { returnTo: actionReturnTo })}
+			${isPublic && shareControls(post, origin)}
+			${canDm && html`<a href="${paths.messages}?conversationId=${encodeURIComponent(post.conversationId ?? '')}" data-target="#main" data-action-link aria-label="${dmAriaLabel}">
+				${actionContent('reply', dmLabel)}
+			</a>`}
+			${isOwner && !single && visibilityControl(post, { returnTo, returnPostId })}`,
+		threadPrev,
+		threadNext,
+	});
 }
 
 /**
@@ -747,6 +748,7 @@ export function messagesPage(data = {}) {
 		description,
 		body: messagesFragment(data),
 		head: html`
+			<link rel="stylesheet" href="${paths.postCard}styles.css" />
 			<link rel="stylesheet" href="${paths.postLike}styles.css" />
 			<link rel="stylesheet" href="${paths.postComposer}styles.css" />
 			<link rel="stylesheet" href="${paths.composeDialog}styles.css" />

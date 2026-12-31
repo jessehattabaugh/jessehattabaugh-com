@@ -30,6 +30,7 @@ test('the owner publishes a post with a photo, OpenGraph link preview, share lin
 	const feed = page.getByRole('list', { name: 'All messages', exact: true });
 	const item = feed.getByRole('listitem').filter({ hasText: marker });
 	await expect(item).toBeVisible();
+	await expect(item.locator('post-card')).toHaveCount(1);
 	const postId = await item.locator('article[data-post]').getAttribute('data-post');
 	if (!postId) { throw new Error('Expected published post ID'); }
 	const postTimestamp = item.locator('header relative-time time[datetime]');

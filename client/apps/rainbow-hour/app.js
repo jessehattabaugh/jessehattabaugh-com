@@ -2,6 +2,7 @@
 import { swapFragment } from '../../enhance/fragments.js';
 import { sunPosition } from '../../../shared/rainbow-hour/solar.js';
 import { EXIF_HEADER_READ_BYTES, extractImageMetadata } from '../../../shared/media/exif.js';
+import '../../components/post-card/index.js';
 import '../../components/post-like/index.js';
 import '../../components/post-composer/index.js';
 import '../../components/compose-dialog/index.js';
