@@ -300,3 +300,10 @@ CREATE TABLE IF NOT EXISTS crunch_meals (
 	PRIMARY KEY(owner, id)
 );
 CREATE INDEX IF NOT EXISTS idx_crunch_meals_owner_created ON crunch_meals(owner, created_at DESC);
+
+-- Shared reverse-geocoding cache keyed by 2-decimal (~1.1 km) coordinate bucket.
+CREATE TABLE IF NOT EXISTS geocode_cache (
+	coord_key  TEXT    PRIMARY KEY,
+	label      TEXT,
+	updated_at INTEGER NOT NULL
+);
