@@ -525,13 +525,14 @@
 			&:hover { background: var(--color-surface-hover); }
 
 			[data-post-content] > header {
-				> [data-badge] {
+				> [data-badge='private'] {
 					font-size: .75rem;
 					padding: .1rem .5rem;
 					border-radius: var(--radius-pill);
 					font-weight: 600;
+					background: var(--color-badge-private-bg);
+					color: var(--color-badge-private-text);
 				}
-				> [data-badge='private'] { background: var(--color-badge-private-bg); color: var(--color-badge-private-text); }
 			}
 
 			header > a {

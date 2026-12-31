@@ -2915,11 +2915,11 @@
 							"name": "--post-card-border"
 						},
 						{
-							"description": "Background color for the Admin badge pill.",
+							"description": "Background color for the Admin icon badge.",
 							"name": "--post-card-admin-bg"
 						},
 						{
-							"description": "Text color for the Admin badge pill.",
+							"description": "Icon color for the Admin icon badge.",
 							"name": "--post-card-admin-color"
 						},
 						{

@@ -54,8 +54,9 @@ export function postAvatar(post) {
  * @param {{ senderName: string, senderIsOwner?: number | boolean }} post
  */
 export function postAuthor(post) {
+	const adminIcon = html`<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><use href="${paths.composeDialog}icons.svg#admin" /></svg>`;
 	return html`<strong>${post.senderName}</strong>
-		${Boolean(post.senderIsOwner) && html`<span data-badge="admin">Admin</span>`}`;
+		${Boolean(post.senderIsOwner) && html`<span data-badge="admin" title="Admin">${adminIcon}<span class="sr-only">Admin</span></span>`}`;
 }
 
 /**

@@ -92,7 +92,7 @@
 			> header {
 				display: flex;
 				flex-wrap: wrap;
-				align-items: baseline;
+				align-items: center;
 				gap: .35rem;
 
 				> [data-badge] {
@@ -100,6 +100,23 @@
 					padding: .1rem .5rem;
 					border-radius: 9999px;
 					font-weight: 600;
+				}
+
+				> [data-badge='admin'] {
+					display: inline-grid;
+					place-items: center;
+					flex: none;
+					inline-size: 1.25rem;
+					block-size: 1.25rem;
+					padding: 0;
+					background: var(--compose-dialog-accent-subtle, var(--color-accent-soft, color-mix(in oklab, currentColor 12%, transparent)));
+					color: var(--compose-dialog-accent, var(--color-accent, LinkText));
+
+					> svg {
+						display: block;
+						inline-size: 0.875rem;
+						block-size: 0.875rem;
+					}
 				}
 			}
 

@@ -148,8 +148,8 @@ function createScopedLightbox() {
  * @cssprop --post-card-accent - Accent color for focus indicators and links.
  * @cssprop --post-card-accent-subtle - Soft tint for subtle accent surfaces.
  * @cssprop --post-card-border - Subtle divider border color.
- * @cssprop --post-card-admin-bg - Background color for the Admin badge pill.
- * @cssprop --post-card-admin-color - Text color for the Admin badge pill.
+ * @cssprop --post-card-admin-bg - Background color for the Admin icon badge.
+ * @cssprop --post-card-admin-color - Icon color for the Admin icon badge.
  * @cssprop --post-card-badge-bg - Background color for the inline badge pill and narrow icon trigger.
  * @cssprop --post-card-badge-border - Border color for the badge and popover panel.
  * @cssprop --post-card-badge-text - Primary text color for the badge and popover content.
