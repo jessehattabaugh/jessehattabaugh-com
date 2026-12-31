@@ -5,6 +5,7 @@ import '../../components/post-card/index.js';
 import '../../components/post-like/index.js';
 import '../../components/post-composer/index.js';
 import '../../components/compose-dialog/index.js';
+import '../../components/image-carousel/index.js';
 import '../../components/image-thumbnail/index.js';
 import '../../components/relative-time/index.js';
 import { composerKind, composerLabels } from '../../../shared/messages/composer.js';

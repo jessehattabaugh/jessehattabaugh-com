@@ -766,6 +766,7 @@ export function messagesPage(data = {}) {
 			<link rel="stylesheet" href="${paths.postLike}styles.css" />
 			<link rel="stylesheet" href="${paths.postComposer}styles.css" />
 			<link rel="stylesheet" href="${paths.composeDialog}styles.css" />
+			<link rel="stylesheet" href="${paths.imageCarousel}styles.css" />
 			<link rel="stylesheet" href="${paths.imageThumbnail}styles.css" />
 			<link rel="stylesheet" href="${paths.relativeTime}styles.css" />
 			<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />

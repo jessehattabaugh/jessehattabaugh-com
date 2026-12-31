@@ -14,12 +14,13 @@ test('catalog showcases components and links to documentation', async ({ page })
 	await page.goto(paths.components);
 	await expect(page.getByRole('heading', { name: 'Elements', exact: true })).toHaveCount(0);
 	await expect(page.locator('[data-components] .card')).toHaveCount(0);
-	await expect(page.getByRole('separator')).toHaveCount(12);
+	await expect(page.getByRole('separator')).toHaveCount(13);
 	await Promise.all([
 		['app-install', 'App Install'],
 		['code-block', 'Code Block'],
 		['compose-dialog', 'Compose Dialog'],
 		['geo-location', 'Geo Location'],
+		['image-carousel', 'Image Carousel'],
 		['image-thumbnail', 'Image Thumbnail'],
 		['post-card', 'Post Card'],
 		['post-composer', 'Post Composer'],
@@ -83,6 +84,7 @@ test('catalog exposes the site-wide IDE manifest with resolvable registrations',
 			'email-sign-in',
 			'game-world',
 			'geo-location',
+			'image-carousel',
 			'image-thumbnail',
 			'post-card',
 			'post-composer',
@@ -111,6 +113,7 @@ test('published components and kits ship their manifests, modules, stylesheets, 
 		'code-block',
 		'compose-dialog',
 		'geo-location',
+		'image-carousel',
 		'image-thumbnail',
 		'post-card',
 		'post-composer',
@@ -126,6 +129,7 @@ test('published components and kits ship their manifests, modules, stylesheets, 
 		['code-block', paths.codeBlock],
 		['compose-dialog', paths.composeDialog],
 		['geo-location', paths.geoLocation],
+		['image-carousel', paths.imageCarousel],
 		['image-thumbnail', paths.imageThumbnail],
 		['post-card', paths.postCard],
 		['post-composer', paths.postComposer],
@@ -147,7 +151,7 @@ test('published components and kits ship their manifests, modules, stylesheets, 
 		expect((await manifest.json()).modules.flatMap((/** @type {{ declarations?: unknown[] }} */ { declarations = [] }) => { return declarations; }))
 			.toContainEqual(expect.objectContaining({ tagName: tag }));
 		const files = [entry.module, entry.stylesheet, `${basePath}README.md`, `${basePath}LICENSE`];
-		if (['compose-dialog', 'image-thumbnail', 'post-composer', 'post-like', 'site-account'].includes(tag)) {
+		if (['compose-dialog', 'image-carousel', 'image-thumbnail', 'post-composer', 'post-like', 'site-account'].includes(tag)) {
 			files.push(`${basePath}icons.svg`);
 		}
 		await expectPublished(request, files);

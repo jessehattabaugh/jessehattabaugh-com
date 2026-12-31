@@ -1,4 +1,5 @@
-/** Responsive post card with custom badge popover, integrated image thumbnails, multi-image peek carousel, and collapsible photo metadata. */
+/** Responsive post card with custom badge popover, integrated image thumbnails, image carousel, and collapsible photo metadata. */
+import '../image-carousel/index.js';
 import '../image-thumbnail/index.js';
 
 let generatedBadgeId = 0;
@@ -12,8 +13,6 @@ const supportsPositionArea = typeof CSS !== 'undefined'
 const supportsDetailsContent = typeof CSS !== 'undefined'
 	&& typeof CSS.supports === 'function'
 	&& CSS.supports('selector(::details-content)');
-
-const supportsScrollEnd = typeof window !== 'undefined' && 'onscrollend' in window;
 
 /**
  * Position the badge popover above (or below when space is tighter) the trigger,
@@ -54,149 +53,10 @@ function clearPopoverPosition(popover) {
 }
 
 /**
- * Wire inline multi-image carousel controls, active markers, and polite slide announcements.
- * @param {HTMLElement} carousel
- * @param {AbortSignal} signal
- * @returns {() => void}
- */
-function setupCarousel(carousel, signal) {
-	const track = carousel.querySelector('[data-carousel-track]');
-	const slides = Array.from(carousel.querySelectorAll('[data-carousel-slide]'))
-		.filter((el) => { return el instanceof HTMLElement; });
-	const prevBtn = carousel.querySelector('button[data-carousel-prev]');
-	const nextBtn = carousel.querySelector('button[data-carousel-next]');
-	const markers = Array.from(carousel.querySelectorAll('button[data-carousel-marker]'))
-		.filter((el) => { return el instanceof HTMLButtonElement; });
-	const status = carousel.querySelector('[data-carousel-status]');
-	if (!(track instanceof HTMLElement) || slides.length < 2) {
-		return () => {};
-	}
-
-	/** @type {number | null} */
-	let pendingIndex = null;
-	let lastSettled = 0;
-	let scrollRaf = 0;
-	let settleTimer = 0;
-
-	/** @param {number} index */
-	const targetFor = (index) => {
-		const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
-		const offset = slides[index].offsetLeft - slides[0].offsetLeft;
-		return Math.min(Math.max(0, offset), maxScroll);
-	};
-
-	const nearestIndex = () => {
-		let best = 0;
-		let bestDist = Infinity;
-		for (let i = 0; i < slides.length; i += 1) {
-			const dist = Math.abs(track.scrollLeft - targetFor(i));
-			if (dist < bestDist) {
-				bestDist = dist;
-				best = i;
-			}
-		}
-		return best;
-	};
-
-	/** @param {number} active */
-	const updateMarkers = (active) => {
-		markers.forEach((marker, index) => {
-			if (index === active) {
-				marker.setAttribute('aria-current', 'true');
-			} else {
-				marker.removeAttribute('aria-current');
-			}
-		});
-	};
-
-	/** @param {boolean} announce */
-	const syncSettled = (announce) => {
-		const settled = nearestIndex();
-		const atStart = settled <= 0;
-		const atEnd = settled >= slides.length - 1;
-		if (atStart && prevBtn instanceof HTMLButtonElement && document.activeElement === prevBtn && nextBtn instanceof HTMLButtonElement) {
-			nextBtn.focus();
-		} else if (atEnd && nextBtn instanceof HTMLButtonElement && document.activeElement === nextBtn && prevBtn instanceof HTMLButtonElement) {
-			prevBtn.focus();
-		}
-		if (prevBtn instanceof HTMLButtonElement) { prevBtn.disabled = atStart; }
-		if (nextBtn instanceof HTMLButtonElement) { nextBtn.disabled = atEnd; }
-		updateMarkers(settled);
-		pendingIndex = null;
-		if (announce && settled !== lastSettled && status instanceof HTMLElement) {
-			status.textContent = `Photo ${settled + 1} of ${slides.length}`;
-		}
-		lastSettled = settled;
-	};
-
-	/** @param {number} index */
-	const scrollToSlide = (index) => {
-		const clamped = Math.min(Math.max(0, index), slides.length - 1);
-		pendingIndex = clamped;
-		updateMarkers(clamped);
-		const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-		track.scrollTo({ left: targetFor(clamped), behavior: reduced ? 'instant' : 'smooth' });
-	};
-
-	if (prevBtn instanceof HTMLButtonElement) {
-		prevBtn.addEventListener('click', () => {
-			scrollToSlide((pendingIndex ?? nearestIndex()) - 1);
-		}, { signal });
-	}
-	if (nextBtn instanceof HTMLButtonElement) {
-		nextBtn.addEventListener('click', () => {
-			scrollToSlide((pendingIndex ?? nearestIndex()) + 1);
-		}, { signal });
-	}
-	for (const marker of markers) {
-		marker.addEventListener('click', () => {
-			const index = Number(marker.getAttribute('data-carousel-marker'));
-			if (Number.isInteger(index)) {
-				scrollToSlide(index);
-			}
-		}, { signal });
-	}
-
-	track.addEventListener('scroll', () => {
-		if (pendingIndex === null && !scrollRaf) {
-			scrollRaf = requestAnimationFrame(() => {
-				scrollRaf = 0;
-				updateMarkers(nearestIndex());
-			});
-		}
-		if (!supportsScrollEnd) {
-			window.clearTimeout(settleTimer);
-			settleTimer = window.setTimeout(() => {
-				syncSettled(true);
-			}, 120);
-		}
-	}, { passive: true, signal });
-
-	if (supportsScrollEnd) {
-		track.addEventListener('scrollend', () => {
-			syncSettled(true);
-		}, { signal });
-	}
-
-	syncSettled(false);
-
-	return () => {
-		if (scrollRaf) {
-			cancelAnimationFrame(scrollRaf);
-			scrollRaf = 0;
-		}
-		if (settleTimer) {
-			window.clearTimeout(settleTimer);
-			settleTimer = 0;
-		}
-	};
-}
-
-/**
  * Wraps a post or photo card to provide container-responsive layout for custom post
  * badges (inline pill when wide, icon trigger + top-layer popover when narrow),
- * integrated `<image-thumbnail>` photos, multi-image side-by-side peek carousel,
- * and collapsible photo metadata (`<details>` disclosure when narrow, inline when wide).
+ * integrated `<image-thumbnail>` and `<image-carousel>` media, and collapsible
+ * photo metadata (`<details>` disclosure when narrow, inline when wide).
  * @fires {CustomEvent<{ open: boolean }>} post-badge-toggle - Bubbles and is composed. Dispatched when a custom post badge popover opens or closes.
  * @markup data-post - Inner `<article>` identifying the post card.
  * @markup data-post-avatar - Optional avatar and thread rail column.
@@ -205,16 +65,7 @@ function setupCarousel(carousel, signal) {
  * @markup data-post-byline - Optional author and submeta container inside the header.
  * @markup data-post-submeta - Optional timestamp and distance row inside the byline.
  * @markup data-post-body - Optional post text body paragraph.
- * @markup data-photo-stage - Optional photo container hosting an `<image-thumbnail>` or multi-image carousel and an optional overlaid custom badge.
- * @markup data-post-carousel - Optional horizontal peek carousel wrapping multiple `[data-carousel-slide]` figures.
- * @markup data-carousel-track - Scroll-snapping horizontal track inside `[data-post-carousel]`.
- * @markup data-carousel-slide - Individual slide container inside `[data-carousel-track]`.
- * @markup data-carousel-controls - Controls row below `[data-carousel-track]` holding Previous/Next buttons and slide markers.
- * @markup data-carousel-prev - Button scrolling the inline carousel to the previous photo.
- * @markup data-carousel-next - Button scrolling the inline carousel to the next photo.
- * @markup data-carousel-markers - Container of marker buttons for direct slide navigation.
- * @markup data-carousel-marker - Marker button targeting a specific slide index.
- * @markup data-carousel-status - Visually hidden polite live region announcing inline carousel slide changes.
+ * @markup data-photo-stage - Optional photo container hosting an `<image-thumbnail>` or `<image-carousel>` and an optional overlaid custom badge.
  * @markup data-post-badge - Container holding a custom post badge trigger button and popover content.
  * @markup data-badge-trigger - Icon button revealed on narrow containers to toggle the custom badge popover.
  * @markup data-badge-content - Popover element rendered inline as a pill on wide containers and as a top-layer overlay on narrow containers.
@@ -233,11 +84,11 @@ function setupCarousel(carousel, signal) {
  * @cssprop --post-card-accent - Accent color for focus indicators and links.
  * @cssprop --post-card-accent-subtle - Soft tint for subtle accent surfaces.
  * @cssprop --post-card-border - Subtle divider border color.
- * @cssprop --post-card-media-radius - Border radius for photo thumbnails inside `[data-photo-stage]`.
- * @cssprop --post-card-media-border - Border shorthand for photo thumbnails inside `[data-photo-stage]`.
- * @cssprop --post-card-media-bg - Placeholder background color behind photo thumbnails.
- * @cssprop --post-card-carousel-gap - Horizontal gap between side-by-side carousel thumbnails.
- * @cssprop --post-card-carousel-aspect - Aspect ratio for multi-image carousel thumbnails.
+ * @cssprop --post-card-media-radius - Border radius forwarded to `<image-thumbnail>` and `<image-carousel>`.
+ * @cssprop --post-card-media-border - Border shorthand forwarded to `<image-thumbnail>`.
+ * @cssprop --post-card-media-bg - Placeholder background color forwarded to `<image-thumbnail>`.
+ * @cssprop --post-card-carousel-gap - Horizontal gap forwarded to `<image-carousel>`.
+ * @cssprop --post-card-carousel-aspect - Aspect ratio forwarded to `<image-carousel>`.
  * @cssprop --post-card-admin-bg - Background color for the Admin icon badge.
  * @cssprop --post-card-admin-color - Icon color for the Admin icon badge.
  * @cssprop --post-card-badge-bg - Background color for the inline badge pill and narrow icon trigger.
@@ -254,8 +105,6 @@ export class PostCard extends HTMLElement {
 	#connection = null;
 	/** @type {Map<HTMLElement, AbortController>} */
 	#positionListeners = new Map();
-	/** @type {Array<() => void>} */
-	#carouselCleanups = [];
 	/** @type {ResizeObserver | null} */
 	#resizeObserver = null;
 
@@ -317,12 +166,6 @@ export class PostCard extends HTMLElement {
 			}, { signal });
 		}
 
-		for (const carousel of this.querySelectorAll('[data-post-carousel]')) {
-			if (carousel instanceof HTMLElement) {
-				this.#carouselCleanups.push(setupCarousel(carousel, signal));
-			}
-		}
-
 		const syncLayout = () => {
 			for (const { trigger, popover } of badges) {
 				if (popover.matches(':popover-open') && getComputedStyle(trigger).display === 'none') {
@@ -362,10 +205,6 @@ export class PostCard extends HTMLElement {
 	#cleanup() {
 		this.#resizeObserver?.disconnect();
 		this.#resizeObserver = null;
-		for (const teardown of this.#carouselCleanups) {
-			teardown();
-		}
-		this.#carouselCleanups = [];
 		for (const controller of this.#positionListeners.values()) {
 			controller.abort();
 		}

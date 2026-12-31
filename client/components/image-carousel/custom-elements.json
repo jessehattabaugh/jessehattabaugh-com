@@ -1,0 +1,125 @@
+{
+	"schemaVersion": "1.0.0",
+	"readme": "README.md",
+	"modules": [
+		{
+			"kind": "javascript-module",
+			"path": "index.js",
+			"declarations": [
+				{
+					"kind": "class",
+					"description": "Displays a row of images in a scroll-snapping horizontal peek carousel where\n25% of the next image peeks in on the right. Works standalone with any slide\ncontent or paired with `<image-thumbnail lightbox>` for full-width gallery viewing.",
+					"name": "ImageCarousel",
+					"cssProperties": [
+						{
+							"description": "Horizontal gap between side-by-side slides.",
+							"name": "--image-carousel-gap"
+						},
+						{
+							"description": "Aspect ratio forwarded to child `<image-thumbnail>` images.",
+							"name": "--image-carousel-aspect"
+						},
+						{
+							"description": "Maximum block size forwarded to child `<image-thumbnail>` images.",
+							"name": "--image-carousel-max-height"
+						},
+						{
+							"description": "Border radius of the track and forwarded to child `<image-thumbnail>` images.",
+							"name": "--image-carousel-radius"
+						},
+						{
+							"description": "Accent color for focus outlines and the active marker.",
+							"name": "--image-carousel-accent"
+						},
+						{
+							"description": "Border color for Previous/Next control buttons.",
+							"name": "--image-carousel-border"
+						},
+						{
+							"description": "Background color for Previous/Next control buttons.",
+							"name": "--image-carousel-control-bg"
+						},
+						{
+							"description": "Foreground icon color for Previous/Next control buttons.",
+							"name": "--image-carousel-text"
+						},
+						{
+							"description": "Base color for inactive marker dots.",
+							"name": "--image-carousel-muted"
+						}
+					],
+					"events": [
+						{
+							"name": "carousel-change",
+							"type": {
+								"text": "CustomEvent<{ index: number, total: number }>"
+							},
+							"description": "Bubbles and is composed. Dispatched when the settled active slide changes."
+						}
+					],
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data-carousel-region",
+							"description": "Inner named carousel region container."
+						},
+						{
+							"name": "data-carousel-track",
+							"description": "Scroll-snapping horizontal track holding slides."
+						},
+						{
+							"name": "data-carousel-slide",
+							"description": "Individual slide container inside `[data-carousel-track]`."
+						},
+						{
+							"name": "data-carousel-controls",
+							"description": "Controls row below `[data-carousel-track]` holding Previous/Next buttons and slide markers."
+						},
+						{
+							"name": "data-carousel-prev",
+							"description": "Button scrolling the carousel to the previous slide."
+						},
+						{
+							"name": "data-carousel-next",
+							"description": "Button scrolling the carousel to the next slide."
+						},
+						{
+							"name": "data-carousel-markers",
+							"description": "Container of marker buttons for direct slide navigation."
+						},
+						{
+							"name": "data-carousel-marker",
+							"description": "Marker button targeting a specific zero-based slide index."
+						},
+						{
+							"name": "data-carousel-status",
+							"description": "Visually hidden polite live region announcing slide changes."
+						}
+					],
+					"tagName": "image-carousel",
+					"customElement": true
+				}
+			],
+			"exports": [
+				{
+					"kind": "js",
+					"name": "ImageCarousel",
+					"declaration": {
+						"name": "ImageCarousel",
+						"module": "index.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "image-carousel",
+					"declaration": {
+						"name": "ImageCarousel",
+						"module": "index.js"
+					}
+				}
+			]
+		}
+	]
+}
