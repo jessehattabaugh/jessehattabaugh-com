@@ -598,11 +598,12 @@ export class GeoLocation extends HTMLElement {
 		if (!isCurrent()) { return; }
 		this.#setLoading(false);
 
+		const currentCoords = formatCoordinates(lat, lon, this.precision);
 		const data = this.#ensureDataElement();
 		data.value = `${lat},${lon}`;
-		data.title = coords;
+		data.title = currentCoords;
 		this.#resolvedLabel = result.label;
-		data.textContent = result.label || coords;
+		data.textContent = result.label || currentCoords;
 		if (result.resolved) {
 			this.setAttribute('resolved', '');
 		} else {
@@ -613,7 +614,7 @@ export class GeoLocation extends HTMLElement {
 				latitude: lat,
 				longitude: lon,
 				label: result.label,
-				coordinates: coords,
+				coordinates: currentCoords,
 				resolved: result.resolved,
 			},
 			bubbles: true,
