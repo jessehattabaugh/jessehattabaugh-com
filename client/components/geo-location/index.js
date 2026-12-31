@@ -430,7 +430,8 @@ export class GeoLocation extends HTMLElement {
 			return;
 		}
 		if (name === 'endpoint') {
-			this.#syncFromMarkup({ allowFetch: true });
+			if ((oldValue ?? '').trim() === (newValue ?? '').trim()) { return; }
+			this.#handleEndpointChange();
 		}
 	}
 
@@ -495,6 +496,29 @@ export class GeoLocation extends HTMLElement {
 			data.textContent = coords;
 		}
 		this.#scheduleLookup();
+	}
+
+	#handleEndpointChange() {
+		this.#generation += 1;
+		this.#lookupQueued = false;
+		this.#setLoading(false);
+		this.#lastLookupKey = '';
+		this.#resolvedLabel = null;
+		this.removeAttribute('resolved');
+
+		const lat = this.latitude;
+		const lon = this.longitude;
+		if (lat === null || lon === null) { return; }
+
+		const data = this.#ensureDataElement();
+		const coords = formatCoordinates(lat, lon, this.precision);
+		data.value = `${lat},${lon}`;
+		data.title = coords;
+		data.textContent = coords;
+
+		if (this.endpoint.trim()) {
+			this.#scheduleLookup();
+		}
 	}
 
 	/** @param {{ allowFetch: boolean }} options */

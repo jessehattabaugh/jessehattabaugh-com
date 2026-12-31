@@ -109,6 +109,61 @@ test('geocode endpoint serves HTML documents, fragments, and 422 validation erro
 	expect(events[0]).toMatchObject({ latitude: 40.7128, longitude: -74.006, resolved: true });
 	expect(events[0].label).toMatch(/New York/i);
 
+	// Changing endpoint after a resolved lookup invalidates state and queries the new provider.
+	const provider2Before = geocodeRequests.length;
+	await page.evaluate(() => {
+		document.querySelector('#dynamic-geo')?.setAttribute('endpoint', '/geocode?provider=2');
+	});
+	await expect.poll(() => {
+		return geocodeRequests.slice(provider2Before).some((url) => { return url.includes('provider=2'); });
+	}).toBe(true);
+	await expect.poll(async () => {
+		return page.evaluate(() => {
+			return (/** @type {Window & { __geoEvents?: unknown[] }} */ (window).__geoEvents ?? []).length;
+		});
+	}).toBe(2);
+	await expect(dynamicData).toHaveText(/New York/i, { timeout: 15000 });
+
+	// Removing endpoint during an in-flight lookup prevents the stale response from applying.
+	/** @type {() => void} */
+	let markStarted = () => {};
+	const started = new Promise((resolve) => {
+		markStarted = () => { resolve(undefined); };
+	});
+	/** @type {() => void} */
+	let release = () => {};
+	const gate = new Promise((resolve) => {
+		release = () => { resolve(undefined); };
+	});
+	await page.route('**/geocode?*provider=3*', async (route) => {
+		markStarted();
+		await gate;
+		await route.continue();
+	});
+	try {
+		await page.evaluate(() => {
+			document.querySelector('#dynamic-geo')?.setAttribute('endpoint', '/geocode?provider=3');
+		});
+		await started;
+		await page.evaluate(() => {
+			document.querySelector('#dynamic-geo')?.removeAttribute('endpoint');
+		});
+		release();
+		// Allow any leaked promise resolution to settle.
+		await page.evaluate(async () => {
+			await new Promise((resolve) => { setTimeout(resolve, 200); });
+		});
+		await expect(dynamicData).toHaveText('40.7128°, -74.006°');
+		expect(await page.locator('#dynamic-geo').getAttribute('resolved')).toBeNull();
+		const eventCountAfterRemoval = await page.evaluate(() => {
+			return (/** @type {Window & { __geoEvents?: unknown[] }} */ (window).__geoEvents ?? []).length;
+		});
+		expect(eventCountAfterRemoval).toBe(2);
+	} finally {
+		release();
+		await page.unroute('**/geocode?*provider=3*');
+	}
+
 	// An element without an endpoint formats coordinates locally with zero network requests.
 	const offlineCountBefore = geocodeRequests.length;
 	await page.evaluate(() => {
