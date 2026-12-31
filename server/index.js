@@ -6,6 +6,7 @@ import { Hono } from 'hono';
 import { authHandlers } from './auth/worker.js';
 import { messagesHandlers } from './apps/messages/worker.js';
 import { rainbowHandlers } from './apps/rainbow-hour/worker.js';
+import { geocodeHandlers } from './geocode/worker.js';
 import { handleLightsfinder } from './apps/lightsfinder/worker.js';
 import { rainbowWakeCron } from './apps/rainbow-hour/cron.js';
 import { SECURITY_HEADERS } from '../shared/security-headers.js';
@@ -61,6 +62,7 @@ const routeHandlers = {
 	...authHandlers,
 	...messagesHandlers,
 	...rainbowHandlers,
+	...geocodeHandlers,
 	lightsfinder: handleLightsfinder,
 	crunch: handleCrunchTime,
 	analytics: handleAnalytics,
