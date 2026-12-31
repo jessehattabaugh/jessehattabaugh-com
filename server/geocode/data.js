@@ -61,3 +61,47 @@ export async function saveCachedGeocode(db, coordKey, label, updatedAt) {
 		   updated_at = excluded.updated_at`,
 	).bind(coordKey, label, updatedAt).run();
 }
+
+/**
+ * Atomically reserve the next upstream reverse-geocoding slot serialized on the D1 primary clock.
+ * Returns `{ allowed: false, waitMs: 0 }` when the queue already exceeds `maxWaitMs`.
+ * @param {DbClient} db
+ * @param {{ key: string, intervalMs: number, maxWaitMs: number }} options
+ * @returns {Promise<{ allowed: boolean, waitMs: number }>}
+ */
+export async function reserveGeocodeSlot(db, { key, intervalMs, maxWaitMs }) {
+	const row = /** @type {{ nextAllowed: number, nowMs: number } | null} */ (
+		await db.prepare(
+			`INSERT INTO geocode_rate_limit (key, next_allowed)
+			 VALUES (?1, CAST(unixepoch('now', 'subsec') * 1000 AS INTEGER) + ?2)
+			 ON CONFLICT(key) DO UPDATE SET
+			   next_allowed = CASE
+			     WHEN geocode_rate_limit.next_allowed <= CAST(unixepoch('now', 'subsec') * 1000 AS INTEGER)
+			       THEN CAST(unixepoch('now', 'subsec') * 1000 AS INTEGER) + ?2
+			     ELSE geocode_rate_limit.next_allowed + ?2
+			   END
+			 WHERE geocode_rate_limit.next_allowed <= CAST(unixepoch('now', 'subsec') * 1000 AS INTEGER) + ?3
+			 RETURNING next_allowed AS nextAllowed, CAST(unixepoch('now', 'subsec') * 1000 AS INTEGER) AS nowMs`,
+		).bind(key, intervalMs, maxWaitMs).first()
+	);
+	if (!row) {
+		return { allowed: false, waitMs: 0 };
+	}
+	const slotStart = Number(row.nextAllowed) - intervalMs;
+	const waitMs = Math.max(0, slotStart - Number(row.nowMs));
+	return { allowed: true, waitMs };
+}
+
+/**
+ * Push the global upstream throttle forward after a `429` or `503` response.
+ * @param {DbClient} db
+ * @param {{ key: string, backoffMs: number }} options
+ */
+export async function extendGeocodeBackoff(db, { key, backoffMs }) {
+	await db.prepare(
+		`INSERT INTO geocode_rate_limit (key, next_allowed)
+		 VALUES (?1, CAST(unixepoch('now', 'subsec') * 1000 AS INTEGER) + ?2)
+		 ON CONFLICT(key) DO UPDATE SET
+		   next_allowed = MAX(geocode_rate_limit.next_allowed, CAST(unixepoch('now', 'subsec') * 1000 AS INTEGER) + ?2)`,
+	).bind(key, backoffMs).run();
+}

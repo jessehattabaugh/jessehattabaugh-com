@@ -120,3 +120,59 @@ test('geocode endpoint serves HTML documents, fragments, and 422 validation erro
 	await expect(offlineData).toHaveAttribute('title', '35.68°, 139.65°');
 	expect(geocodeRequests.length - offlineCountBefore).toBe(0);
 });
+
+test('concurrent uncached /geocode requests are globally paced and bursts shed safely', { tag: '@once' }, async ({ request }) => {
+	// Generate distinct South Pacific open-ocean coordinates (0.5° spacing so each lands in a fresh 2-decimal bucket).
+	const latBase = -35 + Math.random() * 4;
+	const lonBase = -145 + Math.random() * 10;
+	/** @param {number} index */
+	const oceanCoord = (index) => {
+		return {
+			lat: (latBase + index * 0.5).toFixed(2),
+			lon: (lonBase + index * 0.5).toFixed(2),
+		};
+	};
+	/** @param {{ lat: string, lon: string }} coord */
+	const fetchFragment = async (coord) => {
+		const response = await request.get(`${paths.geocode}?lat=${coord.lat}&lon=${coord.lon}`, {
+			headers: { 'X-Fragment': 'true' },
+		});
+		return {
+			status: response.status(),
+			cacheControl: response.headers()['cache-control'] ?? '',
+			body: await response.text(),
+		};
+	};
+
+	// 1. Two concurrent uncached requests must be spaced by the global >=1s lease.
+	const pair = [oceanCoord(0), oceanCoord(1)];
+	const pairStart = Date.now();
+	const pairResults = await Promise.all(pair.map(fetchFragment));
+	const pairElapsedMs = Date.now() - pairStart;
+	for (const result of pairResults) {
+		expect(result.status).toBe(200);
+		expect(result.body).toContain('<geo-location');
+		expect(result.body).toContain('resolved');
+	}
+	expect(pairElapsedMs).toBeGreaterThanOrEqual(1000);
+
+	// 2. Immediately re-requesting the cached pair succeeds without failing or stalling.
+	const cachedResults = await Promise.all(pair.map(fetchFragment));
+	for (const result of cachedResults) {
+		expect(result.status).toBe(200);
+		expect(result.body).toContain('<geo-location');
+		expect(result.body).toContain('resolved');
+	}
+
+	// 3. A burst of 5 distinct uncached coordinates returns 200 for all and sheds overflow instead of flooding upstream.
+	const burst = [2, 3, 4, 5, 6].map(oceanCoord);
+	const burstResults = await Promise.all(burst.map(fetchFragment));
+	for (const result of burstResults) {
+		expect(result.status).toBe(200);
+		expect(result.body).toContain('<geo-location');
+	}
+	const shed = burstResults.filter((result) => {
+		return result.cacheControl.includes('no-store') && !result.body.includes('resolved');
+	});
+	expect(shed.length).toBeGreaterThanOrEqual(1);
+});
