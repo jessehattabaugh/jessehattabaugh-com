@@ -164,6 +164,47 @@ test('geocode endpoint serves HTML documents, fragments, and 422 validation erro
 		await page.unroute('**/geocode?*provider=3*');
 	}
 
+	// Changing precision while a lookup is pending applies the current precision when it settles.
+	/** @type {() => void} */
+	let markPrecisionStarted = () => {};
+	const precisionStarted = new Promise((resolve) => {
+		markPrecisionStarted = () => { resolve(undefined); };
+	});
+	/** @type {() => void} */
+	let releasePrecision = () => {};
+	const precisionGate = new Promise((resolve) => {
+		releasePrecision = () => { resolve(undefined); };
+	});
+	await page.route('**/geocode?*provider=4*', async (route) => {
+		markPrecisionStarted();
+		await precisionGate;
+		await route.continue();
+	});
+	try {
+		await page.evaluate(() => {
+			document.querySelector('#dynamic-geo')?.setAttribute('endpoint', '/geocode?provider=4');
+		});
+		await precisionStarted;
+		await page.evaluate(() => {
+			document.querySelector('#dynamic-geo')?.setAttribute('precision', '2');
+		});
+		releasePrecision();
+		await expect.poll(async () => {
+			return page.evaluate(() => {
+				return (/** @type {Window & { __geoEvents?: unknown[] }} */ (window).__geoEvents ?? []).length;
+			});
+		}).toBe(3);
+		await expect(dynamicData).toHaveAttribute('title', '40.71°, -74.01°');
+		const latestEvent = await page.evaluate(() => {
+			const list = /** @type {Window & { __geoEvents?: Array<{ coordinates: string }> }} */ (window).__geoEvents ?? [];
+			return list[list.length - 1];
+		});
+		expect(latestEvent?.coordinates).toBe('40.71°, -74.01°');
+	} finally {
+		releasePrecision();
+		await page.unroute('**/geocode?*provider=4*');
+	}
+
 	// An element without an endpoint formats coordinates locally with zero network requests.
 	const offlineCountBefore = geocodeRequests.length;
 	await page.evaluate(() => {
