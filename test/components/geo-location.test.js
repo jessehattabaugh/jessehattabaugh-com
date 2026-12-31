@@ -33,6 +33,7 @@ test('geocode endpoint serves HTML documents, fragments, and 422 validation erro
 	const fullDoc = await request.get(`${paths.geocode}?lat=45.5152&lon=-122.6784`);
 	expect(fullDoc.status()).toBe(200);
 	expect(fullDoc.headers()['content-type']).toContain('text/html');
+	expect(fullDoc.headers().vary).toContain('X-Fragment');
 	const fullHtml = await fullDoc.text();
 	expect(fullHtml).toContain('<geo-location');
 	expect(fullHtml).toContain('OpenStreetMap');
@@ -42,6 +43,7 @@ test('geocode endpoint serves HTML documents, fragments, and 422 validation erro
 	});
 	expect(fragment.status()).toBe(200);
 	expect(fragment.headers()['content-type']).toContain('text/html');
+	expect(fragment.headers().vary).toContain('X-Fragment');
 	const fragHtml = await fragment.text();
 	expect(fragHtml.trim().startsWith('<geo-location')).toBe(true);
 	expect(fragHtml).not.toContain('<!DOCTYPE');
@@ -50,12 +52,14 @@ test('geocode endpoint serves HTML documents, fragments, and 422 validation erro
 	const invalid = await request.get(`${paths.geocode}?lat=999&lon=0`);
 	expect(invalid.status()).toBe(422);
 	expect(invalid.headers()['cache-control']).toBe('no-store');
+	expect(invalid.headers().vary).toContain('X-Fragment');
 
 	const invalidFrag = await request.get(`${paths.geocode}?lat=999&lon=0`, {
 		headers: { 'X-Fragment': 'true' },
 	});
 	expect(invalidFrag.status()).toBe(422);
 	expect(invalidFrag.headers()['cache-control']).toBe('no-store');
+	expect(invalidFrag.headers().vary).toContain('X-Fragment');
 	expect(await invalidFrag.text()).toContain('role="alert"');
 
 	// Verify live client-side attribute/property updates coalesce into a single fetch and fire geo-location-change.

@@ -1,4 +1,5 @@
-import { html, render } from '../../shared/html.js';
+import { html } from '../../shared/html.js';
+import { htmlResponse } from '../http/responses.js';
 import { layout } from '../../shared/templates/layout.js';
 import { geoLocation } from '../../shared/templates/geo-location.js';
 import { parseCoordinate, formatCoordinates } from '../../shared/geo-location.js';
@@ -40,7 +41,6 @@ function lookupForm(rawLat, rawLon, error) {
 export const geocodeHandlers = {
 	/** @param {RouteContext} context */
 	async geocode({ request, env, ctx, url }) {
-		const isFragment = request.headers.get('X-Fragment') === 'true';
 		const rawLat = url.searchParams.get('lat') ?? url.searchParams.get('latitude') ?? '';
 		const rawLon = url.searchParams.get('lon') ?? url.searchParams.get('longitude') ?? '';
 		const precision = parsePrecision(url.searchParams.get('precision'));
@@ -49,21 +49,19 @@ export const geocodeHandlers = {
 
 		if (latitude === null || longitude === null) {
 			const message = 'Enter latitude within ±90 and longitude within ±180.';
-			const body = isFragment
-				? html`<p role="alert">${message}</p>`
-				: layout({
-					title: 'Reverse Geocode',
-					path: paths.geocode,
-					description: 'Look up a place name for latitude and longitude coordinates.',
-					body: html`<article><h1>Reverse Geocode</h1>${lookupForm(rawLat, rawLon, message)}</article>`,
-				});
-			return new Response(render(body), {
-				status: 422,
-				headers: {
-					'Content-Type': 'text/html;charset=utf-8',
-					'Cache-Control': 'no-store',
+			return htmlResponse(
+				request,
+				() => {
+					return layout({
+						title: 'Reverse Geocode',
+						path: paths.geocode,
+						description: 'Look up a place name for latitude and longitude coordinates.',
+						body: html`<article><h1>Reverse Geocode</h1>${lookupForm(rawLat, rawLon, message)}</article>`,
+					});
 				},
-			});
+				() => { return html`<p role="alert">${message}</p>`; },
+				{ status: 422, headers: { 'Cache-Control': 'no-store' } },
+			);
 		}
 
 		const result = await reverseGeocode({ latitude, longitude }, { env, ctx, origin: url.origin });
@@ -75,30 +73,32 @@ export const geocodeHandlers = {
 			endpoint: paths.geocode,
 			precision,
 		});
-		const body = isFragment
-			? element
-			: layout({
-				title: result.label ? `Location: ${result.label}` : 'Location',
-				path: paths.geocode,
-				description: 'Reverse-geocoded place name for latitude and longitude coordinates.',
-				head: html`<link rel="stylesheet" href="${paths.geoLocation}styles.css" />`,
-				body: html`<article>
-					<h1>Location</h1>
-					<p>${element}</p>
-					<p>Coordinates: ${formatCoordinates(latitude, longitude, precision)}</p>
-					${lookupForm(String(latitude), String(longitude))}
-					<p>Place names © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.</p>
-				</article>`,
-			});
-
-		return new Response(render(body), {
-			status: 200,
-			headers: {
-				'Content-Type': 'text/html;charset=utf-8',
-				'Cache-Control': result.resolved
-					? 'public, max-age=86400, stale-while-revalidate=604800'
-					: 'no-store',
+		return htmlResponse(
+			request,
+			() => {
+				return layout({
+					title: result.label ? `Location: ${result.label}` : 'Location',
+					path: paths.geocode,
+					description: 'Reverse-geocoded place name for latitude and longitude coordinates.',
+					head: html`<link rel="stylesheet" href="${paths.geoLocation}styles.css" />`,
+					body: html`<article>
+						<h1>Location</h1>
+						<p>${element}</p>
+						<p>Coordinates: ${formatCoordinates(latitude, longitude, precision)}</p>
+						${lookupForm(String(latitude), String(longitude))}
+						<p>Place names © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.</p>
+					</article>`,
+				});
 			},
-		});
+			() => { return element; },
+			{
+				status: 200,
+				headers: {
+					'Cache-Control': result.resolved
+						? 'public, max-age=86400, stale-while-revalidate=604800'
+						: 'no-store',
+				},
+			},
+		);
 	},
 };
