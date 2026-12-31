@@ -1,6 +1,7 @@
 /** Enhance server-rendered Jessages; never remove the baseline. */
 import { parseHTML } from '../../enhance/fragments.js';
 import { registerAppWorker } from '../../enhance/worker.js';
+import '../../components/post-card/index.js';
 import '../../components/post-like/index.js';
 import '../../components/post-composer/index.js';
 import '../../components/compose-dialog/index.js';

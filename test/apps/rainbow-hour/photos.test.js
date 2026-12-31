@@ -121,9 +121,42 @@ test('signed-in users can post a rainbow photo with EXIF metadata while signed-o
 		await expect(page.locator('article[data-post]').filter({ hasText: marker })).toBeVisible();
 
 		await anonPage.reload();
-		const anonCard = anonPage.locator('article[data-post]').filter({ hasText: marker });
+		const anonCard = anonPage.locator('post-card').filter({ hasText: marker });
 		await expect(anonCard).toBeVisible();
 		await expect(anonCard.getByRole('button', { name: /Like/ })).toHaveCount(0);
+		await expect(anonCard.locator('[data-rainbow-badge]')).toContainText('🌈');
+
+		const cardBox = await anonCard.boundingBox();
+		if (!cardBox) { throw new Error('Expected signed-out post-card bounding box'); }
+		const anonTrigger = anonCard.getByRole('button', { name: 'Taken during Rainbow Hour', exact: true });
+		const anonBadgeContent = anonCard.locator('[data-badge-content]');
+		const anonDetails = anonCard.locator('details[data-photo-meta-details]');
+		const anonSummary = anonDetails.locator('> summary');
+		const anonMeta = anonCard.locator('[data-photo-meta]');
+		if (cardBox.width < 320) {
+			await expect(anonTrigger).toBeVisible();
+			await expect(anonBadgeContent).toBeHidden();
+			await anonTrigger.click();
+			await expect(anonBadgeContent).toBeVisible();
+			await expect(anonBadgeContent).toContainText('Sun 21° — rainbow conditions');
+			await anonPage.keyboard.press('Escape');
+			await expect(anonBadgeContent).toBeHidden();
+			await expect(anonSummary).toBeVisible();
+			await expect(anonMeta).toBeHidden();
+			await anonSummary.click();
+			await expect(anonMeta).toBeVisible();
+			await expect(anonMeta.locator('geo-location data')).toHaveAttribute('title', '45.5152°, -122.6784°');
+			await expect(anonMeta.locator('geo-location data')).toHaveText(/Portland/i, { timeout: 15000 });
+		} else {
+			await expect(anonTrigger).toBeHidden();
+			await expect(anonBadgeContent).toBeVisible();
+			await expect(anonBadgeContent).toContainText('Taken during Rainbow Hour');
+			await expect(anonBadgeContent).toContainText('Sun 21° — rainbow conditions');
+			await expect(anonSummary).toBeHidden();
+			await expect(anonMeta).toBeVisible();
+			await expect(anonMeta.locator('geo-location data')).toHaveAttribute('title', '45.5152°, -122.6784°');
+			await expect(anonMeta.locator('geo-location data')).toHaveText(/Portland/i, { timeout: 15000 });
+		}
 	} finally {
 		await anonContext.close();
 	}

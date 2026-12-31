@@ -12,9 +12,10 @@ import {
 	postTime,
 	replyControl,
 } from '../../../shared/templates/compose-dialog.js';
-import { imageLightbox, imageLightboxFigure } from '../../../shared/templates/image-lightbox.js';
+import { imageLightbox } from '../../../shared/templates/image-lightbox.js';
 import { geoLocation } from '../../../shared/templates/geo-location.js';
 import { geocodeCoordKey, parseCoordinate } from '../../../shared/geo-location.js';
+import { photoMetadataDetails, postBadge, postCard } from '../../../shared/templates/post-card.js';
 import {
 	RAINBOW_MAX_MESSAGE_LENGTH,
 	RAINBOW_MAX_ALT_LENGTH,
@@ -751,6 +752,17 @@ function formatDistanceLabel(distanceMi) {
 	return `~${rounded} mi away`;
 }
 
+/** @param {RainbowPost} post @param {NonNullable<ReturnType<typeof assessPhotoSunAngle>>} sunBadge */
+function rainbowBadge(post, sunBadge) {
+	return postBadge({
+		id: `rainbow-badge-${post.id}`,
+		icon: '🌈',
+		label: sunBadge.label,
+		detail: sunBadge.detail,
+		attrs: html` data-rainbow-badge`,
+	});
+}
+
 /** @param {RainbowPost} post @param {RainbowData['locations']} locations */
 function photoMetadataList(post, locations) {
 	const hasLocation = post.latitude !== null && post.longitude !== null;
@@ -759,10 +771,15 @@ function photoMetadataList(post, locations) {
 	const lat = post.latitude ?? 0;
 	const lon = post.longitude ?? 0;
 	const coordsHref = `${paths.rainbow}?lat=${encodeURIComponent(String(lat))}&lon=${encodeURIComponent(String(lon))}`;
-	return html`<ul class="list-plain" data-photo-meta aria-label="Photo details">
-		${hasLocation && html`<li>Location: <a href="${coordsHref}" data-target="#main">${renderRainbowLocation(lat, lon, locations, 4)}</a></li>`}
-		${hasTakenAt && post.takenAt && html`<li>Taken <time${hasTimezoneOffset(post.takenAt) && html` data-local-time="datetime"`} datetime="${post.takenAt}">${formatTakenAtDisplay(post.takenAt)}</time></li>`}
-	</ul>`;
+	/** @type {Array<import('../../../shared/html.js').Raw>} */
+	const items = [];
+	if (hasLocation) {
+		items.push(html`<li>Location: <a href="${coordsHref}" data-target="#main">${renderRainbowLocation(lat, lon, locations, 4)}</a></li>`);
+	}
+	if (hasTakenAt && post.takenAt) {
+		items.push(html`<li>Taken <time${hasTimezoneOffset(post.takenAt) && html` data-local-time="datetime"`} datetime="${post.takenAt}">${formatTakenAtDisplay(post.takenAt)}</time></li>`);
+	}
+	return photoMetadataDetails(items);
 }
 
 /**
@@ -799,56 +816,43 @@ function rainbowPostCard(post, { values, viewer, locations, single = false, retu
 	if (actionReturnTo === 'post' && actionReturnPostId) {
 		returnHref = rainbowHref(values, { post: actionReturnPostId });
 	}
-	return html`<article id="post-${post.id}" data-post="${post.id}"${threadPrev && html` data-thread-prev`}${threadNext && html` data-thread-next`}${masonryCard && html` data-masonry-card`}>
-		<div data-post-avatar>
-			${postAvatar({ senderName: post.senderName, senderIsOwner: post.senderIsOwner, lazy: true })}
-			${threadNext && html`<span data-thread-line aria-hidden="true"></span>`}
-		</div>
-		<div data-post-content>
-			<header>
-				<div data-post-byline>
-					${postAuthor({ senderName: post.senderName, senderIsOwner: post.senderIsOwner })}
-					<div data-post-submeta>
-						<a href="${permalink}" data-target="#main">${postTime(post.createdAt, timeOptions)}</a>
-						${hasDistance && post.distanceMi !== undefined && html`<span data-distance>${formatDistanceLabel(post.distanceMi)}</span>`}
-					</div>
-				</div>
-				${canDelete && rainbowDeleteControl(post, { returnHref })}
-			</header>
-			${post.content && html`<p data-post-body>${linkify(post.content)}</p>`}
-			${post.photoMime && html`<div data-photo-stage>
-				${imageLightboxFigure({
+	return postCard({
 		id: post.id,
-		src: rainbowMediaSrc(post.id),
-		alt: post.photoAlt,
-		width: post.photoWidth,
-		height: post.photoHeight,
-		exif: lightboxExif,
-		location: lightboxLocation,
-		closeHref: `#post-${post.id}`,
-	})}
-				${sunBadge && html`<p data-rainbow-badge>
-					<strong>${sunBadge.label}</strong>
-					<span>${sunBadge.detail}</span>
-				</p>`}
-			</div>`}
-			${!post.photoMime && sunBadge && html`<p data-rainbow-badge>
-				<strong>${sunBadge.label}</strong>
-				<span>${sunBadge.detail}</span>
-			</p>`}
-			${photoMetadataList(post, locations)}
-			<footer>
-				${replyControl({
-		href: replyHref,
-		postId: post.id,
-		replyCount: post.replyCount,
-		returnTo: actionReturnTo,
-		returnPostId: actionReturnPostId,
-	})}
-				${isSignedIn && rainbowLikeControl(post, { returnHref })}
-			</footer>
+		avatar: postAvatar({ senderName: post.senderName, senderIsOwner: post.senderIsOwner, lazy: true }),
+		header: html`<div data-post-byline>
+			${postAuthor({ senderName: post.senderName, senderIsOwner: post.senderIsOwner })}
+			<div data-post-submeta>
+				<a href="${permalink}" data-target="#main">${postTime(post.createdAt, timeOptions)}</a>
+				${hasDistance && post.distanceMi !== undefined && html`<span data-distance>${formatDistanceLabel(post.distanceMi)}</span>`}
+			</div>
 		</div>
-	</article>`;
+		${canDelete && rainbowDeleteControl(post, { returnHref })}`,
+		body: post.content ? html`<p data-post-body>${linkify(post.content)}</p>` : null,
+		photo: post.photoMime
+			? {
+				id: post.id,
+				src: rainbowMediaSrc(post.id),
+				alt: post.photoAlt,
+				width: post.photoWidth,
+				height: post.photoHeight,
+				exif: lightboxExif,
+				location: lightboxLocation,
+			}
+			: null,
+		badge: sunBadge ? rainbowBadge(post, sunBadge) : null,
+		meta: photoMetadataList(post, locations),
+		footer: html`${replyControl({
+			href: replyHref,
+			postId: post.id,
+			replyCount: post.replyCount,
+			returnTo: actionReturnTo,
+			returnPostId: actionReturnPostId,
+		})}
+		${isSignedIn && rainbowLikeControl(post, { returnHref })}`,
+		threadPrev,
+		threadNext,
+		masonryCard,
+	});
 }
 
 /**
@@ -1203,6 +1207,7 @@ export function rainbowHourPage(data = {}) {
 		head: html`
 			<link rel="preload" as="font" type="font/woff2" href="${paths.fontDisplay}" crossorigin />
 			<link rel="preload" as="font" type="font/woff2" href="${paths.fontSans}" crossorigin />
+			<link rel="stylesheet" href="${paths.postCard}styles.css" />
 			<link rel="stylesheet" href="${paths.postLike}styles.css" />
 			<link rel="stylesheet" href="${paths.postComposer}styles.css" />
 			<link rel="stylesheet" href="${paths.composeDialog}styles.css" />
