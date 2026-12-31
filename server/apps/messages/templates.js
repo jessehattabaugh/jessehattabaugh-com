@@ -308,11 +308,12 @@ function visibilityControl(post, { returnTo = 'feed', returnPostId } = {}) {
 	</form>`;
 }
 
-/** @param {FeedPost} message @param {string} closeHref */
-function messageExtras({ content, media, previews }, closeHref) {
+/** @param {FeedPost} message @param {string} closeHref @param {boolean} [includeImages] */
+function messageExtras({ content, media, previews }, closeHref, includeImages = true) {
 	const videos = extractYouTubeVideos(content);
 	const excludedYouTubeIds = new Set(videos.map((video) => { return video.id; }));
-	return html`${mediaAttachments(media, closeHref)}
+	const filteredMedia = includeImages ? media : media?.filter((item) => { return item.kind !== 'image'; });
+	return html`${mediaAttachments(filteredMedia, closeHref)}
 		${youtubeEmbeds(videos, previews)}
 		${linkPreviewCards(previews, excludedYouTubeIds)}`;
 }
@@ -359,6 +360,19 @@ function postCard(post, { origin, isOwner, isSignedIn = false, single = false, i
 	const actionReturnTo = single ? 'post' : returnTo;
 	const actionReturnPostId = single ? post.id : returnPostId;
 	const actionReturnPostSlug = single ? post.slug : returnPostSlug;
+	const imagePhotos = (post.media ?? [])
+		.filter((item) => { return item.kind === 'image'; })
+		.map((item) => {
+			return {
+				id: item.id,
+				src: `${paths.messagesMedia}?id=${encodeURIComponent(item.id)}`,
+				alt: item.alt,
+				width: item.width,
+				height: item.height,
+				exif: item.exif,
+				closeHref: `#post-${post.id}`,
+			};
+		});
 	return sharedPostCard({
 		id: post.id,
 		avatar: postAvatar(post, true),
@@ -366,7 +380,8 @@ function postCard(post, { origin, isOwner, isSignedIn = false, single = false, i
 			${!isPublic && html`<span data-badge="private">Private</span>`}
 			<a href="${permalink}" data-target="#main">${postTime(post, timeOptions)}</a>`,
 		body: post.content ? html`<p data-post-body>${linkify(post.content)}</p>` : null,
-		media: messageExtras(post, `#post-${post.id}`),
+		photos: imagePhotos.length ? imagePhotos : null,
+		media: messageExtras(post, `#post-${post.id}`, false),
 		footer: html`${isPublic && replyControl(post, { returnTo: actionReturnTo, returnPostId: actionReturnPostId, returnPostSlug: actionReturnPostSlug })}
 			${isSignedIn && likeControl(post, { returnTo: actionReturnTo })}
 			${isPublic && shareControls(post, origin)}

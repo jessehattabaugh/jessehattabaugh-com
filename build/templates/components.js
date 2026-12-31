@@ -668,6 +668,49 @@ export function postCardPage() {
 				</div>
 				<p>Below <code>20rem</code>, a custom badge collapses to its icon trigger button opening a native <code>popover</code>, and photo metadata folds into a native <code>&lt;details&gt;</code> disclosure—while clicking the photo enlarges it in <code>&lt;image-lightbox&gt;</code>, all working without JavaScript.</p>
 			</section>
+			<section aria-labelledby="post-card-carousel">
+				<h2 id="post-card-carousel">Multi-photo carousel post card</h2>
+				<div data-live-example>
+					${postCard({
+						id: 'demo-carousel',
+						avatar: postAvatar({ senderName: 'Jesse', senderIsOwner: 1 }),
+						header: html`<div data-post-byline>${postAuthor({ senderName: 'Jesse', senderIsOwner: 1 })}<div data-post-submeta>${postTime('2026-12-26T12:00:00.000Z')}</div></div>`,
+						body: html`<p data-post-body>Three frames side by side with a quarter of the next photo peeking in.</p>`,
+						photos: [
+							{
+								id: 'demo-carousel-1',
+								src: paths.portrait,
+								alt: 'Carousel photo one',
+								width: 640,
+								height: 805,
+								exif: sampleExif,
+								closeHref: '#post-card-carousel',
+								lazy: false,
+							},
+							{
+								id: 'demo-carousel-2',
+								src: `${paths.messages}banner.webp`,
+								alt: 'Carousel photo two',
+								width: 1200,
+								height: 400,
+								closeHref: '#post-card-carousel',
+								lazy: false,
+							},
+							{
+								id: 'demo-carousel-3',
+								src: paths.heroArtLight,
+								alt: 'Carousel photo three',
+								width: 1024,
+								height: 1024,
+								closeHref: '#post-card-carousel',
+								lazy: false,
+							},
+						],
+						footer: html`${replyControl({ href: paths.postCard, postId: 'demo-carousel', replyCount: 4 })}${postLike({ action: paths.messagesLike, postId: 'demo-carousel', likeCount: 9, likedByViewer: false })}`,
+					})}
+				</div>
+				<p>With multiple photos, rounded thumbnails sit side by side in a horizontal peek carousel showing 25% of the next image on the right. Click any thumbnail directly to open that photo in the full-width <code>&lt;image-lightbox&gt;</code> carousel with Back/Forward history.</p>
+			</section>
 			<section aria-labelledby="post-card-text">
 				<h2 id="post-card-text">Standard text post card</h2>
 				<div data-live-example>
@@ -719,7 +762,7 @@ export function postCardPage() {
 		</div>
 	</article>
 </post-card>`)}
-				<p>Keep <code>styles.css</code> next to <code>index.js</code> alongside the sibling <code>image-lightbox</code> package. Apps can supply any custom badge using <code>[data-post-badge]</code> (such as Rainbow Hour’s solar-angle badge), and <code>&lt;post-card&gt;</code> automatically attaches a scoped <code>&lt;image-lightbox&gt;</code> when a card contains expandable photos not already covered by a page-level viewer. Without JavaScript, container queries still switch badges to their native <code>popovertarget</code> trigger, collapse <code>&lt;details&gt;</code> photo metadata on narrow cards (while CSS <code>::details-content</code> keeps metadata inline on wide cards), and open full-size photos with the <code>:target</code> lightbox fallback.</p>
+				<p>Keep <code>styles.css</code> next to <code>index.js</code> alongside the sibling <code>image-lightbox</code> package. Single photos fill the content column with rounded corners and matching right padding, while passing <code>photos</code> with two or more images renders a side-by-side horizontal peek carousel showing 25% of the next image on the right. Apps can supply any custom badge using <code>[data-post-badge]</code> (such as Rainbow Hour’s solar-angle badge), and <code>&lt;post-card&gt;</code> automatically attaches a scoped <code>&lt;image-lightbox&gt;</code> when a card contains expandable photos not already covered by a page-level viewer. Without JavaScript, container queries still switch badges to their native <code>popovertarget</code> trigger, collapse <code>&lt;details&gt;</code> photo metadata on narrow cards (while CSS <code>::details-content</code> keeps metadata inline on wide cards), keep the carousel natively scrollable, and open full-size photos with the <code>:target</code> lightbox fallback and Previous/Next links.</p>
 			</section>
 			${api && html`<section aria-labelledby="post-card-api">
 				<h2 id="post-card-api">API</h2>
