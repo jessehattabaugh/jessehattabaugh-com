@@ -21,6 +21,9 @@ function upgradeElements() {
 	if (!customElements.get('compose-dialog') && document.querySelector('compose-dialog')) {
 		import('../components/compose-dialog/index.js').catch((error) => { console.error('Compose dialog enhancement unavailable', error); });
 	}
+	if (!customElements.get('geo-location') && document.querySelector('geo-location')) {
+		import('../components/geo-location/index.js').catch((error) => { console.error('Geo location enhancement unavailable', error); });
+	}
 	if (!customElements.get('image-lightbox') && document.querySelector('image-lightbox')) {
 		import('../components/image-lightbox/index.js').catch((error) => { console.error('Image lightbox enhancement unavailable', error); });
 	}

@@ -2,6 +2,7 @@ import { siteAccount } from '../../shared/templates/account.js';
 import { appInstall } from '../../shared/templates/app-install.js';
 import { codeBlockHead, codeExample } from '../../shared/templates/code-example.js';
 import { composeDialog, postTime, replyControl } from '../../shared/templates/compose-dialog.js';
+import { geoLocation } from '../../shared/templates/geo-location.js';
 import { imageLightbox, imageLightboxFigure } from '../../shared/templates/image-lightbox.js';
 import { html } from '../../shared/html.js';
 import { layout } from '../../shared/templates/layout.js';
@@ -15,7 +16,7 @@ import { componentCatalog, componentDeclarations } from '../component-catalog.js
 import { apiTable } from '../shared/cem-docs.js';
 import { breadcrumb } from '../shared/breadcrumb.js';
 
-const componentsHead = html`${codeBlockHead}<link rel="stylesheet" href="${paths.appInstall}styles.css" /><link rel="stylesheet" href="${paths.pushSubscription}styles.css" /><link rel="stylesheet" href="${paths.siteAccount}styles.css" /><link rel="stylesheet" href="${paths.postLike}styles.css" /><link rel="stylesheet" href="${paths.postComposer}styles.css" /><link rel="stylesheet" href="${paths.composeDialog}styles.css" /><link rel="stylesheet" href="${paths.imageLightbox}styles.css" /><link rel="stylesheet" href="${paths.relativeTime}styles.css" />`;
+const componentsHead = html`${codeBlockHead}<link rel="stylesheet" href="${paths.appInstall}styles.css" /><link rel="stylesheet" href="${paths.pushSubscription}styles.css" /><link rel="stylesheet" href="${paths.siteAccount}styles.css" /><link rel="stylesheet" href="${paths.postLike}styles.css" /><link rel="stylesheet" href="${paths.postComposer}styles.css" /><link rel="stylesheet" href="${paths.composeDialog}styles.css" /><link rel="stylesheet" href="${paths.geoLocation}styles.css" /><link rel="stylesheet" href="${paths.imageLightbox}styles.css" /><link rel="stylesheet" href="${paths.relativeTime}styles.css" />`;
 
 const sampleExif = {
 	camera: 'Fujifilm X-T5',
@@ -54,6 +55,15 @@ const showcases = new Map([
 				body: html`<form method="post" action="${paths.components}" data-composer aria-label="Sample composer"><label for="catalog-compose-text">Message</label><textarea id="catalog-compose-text" name="content" rows="2" placeholder="Write something…"></textarea><button type="submit" class="btn" data-composer-submit>Post</button></form>`,
 			})}
 		</div>`;
+	}],
+	['geo-location', () => {
+		return geoLocation({
+			latitude: 45.5152,
+			longitude: -122.6784,
+			label: 'Portland, OR',
+			resolved: true,
+			endpoint: paths.geocode,
+		});
 	}],
 	['image-lightbox', () => {
 		return html`<div id="catalog-lightbox-demo" data-lightbox-demo>
@@ -382,6 +392,45 @@ export function composeDialogPage() {
 				${apiTable('CSS custom properties', api.cssProperties, 'compose-dialog')}
 			</section>`}
 			<p><a href="${paths.composeDialog}index.js">ES module</a> &middot; <a href="${paths.composeDialog}styles.css">Stylesheet</a> &middot; <a href="${paths.composeDialog}icons.svg">Icons sprite</a> &middot; <a href="${paths.composeDialog}custom-elements.json">Custom Elements Manifest</a> &middot; <a href="${paths.composeDialog}README.md">Component README</a> &middot; <a href="${paths.composeDialog}LICENSE">MIT License</a></p>
+		</article>` });
+}
+
+export function geoLocationPage() {
+	const api = componentDeclarations.get('geo-location');
+	return layout({ head: componentsHead, title: 'Geo Location', path: paths.geoLocation,
+		description: 'Display reverse-geocoded place names for latitude and longitude coordinates with a zero-JS fallback and live client-side updates.',
+		body: html`<article data-components>
+			${breadcrumb([{ label: 'All components', href: paths.components }, { label: 'Geo Location', href: paths.geoLocation }])}
+			<h1>Geo Location</h1>
+			<p>${api?.description ?? 'Displays a reverse-geocoded place name for latitude/longitude coordinates with a <data> coordinate fallback and optional live client-side updates.'}</p>
+			<section aria-labelledby="geo-location-examples">
+				<h2 id="geo-location-examples">Examples</h2>
+				<div data-live-example>
+					<p>Server-rendered place name: ${geoLocation({ latitude: 45.5152, longitude: -122.6784, label: 'Portland, OR', resolved: true, endpoint: paths.geocode })}</p>
+					<p>Client-side lookup from coordinates: ${geoLocation({ latitude: 47.6062, longitude: -122.3321, resolved: false, endpoint: paths.geocode })}</p>
+					<p>Open-ocean coordinate fallback: ${geoLocation({ latitude: 0, longitude: 0, label: null, resolved: true, endpoint: paths.geocode })}</p>
+				</div>
+				<p>Place names © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.</p>
+			</section>
+			<section aria-labelledby="geo-location-usage">
+				<h2 id="geo-location-usage">Usage</h2>
+				${code('Geo Location HTML', 'HTML', `<link rel="stylesheet" href="./styles.css">
+<script type="module" src="./index.js"></script>
+
+<geo-location latitude="45.5152" longitude="-122.6784" endpoint="/geocode" resolved>
+	<data value="45.5152,-122.6784" title="45.5152°, -122.6784°">Portland, OR</data>
+</geo-location>`)}
+				<p>Keep <code>styles.css</code> next to <code>index.js</code>. Without JavaScript, visitors see the server-rendered place name (or formatted coordinates) inside the native <code>&lt;data&gt;</code> element, with exact coordinates in the <code>title</code> tooltip. With JavaScript, changing <code>latitude</code> or <code>longitude</code> coalesces updates into a single fetch against <code>endpoint</code> (accepting HTML fragments, <code>{ label }</code> JSON, Nominatim, or Photon responses) and falls back cleanly to formatted coordinates when unresolvable or offline. Attribute OpenStreetMap when displaying Nominatim-derived place names.</p>
+			</section>
+			${api && html`<section aria-labelledby="geo-location-api">
+				<h2 id="geo-location-api">API</h2>
+				${apiTable('Attributes', api.attributes, 'geo-location')}
+				${apiTable('Properties', api.members, 'geo-location')}
+				${apiTable('Events', api.events, 'geo-location')}
+				${apiTable('Light-DOM hooks', api['x-markup'], 'geo-location')}
+				${apiTable('CSS custom properties', api.cssProperties, 'geo-location')}
+			</section>`}
+			<p><a href="${paths.geoLocation}index.js">ES module</a> &middot; <a href="${paths.geoLocation}styles.css">Stylesheet</a> &middot; <a href="${paths.geoLocation}custom-elements.json">Custom Elements Manifest</a> &middot; <a href="${paths.geoLocation}README.md">Component README</a> &middot; <a href="${paths.geoLocation}LICENSE">MIT License</a></p>
 		</article>` });
 }
 

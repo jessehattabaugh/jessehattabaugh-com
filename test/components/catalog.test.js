@@ -14,11 +14,12 @@ test('catalog showcases components and links to documentation', async ({ page })
 	await page.goto(paths.components);
 	await expect(page.getByRole('heading', { name: 'Elements', exact: true })).toHaveCount(0);
 	await expect(page.locator('[data-components] .card')).toHaveCount(0);
-	await expect(page.getByRole('separator')).toHaveCount(10);
+	await expect(page.getByRole('separator')).toHaveCount(11);
 	await Promise.all([
 		['app-install', 'App Install'],
 		['code-block', 'Code Block'],
 		['compose-dialog', 'Compose Dialog'],
+		['geo-location', 'Geo Location'],
 		['image-lightbox', 'Image Lightbox'],
 		['post-composer', 'Post Composer'],
 		['post-like', 'Post Like'],
@@ -80,6 +81,7 @@ test('catalog exposes the site-wide IDE manifest with resolvable registrations',
 			'email-code-input',
 			'email-sign-in',
 			'game-world',
+			'geo-location',
 			'image-lightbox',
 			'post-composer',
 			'post-like',
@@ -106,6 +108,7 @@ test('published components and kits ship their manifests, modules, stylesheets, 
 		'app-install',
 		'code-block',
 		'compose-dialog',
+		'geo-location',
 		'image-lightbox',
 		'post-composer',
 		'post-like',
@@ -119,6 +122,7 @@ test('published components and kits ship their manifests, modules, stylesheets, 
 		['app-install', paths.appInstall],
 		['code-block', paths.codeBlock],
 		['compose-dialog', paths.composeDialog],
+		['geo-location', paths.geoLocation],
 		['image-lightbox', paths.imageLightbox],
 		['post-composer', paths.postComposer],
 		['post-like', paths.postLike],

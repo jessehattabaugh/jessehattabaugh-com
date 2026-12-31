@@ -1,0 +1,172 @@
+{
+	"schemaVersion": "1.0.0",
+	"readme": "README.md",
+	"modules": [
+		{
+			"kind": "javascript-module",
+			"path": "index.js",
+			"declarations": [
+				{
+					"kind": "class",
+					"description": "Displays a reverse-geocoded place name for latitude/longitude coordinates with a `<data>` coordinate fallback and optional live client-side updates.",
+					"name": "GeoLocation",
+					"cssProperties": [
+						{
+							"description": "Opacity applied while a client-side reverse-geocoding lookup is in flight (`:state(loading)`). Defaults to `0.7`.",
+							"name": "--geo-location-loading-opacity"
+						}
+					],
+					"members": [
+						{
+							"kind": "field",
+							"name": "latitude",
+							"description": "Geographic latitude in decimal degrees (`-90` to `90`), or `null` when unset or invalid.",
+							"return": {
+								"type": {
+									"text": "number | null"
+								}
+							},
+							"parameters": [
+								{
+									"name": "value",
+									"type": {
+										"text": "number | null"
+									}
+								}
+							]
+						},
+						{
+							"kind": "field",
+							"name": "longitude",
+							"description": "Geographic longitude in decimal degrees (`-180` to `180`), or `null` when unset or invalid.",
+							"return": {
+								"type": {
+									"text": "number | null"
+								}
+							},
+							"parameters": [
+								{
+									"name": "value",
+									"type": {
+										"text": "number | null"
+									}
+								}
+							]
+						},
+						{
+							"kind": "field",
+							"name": "endpoint",
+							"description": "Reverse-geocoding endpoint URL used for client-side updates.",
+							"return": {
+								"type": {
+									"text": "string"
+								}
+							},
+							"parameters": [
+								{
+									"name": "value",
+									"type": {
+										"text": "string | null"
+									}
+								}
+							]
+						},
+						{
+							"kind": "field",
+							"name": "precision",
+							"description": "Decimal places (`0`–`6`) used for fallback coordinates and the `title` tooltip, or `null` for compact formatting.",
+							"return": {
+								"type": {
+									"text": "number | null"
+								}
+							},
+							"parameters": [
+								{
+									"name": "value",
+									"type": {
+										"text": "number | null"
+									}
+								}
+							]
+						}
+					],
+					"events": [
+						{
+							"name": "geo-location-change",
+							"type": {
+								"text": "CustomEvent<{ latitude: number, longitude: number, label: string | null, coordinates: string, resolved: boolean }>"
+							},
+							"description": "Bubbles and is composed. Dispatched after a client-side lookup completes."
+						}
+					],
+					"attributes": [
+						{
+							"name": "latitude",
+							"type": {
+								"text": "string"
+							},
+							"description": "Geographic latitude in decimal degrees (`-90` to `90`)."
+						},
+						{
+							"name": "longitude",
+							"type": {
+								"text": "string"
+							},
+							"description": "Geographic longitude in decimal degrees (`-180` to `180`)."
+						},
+						{
+							"name": "endpoint",
+							"type": {
+								"text": "string"
+							},
+							"description": "Optional HTTP/HTTPS reverse-geocoding endpoint returning a `<geo-location>` HTML fragment or JSON (`{ label }`, Nominatim, or Photon). Supports `{lat}` and `{lon}` template tokens."
+						},
+						{
+							"name": "precision",
+							"type": {
+								"text": "string"
+							},
+							"description": "Optional decimal places (`0`–`6`) used when formatting fallback coordinates and the `title` tooltip."
+						},
+						{
+							"type": {
+								"text": "boolean"
+							},
+							"description": "Present when the displayed label has already been resolved by the server or a client lookup for the current coordinates.",
+							"name": "resolved"
+						}
+					],
+					"superclass": {
+						"name": "HTMLElement"
+					},
+					"x-markup": [
+						{
+							"name": "data",
+							"description": "Semantic child `<data value=\"lat,lon\" title=\"lat°, lon°\">` element displaying the place name or coordinate fallback."
+						}
+					],
+					"tagName": "geo-location",
+					"customElement": true
+				}
+			],
+			"exports": [
+				{
+					"kind": "js",
+					"name": "GeoLocation",
+					"declaration": {
+						"name": "GeoLocation",
+						"module": "index.js"
+					}
+				},
+				{
+					"kind": "custom-element-definition",
+					"name": "geo-location",
+					"declaration": {
+						"name": "GeoLocation",
+						"module": "index.js"
+					}
+				}
+			]
+		}
+	]
+}

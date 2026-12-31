@@ -2,7 +2,7 @@
 import { html } from '../../shared/html.js';
 
 /** @typedef {{ name: string, description?: string, type?: { text: string } | string, default?: string }} ApiEntry */
-/** @typedef {{ tagName?: string, description?: string, attributes?: ApiEntry[], events?: ApiEntry[], slots?: ApiEntry[], cssProperties?: ApiEntry[], cssParts?: ApiEntry[], 'x-listens'?: ApiEntry[], 'x-markup'?: ApiEntry[] }} ManifestDeclaration */
+/** @typedef {{ tagName?: string, description?: string, attributes?: ApiEntry[], members?: ApiEntry[], events?: ApiEntry[], slots?: ApiEntry[], cssProperties?: ApiEntry[], cssParts?: ApiEntry[], 'x-listens'?: ApiEntry[], 'x-markup'?: ApiEntry[] }} ManifestDeclaration */
 
 /** @param {{ modules: Array<{ declarations?: ManifestDeclaration[] }> }} manifest @param {string} tag */
 export function declarationFor(manifest, tag) {
