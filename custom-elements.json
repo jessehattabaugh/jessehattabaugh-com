@@ -2744,61 +2744,100 @@
 		},
 		{
 			"kind": "javascript-module",
-			"path": "client/components/image-lightbox/index.js",
+			"path": "client/components/image-thumbnail/index.js",
 			"declarations": [
 				{
 					"kind": "class",
-					"description": "Upgrades linked images inside its scope into a full-width modal lightbox with optional\nmulti-image carousel navigation, EXIF captions, light-dismiss, Back/Forward history,\nand View Transition zoom.",
-					"name": "ImageLightbox",
+					"description": "Displays a rounded image thumbnail. Add the boolean `lightbox` attribute to make it\nexpandable inside a shared full-width modal viewer with EXIF captions, carousel\nnavigation (when inside `<image-carousel>` or `[data-lightbox-gallery]`), light-dismiss,\nBack/Forward history, View Transition zoom, and a zero-JS `:target` fallback.",
+					"name": "ImageThumbnail",
 					"cssProperties": [
 						{
-							"description": "Translucent backdrop color behind the enlarged image.",
-							"name": "--image-lightbox-backdrop"
+							"description": "Border radius of the inline thumbnail image and focus ring.",
+							"name": "--image-thumbnail-radius"
+						},
+						{
+							"description": "Border shorthand applied around the inline thumbnail image.",
+							"name": "--image-thumbnail-border-line"
+						},
+						{
+							"description": "Placeholder background color behind the inline thumbnail image.",
+							"name": "--image-thumbnail-bg"
+						},
+						{
+							"description": "Aspect ratio of the inline thumbnail image (defaults to `auto`).",
+							"name": "--image-thumbnail-aspect"
+						},
+						{
+							"description": "Maximum block size of the inline thumbnail image (defaults to `none`).",
+							"name": "--image-thumbnail-max-height"
+						},
+						{
+							"description": "Object-fit mode for the inline thumbnail image (defaults to `cover`).",
+							"name": "--image-thumbnail-fit"
+						},
+						{
+							"description": "Translucent backdrop color behind the enlarged modal image.",
+							"name": "--image-thumbnail-backdrop"
 						},
 						{
 							"description": "Background color for the caption panel, controls, and Close button.",
-							"name": "--image-lightbox-surface"
+							"name": "--image-thumbnail-surface"
 						},
 						{
 							"description": "Primary text color inside the lightbox overlay.",
-							"name": "--image-lightbox-text"
+							"name": "--image-thumbnail-text"
 						},
 						{
 							"description": "Secondary text color for EXIF metadata items.",
-							"name": "--image-lightbox-muted"
+							"name": "--image-thumbnail-muted"
 						},
 						{
 							"description": "Border color for the caption panel, controls, and Close button.",
-							"name": "--image-lightbox-border"
+							"name": "--image-thumbnail-border"
 						},
 						{
-							"description": "Focus indicator color inside the lightbox overlay.",
-							"name": "--image-lightbox-accent"
+							"description": "Focus indicator color for thumbnails and lightbox controls.",
+							"name": "--image-thumbnail-accent"
+						}
+					],
+					"members": [
+						{
+							"kind": "field",
+							"name": "lightbox",
+							"description": "Whether clicking the thumbnail opens the shared modal lightbox.",
+							"parameters": [
+								{
+									"name": "value",
+									"type": {
+										"text": "boolean"
+									}
+								}
+							]
 						}
 					],
 					"events": [
 						{
-							"name": "lightbox-open",
 							"type": {
-								"text": "CustomEvent<{ id: string, trigger: HTMLAnchorElement, dialog: HTMLDialogElement }>"
+								"text": "CustomEvent<{ id: string, trigger: HTMLElement | null, thumbnail: HTMLElement, dialog: HTMLDialogElement }>"
 							},
-							"description": "Bubbles and is composed. Dispatched when the lightbox opens."
+							"description": "Bubbles and is composed. Dispatched when this thumbnail opens in the modal lightbox.",
+							"name": "lightbox-open"
 						},
 						{
-							"name": "lightbox-close",
 							"type": {
-								"text": "CustomEvent<{ id: string, dialog: HTMLDialogElement }>"
+								"text": "CustomEvent<{ id: string, thumbnail: HTMLElement, dialog: HTMLDialogElement }>"
 							},
-							"description": "Bubbles and is composed. Dispatched when the lightbox closes."
+							"description": "Bubbles and is composed. Dispatched when this thumbnail closes in the modal lightbox.",
+							"name": "lightbox-close"
 						}
 					],
 					"attributes": [
 						{
+							"name": "lightbox",
 							"type": {
-								"text": "string"
+								"text": "boolean"
 							},
-							"description": "Optional CSS selector for the click delegation container. Defaults to the nearest `[data-messages]`, `[data-rainbow]`, or `main` ancestor, falling back to `document`.",
-							"name": "scope"
+							"description": "Enables clicking the thumbnail to open the shared full-width modal lightbox."
 						}
 					],
 					"superclass": {
@@ -2807,15 +2846,15 @@
 					"x-markup": [
 						{
 							"name": "data-lightbox-gallery",
-							"description": "Optional container grouping multiple `[data-lightbox-item]` images into a navigable lightbox carousel."
+							"description": "Optional container grouping multiple `<image-thumbnail lightbox>` elements into a navigable lightbox carousel."
 						},
 						{
 							"name": "data-lightbox-item",
-							"description": "Figure wrapper identifying an expandable image and matching its URL hash target."
+							"description": "Inner figure wrapper identifying an expandable image and matching its URL hash target."
 						},
 						{
 							"name": "data-lightbox-trigger",
-							"description": "Anchor wrapping the inline image; links to the figure ID for zero-JS `:target` fallback."
+							"description": "Anchor or button wrapping the inline image; links to the figure ID for zero-JS `:target` fallback."
 						},
 						{
 							"name": "data-lightbox-exif",
@@ -2823,7 +2862,7 @@
 						},
 						{
 							"name": "data-lightbox-dialog",
-							"description": "Native modal `<dialog>` element rendering the enlarged image and backdrop."
+							"description": "Shared modal `<dialog>` element appended to `document.body` while at least one lightbox thumbnail is connected."
 						},
 						{
 							"name": "data-lightbox-toolbar",
@@ -2866,25 +2905,25 @@
 							"description": "Visually hidden polite live region announcing slide changes."
 						}
 					],
-					"tagName": "image-lightbox",
+					"tagName": "image-thumbnail",
 					"customElement": true
 				}
 			],
 			"exports": [
 				{
 					"kind": "js",
-					"name": "ImageLightbox",
+					"name": "ImageThumbnail",
 					"declaration": {
-						"name": "ImageLightbox",
-						"module": "client/components/image-lightbox/index.js"
+						"name": "ImageThumbnail",
+						"module": "client/components/image-thumbnail/index.js"
 					}
 				},
 				{
 					"kind": "custom-element-definition",
-					"name": "image-lightbox",
+					"name": "image-thumbnail",
 					"declaration": {
-						"name": "ImageLightbox",
-						"module": "client/components/image-lightbox/index.js"
+						"name": "ImageThumbnail",
+						"module": "client/components/image-thumbnail/index.js"
 					}
 				}
 			]
@@ -2895,7 +2934,7 @@
 			"declarations": [
 				{
 					"kind": "class",
-					"description": "Wraps a post or photo card to provide container-responsive layout for custom post\nbadges (inline pill when wide, icon trigger + top-layer popover when narrow),\nintegrated `<image-lightbox>` photo expansion, multi-image side-by-side peek carousel,\nand collapsible photo metadata (`<details>` disclosure when narrow, inline when wide).",
+					"description": "Wraps a post or photo card to provide container-responsive layout for custom post\nbadges (inline pill when wide, icon trigger + top-layer popover when narrow),\nintegrated `<image-thumbnail>` photos, multi-image side-by-side peek carousel,\nand collapsible photo metadata (`<details>` disclosure when narrow, inline when wide).",
 					"name": "PostCard",
 					"cssProperties": [
 						{
@@ -3050,7 +3089,7 @@
 						},
 						{
 							"name": "data-photo-stage",
-							"description": "Optional photo container hosting an expandable `<image-lightbox>` figure or multi-image carousel and an optional overlaid custom badge."
+							"description": "Optional photo container hosting an `<image-thumbnail>` or multi-image carousel and an optional overlaid custom badge."
 						},
 						{
 							"name": "data-post-carousel",

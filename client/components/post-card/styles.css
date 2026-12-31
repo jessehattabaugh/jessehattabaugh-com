@@ -201,26 +201,10 @@
 		position: relative;
 		margin-inline: 0;
 		min-inline-size: 0;
-
-		figure[data-media='image'] {
-			margin: 0;
-
-			a[data-lightbox-trigger] {
-				border-radius: var(--post-card-media-radius, 1rem);
-				overflow: hidden;
-			}
-
-			img {
-				display: block;
-				inline-size: 100%;
-				block-size: auto;
-				max-block-size: 26rem;
-				object-fit: cover;
-				border-radius: var(--post-card-media-radius, 1rem);
-				border: var(--post-card-media-border, none);
-				background: var(--post-card-media-bg, rgb(15 23 42 / 0.06));
-			}
-		}
+		--image-thumbnail-radius: var(--post-card-media-radius, 1rem);
+		--image-thumbnail-border-line: var(--post-card-media-border, none);
+		--image-thumbnail-bg: var(--post-card-media-bg, rgb(15 23 42 / 0.06));
+		--image-thumbnail-max-height: 26rem;
 	}
 
 	/* Multi-image horizontal peek carousel: 80% slide width reveals 25% of the next image on the right. */
@@ -275,15 +259,8 @@
 		flex: 0 0 calc((100% - var(--post-card-carousel-gap, 0.5rem)) * 0.8);
 		min-inline-size: 0;
 		scroll-snap-align: start;
-
-		figure[data-media='image'] img {
-			inline-size: 100%;
-			aspect-ratio: var(--post-card-carousel-aspect, 4 / 3);
-			block-size: auto;
-			max-block-size: 24rem;
-			object-fit: cover;
-			border-radius: var(--post-card-media-radius, 1rem);
-		}
+		--image-thumbnail-aspect: var(--post-card-carousel-aspect, 4 / 3);
+		--image-thumbnail-max-height: 24rem;
 	}
 
 	post-card [data-carousel-controls] {

@@ -1,10 +1,9 @@
-/** Responsive post card with custom badge popover, integrated image lightbox, multi-image peek carousel, and collapsible photo metadata. */
-import '../image-lightbox/index.js';
+/** Responsive post card with custom badge popover, integrated image thumbnails, multi-image peek carousel, and collapsible photo metadata. */
+import '../image-thumbnail/index.js';
 
 let generatedBadgeId = 0;
 
 const NARROW_THRESHOLD_REM = 20;
-const LIGHTBOX_ICONS_URL = new URL('../image-lightbox/icons.svg', import.meta.url).href;
 
 const supportsPositionArea = typeof CSS !== 'undefined'
 	&& typeof CSS.supports === 'function'
@@ -15,24 +14,6 @@ const supportsDetailsContent = typeof CSS !== 'undefined'
 	&& CSS.supports('selector(::details-content)');
 
 const supportsScrollEnd = typeof window !== 'undefined' && 'onscrollend' in window;
-
-/**
- * Create an inline SVG `<use>` icon referencing the sibling `image-lightbox` sprite.
- * @param {'close' | 'prev' | 'next'} symbol
- * @param {number} size
- */
-function createLightboxIcon(symbol, size) {
-	const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-	icon.setAttribute('viewBox', '0 0 24 24');
-	icon.setAttribute('width', String(size));
-	icon.setAttribute('height', String(size));
-	icon.setAttribute('aria-hidden', 'true');
-	icon.setAttribute('focusable', 'false');
-	const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-	use.setAttribute('href', `${LIGHTBOX_ICONS_URL}#${symbol}`);
-	icon.append(use);
-	return icon;
-}
 
 /**
  * Position the badge popover above (or below when space is tighter) the trigger,
@@ -70,95 +51,6 @@ function clearPopoverPosition(popover) {
 	popover.removeAttribute('data-positioned');
 	popover.style.removeProperty('left');
 	popover.style.removeProperty('top');
-}
-
-/**
- * Return `true` when an existing `<image-lightbox>` already delegates clicks for `card`.
- * @param {HTMLElement} card
- * @returns {boolean}
- */
-function isCoveredByLightbox(card) {
-	for (const lightbox of document.querySelectorAll('image-lightbox')) {
-		const selector = (lightbox.getAttribute('scope') ?? '').trim();
-		const scope = (selector ? lightbox.closest(selector) ?? document.querySelector(selector) : null)
-			?? lightbox.closest('[data-messages], [data-rainbow], main')
-			?? document;
-		if (scope.contains(card)) { return true; }
-	}
-	return false;
-}
-
-/**
- * Create a scoped `<image-lightbox>` viewer for standalone post cards that are not covered by a page-level viewer.
- * @returns {HTMLElement}
- */
-function createScopedLightbox() {
-	const host = document.createElement('image-lightbox');
-	host.setAttribute('scope', 'post-card');
-	host.setAttribute('data-auto-lightbox', '');
-
-	const dialog = document.createElement('dialog');
-	dialog.setAttribute('closedby', 'any');
-	dialog.setAttribute('data-lightbox-dialog', '');
-	dialog.setAttribute('aria-label', 'Image viewer');
-
-	const toolbar = document.createElement('div');
-	toolbar.setAttribute('data-lightbox-toolbar', '');
-	const counter = document.createElement('p');
-	counter.setAttribute('data-lightbox-counter', '');
-	counter.hidden = true;
-
-	const closeButton = document.createElement('button');
-	closeButton.type = 'button';
-	closeButton.setAttribute('data-lightbox-close', '');
-	closeButton.setAttribute('autofocus', '');
-	const closeLabel = document.createElement('span');
-	closeLabel.textContent = 'Close';
-	closeButton.append(createLightboxIcon('close', 18), closeLabel);
-	toolbar.append(counter, closeButton);
-
-	const stage = document.createElement('div');
-	stage.setAttribute('data-lightbox-stage', '');
-
-	const prevButton = document.createElement('button');
-	prevButton.type = 'button';
-	prevButton.setAttribute('data-lightbox-prev', '');
-	prevButton.setAttribute('aria-label', 'Previous image');
-	prevButton.hidden = true;
-	prevButton.append(createLightboxIcon('prev', 20));
-
-	const figure = document.createElement('figure');
-	figure.setAttribute('data-lightbox-figure', '');
-	const img = document.createElement('img');
-	img.setAttribute('data-lightbox-image', '');
-	img.alt = '';
-	const caption = document.createElement('figcaption');
-	caption.setAttribute('data-lightbox-caption', '');
-	caption.hidden = true;
-	figure.append(img, caption);
-
-	const nextButton = document.createElement('button');
-	nextButton.type = 'button';
-	nextButton.setAttribute('data-lightbox-next', '');
-	nextButton.setAttribute('aria-label', 'Next image');
-	nextButton.hidden = true;
-	nextButton.append(createLightboxIcon('next', 20));
-	stage.append(prevButton, figure, nextButton);
-
-	const markers = document.createElement('nav');
-	markers.setAttribute('data-lightbox-markers', '');
-	markers.setAttribute('aria-label', 'Choose an image');
-	markers.hidden = true;
-
-	const status = document.createElement('p');
-	status.className = 'sr-only';
-	status.setAttribute('role', 'status');
-	status.setAttribute('aria-live', 'polite');
-	status.setAttribute('data-lightbox-status', '');
-
-	dialog.append(toolbar, stage, markers, status);
-	host.append(dialog);
-	return host;
 }
 
 /**
@@ -303,7 +195,7 @@ function setupCarousel(carousel, signal) {
 /**
  * Wraps a post or photo card to provide container-responsive layout for custom post
  * badges (inline pill when wide, icon trigger + top-layer popover when narrow),
- * integrated `<image-lightbox>` photo expansion, multi-image side-by-side peek carousel,
+ * integrated `<image-thumbnail>` photos, multi-image side-by-side peek carousel,
  * and collapsible photo metadata (`<details>` disclosure when narrow, inline when wide).
  * @fires {CustomEvent<{ open: boolean }>} post-badge-toggle - Bubbles and is composed. Dispatched when a custom post badge popover opens or closes.
  * @markup data-post - Inner `<article>` identifying the post card.
@@ -313,7 +205,7 @@ function setupCarousel(carousel, signal) {
  * @markup data-post-byline - Optional author and submeta container inside the header.
  * @markup data-post-submeta - Optional timestamp and distance row inside the byline.
  * @markup data-post-body - Optional post text body paragraph.
- * @markup data-photo-stage - Optional photo container hosting an expandable `<image-lightbox>` figure or multi-image carousel and an optional overlaid custom badge.
+ * @markup data-photo-stage - Optional photo container hosting an `<image-thumbnail>` or multi-image carousel and an optional overlaid custom badge.
  * @markup data-post-carousel - Optional horizontal peek carousel wrapping multiple `[data-carousel-slide]` figures.
  * @markup data-carousel-track - Scroll-snapping horizontal track inside `[data-post-carousel]`.
  * @markup data-carousel-slide - Individual slide container inside `[data-carousel-track]`.
@@ -431,13 +323,6 @@ export class PostCard extends HTMLElement {
 			}
 		}
 
-		if (this.querySelector('a[data-lightbox-trigger]') && !isCoveredByLightbox(this)) {
-			queueMicrotask(() => {
-				if (!this.isConnected || signal.aborted || isCoveredByLightbox(this)) { return; }
-				this.append(createScopedLightbox());
-			});
-		}
-
 		const syncLayout = () => {
 			for (const { trigger, popover } of badges) {
 				if (popover.matches(':popover-open') && getComputedStyle(trigger).display === 'none') {
@@ -487,7 +372,6 @@ export class PostCard extends HTMLElement {
 		this.#positionListeners.clear();
 		this.#connection?.abort();
 		this.#connection = null;
-		this.querySelector(':scope > image-lightbox[data-auto-lightbox]')?.remove();
 	}
 }
 

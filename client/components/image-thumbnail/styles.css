@@ -1,24 +1,51 @@
-/* Self-contained styling for <image-lightbox> modal, carousel controls, no-JS :target fallback, and View Transition zoom. */
-@layer image-lightbox {
-	image-lightbox {
-		display: contents;
-	}
+/* Self-contained styling for <image-thumbnail>, shared modal lightbox, carousel controls, no-JS :target fallback, and View Transition zoom. */
+@layer image-thumbnail {
+	image-thumbnail {
+		display: block;
+		min-inline-size: 0;
 
-	figure[data-lightbox-item] {
-		a[data-lightbox-trigger] {
-			display: block;
-			cursor: zoom-in;
-			border-radius: 1rem;
-			text-decoration: none;
+		figure[data-media='image'] {
+			margin: 0;
 
-			&:focus-visible {
-				outline: 2px solid var(--image-lightbox-accent, var(--color-accent, LinkText));
-				outline-offset: 3px;
+			[data-lightbox-trigger] {
+				display: block;
+				inline-size: 100%;
+				padding: 0;
+				border: 0;
+				background: transparent;
+				color: inherit;
+				font: inherit;
+				text-decoration: none;
+				cursor: zoom-in;
+				border-radius: var(--image-thumbnail-radius, 1rem);
+				overflow: hidden;
+
+				&:focus-visible {
+					outline: 2px solid var(--image-thumbnail-accent, var(--color-accent, LinkText));
+					outline-offset: 3px;
+				}
+			}
+
+			img {
+				display: block;
+				inline-size: 100%;
+				block-size: auto;
+				aspect-ratio: var(--image-thumbnail-aspect, auto);
+				max-block-size: var(--image-thumbnail-max-height, none);
+				object-fit: var(--image-thumbnail-fit, cover);
+				border-radius: var(--image-thumbnail-radius, 1rem);
+				border: var(--image-thumbnail-border-line, none);
+				background: var(--image-thumbnail-bg, rgb(15 23 42 / 0.06));
+			}
+
+			> :is([data-lightbox-exif], [data-lightbox-backdrop], [data-lightbox-close], [data-lightbox-prev], [data-lightbox-next], [data-lightbox-counter]) {
+				display: none;
 			}
 		}
 
-		> :is([data-lightbox-exif], [data-lightbox-backdrop], [data-lightbox-close], [data-lightbox-prev], [data-lightbox-next], [data-lightbox-counter]) {
-			display: none;
+		&:not([lightbox]) figure[data-media='image'] [data-lightbox-trigger] {
+			cursor: default;
+			pointer-events: none;
 		}
 	}
 
@@ -34,7 +61,7 @@
 			padding: clamp(0.5rem, 2vw, 1.25rem) 0;
 			border: 0;
 			background: transparent;
-			color: var(--image-lightbox-text, #f8fafc);
+			color: var(--image-thumbnail-text, #f8fafc);
 			display: grid;
 			grid-template-rows: auto minmax(0, 1fr) auto;
 			place-items: center;
@@ -46,7 +73,7 @@
 		&::backdrop {
 			overflow: hidden;
 			overscroll-behavior: contain;
-			background: var(--image-lightbox-backdrop, rgb(0 0 0 / 0.84));
+			background: var(--image-thumbnail-backdrop, rgb(0 0 0 / 0.84));
 			backdrop-filter: blur(10px);
 		}
 
@@ -62,10 +89,10 @@
 		[data-lightbox-counter] {
 			margin: 0;
 			padding: 0.4rem 0.75rem;
-			border: 1px solid var(--image-lightbox-border, rgb(255 255 255 / 0.24));
+			border: 1px solid var(--image-thumbnail-border, rgb(255 255 255 / 0.24));
 			border-radius: 9999px;
-			background: var(--image-lightbox-surface, rgb(15 23 42 / 0.82));
-			color: var(--image-lightbox-text, #f8fafc);
+			background: var(--image-thumbnail-surface, rgb(15 23 42 / 0.82));
+			color: var(--image-thumbnail-text, #f8fafc);
 			font-size: 0.875rem;
 			font-weight: 600;
 			line-height: 1;
@@ -84,10 +111,10 @@
 			min-inline-size: 2.75rem;
 			min-block-size: 2.75rem;
 			padding: 0.5rem 0.95rem;
-			border: 1px solid var(--image-lightbox-border, rgb(255 255 255 / 0.24));
+			border: 1px solid var(--image-thumbnail-border, rgb(255 255 255 / 0.24));
 			border-radius: 9999px;
-			background: var(--image-lightbox-surface, rgb(15 23 42 / 0.82));
-			color: var(--image-lightbox-text, #f8fafc);
+			background: var(--image-thumbnail-surface, rgb(15 23 42 / 0.82));
+			color: var(--image-thumbnail-text, #f8fafc);
 			font: inherit;
 			font-size: 0.9375rem;
 			font-weight: 600;
@@ -98,12 +125,12 @@
 			transition: background-color 0.15s, border-color 0.15s;
 
 			&:hover {
-				background: color-mix(in oklab, var(--image-lightbox-surface, rgb(15 23 42 / 0.82)) 85%, #ffffff);
-				color: var(--image-lightbox-text, #f8fafc);
+				background: color-mix(in oklab, var(--image-thumbnail-surface, rgb(15 23 42 / 0.82)) 85%, #ffffff);
+				color: var(--image-thumbnail-text, #f8fafc);
 			}
 
 			&:focus-visible {
-				outline: 2px solid var(--image-lightbox-accent, #7dd3fc);
+				outline: 2px solid var(--image-thumbnail-accent, #7dd3fc);
 				outline-offset: 2px;
 			}
 
@@ -122,6 +149,10 @@
 			place-items: center;
 		}
 
+		&[data-lightbox-carousel] [data-lightbox-stage] {
+			touch-action: pan-y pinch-zoom;
+		}
+
 		[data-lightbox-prev],
 		[data-lightbox-next] {
 			position: absolute;
@@ -133,10 +164,10 @@
 			min-inline-size: 2.75rem;
 			min-block-size: 2.75rem;
 			padding: 0;
-			border: 1px solid var(--image-lightbox-border, rgb(255 255 255 / 0.28));
+			border: 1px solid var(--image-thumbnail-border, rgb(255 255 255 / 0.28));
 			border-radius: 9999px;
-			background: var(--image-lightbox-surface, rgb(15 23 42 / 0.82));
-			color: var(--image-lightbox-text, #f8fafc);
+			background: var(--image-thumbnail-surface, rgb(15 23 42 / 0.82));
+			color: var(--image-thumbnail-text, #f8fafc);
 			cursor: pointer;
 			touch-action: manipulation;
 			transition: background-color 0.15s, border-color 0.15s, opacity 0.15s;
@@ -146,7 +177,7 @@
 			}
 
 			&:hover:not(:disabled) {
-				background: color-mix(in oklab, var(--image-lightbox-surface, rgb(15 23 42 / 0.82)) 85%, #ffffff);
+				background: color-mix(in oklab, var(--image-thumbnail-surface, rgb(15 23 42 / 0.82)) 85%, #ffffff);
 			}
 
 			&:disabled {
@@ -155,7 +186,7 @@
 			}
 
 			&:focus-visible {
-				outline: 2px solid var(--image-lightbox-accent, #7dd3fc);
+				outline: 2px solid var(--image-thumbnail-accent, #7dd3fc);
 				outline-offset: 2px;
 			}
 
@@ -207,12 +238,12 @@
 
 				&[aria-current='true']::before {
 					inline-size: 1.35rem;
-					background: var(--image-lightbox-text, #f8fafc);
+					background: var(--image-thumbnail-text, #f8fafc);
 					outline: 1px solid rgb(0 0 0 / 0.35);
 				}
 
 				&:focus-visible {
-					outline: 2px solid var(--image-lightbox-accent, #7dd3fc);
+					outline: 2px solid var(--image-thumbnail-accent, #7dd3fc);
 					outline-offset: -4px;
 					border-radius: 9999px;
 				}
@@ -224,10 +255,10 @@
 			gap: 0.25rem;
 			max-inline-size: min(46rem, 92dvw);
 			padding: 0.55rem 0.95rem;
-			border: 1px solid var(--image-lightbox-border, rgb(255 255 255 / 0.18));
+			border: 1px solid var(--image-thumbnail-border, rgb(255 255 255 / 0.18));
 			border-radius: 0.75rem;
-			background: var(--image-lightbox-surface, rgb(15 23 42 / 0.82));
-			color: var(--image-lightbox-text, #f8fafc);
+			background: var(--image-thumbnail-surface, rgb(15 23 42 / 0.82));
+			color: var(--image-thumbnail-text, #f8fafc);
 			font-size: 0.875rem;
 			line-height: 1.45;
 			font-variant-numeric: tabular-nums;
@@ -248,7 +279,7 @@
 				padding: 0;
 				margin: 0;
 				max-inline-size: none;
-				color: var(--image-lightbox-muted, #cbd5e1);
+				color: var(--image-thumbnail-muted, #cbd5e1);
 
 				> li {
 					margin: 0;
@@ -335,7 +366,7 @@
 			}
 		}
 
-		figure[data-lightbox-item] a[data-lightbox-trigger]:focus-visible {
+		image-thumbnail[lightbox] figure[data-media='image'] [data-lightbox-trigger]:focus-visible {
 			outline: 2px solid Highlight;
 		}
 	}
@@ -360,7 +391,7 @@
 
 /* Unlayered so the zero-JS :target overlay overrides layered inline image sizing only when scripting is disabled. */
 @media (scripting: none) {
-	figure[data-lightbox-item]:target {
+	image-thumbnail[lightbox] figure[data-lightbox-item]:target {
 		position: fixed;
 		inset: 0;
 		z-index: 80;
@@ -370,9 +401,9 @@
 		gap: 0.75rem;
 		margin: 0;
 		padding: clamp(0.5rem, 2vw, 1.25rem) 0;
-		background: var(--image-lightbox-backdrop, rgb(0 0 0 / 0.84));
+		background: var(--image-thumbnail-backdrop, rgb(0 0 0 / 0.84));
 		backdrop-filter: blur(10px);
-		color: var(--image-lightbox-text, #f8fafc);
+		color: var(--image-thumbnail-text, #f8fafc);
 		overflow: auto;
 
 		> [data-lightbox-backdrop] {
@@ -392,10 +423,10 @@
 			margin: 0;
 			min-block-size: 2.75rem;
 			padding: 0.4rem 0.75rem;
-			border: 1px solid var(--image-lightbox-border, rgb(255 255 255 / 0.24));
+			border: 1px solid var(--image-thumbnail-border, rgb(255 255 255 / 0.24));
 			border-radius: 9999px;
-			background: var(--image-lightbox-surface, rgb(15 23 42 / 0.82));
-			color: var(--image-lightbox-text, #f8fafc);
+			background: var(--image-thumbnail-surface, rgb(15 23 42 / 0.82));
+			color: var(--image-thumbnail-text, #f8fafc);
 			font-size: 0.875rem;
 			font-weight: 600;
 			line-height: 1;
@@ -414,10 +445,10 @@
 			min-inline-size: 2.75rem;
 			min-block-size: 2.75rem;
 			padding: 0.5rem 0.95rem;
-			border: 1px solid var(--image-lightbox-border, rgb(255 255 255 / 0.24));
+			border: 1px solid var(--image-thumbnail-border, rgb(255 255 255 / 0.24));
 			border-radius: 9999px;
-			background: var(--image-lightbox-surface, rgb(15 23 42 / 0.82));
-			color: var(--image-lightbox-text, #f8fafc);
+			background: var(--image-thumbnail-surface, rgb(15 23 42 / 0.82));
+			color: var(--image-thumbnail-text, #f8fafc);
 			font: inherit;
 			font-size: 0.9375rem;
 			font-weight: 600;
@@ -427,12 +458,12 @@
 			transition: background-color 0.15s, border-color 0.15s;
 
 			&:hover {
-				background: color-mix(in oklab, var(--image-lightbox-surface, rgb(15 23 42 / 0.82)) 85%, #ffffff);
-				color: var(--image-lightbox-text, #f8fafc);
+				background: color-mix(in oklab, var(--image-thumbnail-surface, rgb(15 23 42 / 0.82)) 85%, #ffffff);
+				color: var(--image-thumbnail-text, #f8fafc);
 			}
 
 			&:focus-visible {
-				outline: 2px solid var(--image-lightbox-accent, #7dd3fc);
+				outline: 2px solid var(--image-thumbnail-accent, #7dd3fc);
 				outline-offset: 2px;
 			}
 
@@ -453,14 +484,14 @@
 			place-items: center;
 			min-inline-size: 2.75rem;
 			min-block-size: 2.75rem;
-			border: 1px solid var(--image-lightbox-border, rgb(255 255 255 / 0.28));
+			border: 1px solid var(--image-thumbnail-border, rgb(255 255 255 / 0.28));
 			border-radius: 9999px;
-			background: var(--image-lightbox-surface, rgb(15 23 42 / 0.82));
-			color: var(--image-lightbox-text, #f8fafc);
+			background: var(--image-thumbnail-surface, rgb(15 23 42 / 0.82));
+			color: var(--image-thumbnail-text, #f8fafc);
 			text-decoration: none;
 
 			&:focus-visible {
-				outline: 2px solid var(--image-lightbox-accent, #7dd3fc);
+				outline: 2px solid var(--image-thumbnail-accent, #7dd3fc);
 				outline-offset: 2px;
 			}
 
@@ -482,6 +513,7 @@
 		> a[data-lightbox-trigger] {
 			position: relative;
 			z-index: 1;
+			inline-size: auto;
 			cursor: default;
 			pointer-events: none;
 
@@ -507,10 +539,10 @@
 			gap: 0.25rem;
 			max-inline-size: min(46rem, 92dvw);
 			padding: 0.55rem 0.95rem;
-			border: 1px solid var(--image-lightbox-border, rgb(255 255 255 / 0.18));
+			border: 1px solid var(--image-thumbnail-border, rgb(255 255 255 / 0.18));
 			border-radius: 0.75rem;
-			background: var(--image-lightbox-surface, rgb(15 23 42 / 0.82));
-			color: var(--image-lightbox-text, #f8fafc);
+			background: var(--image-thumbnail-surface, rgb(15 23 42 / 0.82));
+			color: var(--image-thumbnail-text, #f8fafc);
 			font-size: 0.875rem;
 			line-height: 1.45;
 			font-variant-numeric: tabular-nums;
@@ -531,7 +563,7 @@
 				padding: 0;
 				margin: 0;
 				max-inline-size: none;
-				color: var(--image-lightbox-muted, #cbd5e1);
+				color: var(--image-thumbnail-muted, #cbd5e1);
 
 				> li {
 					margin: 0;

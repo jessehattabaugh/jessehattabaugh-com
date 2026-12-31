@@ -12,7 +12,6 @@ import {
 	postTime,
 	replyControl,
 } from '../../../shared/templates/compose-dialog.js';
-import { imageLightbox } from '../../../shared/templates/image-lightbox.js';
 import { geoLocation } from '../../../shared/templates/geo-location.js';
 import { geocodeCoordKey, parseCoordinate } from '../../../shared/geo-location.js';
 import { photoMetadataDetails, postBadge, postCard } from '../../../shared/templates/post-card.js';
@@ -1191,7 +1190,6 @@ export function rainbowHourFragment(data = {}) {
 		body: photoComposeForm(data),
 		attrs: html` compose-title="Post a Rainbow Photo" reply-title="Reply" compose-submit="Post rainbow photo" reply-submit="Reply"`,
 	})}
-	${imageLightbox({ id: 'rainbow-image-lightbox', scope: '[data-rainbow-photos]' })}
 	</rainbow-hour>`;
 }
 
@@ -1212,7 +1210,7 @@ export function rainbowHourPage(data = {}) {
 			<link rel="stylesheet" href="${paths.postComposer}styles.css" />
 			<link rel="stylesheet" href="${paths.composeDialog}styles.css" />
 			<link rel="stylesheet" href="${paths.geoLocation}styles.css" />
-			<link rel="stylesheet" href="${paths.imageLightbox}styles.css" />
+			<link rel="stylesheet" href="${paths.imageThumbnail}styles.css" />
 			<link rel="stylesheet" href="${paths.relativeTime}styles.css" />
 			<meta name="theme-color" content="#ebf4ff" />`,
 		scripts: html`<script type="module" src="./app.js" data-service-worker="./sw.js"></script>`,

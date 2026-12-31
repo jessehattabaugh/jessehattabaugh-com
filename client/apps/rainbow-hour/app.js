@@ -7,7 +7,7 @@ import '../../components/post-like/index.js';
 import '../../components/post-composer/index.js';
 import '../../components/compose-dialog/index.js';
 import '../../components/geo-location/index.js';
-import '../../components/image-lightbox/index.js';
+import '../../components/image-thumbnail/index.js';
 import '../../components/relative-time/index.js';
 import './threshold.js';
 import {

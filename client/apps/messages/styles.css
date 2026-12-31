@@ -109,6 +109,10 @@
 		--post-card-media-radius: 1rem;
 		--post-card-media-border: 1px solid var(--color-border);
 		--post-card-media-bg: var(--color-media-bg);
+		--image-thumbnail-radius: 1rem;
+		--image-thumbnail-border-line: 1px solid var(--color-border);
+		--image-thumbnail-bg: var(--color-media-bg);
+		--image-thumbnail-max-height: 28rem;
 		--post-card-footer-justify: space-between;
 		--post-card-footer-gap: var(--space-xs);
 
@@ -636,7 +640,7 @@
 			}
 		}
 
-		figure[data-media]:not([data-carousel-slide] figure) {
+		figure[data-media]:not([data-carousel-slide] figure, image-thumbnail figure) {
 			margin: 0;
 			img, video {
 				display: block;

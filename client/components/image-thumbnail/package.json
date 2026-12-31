@@ -1,5 +1,5 @@
 {
-	"name": "@jessehattabaugh/image-lightbox",
+	"name": "@jessehattabaugh/image-thumbnail",
 	"version": "1.0.0",
 	"type": "module",
 	"license": "MIT",
@@ -17,6 +17,7 @@
 	],
 	"files": [
 		"index.js",
+		"lightbox.js",
 		"history.js",
 		"styles.css",
 		"icons.svg",

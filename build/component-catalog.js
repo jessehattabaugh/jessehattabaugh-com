@@ -2,7 +2,7 @@ import appInstallManifest from '../client/components/app-install/custom-elements
 import codeBlockManifest from '../client/components/code-block/custom-elements.json' with { type: 'json' };
 import composeDialogManifest from '../client/components/compose-dialog/custom-elements.json' with { type: 'json' };
 import geoLocationManifest from '../client/components/geo-location/custom-elements.json' with { type: 'json' };
-import imageLightboxManifest from '../client/components/image-lightbox/custom-elements.json' with { type: 'json' };
+import imageThumbnailManifest from '../client/components/image-thumbnail/custom-elements.json' with { type: 'json' };
 import postCardManifest from '../client/components/post-card/custom-elements.json' with { type: 'json' };
 import gameKitPackage from '../client/components/game-kit/package.json' with { type: 'json' };
 import postComposerManifest from '../client/components/post-composer/custom-elements.json' with { type: 'json' };
@@ -20,7 +20,7 @@ export const componentDeclarations = new Map([
 	['code-block', declarationFor(codeBlockManifest, 'code-block')],
 	['compose-dialog', declarationFor(composeDialogManifest, 'compose-dialog')],
 	['geo-location', declarationFor(geoLocationManifest, 'geo-location')],
-	['image-lightbox', declarationFor(imageLightboxManifest, 'image-lightbox')],
+	['image-thumbnail', declarationFor(imageThumbnailManifest, 'image-thumbnail')],
 	['post-card', declarationFor(postCardManifest, 'post-card')],
 	['post-composer', declarationFor(postComposerManifest, 'post-composer')],
 	['post-like', declarationFor(postLikeManifest, 'post-like')],
@@ -68,14 +68,14 @@ export const componentCatalog = [{
 	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/geo-location',
 	description: 'Reverse-geocoded place name display for latitude/longitude coordinates with a zero-JS <data> fallback and live client-side updates.',
 }, {
-	tag: 'image-lightbox',
-	name: 'Image Lightbox',
-	path: paths.imageLightbox,
-	module: `${paths.imageLightbox}index.js`,
-	stylesheet: `${paths.imageLightbox}styles.css`,
-	manifest: `${paths.imageLightbox}custom-elements.json`,
-	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/image-lightbox',
-	description: 'Modal image lightbox with EXIF captions, light-dismiss, Back-button close, View Transition zoom, and a zero-JS :target fallback.',
+	tag: 'image-thumbnail',
+	name: 'Image Thumbnail',
+	path: paths.imageThumbnail,
+	module: `${paths.imageThumbnail}index.js`,
+	stylesheet: `${paths.imageThumbnail}styles.css`,
+	manifest: `${paths.imageThumbnail}custom-elements.json`,
+	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/image-thumbnail',
+	description: 'Rounded image thumbnail with a toggleable lightbox modal, EXIF captions, carousel navigation, Back/Forward history, View Transition zoom, and a zero-JS :target fallback.',
 }, {
 	tag: 'post-card',
 	name: 'Post Card',
@@ -84,7 +84,7 @@ export const componentCatalog = [{
 	stylesheet: `${paths.postCard}styles.css`,
 	manifest: `${paths.postCard}custom-elements.json`,
 	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/post-card',
-	description: 'Responsive post and photo card with custom badge popovers, integrated <image-lightbox> photos, and collapsible <details> photo metadata.',
+	description: 'Responsive post and photo card with custom badge popovers, integrated <image-thumbnail> photos, and collapsible <details> photo metadata.',
 }, {
 	tag: 'post-composer',
 	name: 'Post Composer',

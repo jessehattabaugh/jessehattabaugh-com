@@ -20,7 +20,7 @@ import {
 	replyControl as sharedReplyControl,
 	composeDialog,
 } from '../../../shared/templates/compose-dialog.js';
-import { imageLightbox, imageLightboxFigure } from '../../../shared/templates/image-lightbox.js';
+import { imageThumbnail } from '../../../shared/templates/image-thumbnail.js';
 import { postCard as sharedPostCard } from '../../../shared/templates/post-card.js';
 import { extractYouTubeVideos, parseYouTubeUrl } from './youtube.js';
 
@@ -113,7 +113,7 @@ function mediaAttachments(media, closeHref) {
 				${item.alt && html`<figcaption>${item.alt}</figcaption>`}
 			</figure>`;
 		}
-		return imageLightboxFigure({
+		return imageThumbnail({
 			id: item.id,
 			src,
 			alt: item.alt,
@@ -736,7 +736,6 @@ export function messagesFragment(data = {}) {
 				error,
 				body: composeBody,
 			})}</messages-compose-bridge>`}
-			${imageLightbox({ id: 'messages-image-lightbox', scope: '[data-messages]' })}
 			<p role="status" aria-label="Browser features" data-browser-status></p>
 		</article>`;
 }
@@ -767,7 +766,7 @@ export function messagesPage(data = {}) {
 			<link rel="stylesheet" href="${paths.postLike}styles.css" />
 			<link rel="stylesheet" href="${paths.postComposer}styles.css" />
 			<link rel="stylesheet" href="${paths.composeDialog}styles.css" />
-			<link rel="stylesheet" href="${paths.imageLightbox}styles.css" />
+			<link rel="stylesheet" href="${paths.imageThumbnail}styles.css" />
 			<link rel="stylesheet" href="${paths.relativeTime}styles.css" />
 			<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
 			<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
