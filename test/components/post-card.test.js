@@ -8,7 +8,7 @@ test('Post Card renders custom badge and photo details inline when wide, collaps
 	const narrowRegion = page.getByRole('region', { name: 'Narrow masonry photo post card', exact: true });
 	const textRegion = page.getByRole('region', { name: 'Standard text post card', exact: true });
 
-	// Wide photo card displays inline badge and metadata without toggles (when viewport fits >= 20rem).
+	// Wide photo card displays inline badge, rounded corners, right padding matching text, and metadata without toggles.
 	await page.setViewportSize({ width: 1024, height: 800 });
 	const wideCard = wideRegion.locator('post-card');
 	const wideTrigger = wideCard.locator('[data-badge-trigger]');
@@ -16,6 +16,19 @@ test('Post Card renders custom badge and photo details inline when wide, collaps
 	const wideSummary = wideCard.locator('details[data-photo-meta-details] > summary');
 	const wideDetails = wideCard.locator('details[data-photo-meta-details]');
 	const wideMeta = wideCard.locator('[data-photo-meta]');
+	const widePhotoImg = wideCard.locator('[data-photo-stage] figure[data-media="image"] img');
+	const wideBody = wideCard.locator('[data-post-body]');
+
+	await expect(widePhotoImg).toHaveCSS('border-top-left-radius', '16px');
+	const wideCardBox = await wideCard.boundingBox();
+	const widePhotoBox = await widePhotoImg.boundingBox();
+	const wideBodyBox = await wideBody.boundingBox();
+	if (!wideCardBox || !widePhotoBox || !wideBodyBox) { throw new Error('Expected wide card, photo, and body bounding boxes'); }
+	const photoRight = widePhotoBox.x + widePhotoBox.width;
+	const bodyRight = wideBodyBox.x + wideBodyBox.width;
+	const cardRight = wideCardBox.x + wideCardBox.width;
+	expect(Math.abs(photoRight - bodyRight)).toBeLessThanOrEqual(2);
+	expect(cardRight - photoRight).toBeGreaterThanOrEqual(10);
 
 	await expect(wideTrigger).toBeHidden();
 	await expect(wideBadgeContent).toBeVisible();
@@ -163,4 +176,99 @@ test('Post Card renders custom badge and photo details inline when wide, collaps
 			return /** @type {Window & { __postBadgeEvents?: boolean[] }} */ (window).__postBadgeEvents;
 		});
 	}).toEqual([true, false]);
+});
+
+test('Post Card renders multiple photos in a 25%-peek carousel opening directly into a navigable lightbox with Back/Forward history', async ({ page, javaScriptEnabled }) => {
+	await page.goto(paths.postCard);
+	const region = page.getByRole('region', { name: 'Multi-photo carousel post card', exact: true });
+	const card = region.locator('post-card');
+	const track = card.locator('[data-carousel-track]');
+	const slides = card.locator('[data-carousel-slide]');
+	await expect(slides).toHaveCount(3);
+
+	const img1 = slides.nth(0).locator('img');
+	const img2 = slides.nth(1).locator('img');
+	await expect(img1).toHaveCSS('border-top-left-radius', '16px');
+	await expect(img2).toHaveCSS('border-top-left-radius', '16px');
+
+	await track.evaluate((el) => {
+		el.scrollIntoView({ block: 'center', behavior: 'instant' });
+	});
+	const trackBox = await track.boundingBox();
+	const slide1Box = await slides.nth(0).boundingBox();
+	const slide2Box = await slides.nth(1).boundingBox();
+	if (!trackBox || !slide1Box || !slide2Box) { throw new Error('Expected carousel track and slide bounding boxes'); }
+
+	// Slides sit side by side with ~25% of the second image visible on the right.
+	expect(slide2Box.x).toBeGreaterThan(slide1Box.x);
+	expect(Math.abs(slide2Box.y - slide1Box.y)).toBeLessThan(4);
+	const visibleSecondWidth = (trackBox.x + trackBox.width) - slide2Box.x;
+	const visibleSecondFraction = visibleSecondWidth / slide2Box.width;
+	expect(visibleSecondFraction).toBeGreaterThanOrEqual(0.22);
+	expect(visibleSecondFraction).toBeLessThanOrEqual(0.28);
+
+	// Clicking directly on the visible peeking portion of thumbnail 2 opens image 2 in the lightbox.
+	if (javaScriptEnabled) {
+		await expect(card.locator('image-lightbox[data-auto-lightbox]:defined')).toHaveCount(1);
+	}
+	await page.mouse.click(slide2Box.x + visibleSecondWidth / 2, slide2Box.y + slide2Box.height / 2);
+
+	if (javaScriptEnabled) {
+		const dialog = card.getByRole('dialog', { name: 'Image viewer', exact: true });
+		const counter = dialog.locator('[data-lightbox-counter]');
+		await expect(dialog).toBeVisible();
+		await expect(page).toHaveURL(/#media-demo-carousel-2$/);
+		await expect(counter).toHaveText('2 / 3');
+
+		const modalBox = await dialog.locator('img[data-lightbox-image]').boundingBox();
+		if (!modalBox) { throw new Error('Expected lightbox modal image bounding box'); }
+		expect(modalBox.width).toBeGreaterThanOrEqual(slide2Box.width);
+
+		await dialog.getByRole('button', { name: 'Next image', exact: true }).click();
+		await expect(page).toHaveURL(/#media-demo-carousel-3$/);
+		await expect(counter).toHaveText('3 / 3');
+
+		// Browser Back and Forward navigate between carousel images in the lightbox.
+		await page.goBack();
+		await expect(page).toHaveURL(/#media-demo-carousel-2$/);
+		await expect(counter).toHaveText('2 / 3');
+		await page.goForward();
+		await expect(page).toHaveURL(/#media-demo-carousel-3$/);
+		await expect(counter).toHaveText('3 / 3');
+
+		// Close unwinds history cleanly back to the page without a media hash.
+		await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+		await expect(dialog).toBeHidden();
+		await expect(page).toHaveURL(new RegExp(`${paths.postCard}$`));
+
+		// Clicking thumbnail 1 directly opens image 1.
+		await card.getByRole('link', { name: 'View full image: Carousel photo one', exact: true }).click();
+		await expect(dialog).toBeVisible();
+		await expect(page).toHaveURL(/#media-demo-carousel-1$/);
+		await expect(counter).toHaveText('1 / 3');
+		await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+		await expect(dialog).toBeHidden();
+
+		// Inline carousel controls advance slides and update active marker state.
+		await card.getByRole('button', { name: 'Next photo', exact: true }).click();
+		await expect(card.getByRole('button', { name: 'Go to photo 2 of 3', exact: true })).toHaveAttribute('aria-current', 'true');
+		await expect.poll(() => {
+			return track.evaluate((el) => { return el.scrollLeft; });
+		}).toBeGreaterThan(0);
+		return;
+	}
+
+	// No-JS :target carousel fallback opens image 2 and supports Prev/Next + Back/Forward.
+	const figure2 = card.locator('figure[data-lightbox-item="media-demo-carousel-2"]');
+	const figure3 = card.locator('figure[data-lightbox-item="media-demo-carousel-3"]');
+	await expect(page).toHaveURL(/#media-demo-carousel-2$/);
+	await expect(figure2.locator('[data-lightbox-counter]')).toHaveText('2 / 3');
+	await figure2.getByRole('link', { name: 'Next image', exact: true }).click();
+	await expect(page).toHaveURL(/#media-demo-carousel-3$/);
+	await expect(figure3.locator('[data-lightbox-counter]')).toHaveText('3 / 3');
+	await page.goBack();
+	await expect(page).toHaveURL(/#media-demo-carousel-2$/);
+	await expect(figure2.locator('[data-lightbox-counter]')).toBeVisible();
+	await figure2.getByRole('link', { name: 'Close image', exact: true }).click();
+	await expect(page).toHaveURL(/#post-card-carousel$/);
 });

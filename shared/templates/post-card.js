@@ -1,5 +1,9 @@
 import { html } from '../html.js';
+import { paths } from '../routes.js';
 import { imageLightboxFigure } from './image-lightbox.js';
+
+const prevIcon = html`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="${paths.imageLightbox}icons.svg#prev" /></svg>`;
+const nextIcon = html`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="${paths.imageLightbox}icons.svg#next" /></svg>`;
 
 /**
  * @typedef {object} PostCardPhoto
@@ -49,15 +53,78 @@ export function photoMetadataDetails(items, { summary = 'Photo details', label =
 }
 
 /**
+ * Render a single lightbox photo or a multi-image side-by-side peek carousel.
+ * @param {string} postId
+ * @param {PostCardPhoto[]} photoList
+ */
+function renderPhotoStageContent(postId, photoList) {
+	if (photoList.length === 1) {
+		const [item] = photoList;
+		return imageLightboxFigure({
+			id: item.id ?? postId,
+			src: item.src,
+			alt: item.alt,
+			width: item.width,
+			height: item.height,
+			exif: item.exif,
+			location: item.location,
+			closeHref: item.closeHref ?? `#post-${postId}`,
+			lazy: item.lazy,
+		});
+	}
+
+	const slideIds = photoList.map((item, index) => {
+		return item.id ?? `${postId}-${index + 1}`;
+	});
+	const total = photoList.length;
+
+	return html`<div data-post-carousel role="region" aria-roledescription="carousel" aria-label="Post photos" data-lightbox-gallery>
+		<div data-carousel-track tabindex="0" role="group" aria-label="Photos">
+			${photoList.map((item, index) => {
+				return html`<div data-carousel-slide role="group" aria-roledescription="slide" aria-label="${index + 1} of ${total}">
+					${imageLightboxFigure({
+						id: slideIds[index],
+						src: item.src,
+						alt: item.alt,
+						width: item.width,
+						height: item.height,
+						exif: item.exif,
+						location: item.location,
+						closeHref: item.closeHref ?? `#post-${postId}`,
+						prevHref: index > 0 ? `#media-${slideIds[index - 1]}` : null,
+						nextHref: index < total - 1 ? `#media-${slideIds[index + 1]}` : null,
+						position: index + 1,
+						total,
+						lazy: item.lazy,
+					})}
+				</div>`;
+			})}
+		</div>
+		<div data-carousel-controls>
+			<button type="button" data-carousel-prev aria-label="Previous photo" disabled>${prevIcon}</button>
+			<div data-carousel-markers role="group" aria-label="Choose a photo">
+				${photoList.map((_, index) => {
+					return html`<button type="button" data-carousel-marker="${index}" aria-label="Go to photo ${index + 1} of ${total}"${index === 0 && html` aria-current="true"`}></button>`;
+				})}
+			</div>
+			<button type="button" data-carousel-next aria-label="Next photo">${nextIcon}</button>
+		</div>
+		<p class="sr-only" role="status" aria-live="polite" data-carousel-status></p>
+	</div>`;
+}
+
+/**
  * Shared `<post-card>` shell wrapping a semantic `<article data-post>`.
- * Photos passed via `photo` are rendered with `<image-lightbox>` figure markup so they enlarge cleanly.
+ * Photos passed via `photo` or `photos` are rendered with rounded corners and `<image-lightbox>`
+ * figure markup; multiple photos display side-by-side in a peek carousel.
  * @param {object} opts
  * @param {string} opts.id Post identifier used for `id="post-${id}"` and `data-post`.
  * @param {import('../html.js').Raw} opts.avatar Avatar element rendered in the rail column.
  * @param {import('../html.js').Raw} opts.header Post header content (author, badges, timestamps, actions).
  * @param {import('../html.js').Raw | string | null} [opts.body] Optional body content.
- * @param {PostCardPhoto | null} [opts.photo] Optional primary photo rendered as an expandable `<image-lightbox>` figure inside `[data-photo-stage]`.
- * @param {import('../html.js').Raw | null} [opts.stage] Optional custom stage markup when `photo` is not used.
+ * @param {PostCardPhoto | null} [opts.photo] Optional single primary photo rendered inside `[data-photo-stage]`.
+ * @param {PostCardPhoto[] | null} [opts.photos] Optional list of photos; 2+ photos render a side-by-side carousel with lightbox navigation.
+ * @param {import('../html.js').Raw | null} [opts.stage] Optional custom stage markup when `photo`/`photos` are not used.
  * @param {import('../html.js').Raw | null} [opts.badge] Optional custom post badge markup (such as `postBadge(...)`), overlaid on `photo`/`stage` or shown inline when no stage is present.
  * @param {import('../html.js').Raw | null} [opts.media] Optional additional media attachments, embeds, or link previews.
  * @param {import('../html.js').Raw | null} [opts.meta] Optional collapsible photo metadata disclosure.
@@ -72,6 +139,7 @@ export function postCard({
 	header,
 	body = null,
 	photo = null,
+	photos = null,
 	stage = null,
 	badge = null,
 	media = null,
@@ -81,19 +149,15 @@ export function postCard({
 	threadNext = false,
 	masonryCard = false,
 }) {
-	const stageContent = photo
-		? imageLightboxFigure({
-			id: photo.id ?? id,
-			src: photo.src,
-			alt: photo.alt,
-			width: photo.width,
-			height: photo.height,
-			exif: photo.exif,
-			location: photo.location,
-			closeHref: photo.closeHref ?? `#post-${id}`,
-			lazy: photo.lazy,
-		})
-		: stage;
+	/** @type {PostCardPhoto[]} */
+	let photoList = [];
+	if (photos?.length) {
+		photoList = photos;
+	} else if (photo) {
+		photoList = [photo];
+	}
+	const isCarousel = photoList.length > 1;
+	const stageContent = photoList.length ? renderPhotoStageContent(id, photoList) : stage;
 	return html`<post-card><article id="post-${id}" data-post="${id}"${threadPrev && html` data-thread-prev`}${threadNext && html` data-thread-next`}${masonryCard && html` data-masonry-card`}>
 		<div data-post-avatar>
 			${avatar}
@@ -102,7 +166,7 @@ export function postCard({
 		<div data-post-content>
 			<header>${header}</header>
 			${body}
-			${stageContent && html`<div data-photo-stage>${stageContent}${badge}</div>`}
+			${stageContent && html`<div data-photo-stage${isCarousel && html` data-photo-carousel`}>${stageContent}${badge}</div>`}
 			${!stageContent && badge}
 			${media}
 			${meta}
