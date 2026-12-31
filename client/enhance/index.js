@@ -27,6 +27,9 @@ function upgradeElements() {
 	if (!customElements.get('geo-location') && document.querySelector('geo-location')) {
 		import('../components/geo-location/index.js').catch((error) => { console.error('Geo location enhancement unavailable', error); });
 	}
+	if (!customElements.get('image-carousel') && document.querySelector('image-carousel')) {
+		import('../components/image-carousel/index.js').catch((error) => { console.error('Image carousel enhancement unavailable', error); });
+	}
 	if (!customElements.get('image-thumbnail') && document.querySelector('image-thumbnail')) {
 		import('../components/image-thumbnail/index.js').catch((error) => { console.error('Image thumbnail enhancement unavailable', error); });
 	}

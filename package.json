@@ -55,6 +55,7 @@
 		"./components/code-block": "./client/components/code-block/index.js",
 		"./components/compose-dialog": "./client/components/compose-dialog/index.js",
 		"./components/geo-location": "./client/components/geo-location/index.js",
+		"./components/image-carousel": "./client/components/image-carousel/index.js",
 		"./components/image-thumbnail": "./client/components/image-thumbnail/index.js",
 		"./components/post-card": "./client/components/post-card/index.js",
 		"./components/post-composer": "./client/components/post-composer/index.js",

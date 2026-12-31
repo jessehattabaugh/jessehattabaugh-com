@@ -2,6 +2,7 @@ import appInstallManifest from '../client/components/app-install/custom-elements
 import codeBlockManifest from '../client/components/code-block/custom-elements.json' with { type: 'json' };
 import composeDialogManifest from '../client/components/compose-dialog/custom-elements.json' with { type: 'json' };
 import geoLocationManifest from '../client/components/geo-location/custom-elements.json' with { type: 'json' };
+import imageCarouselManifest from '../client/components/image-carousel/custom-elements.json' with { type: 'json' };
 import imageThumbnailManifest from '../client/components/image-thumbnail/custom-elements.json' with { type: 'json' };
 import postCardManifest from '../client/components/post-card/custom-elements.json' with { type: 'json' };
 import gameKitPackage from '../client/components/game-kit/package.json' with { type: 'json' };
@@ -20,6 +21,7 @@ export const componentDeclarations = new Map([
 	['code-block', declarationFor(codeBlockManifest, 'code-block')],
 	['compose-dialog', declarationFor(composeDialogManifest, 'compose-dialog')],
 	['geo-location', declarationFor(geoLocationManifest, 'geo-location')],
+	['image-carousel', declarationFor(imageCarouselManifest, 'image-carousel')],
 	['image-thumbnail', declarationFor(imageThumbnailManifest, 'image-thumbnail')],
 	['post-card', declarationFor(postCardManifest, 'post-card')],
 	['post-composer', declarationFor(postComposerManifest, 'post-composer')],
@@ -68,6 +70,15 @@ export const componentCatalog = [{
 	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/geo-location',
 	description: 'Reverse-geocoded place name display for latitude/longitude coordinates with a zero-JS <data> fallback and live client-side updates.',
 }, {
+	tag: 'image-carousel',
+	name: 'Image Carousel',
+	path: paths.imageCarousel,
+	module: `${paths.imageCarousel}index.js`,
+	stylesheet: `${paths.imageCarousel}styles.css`,
+	manifest: `${paths.imageCarousel}custom-elements.json`,
+	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/image-carousel',
+	description: 'Horizontal scroll-snapping image peek carousel (25% of the next image visible on the right) with accessible controls, markers, and live slide announcements.',
+}, {
 	tag: 'image-thumbnail',
 	name: 'Image Thumbnail',
 	path: paths.imageThumbnail,
@@ -84,7 +95,7 @@ export const componentCatalog = [{
 	stylesheet: `${paths.postCard}styles.css`,
 	manifest: `${paths.postCard}custom-elements.json`,
 	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/post-card',
-	description: 'Responsive post and photo card with custom badge popovers, integrated <image-thumbnail> photos, and collapsible <details> photo metadata.',
+	description: 'Responsive post and photo card with custom badge popovers, integrated <image-thumbnail> and <image-carousel> photos, and collapsible <details> photo metadata.',
 }, {
 	tag: 'post-composer',
 	name: 'Post Composer',

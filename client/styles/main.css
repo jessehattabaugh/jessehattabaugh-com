@@ -1,5 +1,5 @@
 /* Site stylesheet: Frutiger Aero / glassmorphic theme and layout layers after base.css. */
-@layer reset, web-counter, base, layout, code-block, game-kit, app-install, push-subscription, site-account, image-thumbnail, post-card, relative-time, components;
+@layer reset, web-counter, base, layout, code-block, game-kit, app-install, push-subscription, site-account, image-thumbnail, image-carousel, post-card, relative-time, components;
 
 @font-face {
 	font-family: 'Plus Jakarta Sans';
@@ -1390,10 +1390,13 @@
 				align-items: flex-start;
 				gap: 0.75rem;
 			}
-			image-thumbnail:not(post-card image-thumbnail) {
+			image-thumbnail:not(post-card image-thumbnail, image-carousel image-thumbnail) {
 				max-inline-size: 16rem;
 			}
-			figure[data-lightbox-item]:not(post-card figure) img {
+			image-carousel {
+				max-inline-size: 36rem;
+			}
+			figure[data-lightbox-item]:not(post-card figure, image-carousel figure) img {
 				max-inline-size: 16rem;
 				block-size: auto;
 				border-radius: var(--radius);

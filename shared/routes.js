@@ -193,6 +193,12 @@ export const routes = {
 		template: ['build/templates/game-kit.js', 'gameKit'],
 		heading: 'Game Kit',
 	},
+	imageCarousel: {
+		path: '/components/image-carousel/',
+		template: ['build/templates/components.js', 'imageCarouselPage'],
+		heading: 'Image Carousel',
+		sitemap: true,
+	},
 	imageLightbox: {
 		path: '/components/image-lightbox/',
 		redirect: 'imageThumbnail',

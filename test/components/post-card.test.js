@@ -182,9 +182,14 @@ test('Post Card renders multiple photos in a 25%-peek carousel opening directly 
 	await page.goto(paths.postCard);
 	const region = page.getByRole('region', { name: 'Multi-photo carousel post card', exact: true });
 	const card = region.locator('post-card');
-	const track = card.locator('[data-carousel-track]');
-	const slides = card.locator('[data-carousel-slide]');
+	const carousel = card.locator('image-carousel');
+	const track = carousel.locator('[data-carousel-track]');
+	const slides = carousel.locator('[data-carousel-slide]');
+	await expect(carousel).toHaveCount(1);
 	await expect(slides).toHaveCount(3);
+	if (javaScriptEnabled) {
+		await expect(card.locator('image-carousel:defined')).toHaveCount(1);
+	}
 
 	const img1 = slides.nth(0).locator('img');
 	const img2 = slides.nth(1).locator('img');

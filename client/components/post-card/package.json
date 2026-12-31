@@ -4,6 +4,7 @@
 	"type": "module",
 	"license": "MIT",
 	"dependencies": {
+		"@jessehattabaugh/image-carousel": "1.0.0",
 		"@jessehattabaugh/image-thumbnail": "1.0.0"
 	},
 	"customElements": "./custom-elements.json",

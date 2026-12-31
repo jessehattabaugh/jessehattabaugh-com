@@ -1,22 +1,9 @@
 import { html } from '../html.js';
-import { paths } from '../routes.js';
+import { imageCarousel } from './image-carousel.js';
 import { imageThumbnail } from './image-thumbnail.js';
 
-const prevIcon = html`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="${paths.imageThumbnail}icons.svg#prev" /></svg>`;
-const nextIcon = html`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="${paths.imageThumbnail}icons.svg#next" /></svg>`;
-
 /**
- * @typedef {object} PostCardPhoto
- * @property {string} [id] Optional image identifier used for the lightbox figure anchor (defaults to the card `id`).
- * @property {string} src Image source URL.
- * @property {string} [alt] Image alternative text.
- * @property {number | null} [width] Intrinsic image width in pixels.
- * @property {number | null} [height] Intrinsic image height in pixels.
- * @property {import('../media/exif.js').PhotoExif | null} [exif] Validated non-GPS EXIF metadata shown in the lightbox caption.
- * @property {{ latitude: number, longitude: number, label?: string | null, resolved?: boolean, endpoint?: string, precision?: number } | null} [location] Optional geocoded location metadata shown in the lightbox caption.
- * @property {string} [closeHref] Fallback URL navigated to when dismissing in no-JS `:target` mode (defaults to `#post-${id}`).
- * @property {boolean} [lightbox] Enable expandable modal lightbox for this photo (defaults to `true`).
- * @property {boolean} [lazy] Use lazy image loading (defaults to `true`).
+ * @typedef {import('./image-carousel.js').CarouselImage} PostCardPhoto
  */
 
 /**
@@ -54,7 +41,7 @@ export function photoMetadataDetails(items, { summary = 'Photo details', label =
 }
 
 /**
- * Render a single lightbox photo or a multi-image side-by-side peek carousel.
+ * Render a single `<image-thumbnail>` or a multi-image `<image-carousel>`.
  * @param {string} postId
  * @param {PostCardPhoto[]} photoList
  */
@@ -75,58 +62,24 @@ function renderPhotoStageContent(postId, photoList) {
 		});
 	}
 
-	const slideIds = photoList.map((item, index) => {
-		return item.id ?? `${postId}-${index + 1}`;
+	return imageCarousel({
+		id: postId,
+		images: photoList,
+		label: 'Post photos',
+		closeHref: `#post-${postId}`,
 	});
-	const total = photoList.length;
-
-	return html`<div data-post-carousel role="region" aria-roledescription="carousel" aria-label="Post photos" data-lightbox-gallery>
-		<div data-carousel-track tabindex="0" role="group" aria-label="Photos">
-			${photoList.map((item, index) => {
-				return html`<div data-carousel-slide role="group" aria-roledescription="slide" aria-label="${index + 1} of ${total}">
-					${imageThumbnail({
-						id: slideIds[index],
-						src: item.src,
-						alt: item.alt,
-						width: item.width,
-						height: item.height,
-						exif: item.exif,
-						location: item.location,
-						closeHref: item.closeHref ?? `#post-${postId}`,
-						prevHref: index > 0 ? `#media-${slideIds[index - 1]}` : null,
-						nextHref: index < total - 1 ? `#media-${slideIds[index + 1]}` : null,
-						position: index + 1,
-						total,
-						lightbox: item.lightbox ?? true,
-						lazy: item.lazy,
-					})}
-				</div>`;
-			})}
-		</div>
-		<div data-carousel-controls>
-			<button type="button" data-carousel-prev aria-label="Previous photo" disabled>${prevIcon}</button>
-			<div data-carousel-markers role="group" aria-label="Choose a photo">
-				${photoList.map((_, index) => {
-					return html`<button type="button" data-carousel-marker="${index}" aria-label="Go to photo ${index + 1} of ${total}"${index === 0 && html` aria-current="true"`}></button>`;
-				})}
-			</div>
-			<button type="button" data-carousel-next aria-label="Next photo">${nextIcon}</button>
-		</div>
-		<p class="sr-only" role="status" aria-live="polite" data-carousel-status></p>
-	</div>`;
 }
 
 /**
  * Shared `<post-card>` shell wrapping a semantic `<article data-post>`.
- * Photos passed via `photo` or `photos` are rendered with `<image-thumbnail>` elements;
- * multiple photos display side-by-side in a peek carousel.
+ * Photos passed via `photo` or `photos` compose `<image-thumbnail>` and `<image-carousel>`.
  * @param {object} opts
  * @param {string} opts.id Post identifier used for `id="post-${id}"` and `data-post`.
  * @param {import('../html.js').Raw} opts.avatar Avatar element rendered in the rail column.
  * @param {import('../html.js').Raw} opts.header Post header content (author, badges, timestamps, actions).
  * @param {import('../html.js').Raw | string | null} [opts.body] Optional body content.
  * @param {PostCardPhoto | null} [opts.photo] Optional single primary photo rendered inside `[data-photo-stage]`.
- * @param {PostCardPhoto[] | null} [opts.photos] Optional list of photos; 2+ photos render a side-by-side carousel with lightbox navigation.
+ * @param {PostCardPhoto[] | null} [opts.photos] Optional list of photos; 2+ photos render an `<image-carousel>`.
  * @param {import('../html.js').Raw | null} [opts.stage] Optional custom stage markup when `photo`/`photos` are not used.
  * @param {import('../html.js').Raw | null} [opts.badge] Optional custom post badge markup (such as `postBadge(...)`), overlaid on `photo`/`stage` or shown inline when no stage is present.
  * @param {import('../html.js').Raw | null} [opts.media] Optional additional media attachments, embeds, or link previews.

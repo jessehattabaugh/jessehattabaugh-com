@@ -1,0 +1,170 @@
+/* Self-contained styling for <image-carousel>: 80% slide width reveals 25% of the next image on the right. */
+@layer image-carousel {
+	image-carousel {
+		display: block;
+		min-inline-size: 0;
+	}
+
+	image-carousel [data-carousel-region] {
+		display: grid;
+		gap: 0.35rem;
+		min-inline-size: 0;
+	}
+
+	image-carousel [data-carousel-track] {
+		display: flex;
+		gap: var(--image-carousel-gap, 0.5rem);
+		overflow-x: auto;
+		scroll-snap-type: x mandatory;
+		overscroll-behavior-x: contain;
+		touch-action: manipulation;
+		border-radius: var(--image-carousel-radius, 1rem);
+
+		&:focus-visible {
+			outline: 2px solid var(--image-carousel-accent, var(--color-accent, Highlight));
+			outline-offset: 2px;
+		}
+	}
+
+	@media (scripting: enabled) {
+		image-carousel [data-carousel-track] {
+			scrollbar-width: none;
+
+			&::-webkit-scrollbar {
+				display: none;
+			}
+		}
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		image-carousel [data-carousel-track] {
+			scroll-behavior: smooth;
+		}
+	}
+
+	image-carousel [data-carousel-slide] {
+		flex: 0 0 calc((100% - var(--image-carousel-gap, 0.5rem)) * 0.8);
+		min-inline-size: 0;
+		scroll-snap-align: start;
+		--image-thumbnail-aspect: var(--image-carousel-aspect, 4 / 3);
+		--image-thumbnail-max-height: var(--image-carousel-max-height, 24rem);
+		--image-thumbnail-radius: var(--image-carousel-radius, 1rem);
+	}
+
+	image-carousel [data-carousel-controls] {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+	}
+
+	image-carousel [data-carousel-prev],
+	image-carousel [data-carousel-next] {
+		display: inline-grid;
+		place-items: center;
+		flex: none;
+		min-inline-size: 2.75rem;
+		min-block-size: 2.75rem;
+		padding: 0;
+		border: 1px solid var(--image-carousel-border, color-mix(in oklab, currentColor 20%, transparent));
+		border-radius: 9999px;
+		background: var(--image-carousel-control-bg, light-dark(rgb(255 255 255 / 0.9), rgb(15 23 42 / 0.85)));
+		color: var(--image-carousel-text, var(--color-text, CanvasText));
+		cursor: pointer;
+		touch-action: manipulation;
+		transition: opacity 0.15s, background-color 0.15s;
+
+		&:disabled {
+			opacity: 0.35;
+			cursor: not-allowed;
+		}
+
+		&:focus-visible {
+			outline: 2px solid var(--image-carousel-accent, var(--color-accent, Highlight));
+			outline-offset: 2px;
+		}
+
+		> svg {
+			display: block;
+			inline-size: 1.125rem;
+			block-size: 1.125rem;
+		}
+	}
+
+	image-carousel [data-carousel-markers] {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.125rem;
+		flex: 1;
+
+		> button {
+			min-inline-size: 2rem;
+			min-block-size: 2.75rem;
+			padding: 0;
+			border: 0;
+			background: transparent;
+			display: inline-grid;
+			place-items: center;
+			cursor: pointer;
+			touch-action: manipulation;
+
+			&::before {
+				content: '';
+				inline-size: 0.45rem;
+				block-size: 0.45rem;
+				border-radius: 9999px;
+				background: color-mix(in oklab, var(--image-carousel-muted, currentColor) 45%, transparent);
+				transition: inline-size 0.15s, background-color 0.15s;
+			}
+
+			&[aria-current='true']::before {
+				inline-size: 1.25rem;
+				background: var(--image-carousel-accent, var(--color-accent, LinkText));
+			}
+
+			&:focus-visible {
+				outline: 2px solid var(--image-carousel-accent, var(--color-accent, Highlight));
+				outline-offset: -4px;
+				border-radius: 9999px;
+			}
+		}
+	}
+
+	@media (scripting: none) {
+		image-carousel [data-carousel-track]:has(figure[data-lightbox-item]:target) {
+			overflow: visible;
+		}
+
+		image-carousel [data-carousel-controls] {
+			display: none;
+		}
+	}
+
+	@media (forced-colors: active) {
+		image-carousel [data-carousel-prev],
+		image-carousel [data-carousel-next] {
+			border: 1px solid ButtonText;
+			background: ButtonFace;
+			color: ButtonText;
+		}
+
+		image-carousel [data-carousel-markers] > button::before {
+			background: ButtonText;
+			opacity: 0.5;
+		}
+
+		image-carousel [data-carousel-markers] > button[aria-current='true']::before {
+			background: Highlight;
+			opacity: 1;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		image-carousel [data-carousel-prev],
+		image-carousel [data-carousel-next],
+		image-carousel [data-carousel-markers] > button::before {
+			transition: none;
+		}
+	}
+}

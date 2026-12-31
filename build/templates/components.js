@@ -3,6 +3,7 @@ import { appInstall } from '../../shared/templates/app-install.js';
 import { codeBlockHead, codeExample } from '../../shared/templates/code-example.js';
 import { composeDialog, postAuthor, postAvatar, postTime, replyControl } from '../../shared/templates/compose-dialog.js';
 import { geoLocation } from '../../shared/templates/geo-location.js';
+import { imageCarousel } from '../../shared/templates/image-carousel.js';
 import { imageThumbnail } from '../../shared/templates/image-thumbnail.js';
 import { photoMetadataDetails, postBadge, postCard } from '../../shared/templates/post-card.js';
 import { html } from '../../shared/html.js';
@@ -17,7 +18,7 @@ import { componentCatalog, componentDeclarations } from '../component-catalog.js
 import { apiTable } from '../shared/cem-docs.js';
 import { breadcrumb } from '../shared/breadcrumb.js';
 
-const componentsHead = html`${codeBlockHead}<link rel="stylesheet" href="${paths.appInstall}styles.css" /><link rel="stylesheet" href="${paths.pushSubscription}styles.css" /><link rel="stylesheet" href="${paths.siteAccount}styles.css" /><link rel="stylesheet" href="${paths.imageThumbnail}styles.css" /><link rel="stylesheet" href="${paths.postCard}styles.css" /><link rel="stylesheet" href="${paths.postLike}styles.css" /><link rel="stylesheet" href="${paths.postComposer}styles.css" /><link rel="stylesheet" href="${paths.composeDialog}styles.css" /><link rel="stylesheet" href="${paths.geoLocation}styles.css" /><link rel="stylesheet" href="${paths.relativeTime}styles.css" />`;
+const componentsHead = html`${codeBlockHead}<link rel="stylesheet" href="${paths.appInstall}styles.css" /><link rel="stylesheet" href="${paths.pushSubscription}styles.css" /><link rel="stylesheet" href="${paths.siteAccount}styles.css" /><link rel="stylesheet" href="${paths.imageThumbnail}styles.css" /><link rel="stylesheet" href="${paths.imageCarousel}styles.css" /><link rel="stylesheet" href="${paths.postCard}styles.css" /><link rel="stylesheet" href="${paths.postLike}styles.css" /><link rel="stylesheet" href="${paths.postComposer}styles.css" /><link rel="stylesheet" href="${paths.composeDialog}styles.css" /><link rel="stylesheet" href="${paths.geoLocation}styles.css" /><link rel="stylesheet" href="${paths.relativeTime}styles.css" />`;
 
 const sampleExif = {
 	camera: 'Fujifilm X-T5',
@@ -64,6 +65,37 @@ const showcases = new Map([
 			label: 'Portland, OR',
 			resolved: true,
 			endpoint: paths.geocode,
+		});
+	}],
+	['image-carousel', () => {
+		return imageCarousel({
+			id: 'catalog-carousel',
+			label: 'Sample photos',
+			closeHref: paths.components,
+			images: [
+				{
+					id: 'catalog-carousel-1',
+					src: paths.portrait,
+					alt: 'Sample carousel photo one',
+					width: 640,
+					height: 805,
+					exif: sampleExif,
+				},
+				{
+					id: 'catalog-carousel-2',
+					src: `${paths.messages}banner.webp`,
+					alt: 'Sample carousel photo two',
+					width: 1200,
+					height: 400,
+				},
+				{
+					id: 'catalog-carousel-3',
+					src: paths.heroArtLight,
+					alt: 'Sample carousel photo three',
+					width: 1024,
+					height: 1024,
+				},
+			],
 		});
 	}],
 	['image-thumbnail', () => {
@@ -462,6 +494,109 @@ export function geoLocationPage() {
 		</article>` });
 }
 
+export function imageCarouselPage() {
+	const api = componentDeclarations.get('image-carousel');
+	const demoImages = [
+		{
+			id: 'standalone-carousel-1',
+			src: paths.portrait,
+			alt: 'Carousel slide one',
+			width: 640,
+			height: 805,
+			exif: sampleExif,
+			lazy: false,
+		},
+		{
+			id: 'standalone-carousel-2',
+			src: `${paths.messages}banner.webp`,
+			alt: 'Carousel slide two',
+			width: 1200,
+			height: 400,
+			lazy: false,
+		},
+		{
+			id: 'standalone-carousel-3',
+			src: paths.heroArtLight,
+			alt: 'Carousel slide three',
+			width: 1024,
+			height: 1024,
+			lazy: false,
+		},
+	];
+	return layout({ head: componentsHead, title: 'Image Carousel', path: paths.imageCarousel,
+		description: 'Display side-by-side images in a horizontal scroll-snapping peek carousel (25% of the next image visible on the right) with accessible controls, markers, and optional lightbox viewing.',
+		body: html`<article data-components>
+			${breadcrumb([{ label: 'All components', href: paths.components }, { label: 'Image Carousel', href: paths.imageCarousel }])}
+			<h1>Image Carousel</h1>
+			<p>${api?.description ?? 'Displays a row of images in a scroll-snapping horizontal peek carousel where 25% of the next image peeks in on the right.'}</p>
+			<section aria-labelledby="image-carousel-lightbox">
+				<h2 id="image-carousel-lightbox">Carousel with lightbox thumbnails</h2>
+				<div data-live-example>
+					${imageCarousel({
+						id: 'standalone-carousel',
+						images: demoImages,
+						label: 'Standalone photos',
+						closeHref: '#image-carousel-lightbox',
+					})}
+				</div>
+				<p>Each slide uses <code>&lt;image-thumbnail lightbox&gt;</code>, so clicking any thumbnail directly (including the 25% peeking second slide) opens that photo in the full-width modal viewer with Back/Forward history.</p>
+			</section>
+			<section aria-labelledby="image-carousel-plain">
+				<h2 id="image-carousel-plain">Carousel without lightbox</h2>
+				<div data-live-example>
+					${imageCarousel({
+						id: 'plain-carousel',
+						label: 'Static thumbnails',
+						lightbox: false,
+						images: [
+							{ id: 'plain-carousel-1', src: paths.portrait, alt: 'Plain slide one', width: 640, height: 805, lazy: false },
+							{ id: 'plain-carousel-2', src: `${paths.messages}banner.webp`, alt: 'Plain slide two', width: 1200, height: 400, lazy: false },
+							{ id: 'plain-carousel-3', src: paths.heroArtLight, alt: 'Plain slide three', width: 1024, height: 1024, lazy: false },
+						],
+					})}
+				</div>
+				<p>Pass <code>lightbox: false</code> (or omit the <code>lightbox</code> attribute on child <code>&lt;image-thumbnail&gt;</code> elements) to display a scrollable peek carousel without opening a modal viewer.</p>
+			</section>
+			<section aria-labelledby="image-carousel-usage">
+				<h2 id="image-carousel-usage">Usage</h2>
+				${code('Image Carousel HTML', 'HTML', `<link rel="stylesheet" href="../image-thumbnail/styles.css">
+<link rel="stylesheet" href="./styles.css">
+<script type="module" src="../image-thumbnail/index.js"></script>
+<script type="module" src="./index.js"></script>
+
+<image-carousel>
+	<div data-carousel-region role="region" aria-roledescription="carousel" aria-label="Photos">
+		<div data-carousel-track tabindex="0" role="group" aria-label="Photos">
+			<div data-carousel-slide role="group" aria-roledescription="slide" aria-label="1 of 2">
+				<image-thumbnail lightbox>…</image-thumbnail>
+			</div>
+			<div data-carousel-slide role="group" aria-roledescription="slide" aria-label="2 of 2">
+				<image-thumbnail lightbox>…</image-thumbnail>
+			</div>
+		</div>
+		<div data-carousel-controls>
+			<button type="button" data-carousel-prev aria-label="Previous photo" disabled>Prev</button>
+			<div data-carousel-markers role="group" aria-label="Choose a photo">
+				<button type="button" data-carousel-marker="0" aria-label="Go to photo 1 of 2" aria-current="true"></button>
+				<button type="button" data-carousel-marker="1" aria-label="Go to photo 2 of 2"></button>
+			</div>
+			<button type="button" data-carousel-next aria-label="Next photo">Next</button>
+		</div>
+		<p class="sr-only" role="status" aria-live="polite" data-carousel-status></p>
+	</div>
+</image-carousel>`)}
+				<p>Keep <code>styles.css</code> and <code>icons.svg</code> next to <code>index.js</code>. Slide width is sized so exactly 25% of the next image peeks in on the right regardless of container width. Without JavaScript, the track stays natively scrollable with CSS scroll snapping, and controls remain hidden.</p>
+			</section>
+			${api && html`<section aria-labelledby="image-carousel-api">
+				<h2 id="image-carousel-api">API</h2>
+				${apiTable('Events', api.events, 'image-carousel')}
+				${apiTable('Light-DOM hooks', api['x-markup'], 'image-carousel')}
+				${apiTable('CSS custom properties', api.cssProperties, 'image-carousel')}
+			</section>`}
+			<p><a href="${paths.imageCarousel}index.js">ES module</a> &middot; <a href="${paths.imageCarousel}styles.css">Stylesheet</a> &middot; <a href="${paths.imageCarousel}icons.svg">Icons sprite</a> &middot; <a href="${paths.imageCarousel}custom-elements.json">Custom Elements Manifest</a> &middot; <a href="${paths.imageCarousel}README.md">Component README</a> &middot; <a href="${paths.imageCarousel}LICENSE">MIT License</a></p>
+		</article>` });
+}
+
 export function imageThumbnailPage() {
 	const api = componentDeclarations.get('image-thumbnail');
 	return layout({ head: componentsHead, title: 'Image Thumbnail', path: paths.imageThumbnail,
@@ -763,7 +898,7 @@ export function postCardPage() {
 		</div>
 	</article>
 </post-card>`)}
-				<p>Keep <code>styles.css</code> next to <code>index.js</code> alongside the sibling <code>image-thumbnail</code> package. Single photos fill the content column with rounded corners and matching right padding, while passing <code>photos</code> with two or more images renders a side-by-side horizontal peek carousel showing 25% of the next image on the right. Apps can supply any custom badge using <code>[data-post-badge]</code> (such as Rainbow Hour’s solar-angle badge), and <code>&lt;post-card&gt;</code> composes <code>&lt;image-thumbnail&gt;</code> directly so photos share the single modal viewer without duplicating dialog markup. Without JavaScript, container queries still switch badges to their native <code>popovertarget</code> trigger, collapse <code>&lt;details&gt;</code> photo metadata on narrow cards (while CSS <code>::details-content</code> keeps metadata inline on wide cards), keep the carousel natively scrollable, and open full-size photos with the <code>:target</code> lightbox fallback and Previous/Next links.</p>
+				<p>Keep <code>styles.css</code> next to <code>index.js</code> alongside the sibling <code>image-thumbnail</code> and <code>image-carousel</code> packages. Single photos fill the content column with rounded corners and matching right padding, while passing <code>photos</code> with two or more images composes <code>&lt;image-carousel&gt;</code> showing 25% of the next image on the right. Apps can supply any custom badge using <code>[data-post-badge]</code> (such as Rainbow Hour’s solar-angle badge), and photos share the single modal viewer without duplicating dialog markup. Without JavaScript, container queries still switch badges to their native <code>popovertarget</code> trigger, collapse <code>&lt;details&gt;</code> photo metadata on narrow cards (while CSS <code>::details-content</code> keeps metadata inline on wide cards), keep the carousel natively scrollable, and open full-size photos with the <code>:target</code> lightbox fallback and Previous/Next links.</p>
 			</section>
 			${api && html`<section aria-labelledby="post-card-api">
 				<h2 id="post-card-api">API</h2>

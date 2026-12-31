@@ -8,7 +8,7 @@
 			"declarations": [
 				{
 					"kind": "class",
-					"description": "Wraps a post or photo card to provide container-responsive layout for custom post\nbadges (inline pill when wide, icon trigger + top-layer popover when narrow),\nintegrated `<image-thumbnail>` photos, multi-image side-by-side peek carousel,\nand collapsible photo metadata (`<details>` disclosure when narrow, inline when wide).",
+					"description": "Wraps a post or photo card to provide container-responsive layout for custom post\nbadges (inline pill when wide, icon trigger + top-layer popover when narrow),\nintegrated `<image-thumbnail>` and `<image-carousel>` media, and collapsible\nphoto metadata (`<details>` disclosure when narrow, inline when wide).",
 					"name": "PostCard",
 					"cssProperties": [
 						{
@@ -60,23 +60,23 @@
 							"name": "--post-card-border"
 						},
 						{
-							"description": "Border radius for photo thumbnails inside `[data-photo-stage]`.",
+							"description": "Border radius forwarded to `<image-thumbnail>` and `<image-carousel>`.",
 							"name": "--post-card-media-radius"
 						},
 						{
-							"description": "Border shorthand for photo thumbnails inside `[data-photo-stage]`.",
+							"description": "Border shorthand forwarded to `<image-thumbnail>`.",
 							"name": "--post-card-media-border"
 						},
 						{
-							"description": "Placeholder background color behind photo thumbnails.",
+							"description": "Placeholder background color forwarded to `<image-thumbnail>`.",
 							"name": "--post-card-media-bg"
 						},
 						{
-							"description": "Horizontal gap between side-by-side carousel thumbnails.",
+							"description": "Horizontal gap forwarded to `<image-carousel>`.",
 							"name": "--post-card-carousel-gap"
 						},
 						{
-							"description": "Aspect ratio for multi-image carousel thumbnails.",
+							"description": "Aspect ratio forwarded to `<image-carousel>`.",
 							"name": "--post-card-carousel-aspect"
 						},
 						{
@@ -163,43 +163,7 @@
 						},
 						{
 							"name": "data-photo-stage",
-							"description": "Optional photo container hosting an `<image-thumbnail>` or multi-image carousel and an optional overlaid custom badge."
-						},
-						{
-							"name": "data-post-carousel",
-							"description": "Optional horizontal peek carousel wrapping multiple `[data-carousel-slide]` figures."
-						},
-						{
-							"name": "data-carousel-track",
-							"description": "Scroll-snapping horizontal track inside `[data-post-carousel]`."
-						},
-						{
-							"name": "data-carousel-slide",
-							"description": "Individual slide container inside `[data-carousel-track]`."
-						},
-						{
-							"name": "data-carousel-controls",
-							"description": "Controls row below `[data-carousel-track]` holding Previous/Next buttons and slide markers."
-						},
-						{
-							"name": "data-carousel-prev",
-							"description": "Button scrolling the inline carousel to the previous photo."
-						},
-						{
-							"name": "data-carousel-next",
-							"description": "Button scrolling the inline carousel to the next photo."
-						},
-						{
-							"name": "data-carousel-markers",
-							"description": "Container of marker buttons for direct slide navigation."
-						},
-						{
-							"name": "data-carousel-marker",
-							"description": "Marker button targeting a specific slide index."
-						},
-						{
-							"name": "data-carousel-status",
-							"description": "Visually hidden polite live region announcing inline carousel slide changes."
+							"description": "Optional photo container hosting an `<image-thumbnail>` or `<image-carousel>` and an optional overlaid custom badge."
 						},
 						{
 							"name": "data-post-badge",
