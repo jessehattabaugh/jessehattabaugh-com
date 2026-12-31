@@ -1,6 +1,7 @@
 import appInstallManifest from '../client/components/app-install/custom-elements.json' with { type: 'json' };
 import codeBlockManifest from '../client/components/code-block/custom-elements.json' with { type: 'json' };
 import composeDialogManifest from '../client/components/compose-dialog/custom-elements.json' with { type: 'json' };
+import geoLocationManifest from '../client/components/geo-location/custom-elements.json' with { type: 'json' };
 import imageLightboxManifest from '../client/components/image-lightbox/custom-elements.json' with { type: 'json' };
 import gameKitPackage from '../client/components/game-kit/package.json' with { type: 'json' };
 import postComposerManifest from '../client/components/post-composer/custom-elements.json' with { type: 'json' };
@@ -17,6 +18,7 @@ export const componentDeclarations = new Map([
 	['app-install', declarationFor(appInstallManifest, 'app-install')],
 	['code-block', declarationFor(codeBlockManifest, 'code-block')],
 	['compose-dialog', declarationFor(composeDialogManifest, 'compose-dialog')],
+	['geo-location', declarationFor(geoLocationManifest, 'geo-location')],
 	['image-lightbox', declarationFor(imageLightboxManifest, 'image-lightbox')],
 	['post-composer', declarationFor(postComposerManifest, 'post-composer')],
 	['post-like', declarationFor(postLikeManifest, 'post-like')],
@@ -54,6 +56,15 @@ export const componentCatalog = [{
 	manifest: `${paths.composeDialog}custom-elements.json`,
 	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/compose-dialog',
 	description: 'Modal compose dialog with reply-context previews, light-dismiss fallback, and URL history cleanup.',
+}, {
+	tag: 'geo-location',
+	name: 'Geo Location',
+	path: paths.geoLocation,
+	module: `${paths.geoLocation}index.js`,
+	stylesheet: `${paths.geoLocation}styles.css`,
+	manifest: `${paths.geoLocation}custom-elements.json`,
+	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/geo-location',
+	description: 'Reverse-geocoded place name display for latitude/longitude coordinates with a zero-JS <data> fallback and live client-side updates.',
 }, {
 	tag: 'image-lightbox',
 	name: 'Image Lightbox',

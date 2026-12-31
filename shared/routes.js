@@ -3,7 +3,7 @@
  * loads them; browsers and Workers never import build-only template modules.
  * A new page needs its template plus one entry here, not a second renderer map.
  * @typedef {'GET' | 'POST'} HttpMethod
- * @typedef {'lightsfinder' | 'crunch' | 'analytics' | 'auth' | 'messages' | 'rainbow'} HandlerName
+ * @typedef {'lightsfinder' | 'crunch' | 'analytics' | 'auth' | 'messages' | 'rainbow' | 'geocode'} HandlerName
  * @typedef {object} RouteDefinition
  * @property {string} path
  * @property {HttpMethod[]} [methods] Defaults to GET (and HEAD).
@@ -91,6 +91,7 @@ export const routes = {
 	rainbowLike: { path: '/apps/rainbow-hour/like', handler: 'rainbow', methods: ['POST'] },
 	rainbowDelete: { path: '/apps/rainbow-hour/delete', handler: 'rainbow', methods: ['POST'] },
 	rainbowPush: { path: '/apps/rainbow-hour/push', handler: 'rainbow', methods: ['POST'] },
+	geocode: { path: '/geocode', handler: 'geocode', methods: ['GET'] },
 	lightsfinder: {
 		path: '/apps/lightsfinder/',
 		handler: 'lightsfinder',
@@ -179,6 +180,12 @@ export const routes = {
 		path: '/components/compose-dialog/',
 		template: ['build/templates/components.js', 'composeDialogPage'],
 		heading: 'Compose Dialog',
+		sitemap: true,
+	},
+	geoLocation: {
+		path: '/components/geo-location/',
+		template: ['build/templates/components.js', 'geoLocationPage'],
+		heading: 'Geo Location',
 		sitemap: true,
 	},
 	gameKit: {

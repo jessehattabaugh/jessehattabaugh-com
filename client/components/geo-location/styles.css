@@ -1,0 +1,22 @@
+/* Self-contained layout styling for <geo-location> before and after upgrade. */
+@layer geo-location {
+	geo-location {
+		display: inline;
+		font-variant-numeric: tabular-nums;
+		transition: opacity 0.15s ease;
+	}
+
+	geo-location[hidden] {
+		display: none;
+	}
+
+	geo-location:state(loading) {
+		opacity: var(--geo-location-loading-opacity, 0.7);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		geo-location {
+			transition: none;
+		}
+	}
+}
