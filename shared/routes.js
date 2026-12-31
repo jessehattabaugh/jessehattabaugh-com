@@ -199,6 +199,12 @@ export const routes = {
 		heading: 'Image Lightbox',
 		sitemap: true,
 	},
+	postCard: {
+		path: '/components/post-card/',
+		template: ['build/templates/components.js', 'postCardPage'],
+		heading: 'Post Card',
+		sitemap: true,
+	},
 	postComposer: {
 		path: '/components/post-composer/',
 		template: ['build/templates/components.js', 'postComposerPage'],

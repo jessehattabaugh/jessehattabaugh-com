@@ -1,5 +1,5 @@
 /* Site stylesheet: Frutiger Aero / glassmorphic theme and layout layers after base.css. */
-@layer reset, web-counter, base, layout, code-block, game-kit, app-install, push-subscription, site-account, image-lightbox, relative-time, components;
+@layer reset, web-counter, base, layout, code-block, game-kit, app-install, push-subscription, site-account, post-card, image-lightbox, relative-time, components;
 
 @font-face {
 	font-family: 'Plus Jakarta Sans';
@@ -987,7 +987,7 @@
 	}
 
 	/* ── General prose, status pages & auth ── */
-	details > summary {
+	details:not([data-photo-meta-details]) > summary {
 		cursor: pointer;
 		color: var(--color-accent);
 		font-weight: 600;
@@ -1388,6 +1388,20 @@
 				max-inline-size: 16rem;
 				block-size: auto;
 				border-radius: var(--radius);
+			}
+			[data-post-card-narrow] {
+				max-inline-size: 14rem;
+			}
+			post-card {
+				border: 1px solid var(--color-border-strong);
+				border-radius: var(--radius-lg);
+				background: light-dark(rgb(255 255 255 / 0.88), rgb(15 23 42 / 0.72));
+				overflow: hidden;
+
+				figure[data-lightbox-item] img {
+					max-inline-size: 100%;
+					border-radius: 0;
+				}
 			}
 		}
 

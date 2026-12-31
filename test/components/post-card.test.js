@@ -1,0 +1,148 @@
+import { test, expect } from '@playwright/test';
+import { paths } from '../../shared/routes.js';
+
+test('Post Card renders custom badge and photo details inline when wide, collapses them when narrow, and enlarges photos in image-lightbox', async ({ page, javaScriptEnabled }) => {
+	await page.goto(paths.postCard);
+
+	const wideRegion = page.getByRole('region', { name: 'Wide photo post card', exact: true });
+	const narrowRegion = page.getByRole('region', { name: 'Narrow masonry photo post card', exact: true });
+	const textRegion = page.getByRole('region', { name: 'Standard text post card', exact: true });
+
+	// Wide photo card displays inline badge and metadata without toggles (when viewport fits >= 20rem).
+	await page.setViewportSize({ width: 1024, height: 800 });
+	const wideCard = wideRegion.locator('post-card');
+	const wideTrigger = wideCard.locator('[data-badge-trigger]');
+	const wideBadgeContent = wideCard.locator('[data-badge-content]');
+	const wideSummary = wideCard.locator('details[data-photo-meta-details] > summary');
+	const wideDetails = wideCard.locator('details[data-photo-meta-details]');
+	const wideMeta = wideCard.locator('[data-photo-meta]');
+
+	await expect(wideTrigger).toBeHidden();
+	await expect(wideBadgeContent).toBeVisible();
+	await expect(wideBadgeContent).toContainText('📷');
+	await expect(wideBadgeContent).toContainText('Shot on 35mm');
+	await expect(wideBadgeContent).toContainText('Fujifilm X-T5 · f/2 · ISO 400');
+	await expect(wideSummary).toBeHidden();
+	await expect(wideMeta).toBeVisible();
+	await expect(wideMeta).toContainText('45.5152°, -122.6784°');
+	const wideDetailsBox = await wideDetails.boundingBox();
+	if (!wideDetailsBox) { throw new Error('Expected wide photo details bounding box'); }
+	expect(wideDetailsBox.height).toBeGreaterThanOrEqual(16);
+
+	// Wide photo enlarges via the integrated image-lightbox (modal with JS, :target fallback without JS).
+	const widePhotoTrigger = wideCard.getByRole('link', { name: 'View full image: Wide sample photo', exact: true });
+	if (javaScriptEnabled) {
+		await expect(wideCard.locator('image-lightbox[data-auto-lightbox]:defined')).toHaveCount(1);
+		await widePhotoTrigger.click();
+		const dialog = wideCard.getByRole('dialog', { name: 'Image viewer', exact: true });
+		await expect(dialog).toBeVisible();
+		await expect(dialog).toContainText('Fujifilm X-T5');
+		await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+		await expect(dialog).toBeHidden();
+	} else {
+		const wideFigure = wideCard.locator('figure[data-lightbox-item="media-demo-wide"]');
+		await widePhotoTrigger.click();
+		await expect(page).toHaveURL(/#media-demo-wide$/);
+		await expect(wideFigure.locator('[data-lightbox-exif]')).toBeVisible();
+		await expect(wideFigure.locator('[data-lightbox-exif]')).toContainText('Fujifilm X-T5');
+		await wideFigure.getByRole('link', { name: 'Close image', exact: true }).click();
+		await expect(wideFigure.locator('[data-lightbox-exif]')).toBeHidden();
+	}
+
+	// Text card renders standard post layout.
+	await expect(textRegion.locator('post-card article[data-post="demo-text"]')).toContainText('Shared layout works for text-only posts and replies too.');
+
+	// Narrow photo card collapses the custom badge into an icon popover button and photo metadata into <details>.
+	const narrowCard = narrowRegion.locator('post-card');
+	const narrowTrigger = narrowCard.getByRole('button', { name: 'Shot on 35mm', exact: true });
+	const narrowBadgeContent = narrowCard.locator('[data-badge-content]');
+	const narrowDetails = narrowCard.locator('details[data-photo-meta-details]');
+	const narrowSummary = narrowDetails.locator('> summary');
+	const narrowMeta = narrowCard.locator('[data-photo-meta]');
+
+	await expect(narrowTrigger).toBeVisible();
+	await expect(narrowTrigger).toContainText('📷');
+	const triggerBox = await narrowTrigger.boundingBox();
+	if (!triggerBox) { throw new Error('Expected narrow badge trigger bounding box'); }
+	expect(triggerBox.width).toBeGreaterThanOrEqual(44);
+	expect(triggerBox.height).toBeGreaterThanOrEqual(44);
+
+	await expect(narrowBadgeContent).toBeHidden();
+	await expect(narrowSummary).toBeVisible();
+	await expect(narrowSummary).toHaveText('Photo details');
+	await expect(narrowMeta).toBeHidden();
+
+	// Photo details disclosure works with and without JS.
+	await narrowSummary.click();
+	await expect(narrowDetails).toHaveAttribute('open', '');
+	await expect(narrowMeta).toBeVisible();
+	await expect(narrowMeta).toContainText('45.5152°, -122.6784°');
+	await narrowSummary.click();
+	await expect(narrowMeta).toBeHidden();
+
+	// Custom badge popover opens on click without opening the lightbox, and closes on Escape.
+	await narrowTrigger.click();
+	await expect(narrowBadgeContent).toBeVisible();
+	await expect(narrowBadgeContent).toContainText('Shot on 35mm');
+	await expect(narrowBadgeContent).toContainText('Fujifilm X-T5 · f/2 · ISO 400');
+	await expect(page.getByRole('dialog', { name: 'Image viewer', exact: true })).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await expect(narrowBadgeContent).toBeHidden();
+
+	// Narrow photo enlarges via the integrated image-lightbox.
+	const narrowPhotoTrigger = narrowCard.getByRole('link', { name: 'View full image: Narrow sample photo', exact: true });
+	if (javaScriptEnabled) {
+		await expect(narrowCard.locator('image-lightbox[data-auto-lightbox]:defined')).toHaveCount(1);
+		await narrowPhotoTrigger.click();
+		const narrowDialog = narrowCard.getByRole('dialog', { name: 'Image viewer', exact: true });
+		await expect(narrowDialog).toBeVisible();
+		await expect(narrowDialog).toContainText('Fujifilm X-T5');
+		await narrowDialog.getByRole('button', { name: 'Close', exact: true }).click();
+		await expect(narrowDialog).toBeHidden();
+	} else {
+		const narrowFigure = narrowCard.locator('figure[data-lightbox-item="media-demo-narrow"]');
+		await narrowPhotoTrigger.click();
+		await expect(page).toHaveURL(/#media-demo-narrow$/);
+		await expect(narrowFigure.locator('[data-lightbox-exif]')).toBeVisible();
+		await narrowFigure.getByRole('link', { name: 'Close image', exact: true }).click();
+		await expect(narrowFigure.locator('[data-lightbox-exif]')).toBeHidden();
+	}
+
+	if (!javaScriptEnabled) { return; }
+
+	await expect(narrowRegion.locator('post-card:defined')).toHaveCount(1);
+	await expect(narrowTrigger).toHaveAttribute('aria-expanded', 'false');
+
+	await page.evaluate(() => {
+		const host = document.querySelector('[aria-labelledby="post-card-narrow"] post-card');
+		/** @type {boolean[]} */
+		const events = [];
+		Object.assign(window, { __postBadgeEvents: events });
+		host?.addEventListener('post-badge-toggle', (event) => {
+			events.push(/** @type {CustomEvent<{ open: boolean }>} */ (event).detail.open);
+		});
+	});
+
+	await narrowTrigger.click();
+	await expect(narrowTrigger).toHaveAttribute('aria-expanded', 'true');
+	const openTriggerBox = await narrowTrigger.boundingBox();
+	const popoverBox = await narrowBadgeContent.boundingBox();
+	if (!openTriggerBox || !popoverBox) { throw new Error('Expected open badge popover bounding boxes'); }
+	const gapAbove = openTriggerBox.y - (popoverBox.y + popoverBox.height);
+	const gapBelow = popoverBox.y - (openTriggerBox.y + openTriggerBox.height);
+	const edgeGap = Math.max(gapAbove, gapBelow);
+	expect(edgeGap).toBeGreaterThanOrEqual(0);
+	expect(edgeGap).toBeLessThan(48);
+
+	// Widening a narrow card closes any open badge popover cleanly.
+	await narrowRegion.locator('[data-post-card-narrow]').evaluate((el) => {
+		/** @type {HTMLElement} */ (el).style.maxInlineSize = '30rem';
+	});
+	await expect(narrowTrigger).toBeHidden();
+	await expect(narrowBadgeContent).toBeVisible();
+	await expect.poll(() => {
+		return page.evaluate(() => {
+			return /** @type {Window & { __postBadgeEvents?: boolean[] }} */ (window).__postBadgeEvents;
+		});
+	}).toEqual([true, false]);
+});

@@ -12,6 +12,9 @@ function upgradeElements() {
 	if (!customElements.get('site-account') && document.querySelector('site-account')) {
 		import('../components/site-account/index.js').catch((error) => { console.error('Account menu enhancement unavailable', error); });
 	}
+	if (!customElements.get('post-card') && document.querySelector('post-card')) {
+		import('../components/post-card/index.js').catch((error) => { console.error('Post card enhancement unavailable', error); });
+	}
 	if (!customElements.get('post-like') && document.querySelector('post-like')) {
 		import('../components/post-like/index.js').catch((error) => { console.error('Like button enhancement unavailable', error); });
 	}

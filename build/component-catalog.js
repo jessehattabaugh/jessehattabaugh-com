@@ -3,6 +3,7 @@ import codeBlockManifest from '../client/components/code-block/custom-elements.j
 import composeDialogManifest from '../client/components/compose-dialog/custom-elements.json' with { type: 'json' };
 import geoLocationManifest from '../client/components/geo-location/custom-elements.json' with { type: 'json' };
 import imageLightboxManifest from '../client/components/image-lightbox/custom-elements.json' with { type: 'json' };
+import postCardManifest from '../client/components/post-card/custom-elements.json' with { type: 'json' };
 import gameKitPackage from '../client/components/game-kit/package.json' with { type: 'json' };
 import postComposerManifest from '../client/components/post-composer/custom-elements.json' with { type: 'json' };
 import postLikeManifest from '../client/components/post-like/custom-elements.json' with { type: 'json' };
@@ -20,6 +21,7 @@ export const componentDeclarations = new Map([
 	['compose-dialog', declarationFor(composeDialogManifest, 'compose-dialog')],
 	['geo-location', declarationFor(geoLocationManifest, 'geo-location')],
 	['image-lightbox', declarationFor(imageLightboxManifest, 'image-lightbox')],
+	['post-card', declarationFor(postCardManifest, 'post-card')],
 	['post-composer', declarationFor(postComposerManifest, 'post-composer')],
 	['post-like', declarationFor(postLikeManifest, 'post-like')],
 	['push-subscription', declarationFor(pushSubscriptionManifest, 'push-subscription')],
@@ -74,6 +76,15 @@ export const componentCatalog = [{
 	manifest: `${paths.imageLightbox}custom-elements.json`,
 	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/image-lightbox',
 	description: 'Modal image lightbox with EXIF captions, light-dismiss, Back-button close, View Transition zoom, and a zero-JS :target fallback.',
+}, {
+	tag: 'post-card',
+	name: 'Post Card',
+	path: paths.postCard,
+	module: `${paths.postCard}index.js`,
+	stylesheet: `${paths.postCard}styles.css`,
+	manifest: `${paths.postCard}custom-elements.json`,
+	source: 'https://github.com/jessehattabaugh/jessehattabaugh-com/tree/main/client/components/post-card',
+	description: 'Responsive post and photo card with custom badge popovers, integrated <image-lightbox> photos, and collapsible <details> photo metadata.',
 }, {
 	tag: 'post-composer',
 	name: 'Post Composer',

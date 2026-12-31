@@ -1,5 +1,5 @@
 /* Shared app chrome loaded after base.css. Each app supplies its palette and content styling. */
-@layer reset, web-counter, base, app-install, push-subscription, site-account, post-like, post-composer, compose-dialog, image-lightbox, relative-time, shell, theme, app;
+@layer reset, web-counter, base, app-install, push-subscription, site-account, post-card, post-like, post-composer, compose-dialog, image-lightbox, relative-time, shell, theme, app;
 
 @layer shell {
 	body > footer {
