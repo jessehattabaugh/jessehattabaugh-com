@@ -2748,7 +2748,7 @@
 			"declarations": [
 				{
 					"kind": "class",
-					"description": "Upgrades linked images inside its scope into a full-screen modal lightbox with EXIF captions,\nlight-dismiss, a visible Close button, Back-button dismissal, and View Transition zoom.",
+					"description": "Upgrades linked images inside its scope into a full-width modal lightbox with optional\nmulti-image carousel navigation, EXIF captions, light-dismiss, Back/Forward history,\nand View Transition zoom.",
 					"name": "ImageLightbox",
 					"cssProperties": [
 						{
@@ -2756,7 +2756,7 @@
 							"name": "--image-lightbox-backdrop"
 						},
 						{
-							"description": "Background color for the caption panel and Close button.",
+							"description": "Background color for the caption panel, controls, and Close button.",
 							"name": "--image-lightbox-surface"
 						},
 						{
@@ -2768,7 +2768,7 @@
 							"name": "--image-lightbox-muted"
 						},
 						{
-							"description": "Border color for the caption panel and Close button.",
+							"description": "Border color for the caption panel, controls, and Close button.",
 							"name": "--image-lightbox-border"
 						},
 						{
@@ -2806,6 +2806,10 @@
 					},
 					"x-markup": [
 						{
+							"name": "data-lightbox-gallery",
+							"description": "Optional container grouping multiple `[data-lightbox-item]` images into a navigable lightbox carousel."
+						},
+						{
 							"name": "data-lightbox-item",
 							"description": "Figure wrapper identifying an expandable image and matching its URL hash target."
 						},
@@ -2822,6 +2826,14 @@
 							"description": "Native modal `<dialog>` element rendering the enlarged image and backdrop."
 						},
 						{
+							"name": "data-lightbox-toolbar",
+							"description": "Top bar inside the modal dialog holding the optional slide counter and Close button."
+						},
+						{
+							"name": "data-lightbox-stage",
+							"description": "Main modal area holding Previous/Next controls and the active figure."
+						},
+						{
 							"name": "data-lightbox-image",
 							"description": "Target `<img>` element inside the modal dialog."
 						},
@@ -2832,6 +2844,26 @@
 						{
 							"name": "data-lightbox-close",
 							"description": "Button closing the modal dialog (or fallback link inside `:target` figures)."
+						},
+						{
+							"name": "data-lightbox-prev",
+							"description": "Button stepping to the previous gallery image (or fallback link inside `:target` figures)."
+						},
+						{
+							"name": "data-lightbox-next",
+							"description": "Button stepping to the next gallery image (or fallback link inside `:target` figures)."
+						},
+						{
+							"name": "data-lightbox-counter",
+							"description": "Slide position indicator (such as `2 / 3`) shown for multi-image galleries."
+						},
+						{
+							"name": "data-lightbox-markers",
+							"description": "Marker navigation container with one button per gallery image."
+						},
+						{
+							"name": "data-lightbox-status",
+							"description": "Visually hidden polite live region announcing slide changes."
 						}
 					],
 					"tagName": "image-lightbox",

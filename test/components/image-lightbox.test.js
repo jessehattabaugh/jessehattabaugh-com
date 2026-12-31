@@ -122,7 +122,7 @@ test('navigating Back while a Forward lightbox image is loading cancels the pend
 	const region = page.getByRole('region', { name: 'Expandable image with EXIF caption', exact: true });
 	const trigger = region.getByRole('link', { name: 'View full image: Portrait of Jesse Hattabaugh', exact: true });
 	const inlineImg = trigger.locator('img');
-	const dialog = page.locator('dialog[data-lightbox-dialog]');
+	const dialog = region.locator('dialog[data-lightbox-dialog]');
 	const modalImg = dialog.locator('img[data-lightbox-image]');
 	await expect(region.locator('image-lightbox:defined')).toHaveCount(1);
 
@@ -233,7 +233,7 @@ test('fragment links targeting a container around an image do not open or reopen
 	await page.goto(`${paths.imageLightbox}#lightbox-example-scope`);
 	const region = page.getByRole('region', { name: 'Expandable image with EXIF caption', exact: true });
 	const trigger = region.getByRole('link', { name: 'View full image: Portrait of Jesse Hattabaugh', exact: true });
-	const dialog = page.locator('dialog[data-lightbox-dialog]');
+	const dialog = region.locator('dialog[data-lightbox-dialog]');
 	await expect(region.locator('image-lightbox:defined')).toHaveCount(1);
 	await expect(dialog).toBeHidden();
 
@@ -251,7 +251,7 @@ test('rapid Back and Forward navigation during View Transitions keeps modal and 
 	const region = page.getByRole('region', { name: 'Expandable image with EXIF caption', exact: true });
 	const trigger = region.getByRole('link', { name: 'View full image: Portrait of Jesse Hattabaugh', exact: true });
 	const inlineImg = trigger.locator('img');
-	const dialog = page.locator('dialog[data-lightbox-dialog]');
+	const dialog = region.locator('dialog[data-lightbox-dialog]');
 	const modalImg = dialog.locator('img[data-lightbox-image]');
 	await expect(region.locator('image-lightbox:defined')).toHaveCount(1);
 	await expect.poll(() => {
@@ -420,4 +420,83 @@ test('closing a direct #media-* lightbox link hides fallback controls and preser
 	if (!box) { throw new Error('Expected inline image bounding box'); }
 	expect(box.width).toBeLessThanOrEqual(260);
 	expect(Math.abs(box.width / box.height - 640 / 805)).toBeLessThan(0.05);
+});
+
+test('multi-image gallery lightbox supports carousel navigation, keyboard, markers, and browser Back/Forward', async ({ page, javaScriptEnabled }) => {
+	await page.goto(paths.imageLightbox);
+	const region = page.getByRole('region', { name: 'Multi-image gallery carousel', exact: true });
+	const trigger2 = region.getByRole('link', { name: 'View full image: Gallery photo two', exact: true });
+	const inlineBox2 = await trigger2.locator('img').boundingBox();
+	if (!inlineBox2) { throw new Error('Expected gallery thumbnail 2 bounding box'); }
+
+	if (javaScriptEnabled) {
+		await expect(region.locator('image-lightbox:defined')).toHaveCount(1);
+		await trigger2.click();
+		const dialog = region.getByRole('dialog', { name: 'Image viewer', exact: true });
+		const counter = dialog.locator('[data-lightbox-counter]');
+		const prevBtn = dialog.getByRole('button', { name: 'Previous image', exact: true });
+		const nextBtn = dialog.getByRole('button', { name: 'Next image', exact: true });
+		const modalImg = dialog.locator('img[data-lightbox-image]');
+
+		await expect(dialog).toBeVisible();
+		await expect(page).toHaveURL(/#media-gallery-2$/);
+		await expect(counter).toHaveText('2 / 3');
+		await expect(prevBtn).toBeEnabled();
+		await expect(nextBtn).toBeEnabled();
+
+		const modalBox = await modalImg.boundingBox();
+		if (!modalBox) { throw new Error('Expected modal image bounding box'); }
+		expect(modalBox.width).toBeGreaterThanOrEqual(inlineBox2.width);
+
+		// Next -> image 3, Next disables and redirects focus to Previous.
+		await nextBtn.click();
+		await expect(page).toHaveURL(/#media-gallery-3$/);
+		await expect(counter).toHaveText('3 / 3');
+		await expect(nextBtn).toBeDisabled();
+		await expect(prevBtn).toBeFocused();
+
+		// Keyboard ArrowLeft -> image 2.
+		await page.keyboard.press('ArrowLeft');
+		await expect(page).toHaveURL(/#media-gallery-2$/);
+		await expect(counter).toHaveText('2 / 3');
+
+		// Marker click -> image 1, Previous disables.
+		await dialog.getByRole('button', { name: 'Go to image 1 of 3', exact: true }).click();
+		await expect(page).toHaveURL(/#media-gallery-1$/);
+		await expect(counter).toHaveText('1 / 3');
+		await expect(prevBtn).toBeDisabled();
+		await expect(dialog.getByRole('button', { name: 'Go to image 1 of 3', exact: true })).toHaveAttribute('aria-current', 'true');
+
+		// Browser Back and Forward step through lightbox history entries.
+		await page.goBack();
+		await expect(page).toHaveURL(/#media-gallery-2$/);
+		await expect(counter).toHaveText('2 / 3');
+		await page.goForward();
+		await expect(page).toHaveURL(/#media-gallery-1$/);
+		await expect(counter).toHaveText('1 / 3');
+
+		// Close unwinds the entire lightbox session back to the base URL.
+		await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+		await expect(dialog).toBeHidden();
+		await expect(page).toHaveURL(new RegExp(`${paths.imageLightbox}$`));
+		return;
+	}
+
+	// No-JS :target gallery navigation with browser Back and Forward.
+	const figure2 = region.locator('figure[data-lightbox-item="media-gallery-2"]');
+	const figure3 = region.locator('figure[data-lightbox-item="media-gallery-3"]');
+	await trigger2.click();
+	await expect(page).toHaveURL(/#media-gallery-2$/);
+	await expect(figure2.locator('[data-lightbox-counter]')).toHaveText('2 / 3');
+	await figure2.getByRole('link', { name: 'Next image', exact: true }).click();
+	await expect(page).toHaveURL(/#media-gallery-3$/);
+	await expect(figure3.locator('[data-lightbox-counter]')).toHaveText('3 / 3');
+	await page.goBack();
+	await expect(page).toHaveURL(/#media-gallery-2$/);
+	await expect(figure2.locator('[data-lightbox-counter]')).toBeVisible();
+	await page.goForward();
+	await expect(page).toHaveURL(/#media-gallery-3$/);
+	await expect(figure3.locator('[data-lightbox-counter]')).toBeVisible();
+	await figure3.getByRole('link', { name: 'Close image', exact: true }).click();
+	await expect(page).toHaveURL(/#image-lightbox-carousel$/);
 });

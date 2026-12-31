@@ -487,39 +487,99 @@ export function imageLightboxPage() {
 					${imageLightbox({ id: 'demo-image-lightbox', scope: '#lightbox-example-scope' })}
 				</div>
 			</section>
+			<section aria-labelledby="image-lightbox-carousel">
+				<h2 id="image-lightbox-carousel">Multi-image gallery carousel</h2>
+				<div data-live-example id="lightbox-gallery-scope">
+					<div data-lightbox-gallery>
+						${imageLightboxFigure({
+							id: 'gallery-1',
+							src: paths.portrait,
+							alt: 'Gallery photo one',
+							width: 640,
+							height: 805,
+							exif: sampleExif,
+							closeHref: '#image-lightbox-carousel',
+							nextHref: '#media-gallery-2',
+							position: 1,
+							total: 3,
+							lazy: false,
+						})}
+						${imageLightboxFigure({
+							id: 'gallery-2',
+							src: `${paths.messages}banner.webp`,
+							alt: 'Gallery photo two',
+							width: 1200,
+							height: 400,
+							closeHref: '#image-lightbox-carousel',
+							prevHref: '#media-gallery-1',
+							nextHref: '#media-gallery-3',
+							position: 2,
+							total: 3,
+							lazy: false,
+						})}
+						${imageLightboxFigure({
+							id: 'gallery-3',
+							src: paths.heroArtLight,
+							alt: 'Gallery photo three',
+							width: 1024,
+							height: 1024,
+							closeHref: '#image-lightbox-carousel',
+							prevHref: '#media-gallery-2',
+							position: 3,
+							total: 3,
+							lazy: false,
+						})}
+					</div>
+					${imageLightbox({ id: 'demo-gallery-lightbox', scope: '#lightbox-gallery-scope' })}
+				</div>
+				<p>Wrap multiple figures in <code>data-lightbox-gallery</code> to enable Previous/Next controls, slide markers, keyboard arrow navigation, touch swiping, and browser Back/Forward history across the gallery.</p>
+			</section>
 			<section aria-labelledby="image-lightbox-usage">
 				<h2 id="image-lightbox-usage">Usage</h2>
 				${code('Image Lightbox HTML', 'HTML', `<link rel="stylesheet" href="./styles.css">
 <script type="module" src="./index.js"></script>
 
-<figure id="media-1" data-lightbox-item="media-1">
-	<a href="#gallery" data-lightbox-backdrop tabindex="-1" aria-hidden="true"></a>
-	<a href="#gallery" data-lightbox-close aria-label="Close image">Close</a>
-	<a href="#media-1" data-lightbox-trigger aria-label="View full image: Sunset">
-		<img src="/photo.jpg" alt="Sunset" width="1200" height="800" style="--img-ratio: 1200 / 800" />
-	</a>
-	<figcaption data-lightbox-exif>
-		<p data-lightbox-alt>Sunset</p>
-		<ul data-lightbox-exif-list aria-label="Photo EXIF details">
-			<li>Fujifilm X-T5</li>
-			<li>35mm</li>
-			<li>f/2</li>
-			<li>1/250s</li>
-			<li>ISO 400</li>
-		</ul>
-	</figcaption>
-</figure>
+<div data-lightbox-gallery>
+	<figure id="media-1" data-lightbox-item="media-1">
+		<a href="#gallery" data-lightbox-backdrop tabindex="-1" aria-hidden="true"></a>
+		<p data-lightbox-counter>1 / 2</p>
+		<a href="#gallery" data-lightbox-close aria-label="Close image">Close</a>
+		<a href="#media-2" data-lightbox-next aria-label="Next image">Next</a>
+		<a href="#media-1" data-lightbox-trigger aria-label="View full image: Sunset">
+			<img src="/photo.jpg" alt="Sunset" width="1200" height="800" style="--img-ratio: 1200 / 800" />
+		</a>
+		<figcaption data-lightbox-exif>
+			<p data-lightbox-alt>Sunset</p>
+			<ul data-lightbox-exif-list aria-label="Photo EXIF details">
+				<li>Fujifilm X-T5</li>
+				<li>35mm</li>
+				<li>f/2</li>
+				<li>1/250s</li>
+				<li>ISO 400</li>
+			</ul>
+		</figcaption>
+	</figure>
+</div>
 
 <image-lightbox>
 	<dialog closedby="any" data-lightbox-dialog aria-label="Image viewer">
-		<button type="button" data-lightbox-close autofocus>Close</button>
-		<figure data-lightbox-figure>
-			<img data-lightbox-image alt="" />
-			<figcaption data-lightbox-caption hidden></figcaption>
-		</figure>
+		<div data-lightbox-toolbar>
+			<p data-lightbox-counter hidden></p>
+			<button type="button" data-lightbox-close autofocus>Close</button>
+		</div>
+		<div data-lightbox-stage>
+			<button type="button" data-lightbox-prev aria-label="Previous image" hidden>Prev</button>
+			<figure data-lightbox-figure>
+				<img data-lightbox-image alt="" />
+				<figcaption data-lightbox-caption hidden></figcaption>
+			</figure>
+			<button type="button" data-lightbox-next aria-label="Next image" hidden>Next</button>
+		</div>
+		<nav data-lightbox-markers aria-label="Choose an image" hidden></nav>
+		<p class="sr-only" role="status" aria-live="polite" data-lightbox-status></p>
 	</dialog>
 </image-lightbox>`)}
-				<p>Keep <code>history.js</code>, <code>styles.css</code>, and <code>icons.svg</code> next to <code>index.js</code>. Without JavaScript, clicking an image navigates to its <code>#media-*</code> fragment and renders a CSS <code>:target</code> lightbox with a backdrop link and close link. With JavaScript, clicks open a native modal <code>&lt;dialog&gt;</code> with View Transition zoom, outside-click dismissal, a visible Close button, <code>Escape</code> support, and Back-button dismissal.</p>
+				<p>Keep <code>history.js</code>, <code>styles.css</code>, and <code>icons.svg</code> next to <code>index.js</code>. Without JavaScript, clicking an image navigates to its <code>#media-*</code> fragment and renders a CSS <code>:target</code> lightbox with backdrop, close, and optional Previous/Next links. With JavaScript, clicks open a full-width native modal <code>&lt;dialog&gt;</code> with View Transition zoom, carousel controls, outside-click dismissal, a visible Close button, keyboard navigation (<code>ArrowLeft</code>/<code>ArrowRight</code>/<code>Home</code>/<code>End</code>/<code>Escape</code>), and browser Back/Forward support.</p>
 			</section>
 			${api && html`<section aria-labelledby="image-lightbox-api">
 				<h2 id="image-lightbox-api">API</h2>
