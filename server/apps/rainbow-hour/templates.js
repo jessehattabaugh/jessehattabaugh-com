@@ -13,6 +13,8 @@ import {
 	replyControl,
 } from '../../../shared/templates/compose-dialog.js';
 import { imageLightbox, imageLightboxFigure } from '../../../shared/templates/image-lightbox.js';
+import { geoLocation } from '../../../shared/templates/geo-location.js';
+import { geocodeCoordKey, parseCoordinate } from '../../../shared/geo-location.js';
 import {
 	RAINBOW_MAX_MESSAGE_LENGTH,
 	RAINBOW_MAX_ALT_LENGTH,
@@ -99,6 +101,7 @@ import {
  * @property {boolean} [openManual]
  * @property {boolean} [openCompose]
  * @property {string} [vapidPublicKey]
+ * @property {Map<string, { label: string | null, resolved: boolean }>} [locations]
  * @property {string} [timeZone]
  * @property {number} [nowMs]
  * @property {RainbowPost[]} [posts]
@@ -156,6 +159,36 @@ function formatCompassLabel(direction) {
 	const cleaned = direction.replace(/-/g, '').toLowerCase();
 	if (!cleaned) { return ''; }
 	return cleaned[0].toUpperCase() + cleaned.slice(1);
+}
+
+/**
+ * Look up a pre-resolved server location label for a coordinate pair.
+ * @param {number} latitude
+ * @param {number} longitude
+ * @param {RainbowData['locations']} locations
+ * @param {number} [precision]
+ */
+function lookupGeoLocation(latitude, longitude, locations, precision) {
+	const entry = locations?.get(geocodeCoordKey(latitude, longitude));
+	return {
+		latitude,
+		longitude,
+		label: entry?.label ?? null,
+		resolved: Boolean(entry?.resolved),
+		endpoint: paths.geocode,
+		...(precision !== undefined ? { precision } : {}),
+	};
+}
+
+/**
+ * Render a `<geo-location>` element using pre-resolved server geocoding data.
+ * @param {number} latitude
+ * @param {number} longitude
+ * @param {RainbowData['locations']} locations
+ * @param {number} [precision]
+ */
+function renderRainbowLocation(latitude, longitude, locations, precision) {
+	return geoLocation(lookupGeoLocation(latitude, longitude, locations, precision));
 }
 
 /**
@@ -430,10 +463,10 @@ function tuningForm({ coords, values = {}, maxAngle, altitudeM, rainRadiusMi, ma
 
 /** @param {RainbowData & { coords: { latitude: number, longitude: number } }} data */
 function locationControls(data) {
-	const { coords, values = {}, advancedError = false, assessment } = data;
+	const { coords, locations, advancedError = false, assessment } = data;
 	return html`<div id="location-controls" data-location-controls>
 		<div data-location-row>
-			<p data-location-summary>${pinIcon} <span>${values.lat || String(coords.latitude)}°, ${values.lon || String(coords.longitude)}°</span></p>
+			<p data-location-summary>${pinIcon} <span>${renderRainbowLocation(coords.latitude, coords.longitude, locations)}</span></p>
 			<div data-location-actions>
 				<button type="button" class="btn btn--outline" data-update-location>Update from my location</button>
 				<a href="#manual-location" data-manual-toggle>Manually input latitude/longitude</a>
@@ -718,8 +751,8 @@ function formatDistanceLabel(distanceMi) {
 	return `~${rounded} mi away`;
 }
 
-/** @param {RainbowPost} post */
-function photoMetadataList(post) {
+/** @param {RainbowPost} post @param {RainbowData['locations']} locations */
+function photoMetadataList(post, locations) {
 	const hasLocation = post.latitude !== null && post.longitude !== null;
 	const hasTakenAt = Boolean(post.takenAt);
 	if (!hasLocation && !hasTakenAt) { return html``; }
@@ -727,16 +760,16 @@ function photoMetadataList(post) {
 	const lon = post.longitude ?? 0;
 	const coordsHref = `${paths.rainbow}?lat=${encodeURIComponent(String(lat))}&lon=${encodeURIComponent(String(lon))}`;
 	return html`<ul class="list-plain" data-photo-meta aria-label="Photo details">
-		${hasLocation && html`<li>Location: <a href="${coordsHref}" data-target="#main">${lat.toFixed(4)}°, ${lon.toFixed(4)}°</a></li>`}
+		${hasLocation && html`<li>Location: <a href="${coordsHref}" data-target="#main">${renderRainbowLocation(lat, lon, locations, 4)}</a></li>`}
 		${hasTakenAt && post.takenAt && html`<li>Taken <time${hasTimezoneOffset(post.takenAt) && html` data-local-time="datetime"`} datetime="${post.takenAt}">${formatTakenAtDisplay(post.takenAt)}</time></li>`}
 	</ul>`;
 }
 
 /**
  * @param {RainbowPost} post
- * @param {{ values: RainbowValues, viewer: RainbowData['user'], single?: boolean, returnTo?: 'feed' | 'post', returnPostId?: string, feedBefore?: string, feedPageSize?: string, threadPrev?: boolean, threadNext?: boolean, masonryCard?: boolean, timeOptions?: import('../../../shared/templates/relative-time.js').RelativeTimeOptions }} options
+ * @param {{ values: RainbowValues, viewer: RainbowData['user'], locations?: RainbowData['locations'], single?: boolean, returnTo?: 'feed' | 'post', returnPostId?: string, feedBefore?: string, feedPageSize?: string, threadPrev?: boolean, threadNext?: boolean, masonryCard?: boolean, timeOptions?: import('../../../shared/templates/relative-time.js').RelativeTimeOptions }} options
  */
-function rainbowPostCard(post, { values, viewer, single = false, returnTo = 'feed', returnPostId, feedBefore, feedPageSize, threadPrev = false, threadNext = false, masonryCard = false, timeOptions }) {
+function rainbowPostCard(post, { values, viewer, locations, single = false, returnTo = 'feed', returnPostId, feedBefore, feedPageSize, threadPrev = false, threadNext = false, masonryCard = false, timeOptions }) {
 	const isSignedIn = Boolean(viewer);
 	const canDelete = Boolean(viewer && (viewer.id === post.userId || viewer.is_owner === 1));
 	const actionReturnTo = single ? 'post' : returnTo;
@@ -755,6 +788,9 @@ function rainbowPostCard(post, { values, viewer, single = false, returnTo = 'fee
 	const hasDistance = typeof post.distanceMi === 'number';
 	const lightboxExif = post.photoExif || post.takenAt
 		? { ...post.photoExif, ...(post.takenAt ? { takenAt: post.takenAt } : {}) }
+		: null;
+	const lightboxLocation = post.latitude !== null && post.longitude !== null
+		? lookupGeoLocation(post.latitude, post.longitude, locations, 4)
 		: null;
 	let returnHref = rainbowHref(values, {
 		...(feedBefore ? { before: feedBefore } : {}),
@@ -788,6 +824,7 @@ function rainbowPostCard(post, { values, viewer, single = false, returnTo = 'fee
 		width: post.photoWidth,
 		height: post.photoHeight,
 		exif: lightboxExif,
+		location: lightboxLocation,
 		closeHref: `#post-${post.id}`,
 	})}
 				${sunBadge && html`<p data-rainbow-badge>
@@ -799,7 +836,7 @@ function rainbowPostCard(post, { values, viewer, single = false, returnTo = 'fee
 				<strong>${sunBadge.label}</strong>
 				<span>${sunBadge.detail}</span>
 			</p>`}
-			${photoMetadataList(post)}
+			${photoMetadataList(post, locations)}
 			<footer>
 				${replyControl({
 		href: replyHref,
@@ -816,7 +853,7 @@ function rainbowPostCard(post, { values, viewer, single = false, returnTo = 'fee
 
 /**
  * @param {RainbowPost} post
- * @param {{ values: RainbowValues, viewer: RainbowData['user'], isReply?: boolean, returnTo?: 'feed' | 'post', returnPostId?: string, feedBefore?: string, feedPageSize?: string, hasNextSibling?: boolean, masonryCard?: boolean, timeOptions?: import('../../../shared/templates/relative-time.js').RelativeTimeOptions }} options
+ * @param {{ values: RainbowValues, viewer: RainbowData['user'], locations?: RainbowData['locations'], isReply?: boolean, returnTo?: 'feed' | 'post', returnPostId?: string, feedBefore?: string, feedPageSize?: string, hasNextSibling?: boolean, masonryCard?: boolean, timeOptions?: import('../../../shared/templates/relative-time.js').RelativeTimeOptions }} options
  * @returns {import('../../../shared/html.js').Raw}
  */
 function rainbowThreadItem(post, options) {
@@ -859,6 +896,9 @@ function photoComposeForm(data) {
 		? (data.replyReturnPostId ?? defaultReturnPostId)
 		: defaultReturnPostId;
 	const hasLocation = Boolean(postValues.latitude || postValues.longitude);
+	const postLat = parseCoordinate(postValues.latitude, 90);
+	const postLon = parseCoordinate(postValues.longitude, 180);
+	const hasValidPostCoords = postLat !== null && postLon !== null;
 	const hasTakenAt = Boolean(postValues.takenAt);
 	const usePhotoLocationChecked = Boolean(postValues.usePhotoLocation);
 	const usePhotoDateChecked = postValues.usePhotoDate ?? true;
@@ -920,6 +960,7 @@ function photoComposeForm(data) {
 							<input id="rainbow-post-lon" name="longitude" type="number" step="any" min="-180" max="180" inputmode="decimal" value="${postValues.longitude ?? ''}" />
 						</div>
 					</div>
+					<p data-post-location-preview${!hasValidPostCoords && html` hidden`}>Place: <geo-location endpoint="${paths.geocode}" precision="4"${hasValidPostCoords ? html` latitude="${String(postLat)}" longitude="${String(postLon)}"` : html``}></geo-location></p>
 					<div data-metadata-actions data-js-only>
 						<button type="button" class="btn btn--outline" data-use-current-location>Use my location</button>
 						<button type="button" class="btn btn--outline" data-remove-location${!hasLocation && html` hidden`}>Remove location</button>
@@ -949,7 +990,7 @@ function photoComposeForm(data) {
 
 /** @param {RainbowData} data */
 function photosSection(data) {
-	const { user, values = {}, coords, notice, postError, feedFilter } = data;
+	const { user, values = {}, coords, locations, notice, postError, feedFilter } = data;
 	const timeOptions = { timeZone: data.timeZone, nowMs: data.nowMs };
 	const isSignedIn = Boolean(user);
 	const canPost = Boolean(user && user.email_verified === 1);
@@ -980,6 +1021,7 @@ function photosSection(data) {
 		return rainbowPostCard(ancestor, {
 			values,
 			viewer: user ?? null,
+			locations,
 			returnTo: 'post',
 			returnPostId: selected.id,
 			threadPrev: index > 0,
@@ -990,6 +1032,7 @@ function photosSection(data) {
 				${rainbowPostCard(selected, {
 		values,
 		viewer: user ?? null,
+		locations,
 		single: true,
 		threadPrev: ancestors.length > 0,
 		threadNext: replies.length > 0,
@@ -1000,6 +1043,7 @@ function photosSection(data) {
 		return rainbowThreadItem(reply, {
 			values,
 			viewer: user ?? null,
+			locations,
 			isReply: true,
 			returnTo: 'post',
 			returnPostId: selected.id,
@@ -1035,7 +1079,7 @@ function photosSection(data) {
 	if (showOnlyRecent) {
 		feedMarkup = posts.length > 0
 			? html`<ol class="list-plain" aria-label="Rainbow photos" data-feed-list>
-				${posts.map((post) => { return rainbowThreadItem(post, { values, viewer: user ?? null, returnTo: 'feed', feedBefore: data.feedBefore, feedPageSize: data.feedPageSize, timeOptions }); })}
+				${posts.map((post) => { return rainbowThreadItem(post, { values, viewer: user ?? null, locations, returnTo: 'feed', feedBefore: data.feedBefore, feedPageSize: data.feedPageSize, timeOptions }); })}
 			</ol>`
 			: emptyFeed;
 	} else if (showOnlyNearby) {
@@ -1046,14 +1090,14 @@ function photosSection(data) {
 		feedMarkup = html`<div data-all-sightings>
 			<h3>More rainbow photos</h3>
 			<ol class="list-plain" aria-label="Rainbow photos" data-feed-list>
-				${otherPosts.map((post) => { return rainbowThreadItem(post, { values, viewer: user ?? null, returnTo: 'feed', feedBefore: data.feedBefore, feedPageSize: data.feedPageSize, timeOptions }); })}
+				${otherPosts.map((post) => { return rainbowThreadItem(post, { values, viewer: user ?? null, locations, returnTo: 'feed', feedBefore: data.feedBefore, feedPageSize: data.feedPageSize, timeOptions }); })}
 			</ol>
 		</div>`;
 	} else if (nearbyPosts.length > 0) {
 		feedMarkup = html``;
 	} else if (posts.length > 0) {
 		feedMarkup = html`<ol class="list-plain" aria-label="Rainbow photos" data-feed-list>
-			${posts.map((post) => { return rainbowThreadItem(post, { values, viewer: user ?? null, returnTo: 'feed', feedBefore: data.feedBefore, feedPageSize: data.feedPageSize, masonryCard: isOnboardingMasonry, timeOptions }); })}
+			${posts.map((post) => { return rainbowThreadItem(post, { values, viewer: user ?? null, locations, returnTo: 'feed', feedBefore: data.feedBefore, feedPageSize: data.feedPageSize, masonryCard: isOnboardingMasonry, timeOptions }); })}
 		</ol>`;
 	}
 
@@ -1080,7 +1124,7 @@ function photosSection(data) {
 		${!showOnlyRecent && nearbyPosts.length > 0 && html`<div data-nearby-sightings>
 			<h3>Nearby sightings${data.nearbyRadiusMi ? ` (within ${data.nearbyRadiusMi} mi)` : ''}</h3>
 			<ol class="list-plain" aria-label="Nearby rainbow photos" data-nearby-list>
-				${nearbyPosts.map((post) => { return rainbowThreadItem(post, { values, viewer: user ?? null, returnTo: 'feed', feedBefore: data.feedBefore, feedPageSize: data.feedPageSize, timeOptions }); })}
+				${nearbyPosts.map((post) => { return rainbowThreadItem(post, { values, viewer: user ?? null, locations, returnTo: 'feed', feedBefore: data.feedBefore, feedPageSize: data.feedPageSize, timeOptions }); })}
 			</ol>
 		</div>`}
 		${feedMarkup}
@@ -1093,7 +1137,7 @@ function photosSection(data) {
 
 /** @param {RainbowData} [data] */
 export function rainbowHourFragment(data = {}) {
-	const { coords, assessment, values = {} } = data;
+	const { coords, assessment, locations } = data;
 	const accepted = Boolean(coords && assessment);
 	const maxAngle = data.maxAngle ?? assessment?.maxAltitudeDeg;
 	const altitudeM = data.altitudeM !== undefined ? data.altitudeM : (assessment?.preferences?.altitudeM ?? null);
@@ -1115,7 +1159,7 @@ export function rainbowHourFragment(data = {}) {
 				</a>
 				${sectionNav(data)}
 				${coords
-		? html`<a href="#location-controls" data-coords>${pinIcon} <span>${values.lat || String(coords.latitude)}°, ${values.lon || String(coords.longitude)}°</span></a>`
+		? html`<a href="#location-controls" data-coords>${pinIcon} <span>${renderRainbowLocation(coords.latitude, coords.longitude, locations)}</span></a>`
 		: html`<a href="#forecast" data-header-compass aria-label="Check your sky">${compassIcon}</a>`}
 			</header>
 		</div>
@@ -1123,7 +1167,7 @@ export function rainbowHourFragment(data = {}) {
 		${notificationsSection({ ...data, maxAngle: maxAngle ?? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG, scoreThreshold })}
 		${photosSection(data)}
 		<footer data-app-notes>
-			<p>Forecasts come from Open-Meteo across directional sun and antisolar bearings during your Rainbow Hour window. Alert locations are rounded to ~1 km and stored only while notifications are enabled.</p>
+			<p>Forecasts come from Open-Meteo across directional sun and antisolar bearings during your Rainbow Hour window. Alert locations are rounded to ~1 km and stored only while notifications are enabled. Place names © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.</p>
 			<p><a href="${paths.apps}">All apps</a> · <a href="${paths.rainbowDocs}">About Rainbow Hour</a></p>
 		</footer>
 	</article>
@@ -1162,6 +1206,7 @@ export function rainbowHourPage(data = {}) {
 			<link rel="stylesheet" href="${paths.postLike}styles.css" />
 			<link rel="stylesheet" href="${paths.postComposer}styles.css" />
 			<link rel="stylesheet" href="${paths.composeDialog}styles.css" />
+			<link rel="stylesheet" href="${paths.geoLocation}styles.css" />
 			<link rel="stylesheet" href="${paths.imageLightbox}styles.css" />
 			<link rel="stylesheet" href="${paths.relativeTime}styles.css" />
 			<meta name="theme-color" content="#ebf4ff" />`,

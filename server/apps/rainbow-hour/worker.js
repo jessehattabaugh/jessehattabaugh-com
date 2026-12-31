@@ -46,10 +46,29 @@ import { readForm, requestTimeZone } from '../../http/request.js';
 import { createPageRenderer, json, redirect } from '../../http/responses.js';
 import { validPushEndpoint, validPushKeys, vapidConfig } from '../../push/vapid.js';
 import { loginRedirect, sessionUser } from '../../auth/service.js';
+import { reverseGeocodeBatch } from '../../geocode/service.js';
 import { logError } from '../../log.js';
 /** @import { ExecutionContext } from '@cloudflare/workers-types' */
 /** @import { Env, RouteContext } from '../../types.js' */
 /** @import { RainbowData, RainbowValues } from './templates.js' */
+/** @import { RainbowPost } from './data.js' */
+
+/**
+ * Recursively collect valid coordinate pairs from posts and their nested replies.
+ * @param {Array<RainbowPost | null | undefined>} posts
+ * @param {Array<{ latitude: number, longitude: number }>} out
+ */
+function collectPostCoords(posts, out) {
+	for (const post of posts) {
+		if (!post) { continue; }
+		if (post.latitude !== null && post.longitude !== null) {
+			out.push({ latitude: post.latitude, longitude: post.longitude });
+		}
+		if (post.replies?.length) {
+			collectPostCoords(post.replies, out);
+		}
+	}
+}
 
 const page = createPageRenderer(rainbowHourPage, rainbowHourFragment);
 
@@ -326,10 +345,32 @@ async function renderRainbowPage({
 		}),
 	]);
 
+	/** @type {Array<{ latitude: number, longitude: number }>} */
+	const coordsToResolve = [];
+	if (forecast.coords) { coordsToResolve.push(forecast.coords); }
+	if (postsData.notFound) {
+		collectPostCoords(postsData.posts, coordsToResolve);
+	} else if (postsData.selectedPost) {
+		collectPostCoords([
+			postsData.selectedPost,
+			...postsData.selectedPostReplies,
+			...postsData.replyAncestors,
+			postsData.replyToPost,
+		], coordsToResolve);
+	} else {
+		collectPostCoords([
+			...postsData.posts,
+			...postsData.nearbyPosts,
+			postsData.replyToPost,
+		], coordsToResolve);
+	}
+	const locations = await reverseGeocodeBatch(coordsToResolve, { env, ctx, origin: url.origin });
+
 	if (postsData.notFound) {
 		return page(request, {
 			user,
 			...forecast,
+			locations,
 			timeZone,
 			nowMs,
 			vapidPublicKey,
@@ -350,6 +391,7 @@ async function renderRainbowPage({
 		return page(request, {
 			user,
 			...forecast,
+			locations,
 			timeZone,
 			nowMs,
 			vapidPublicKey,
@@ -375,6 +417,7 @@ async function renderRainbowPage({
 	return page(request, {
 		user,
 		...forecast,
+		locations,
 		timeZone,
 		nowMs,
 		vapidPublicKey,

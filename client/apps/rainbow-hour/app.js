@@ -5,6 +5,7 @@ import { EXIF_HEADER_READ_BYTES, extractImageMetadata } from '../../../shared/me
 import '../../components/post-like/index.js';
 import '../../components/post-composer/index.js';
 import '../../components/compose-dialog/index.js';
+import '../../components/geo-location/index.js';
 import '../../components/image-lightbox/index.js';
 import '../../components/relative-time/index.js';
 import './threshold.js';
@@ -812,6 +813,52 @@ export class RainbowHour extends HTMLElement {
 			if (status) { status.textContent = message; }
 		};
 
+		let previewTimer = 0;
+		const clearPreviewTimer = () => {
+			if (previewTimer) {
+				clearTimeout(previewTimer);
+				previewTimer = 0;
+			}
+		};
+		signal.addEventListener('abort', clearPreviewTimer, { once: true });
+
+		const applyLocationPreview = () => {
+			clearPreviewTimer();
+			const preview = this.querySelector('[data-post-location-preview]');
+			const geo = preview?.querySelector('geo-location');
+			const latInput = this.querySelector('#rainbow-post-lat');
+			const lonInput = this.querySelector('#rainbow-post-lon');
+			if (!(preview instanceof HTMLElement) || !(geo instanceof HTMLElement)) { return; }
+			const rawLat = latInput instanceof HTMLInputElement ? latInput.value.trim() : '';
+			const rawLon = lonInput instanceof HTMLInputElement ? lonInput.value.trim() : '';
+			const lat = rawLat === '' ? Number.NaN : Number(rawLat);
+			const lon = rawLon === '' ? Number.NaN : Number(rawLon);
+			if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+				geo.setAttribute('latitude', String(lat));
+				geo.setAttribute('longitude', String(lon));
+				preview.hidden = false;
+			} else {
+				geo.removeAttribute('latitude');
+				geo.removeAttribute('longitude');
+				preview.hidden = true;
+			}
+		};
+
+		/** @param {boolean} [immediate] */
+		const syncLocationPreview = (immediate = false) => {
+			clearPreviewTimer();
+			if (immediate) {
+				applyLocationPreview();
+				return;
+			}
+			previewTimer = window.setTimeout(() => {
+				previewTimer = 0;
+				if (!signal.aborted && this.isConnected) {
+					applyLocationPreview();
+				}
+			}, 300);
+		};
+
 		this.addEventListener('compose-open', (event) => {
 			if (!(event instanceof CustomEvent) || !event.detail) { return; }
 			const { mode, senderName, dialog } = event.detail;
@@ -835,6 +882,7 @@ export class RainbowHour extends HTMLElement {
 			if (metadata instanceof HTMLElement) { metadata.hidden = isReply; }
 			setExifStatus('');
 			syncMetadataButtons();
+			syncLocationPreview(true);
 		}, { signal });
 
 		this.addEventListener('composer-file-change', async (event) => {
@@ -853,6 +901,7 @@ export class RainbowHour extends HTMLElement {
 				if (takenOffsetInput instanceof HTMLInputElement) { takenOffsetInput.value = ''; }
 				setExifStatus('');
 				syncMetadataButtons();
+				syncLocationPreview(true);
 				return;
 			}
 			if (event.detail.error) {
@@ -883,6 +932,7 @@ export class RainbowHour extends HTMLElement {
 					setExifStatus('No location or date/time metadata found in this photo — enter them below if you’d like.');
 				}
 				syncMetadataButtons();
+				syncLocationPreview(true);
 			} catch {
 				setExifStatus('Could not read photo metadata — enter location and date/time below if you’d like.');
 			}
@@ -898,6 +948,7 @@ export class RainbowHour extends HTMLElement {
 				if (lonInput instanceof HTMLInputElement) { lonInput.value = ''; }
 				setMetadataMode('client');
 				syncMetadataButtons();
+				syncLocationPreview(true);
 				setExifStatus('Location removed.');
 				if (latInput instanceof HTMLElement) { latInput.focus(); }
 				return;
@@ -933,6 +984,7 @@ export class RainbowHour extends HTMLElement {
 					if (lonInput instanceof HTMLInputElement) { lonInput.value = String(lon); }
 					setMetadataMode('client');
 					syncMetadataButtons();
+					syncLocationPreview(true);
 					setExifStatus('Current location filled in — edit or remove below.');
 				}, () => {
 					useLocation.disabled = false;
@@ -947,10 +999,14 @@ export class RainbowHour extends HTMLElement {
 			if (event.target.matches('#rainbow-post-lat, #rainbow-post-lon, #rainbow-post-taken')) {
 				setMetadataMode('client');
 				syncMetadataButtons();
+				if (event.target.matches('#rainbow-post-lat, #rainbow-post-lon')) {
+					syncLocationPreview(false);
+				}
 			}
 		}, { signal });
 
 		syncMetadataButtons();
+		syncLocationPreview(true);
 	}
 }
 
