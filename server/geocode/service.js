@@ -9,7 +9,7 @@ import {
 	saveCachedGeocode,
 	reserveGeocodeSlot,
 	extendGeocodeBackoff,
-} from './data.js';
+} from '../data/geocode.js';
 import { logError } from '../log.js';
 /** @import { ExecutionContext } from '@cloudflare/workers-types' */
 /** @import { Env } from '../types.js' */
