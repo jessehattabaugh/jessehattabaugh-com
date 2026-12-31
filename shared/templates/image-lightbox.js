@@ -1,6 +1,7 @@
 import { html } from '../html.js';
 import { paths } from '../routes.js';
 import { formatPhotoExifItems } from '../media/exif.js';
+import { geoLocation } from './geo-location.js';
 
 const closeIcon = html`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="${paths.imageLightbox}icons.svg#close" /></svg>`;
 
@@ -13,6 +14,7 @@ const closeIcon = html`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidd
  * @param {number | null} [opts.width] Intrinsic image width in pixels.
  * @param {number | null} [opts.height] Intrinsic image height in pixels.
  * @param {import('../media/exif.js').PhotoExif | null} [opts.exif] Validated non-GPS EXIF metadata.
+ * @param {{ latitude: number, longitude: number, label?: string | null, resolved?: boolean, endpoint?: string, precision?: number } | null} [opts.location] Optional geocoded location metadata.
  * @param {string} opts.closeHref Anchor URL navigated to when dismissing in no-JS `:target` mode.
  * @param {boolean} [opts.lazy] Use lazy loading (defaults to true).
  */
@@ -23,6 +25,7 @@ export function imageLightboxFigure({
 	width = null,
 	height = null,
 	exif = null,
+	location = null,
 	closeHref,
 	lazy = true,
 }) {
@@ -31,7 +34,7 @@ export function imageLightboxFigure({
 	const ratioStyle = hasDims ? `--img-ratio: ${width} / ${height}` : '';
 	const triggerLabel = alt ? `View full image: ${alt}` : 'View full image';
 	const exifItems = formatPhotoExifItems(exif);
-	const hasCaption = Boolean(alt || exifItems.length);
+	const hasCaption = Boolean(alt || exifItems.length || location);
 
 	return html`<figure id="${itemId}" data-media="image" data-lightbox-item="${itemId}">
 		<a href="${closeHref}" data-lightbox-backdrop tabindex="-1" aria-hidden="true"></a>
@@ -39,7 +42,8 @@ export function imageLightboxFigure({
 		<a href="#${itemId}" data-lightbox-trigger aria-label="${triggerLabel}"><img src="${src}" alt="${alt}"${hasDims && html` width="${width}" height="${height}"`}${ratioStyle && html` style="${ratioStyle}"`}${lazy && html` loading="lazy"`} /></a>
 		${hasCaption && html`<figcaption data-lightbox-exif>
 			${alt && html`<p data-lightbox-alt>${alt}</p>`}
-			${exifItems.length > 0 && html`<ul class="list-plain" data-lightbox-exif-list aria-label="Photo EXIF details">
+			${(exifItems.length > 0 || location) && html`<ul class="list-plain" data-lightbox-exif-list aria-label="Photo EXIF details">
+				${location && html`<li>${geoLocation(location)}</li>`}
 				${exifItems.map((item) => {
 					if (item.kind === 'time' && item.datetime) {
 						return html`<li><time datetime="${item.datetime}"${item.hasOffset && html` data-local-time="datetime"`}>${item.text}</time></li>`;

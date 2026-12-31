@@ -96,27 +96,31 @@ test('Check My Sky CTA uses geolocation, hides itself, persists in localStorage,
 	await cta.click();
 	await expect(cta).toHaveCount(0, { timeout: 20000 });
 	await expect(page.locator('[data-verdict]')).toBeVisible({ timeout: 20000 });
-	await expect(page.locator('[data-coords]')).toContainText('40.71°, -74.01°');
+	await expect(page.locator('[data-coords] geo-location data')).toHaveAttribute('title', '40.71°, -74.01°');
+	await expect(page.locator('[data-coords] geo-location data')).toHaveText(/New York/i, { timeout: 15000 });
 	await expect(page.locator('[data-rainbow]')).toHaveAttribute('data-sky', /^(rainbow|too-cloudy|rain-soon|clear-sky)$/);
 	await expect(page.getByRole('status', { name: 'Sun position' })).toHaveText(/Sun -?\d+° above the horizon\./);
 	await expect(page.getByRole('link', { name: 'Enable Rainbow Hour Notifications', exact: true })).toBeVisible();
 
 	// Revisit the clean URL and confirm localStorage restores the location automatically.
 	await page.goto('/apps/rainbow-hour/');
-	await expect(page.locator('[data-coords]')).toContainText('40.71°, -74.01°', { timeout: 20000 });
+	await expect(page.locator('[data-coords] geo-location data')).toHaveAttribute('title', '40.71°, -74.01°', { timeout: 20000 });
+	await expect(page.locator('[data-coords] geo-location data')).toHaveText(/New York/i, { timeout: 15000 });
 	await expect(page.getByRole('button', { name: 'Check My Sky', exact: true })).toHaveCount(0);
 
 	// Update location from current geolocation.
 	await context.setGeolocation({ latitude: 47.6062, longitude: -122.3321 });
 	await page.getByRole('button', { name: 'Update from my location', exact: true }).click();
-	await expect(page.locator('[data-coords]')).toContainText('47.61°, -122.33°', { timeout: 20000 });
+	await expect(page.locator('[data-coords] geo-location data')).toHaveAttribute('title', '47.61°, -122.33°', { timeout: 20000 });
+	await expect(page.locator('[data-coords] geo-location data')).toHaveText(/Seattle/i, { timeout: 15000 });
 
 	// Update location manually from the result view.
 	await page.getByRole('link', { name: 'Manually input latitude/longitude', exact: true }).click();
 	await page.getByLabel('Latitude', { exact: true }).fill('35.6762');
 	await page.getByLabel('Longitude', { exact: true }).fill('139.6503');
 	await page.getByRole('button', { name: 'Update location', exact: true }).click();
-	await expect(page.locator('[data-coords]')).toContainText('35.6762°, 139.6503°', { timeout: 20000 });
+	await expect(page.locator('[data-coords] geo-location data')).toHaveAttribute('title', '35.6762°, 139.6503°', { timeout: 20000 });
+	await expect(page.locator('[data-coords] geo-location data')).toHaveText(/Japan/i, { timeout: 15000 });
 });
 
 test('geolocation denial reveals the manual coordinate form', { tag: '@js' }, async ({ page, context }) => {

@@ -40,6 +40,7 @@ import { serveR2Media } from '../../media/serve.js';
 import { handleLikeRequest } from '../../social/likes.js';
 import { resolveReplyRedirectPath } from '../../social/threads.js';
 import { loginRedirect, sessionUser } from '../../auth/service.js';
+import { reverseGeocode } from '../../geocode/service.js';
 import { logError } from '../../log.js';
 /** @import { ExecutionContext } from '@cloudflare/workers-types' */
 /** @import { Env, RouteContext } from '../../types.js' */
@@ -494,6 +495,13 @@ export function createRainbowPostHandlers(renderRainbowPage) {
 					},
 					statusOverride: 429,
 				});
+			}
+
+			if (finalLat !== null && finalLon !== null) {
+				await reverseGeocode(
+					{ latitude: finalLat, longitude: finalLon },
+					{ env, ctx, origin: url.origin, awaitPersist: true },
+				);
 			}
 
 			if (replyToPost) {

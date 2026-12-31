@@ -61,6 +61,8 @@ test('signed-in users can post a rainbow photo with EXIF metadata while signed-o
 			await expect(dialog.getByRole('img', { name: 'Selected media preview', exact: true })).toBeVisible();
 			await expect(dialog.getByLabel('Photo latitude', { exact: true })).toHaveValue('45.5152');
 			await expect(dialog.getByLabel('Photo longitude', { exact: true })).toHaveValue('-122.6784');
+			await expect(dialog.locator('[data-post-location-preview]')).toBeVisible();
+			await expect(dialog.locator('[data-post-location-preview] geo-location data')).toHaveText(/Portland/i, { timeout: 15000 });
 			await expect(dialog.getByLabel('Date and time taken (optional)', { exact: true })).toHaveValue('2026-07-14T18:45');
 		} else {
 			await expect(attachLocationCheckbox).toBeVisible();
@@ -81,11 +83,22 @@ test('signed-in users can post a rainbow photo with EXIF metadata while signed-o
 		await expect(postCard.locator('form[data-like-form] input[name^="forecast"]')).toHaveCount(0);
 		await expect(postCard.locator('form[data-like-form] input[name="returnTo"]')).toHaveValue('/apps/rainbow-hour/');
 		await expect(postCard.getByRole('img', { name: altText, exact: true })).toBeVisible();
-		await expect(postCard.locator('[data-photo-meta]')).toContainText('45.5152°, -122.6784°');
+		await expect(postCard.locator('[data-photo-meta] geo-location data')).toHaveAttribute('title', '45.5152°, -122.6784°');
+		await expect(postCard.locator('[data-photo-meta] geo-location data')).toHaveText(/Portland/i, { timeout: 15000 });
 		await expect(postCard.locator('[data-photo-meta] time')).toHaveAttribute('datetime', '2026-07-14T18:45-07:00');
 		await expect(postCard.locator('[data-photo-meta] time')).toHaveAttribute('data-local-time', 'datetime');
 		await expect(postCard.locator('[data-rainbow-badge]')).toContainText('Taken during Rainbow Hour');
 		await expect(postCard.locator('[data-rainbow-badge]')).toContainText('Sun 21° — rainbow conditions');
+
+		if (javaScriptEnabled) {
+			await postCard.getByRole('link', { name: `View full image: ${altText}`, exact: true }).click();
+			const lightbox = page.getByRole('dialog', { name: 'Image viewer', exact: true });
+			await expect(lightbox).toBeVisible();
+			await expect(lightbox.locator('[data-lightbox-caption] geo-location data')).toHaveText(/Portland/i, { timeout: 15000 });
+			await expect(lightbox.locator('[data-lightbox-caption] geo-location data')).toHaveAttribute('title', '45.5152°, -122.6784°');
+			await lightbox.getByRole('button', { name: 'Close', exact: true }).click();
+			await expect(lightbox).toBeHidden();
+		}
 
 		const imgSrc = await postCard.locator('figure[data-media="image"] img').getAttribute('src');
 		expect(imgSrc).toContain('/apps/rainbow-hour/media?id=');
@@ -143,7 +156,8 @@ test('users can override or remove geolocation and capture date/time from photo 
 
 	const editedCard = page.locator('article[data-post]').filter({ hasText: editedMarker });
 	await expect(editedCard).toBeVisible();
-	await expect(editedCard.locator('[data-photo-meta]')).toContainText('47.6062°, -122.3321°');
+	await expect(editedCard.locator('[data-photo-meta] geo-location data')).toHaveAttribute('title', '47.6062°, -122.3321°');
+	await expect(editedCard.locator('[data-photo-meta] geo-location data')).toHaveText(/Seattle/i, { timeout: 15000 });
 	await expect(editedCard.locator('[data-photo-meta]')).not.toContainText('45.5152');
 	await expect(editedCard.locator('[data-photo-meta] time')).toHaveAttribute(
 		'datetime',
@@ -163,6 +177,7 @@ test('users can override or remove geolocation and capture date/time from photo 
 		await dialog.getByRole('button', { name: 'Remove location', exact: true }).click();
 		await expect(dialog.getByLabel('Photo latitude', { exact: true })).toHaveValue('');
 		await expect(dialog.getByLabel('Photo longitude', { exact: true })).toHaveValue('');
+		await expect(dialog.locator('[data-post-location-preview]')).toBeHidden();
 	} else {
 		await expect(dialog.getByLabel('Attach location from photo metadata', { exact: true })).not.toBeChecked();
 	}
