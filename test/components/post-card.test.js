@@ -25,6 +25,24 @@ test('Post Card renders custom badge and photo details inline when wide, collaps
 	await expect(wideSummary).toBeHidden();
 	await expect(wideMeta).toBeVisible();
 	await expect(wideMeta).toContainText('45.5152°, -122.6784°');
+	const wideHeader = wideCard.locator('article[data-post] [data-post-content] > header');
+	await expect(wideHeader).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+	await expect(wideHeader).toHaveCSS('position', 'static');
+	const wideByline = wideHeader.locator('[data-post-byline]');
+	await expect(wideByline).toHaveCSS('display', 'flex');
+	await expect(wideByline).toHaveCSS('flex-wrap', 'wrap');
+	const authorBox = await wideByline.locator('strong').boundingBox();
+	const timeBox = await wideByline.locator('relative-time').boundingBox();
+	if (!authorBox || !timeBox) { throw new Error('Expected author and timestamp bounding boxes'); }
+	expect(Math.abs((authorBox.y + authorBox.height / 2) - (timeBox.y + timeBox.height / 2))).toBeLessThan(authorBox.height);
+	const adminBadge = wideHeader.locator('[data-badge="admin"]');
+	await expect(adminBadge).toHaveAttribute('title', 'Admin');
+	await expect(adminBadge).toHaveText('Admin');
+	await expect(adminBadge.locator('svg')).toBeVisible();
+	const adminBox = await adminBadge.boundingBox();
+	if (!adminBox) { throw new Error('Expected admin icon badge bounding box'); }
+	expect(adminBox.width).toBeLessThanOrEqual(24);
+	expect(adminBox.height).toBeLessThanOrEqual(24);
 	const wideDetailsBox = await wideDetails.boundingBox();
 	if (!wideDetailsBox) { throw new Error('Expected wide photo details bounding box'); }
 	expect(wideDetailsBox.height).toBeGreaterThanOrEqual(16);
