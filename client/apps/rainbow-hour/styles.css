@@ -81,11 +81,11 @@
 
 @layer app {
 	html:has([data-header-shell]) {
-		scroll-padding-top: 5.5rem;
+		scroll-padding-block-start: calc(5.5rem + 1px);
 	}
 	@media (width < 48rem) {
 		html:has([data-section-nav]) {
-			scroll-padding-top: 8rem;
+			scroll-padding-block-start: calc(8.75rem + 1px);
 		}
 	}
 
@@ -235,7 +235,7 @@
 
 		header[data-app-header] {
 			display: flex;
-			flex-wrap: wrap;
+			flex-wrap: nowrap;
 			align-items: center;
 			justify-content: space-between;
 			gap: 0.5rem 0.875rem;
@@ -275,7 +275,7 @@
 			}
 
 			nav[data-section-nav] {
-				flex: 0 1 auto;
+				flex: 0 0 auto;
 				display: flex;
 				align-items: center;
 				gap: 0.2rem;
@@ -303,16 +303,16 @@
 						color: var(--ink-primary);
 					}
 
-					@media (scripting: enabled) {
-						&[aria-current='true'] {
+					@supports (scroll-target-group: auto) {
+						&:target-current {
 							background: #ffffff;
 							color: var(--ink-primary);
 							box-shadow: 0 2px 10px rgb(15 23 42 / 0.1);
 						}
 					}
 
-					@media (scripting: none) {
-						&:target-current {
+					@supports not (scroll-target-group: auto) {
+						&[aria-current='true'] {
 							background: #ffffff;
 							color: var(--ink-primary);
 							box-shadow: 0 2px 10px rgb(15 23 42 / 0.1);
@@ -322,9 +322,25 @@
 			}
 
 			@media (width < 48rem) {
+				display: grid;
+				grid-template-columns: auto minmax(0, 1fr);
+
+				[data-brand-lockup] {
+					grid-column: 1;
+					grid-row: 1;
+					justify-self: start;
+				}
+
+				:is([data-coords], [data-header-compass]) {
+					grid-column: 2;
+					grid-row: 1;
+					justify-self: end;
+					max-inline-size: min(16rem, 100%);
+				}
+
 				nav[data-section-nav] {
-					order: 3;
-					flex: 1 0 100%;
+					grid-column: 1 / -1;
+					grid-row: 2;
 				}
 			}
 
@@ -358,7 +374,8 @@
 				white-space: nowrap;
 				text-decoration: none;
 				box-shadow: 0 3px 12px rgb(15 23 42 / 0.07);
-				flex-shrink: 0;
+				flex: 0 1 auto;
+				min-inline-size: 0;
 				max-inline-size: min(16rem, 52vw);
 				svg { color: #e86b4a; flex: none; }
 				> span {
@@ -377,14 +394,9 @@
 		}
 
 		> section {
-			scroll-margin-block-start: 5.5rem;
 			display: grid;
 			gap: 0.875rem;
 			overflow-anchor: none;
-
-			@media (width < 48rem) {
-				scroll-margin-block-start: 8rem;
-			}
 		}
 
 		.card {

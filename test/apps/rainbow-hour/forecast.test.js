@@ -34,7 +34,7 @@ test('initial page hides coordinate inputs and notifications until a location is
 	}
 });
 
-test('manual coordinates reveal hidden inputs and render a forecast with or without JavaScript', async ({ page }) => {
+test('manual coordinates reveal hidden inputs and render a forecast with or without JavaScript', async ({ page, javaScriptEnabled }) => {
 	await page.goto('/apps/rainbow-hour/');
 	await page.getByRole('link', { name: 'Manually input latitude/longitude', exact: true }).click();
 	await expect(page.getByLabel('Latitude', { exact: true })).toBeVisible();
@@ -73,6 +73,71 @@ test('manual coordinates reveal hidden inputs and render a forecast with or with
 		await expect(skyChecks).toContainText('Horizon View');
 	}
 	await expect(page.getByRole('link', { name: 'Enable Rainbow Hour Notifications', exact: true })).toBeVisible();
+
+	const forecastLink = sectionNav.getByRole('link', { name: 'Forecast', exact: true });
+	const notificationsLink = sectionNav.getByRole('link', { name: 'Notifications', exact: true });
+	const sightingsLink = sectionNav.getByRole('link', { name: 'Sightings', exact: true });
+	/** @param {string} selector */
+	const measureSectionGap = async (selector) => {
+		return page.evaluate((sel) => {
+			const headerEl = document.querySelector('header[data-app-header]');
+			const sectionEl = document.querySelector(sel);
+			if (!headerEl || !sectionEl) { return null; }
+			const headerRect = headerEl.getBoundingClientRect();
+			const sectionRect = sectionEl.getBoundingClientRect();
+			const headerBottom = headerRect.y + headerRect.height;
+			return {
+				headerHeight: headerRect.height,
+				headerBottom,
+				sectionTop: sectionRect.y,
+				gap: sectionRect.y - headerBottom,
+				scrollY: window.scrollY,
+				atBottom: window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2,
+			};
+		}, selector);
+	};
+
+	await page.evaluate(() => { window.scrollTo(0, 0); });
+	const baseline = await measureSectionGap('#forecast');
+	if (!baseline) { throw new Error('Expected header and forecast bounds'); }
+	const viewport = page.viewportSize();
+	if (viewport && viewport.width >= 768) {
+		expect(baseline.headerHeight).toBeLessThanOrEqual(80);
+	} else {
+		expect(baseline.headerHeight).toBeLessThanOrEqual(135);
+	}
+	expect(baseline.gap).toBeGreaterThanOrEqual(16);
+	expect(baseline.gap).toBeLessThanOrEqual(24);
+	const forecastGap = baseline.gap;
+
+	await notificationsLink.click();
+	await expect.poll(async () => {
+		const m = await measureSectionGap('#notifications');
+		return m ? { aligned: Math.abs(m.gap - forecastGap) <= 4 && m.sectionTop > m.headerBottom, gap: m.gap } : null;
+	}).toMatchObject({ aligned: true });
+	if (javaScriptEnabled) {
+		await expect(notificationsLink).toHaveAttribute('aria-current', 'true');
+		await expect(forecastLink).toHaveAttribute('aria-current', 'false');
+	}
+
+	await sightingsLink.click();
+	await expect.poll(async () => {
+		const m = await measureSectionGap('#photos');
+		if (!m) { return null; }
+		const unobscured = m.sectionTop >= m.headerBottom;
+		const aligned = m.atBottom ? m.scrollY > 0 : Math.abs(m.gap - forecastGap) <= 4;
+		return { ok: unobscured && aligned, gap: m.gap, atBottom: m.atBottom, scrollY: m.scrollY };
+	}).toMatchObject({ ok: true });
+
+	await forecastLink.click();
+	await expect.poll(async () => {
+		const m = await measureSectionGap('#forecast');
+		return m ? { ok: Math.abs(m.gap - forecastGap) <= 4 && m.scrollY <= 4, gap: m.gap, scrollY: m.scrollY } : null;
+	}).toMatchObject({ ok: true });
+	if (javaScriptEnabled) {
+		await expect(forecastLink).toHaveAttribute('aria-current', 'true');
+	}
+
 	// Fragment content appears before the View Transition finishes updating history.
 	await expect(page).toHaveURL(/lat=40\.7128&lon=-74\.006/);
 	await page.reload();
