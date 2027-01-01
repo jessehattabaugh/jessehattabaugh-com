@@ -457,9 +457,6 @@ export const rainbowHandlers = {
 	/** @param {RouteContext} context */
 	async rainbowPush({ request, env, url }) {
 		const user = await sessionUser(request, env);
-		if (!user) {
-			return loginRedirect(paths.rainbow);
-		}
 		const vapidPublicKey = vapidConfig(env)?.vapidPublicKey;
 		const form = await readForm(request);
 		const latRaw = String(form.get('latitude') ?? '').trim();
@@ -488,10 +485,10 @@ export const rainbowHandlers = {
 		}
 		const operation = String(form.get('operation') ?? 'subscribe');
 		if (operation === 'status') {
-			return json({ enabled: await hasRainbowSubscription(env.DB, endpoint, user.id) });
+			return json({ enabled: await hasRainbowSubscription(env.DB, endpoint) });
 		}
 		if (operation === 'unsubscribe') {
-			await deleteRainbowSubscription(env.DB, endpoint, user.id);
+			await deleteRainbowSubscription(env.DB, endpoint);
 		} else {
 			const latitude = Number(latRaw);
 			const longitude = Number(lonRaw);
@@ -539,7 +536,7 @@ export const rainbowHandlers = {
 				}, 422);
 			}
 			const subData = {
-				userId: user.id,
+				userId: user?.id ?? null,
 				endpoint,
 				p256dh,
 				auth,
@@ -559,10 +556,25 @@ export const rainbowHandlers = {
 					return new Response(null, { status: 404 });
 				}
 			} else {
-				await saveRainbowSubscription(env.DB, {
+				const saved = await saveRainbowSubscription(env.DB, {
 					id: crypto.randomUUID(),
 					...subData,
 				});
+				if (!saved) {
+					return page(request, {
+						user,
+						values,
+						coords: { latitude, longitude },
+						maxAngle: tuning.maxAngle,
+						altitudeM: tuning.altitudeM,
+						rainRadiusMi: tuning.rainRadiusMi,
+						maxSunCloudPct: tuning.maxSunCloudPct,
+						minRainProbPct: tuning.minRainProbPct,
+						scoreThreshold: tuning.scoreThreshold,
+						vapidPublicKey,
+						error: 'Rainbow Hour notifications are currently at capacity. Try again later.',
+					}, 429);
+				}
 			}
 		}
 

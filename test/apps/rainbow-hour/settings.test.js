@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect, authenticate } from '../../shared/auth.js';
 import { previewDatabase } from '../../shared/database.js';
-import { deleteRainbowSubscription } from '../../../server/apps/rainbow-hour/data.js';
+import { deleteRainbowSubscription, MAX_RAINBOW_SUBSCRIPTIONS } from '../../../server/apps/rainbow-hour/data.js';
 import { openAdvanced, openSkyDetails, expectImagesLoaded } from './fixtures.js';
 
 test('alert threshold slider and quick-select presets update the reactive infographic and persist', async ({ page, javaScriptEnabled }) => {
@@ -267,7 +267,81 @@ test('invalid score threshold returns 422 and explains the valid range', { tag: 
 	const response = await page.goto('/apps/rainbow-hour/?lat=40.7128&lon=-74.006&threshold=150');
 	expect(response?.status()).toBe(422);
 	await expect(page.getByRole('alert')).toContainText('between 0% and 100%');
-	await expect(page.getByText('Enable Rainbow Hour Notifications', { exact: true })).toHaveCount(0);
+	await expect(page.getByText('Enable Notifications', { exact: true })).toHaveCount(0);
+});
+
+test('anonymous push subscriptions are capped at capacity while existing subscribers can still refresh', { tag: '@once' }, async ({ request, baseURL }) => {
+	const { origin } = new URL(baseURL ?? '');
+	const runId = randomUUID();
+	const prefix = `https://fcm.googleapis.com/fcm/send/cap-${runId}-`;
+	const existingEndpoint = `${prefix}1`;
+	const overflowEndpoint = `https://fcm.googleapis.com/fcm/send/cap-overflow-${runId}`;
+	const p256dhBytes = Buffer.alloc(65, 1);
+	p256dhBytes[0] = 0x04;
+	const p256dh = p256dhBytes.toString('base64url');
+	const auth = Buffer.alloc(16, 2).toString('base64url');
+	const db = await previewDatabase();
+	const baseForm = {
+		p256dh,
+		auth,
+		latitude: '40.71',
+		longitude: '-74.01',
+		timezone: 'UTC',
+		maxAngle: '20',
+		rainRadius: '15',
+		maxCloud: '65',
+		minRainProb: '30',
+		threshold: '70',
+	};
+
+	try {
+		const countRow = /** @type {{ count: number } | null} */ (
+			await db.prepare('SELECT COUNT(*) AS count FROM rainbow_subscriptions').first()
+		);
+		const needed = Math.max(0, MAX_RAINBOW_SUBSCRIPTIONS - Number(countRow?.count ?? 0));
+		if (needed > 0) {
+			await db.prepare(
+				`WITH digits(d) AS (
+				   VALUES (0),(1),(2),(3),(4),(5),(6),(7),(8),(9)
+				 ),
+				 seq(n) AS (
+				   SELECT a.d * 100 + b.d * 10 + c.d + 1
+				   FROM digits a, digits b, digits c
+				 )
+				 INSERT INTO rainbow_subscriptions (
+				   id, endpoint, p256dh, auth, latitude, longitude, timezone
+				 )
+				 SELECT ?2 || n, ?3 || n, ?4, ?5, 40.71, -74.01, 'UTC'
+				 FROM seq
+				 WHERE n <= ?1`,
+			).bind(needed, `cap-${runId}-`, prefix, p256dh, auth).run();
+		}
+
+		const overflow = await request.post(`${origin}/apps/rainbow-hour/push`, {
+			headers: { Origin: origin },
+			form: { ...baseForm, operation: 'subscribe', endpoint: overflowEndpoint },
+			maxRedirects: 0,
+		});
+		expect(overflow.status()).toBe(429);
+		expect(await db.prepare('SELECT 1 FROM rainbow_subscriptions WHERE endpoint = ?').bind(overflowEndpoint).first()).toBeNull();
+
+		const refresh = await request.post(`${origin}/apps/rainbow-hour/push`, {
+			headers: { Origin: origin },
+			form: { ...baseForm, operation: 'subscribe', endpoint: existingEndpoint, threshold: '85' },
+			maxRedirects: 0,
+		});
+		expect(refresh.status()).toBe(303);
+
+		const update = await request.post(`${origin}/apps/rainbow-hour/push`, {
+			headers: { Origin: origin },
+			form: { ...baseForm, operation: 'update', endpoint: existingEndpoint, threshold: '60' },
+			maxRedirects: 0,
+		});
+		expect(update.status()).toBe(303);
+	} finally {
+		await db.prepare('DELETE FROM rainbow_subscriptions WHERE substr(endpoint, 1, length(?1)) = ?1').bind(prefix).run();
+		await deleteRainbowSubscription(db, overflowEndpoint);
+	}
 });
 
 test('advanced radar tuning settings live in a collapsed drawer, persist across reloads, and auto-open on 422', async ({ page, javaScriptEnabled }) => {
@@ -344,7 +418,7 @@ test('invalid maximum sun angle returns 422, auto-opens Advanced drawer, preserv
 		const angleInput = page.getByLabel('Maximum sun angle (°)', { exact: true });
 		await expect(angleInput).toBeVisible();
 		await expect(angleInput).toHaveValue(badAngle);
-		await expect(page.getByText('Enable Rainbow Hour Notifications', { exact: true })).toHaveCount(0);
+		await expect(page.getByText('Enable Notifications', { exact: true })).toHaveCount(0);
 	}
 	await assertInvalidAngle('60');
 	await assertInvalidAngle('5');
@@ -363,7 +437,7 @@ test('invalid tuning parameters return 422, auto-open Advanced drawer, preserve 
 		await expect(page.getByRole('alert')).toContainText(text);
 		await expect(page.getByLabel(label, { exact: true })).toBeVisible();
 		await expect(page.getByLabel(label, { exact: true })).toHaveValue(value);
-		await expect(page.getByText('Enable Rainbow Hour Notifications', { exact: true })).toHaveCount(0);
+		await expect(page.getByText('Enable Notifications', { exact: true })).toHaveCount(0);
 	}
 	await assertInvalidParam('rainRadius=99', 'Rain search radius (miles)', '99', 'between 5 and 25 miles');
 	await assertInvalidParam('maxCloud=10', 'Max sun-side clouds (%)', '10', 'between 20% and 95%');

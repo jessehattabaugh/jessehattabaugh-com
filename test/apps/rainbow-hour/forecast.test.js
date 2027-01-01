@@ -10,7 +10,7 @@ test('initial page hides coordinate inputs and notifications until a location is
 	await expect(page.getByRole('link', { name: 'Sign in for alerts & photos', exact: true })).toBeVisible();
 	await expect(page.getByLabel('Latitude', { exact: true })).toBeHidden();
 	await expect(page.getByLabel('Longitude', { exact: true })).toBeHidden();
-	await expect(page.getByText('Enable Rainbow Hour Notifications', { exact: true })).toHaveCount(0);
+	await expect(page.getByText('Enable Notifications', { exact: true })).toHaveCount(0);
 	await expect(page.locator('[data-rainbow-guide]')).toHaveCount(0);
 	if (javaScriptEnabled) {
 		await expect(page.getByRole('button', { name: 'Check My Sky', exact: true })).toBeVisible();
@@ -72,7 +72,18 @@ test('manual coordinates reveal hidden inputs and render a forecast with or with
 		await expect(skyChecks).toContainText('Rain Curtain');
 		await expect(skyChecks).toContainText('Horizon View');
 	}
-	await expect(page.getByRole('link', { name: 'Enable Rainbow Hour Notifications', exact: true })).toBeVisible();
+	const notificationsControl = page.locator('[data-notifications-header] push-subscription');
+	const enableButton = notificationsControl.getByRole('button', { name: 'Enable Notifications', exact: true });
+	const enableFallback = notificationsControl.getByRole('link', { name: 'Enable Notifications', exact: true });
+	const enableNotifications = enableButton.or(enableFallback);
+	await expect(notificationsControl).toHaveCount(1);
+	if (javaScriptEnabled) {
+		await expect(enableNotifications).toBeVisible();
+		await expect(enableNotifications.locator('svg')).toHaveCount(1);
+	} else {
+		await expect(notificationsControl.locator('form button')).toBeHidden();
+		await expect(notificationsControl.locator('a[data-push-instructions]')).toBeHidden();
+	}
 
 	const forecastLink = sectionNav.getByRole('link', { name: 'Forecast', exact: true });
 	const notificationsLink = sectionNav.getByRole('link', { name: 'Notifications', exact: true });
@@ -202,7 +213,8 @@ test('Check My Sky CTA uses geolocation, hides itself, persists in localStorage,
 	await expect(page.locator('[data-coords] geo-location data')).toHaveText(/New York/i, { timeout: 15000 });
 	await expect(page.locator('[data-rainbow]')).toHaveAttribute('data-sky', /^(rainbow|too-cloudy|rain-soon|clear-sky)$/);
 	await expect(page.getByRole('status', { name: 'Sun position' })).toHaveText(/Sun -?\d+° above the horizon\./);
-	await expect(page.getByRole('link', { name: 'Enable Rainbow Hour Notifications', exact: true })).toBeVisible();
+	await expect(page.locator('[data-notifications-header] push-subscription').getByRole('button', { name: 'Enable Notifications', exact: true })
+		.or(page.locator('[data-notifications-header] push-subscription').getByRole('link', { name: 'Enable Notifications', exact: true }))).toBeVisible();
 
 	// Revisit the clean URL and confirm localStorage restores the location automatically.
 	await page.goto('/apps/rainbow-hour/');

@@ -1080,6 +1080,7 @@
 						--push-subscription-text: var(--ink-primary);
 						--push-subscription-radius: 9999px;
 						margin: 0;
+						svg { flex: none; }
 					}
 				}
 

@@ -24,10 +24,12 @@ export { MAX_REPLY_DEPTH };
  * @property {number | null} last_notified_at
  */
 
+export const MAX_RAINBOW_SUBSCRIPTIONS = 1000;
+
 /**
  * @typedef {Object} NewRainbowSubscription
  * @property {string} id
- * @property {string} userId
+ * @property {string | null} [userId]
  * @property {string} endpoint
  * @property {string} p256dh
  * @property {string} auth
@@ -44,18 +46,60 @@ export { MAX_REPLY_DEPTH };
 
 /**
  * Save (or refresh) a Rainbow Hour push subscription. Keyed by endpoint so a
- * device re-enabling alerts or adjusting tuning preferences updates in place.
+ * device re-enabling alerts or adjusting tuning preferences updates in place
+ * even when the subscription table is at capacity.
+ * Returns `false` when inserting a new endpoint would exceed `maxSubscriptions`.
  * @param {D1Database} db
  * @param {NewRainbowSubscription} sub
+ * @param {number} [maxSubscriptions]
+ * @returns {Promise<boolean>}
  */
-export async function saveRainbowSubscription(db, sub) {
-	await db
+export async function saveRainbowSubscription(db, sub, maxSubscriptions = MAX_RAINBOW_SUBSCRIPTIONS) {
+	const userId = sub.userId ?? null;
+	const updated = await db
+		.prepare(
+			`UPDATE rainbow_subscriptions
+			 SET user_id = ?,
+			     p256dh = ?,
+			     auth = ?,
+			     latitude = ?,
+			     longitude = ?,
+			     timezone = ?,
+			     max_sun_angle = ?,
+			     altitude_m = ?,
+			     rain_radius_mi = ?,
+			     max_sun_cloud_pct = ?,
+			     min_rain_prob_pct = ?,
+			     score_threshold = ?
+			 WHERE endpoint = ?`,
+		)
+		.bind(
+			userId,
+			sub.p256dh,
+			sub.auth,
+			sub.latitude,
+			sub.longitude,
+			sub.timezone,
+			sub.maxSunAngle,
+			sub.altitudeM,
+			sub.rainRadiusMi,
+			sub.maxSunCloudPct,
+			sub.minRainProbPct,
+			sub.scoreThreshold,
+			sub.endpoint,
+		)
+		.run();
+	if ((updated.meta?.changes ?? 0) > 0) {
+		return true;
+	}
+	const inserted = await db
 		.prepare(
 			`INSERT INTO rainbow_subscriptions (
 			   id, user_id, endpoint, p256dh, auth, latitude, longitude, timezone,
 			   max_sun_angle, altitude_m, rain_radius_mi, max_sun_cloud_pct, min_rain_prob_pct, score_threshold
 			 )
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			 SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+			 WHERE (SELECT COUNT(*) FROM rainbow_subscriptions) < ?
 			 ON CONFLICT(endpoint) DO UPDATE SET
 			   user_id = excluded.user_id,
 			   p256dh = excluded.p256dh,
@@ -72,7 +116,7 @@ export async function saveRainbowSubscription(db, sub) {
 		)
 		.bind(
 			sub.id,
-			sub.userId,
+			userId,
 			sub.endpoint,
 			sub.p256dh,
 			sub.auth,
@@ -85,13 +129,15 @@ export async function saveRainbowSubscription(db, sub) {
 			sub.maxSunCloudPct,
 			sub.minRainProbPct,
 			sub.scoreThreshold,
+			maxSubscriptions,
 		)
 		.run();
+	return (inserted.meta?.changes ?? 0) > 0;
 }
 
 /**
- * Update an existing Rainbow Hour push subscription owned by `sub.userId`.
- * Never inserts a new row or reassigns an endpoint owned by another account.
+ * Update an existing Rainbow Hour push subscription keyed by `sub.endpoint`.
+ * Never inserts a new row or clears/overwrites an existing `user_id`.
  * @param {D1Database} db
  * @param {Omit<NewRainbowSubscription, 'id'>} sub
  * @returns {Promise<boolean>}
@@ -111,7 +157,7 @@ export async function updateRainbowSubscription(db, sub) {
 			     max_sun_cloud_pct = ?,
 			     min_rain_prob_pct = ?,
 			     score_threshold = ?
-			 WHERE endpoint = ? AND user_id = ?`,
+			 WHERE endpoint = ?`,
 		)
 		.bind(
 			sub.p256dh,
@@ -126,7 +172,6 @@ export async function updateRainbowSubscription(db, sub) {
 			sub.minRainProbPct,
 			sub.scoreThreshold,
 			sub.endpoint,
-			sub.userId,
 		)
 		.run();
 	return (result.meta?.changes ?? 0) > 0;
@@ -135,25 +180,16 @@ export async function updateRainbowSubscription(db, sub) {
 /**
  * @param {D1Database} db
  * @param {string} endpoint
- * @param {string} [userId]
  */
-export async function deleteRainbowSubscription(db, endpoint, userId) {
-	if (userId) {
-		await db.prepare('DELETE FROM rainbow_subscriptions WHERE endpoint = ? AND user_id = ?').bind(endpoint, userId).run();
-		return;
-	}
+export async function deleteRainbowSubscription(db, endpoint) {
 	await db.prepare('DELETE FROM rainbow_subscriptions WHERE endpoint = ?').bind(endpoint).run();
 }
 
 /**
  * @param {D1Database} db
  * @param {string} endpoint
- * @param {string} [userId]
  */
-export async function hasRainbowSubscription(db, endpoint, userId) {
-	if (userId) {
-		return !!(await db.prepare('SELECT 1 FROM rainbow_subscriptions WHERE endpoint = ? AND user_id = ?').bind(endpoint, userId).first());
-	}
+export async function hasRainbowSubscription(db, endpoint) {
 	return !!(await db.prepare('SELECT 1 FROM rainbow_subscriptions WHERE endpoint = ?').bind(endpoint).first());
 }
 
