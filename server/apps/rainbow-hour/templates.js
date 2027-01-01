@@ -136,6 +136,7 @@ const compassIcon = rainbowIcon('compass', 18);
 const pinIcon = rainbowIcon('pin', 16);
 const arrowIcon = rainbowIcon('arrow', 16);
 const bellIcon = rainbowIcon('bell', 20);
+const pushBellIcon = rainbowIcon('bell', 18);
 const cameraIcon = rainbowIcon('camera', 18);
 const sunFactorIcon = rainbowIcon('factor-sun', 24);
 const skyFactorIcon = rainbowIcon('factor-sky', 24);
@@ -683,7 +684,7 @@ function thresholdDiagramSvg(desc) {
 }
 
 /** @param {RainbowData} data */
-function notificationsSection({ coords, assessment, user, vapidPublicKey, values = {}, scoreThreshold = SCORE_THRESHOLD_DEFAULT, maxAngle, altitudeM, rainRadiusMi, maxSunCloudPct, minRainProbPct }) {
+function notificationsSection({ coords, assessment, vapidPublicKey, values = {}, scoreThreshold = SCORE_THRESHOLD_DEFAULT, maxAngle, altitudeM, rainRadiusMi, maxSunCloudPct, minRainProbPct }) {
 	if (!coords || !assessment || !vapidPublicKey) {
 		return html``;
 	}
@@ -698,16 +699,15 @@ function notificationsSection({ coords, assessment, user, vapidPublicKey, values
 						<p>Scanning your sky every 5 min during Rainbow Hour</p>
 					</div>
 				</div>
-				${user
-		? pushSubscription({
-			action: paths.rainbowPush,
-			returnTo: paths.rainbow,
-			vapidPublicKey,
-			label: 'Enable Rainbow Hour Notifications',
-		})
-		: html`<a href="${paths.login}?returnTo=${encodeURIComponent(paths.rainbow)}" class="btn" data-primary-cta>Enable Rainbow Hour Notifications</a>`}
+				${pushSubscription({
+		action: paths.rainbowPush,
+		returnTo: paths.rainbow,
+		vapidPublicKey,
+		label: 'Enable Notifications',
+		icon: pushBellIcon,
+	})}
 			</div>
-			${user && html`<p role="status" aria-label="Browser features" data-browser-status></p>`}
+			<p role="status" aria-label="Browser features" data-browser-status></p>
 			<rainbow-threshold>
 				<form method="get" action="${paths.rainbow}" data-target="#main" data-threshold-form aria-label="Notification sensitivity">
 				<input type="hidden" name="lat" value="${values.lat || String(coords.latitude)}" />

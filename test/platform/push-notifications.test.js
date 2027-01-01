@@ -163,23 +163,18 @@ test('message notifications can be enabled, disabled, and enabled again', { tag:
 	}
 });
 
-test('rainbow alerts require sign-in and a location, and unsubscribe cleanly', { tag: '@js' }, async ({ page, context, identities }) => {
+test('rainbow alerts work anonymously, persist across sign-in and sign-out, and unsubscribe cleanly', { tag: '@js' }, async ({ page, context, identities }) => {
 	test.setTimeout(120000);
 	await context.grantPermissions(['notifications']);
 	await page.goto('/apps/rainbow-hour/');
-	await expect(page.getByText('Enable Rainbow Hour Notifications', { exact: true })).toHaveCount(0);
+	await expect(page.getByText('Enable Notifications', { exact: true })).toHaveCount(0);
 	await page.getByRole('link', { name: 'Manually input latitude/longitude', exact: true }).click();
 	await page.getByLabel('Latitude', { exact: true }).fill('40.7128');
 	await page.getByLabel('Longitude', { exact: true }).fill('-74.006');
 	await page.getByRole('button', { name: 'Check this location', exact: true }).click();
-	const signInPrompt = page.getByRole('link', { name: 'Enable Rainbow Hour Notifications', exact: true });
-	await expect(signInPrompt).toBeVisible({ timeout: 20000 });
-	await expect(signInPrompt).toHaveAttribute('href', /\/login\?returnTo=/);
-
-	await authenticate(page, identities.create());
-	await page.goto('/apps/rainbow-hour/');
-	const enable = page.getByRole('button', { name: 'Enable Rainbow Hour Notifications', exact: true });
+	const enable = page.getByRole('button', { name: 'Enable Notifications', exact: true });
 	await expect(enable).toBeVisible({ timeout: 20000 });
+	await expect(page.locator('[data-notifications-header] push-subscription form button svg')).toHaveCount(1);
 	try {
 		await enable.click();
 		const disable = page.getByRole('button', { name: 'Disable notifications', exact: true });
@@ -190,6 +185,13 @@ test('rainbow alerts require sign-in and a location, and unsubscribe cleanly', {
 		});
 		expect(activeEndpoint).not.toBe('');
 		const db = await previewDatabase();
+		const anonRow = await db.prepare('SELECT user_id FROM rainbow_subscriptions WHERE endpoint = ?').bind(activeEndpoint).first();
+		expect(anonRow?.user_id).toBeNull();
+
+		// Signing in keeps the active anonymous endpoint enabled and updatable without a 404.
+		await authenticate(page, identities.create());
+		await page.goto('/apps/rainbow-hour/');
+		await expect(disable).toBeVisible({ timeout: 20000 });
 
 		// Observe and gate the real <push-subscription>.syncFields() network request without mocking responses.
 		/** @param {import('@playwright/test').Request} request */
@@ -265,7 +267,9 @@ test('rainbow alerts require sign-in and a location, and unsubscribe cleanly', {
 			return row ? Number(row.score_threshold) : null;
 		}, { timeout: 20000 }).toBe(85);
 
-		await page.reload();
+		// Signing out also preserves the active endpoint toggle state.
+		await context.clearCookies();
+		await page.goto('/apps/rainbow-hour/?lat=40.7128&lon=-74.006');
 		await expect(disable).toBeVisible({ timeout: 20000 });
 		await disable.click();
 		await expect(enable).toBeVisible();
@@ -354,8 +358,8 @@ test('browsers that deny notifications hide the enable button and link to setup 
 
 	await authenticate(page, identities.create());
 	await page.goto('/apps/rainbow-hour/?lat=40.7128&lon=-74.006');
-	const rainbowInstructions = page.getByRole('link', { name: 'Enable Rainbow Hour Notifications', exact: true });
-	const enable = page.getByRole('button', { name: 'Enable Rainbow Hour Notifications', exact: true });
+	const rainbowInstructions = page.getByRole('link', { name: 'Enable Notifications', exact: true });
+	const enable = page.getByRole('button', { name: 'Enable Notifications', exact: true });
 	await expect(rainbowInstructions).toBeVisible({ timeout: 20000 });
 	await expect(rainbowInstructions).toHaveAttribute('href', '/apps/notifications/#chrome');
 	await expect(enable).toBeHidden();
