@@ -763,21 +763,51 @@ export class RainbowHour extends HTMLElement {
 		const setActive = (/** @type {Element | null} */ current) => {
 			if (!current) { return; }
 			for (const link of links) {
-				link.setAttribute('aria-current', link === current ? 'true' : 'false');
+				const next = link === current ? 'true' : 'false';
+				if (link.getAttribute('aria-current') !== next) {
+					link.setAttribute('aria-current', next);
+				}
 			}
 		};
 
 		if (CSS.supports('scroll-target-group: auto')) {
-			const sync = () => { setActive(nav.querySelector('a:target-current')); };
-			const syncSoon = () => {
-				requestAnimationFrame(() => {
-					if (!signal.aborted && this.isConnected) { sync(); }
+			const sync = () => {
+				if (signal.aborted || !this.isConnected) { return; }
+				setActive(nav.querySelector('a:target-current'));
+			};
+			let rafId = 0;
+			let postPaintId = 0;
+			const scheduleSync = () => {
+				sync();
+				if (rafId || postPaintId) { return; }
+				rafId = requestAnimationFrame(() => {
+					rafId = 0;
+					sync();
+					postPaintId = window.setTimeout(() => {
+						postPaintId = 0;
+						sync();
+					}, 0);
 				});
 			};
-			sync();
-			syncSoon();
-			document.addEventListener('scrollend', sync, { signal });
-			window.addEventListener('hashchange', syncSoon, { signal });
+			signal.addEventListener('abort', () => {
+				if (rafId) {
+					cancelAnimationFrame(rafId);
+					rafId = 0;
+				}
+				if (postPaintId) {
+					clearTimeout(postPaintId);
+					postPaintId = 0;
+				}
+			}, { once: true });
+			scheduleSync();
+			document.addEventListener('scroll', scheduleSync, { passive: true, signal });
+			document.addEventListener('scrollend', scheduleSync, { signal });
+			window.addEventListener('hashchange', scheduleSync, { signal });
+			nav.addEventListener('click', (event) => {
+				if (event.target instanceof Element && event.target.closest('a[href^="#"]')) {
+					scheduleSync();
+				}
+			}, { signal });
 			return;
 		}
 
@@ -791,6 +821,10 @@ export class RainbowHour extends HTMLElement {
 			setActive(links.find((link) => { return link.getAttribute('href') === location.hash; }) ?? null);
 		};
 		window.addEventListener('hashchange', syncHash, { signal });
+		nav.addEventListener('click', (event) => {
+			const clicked = event.target instanceof Element ? event.target.closest('a[href^="#"]') : null;
+			if (clicked) { setActive(clicked); }
+		}, { signal });
 
 		const observer = new IntersectionObserver((entries) => {
 			for (const entry of entries) {
