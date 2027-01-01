@@ -769,8 +769,15 @@ export class RainbowHour extends HTMLElement {
 
 		if (CSS.supports('scroll-target-group: auto')) {
 			const sync = () => { setActive(nav.querySelector('a:target-current')); };
+			const syncSoon = () => {
+				requestAnimationFrame(() => {
+					if (!signal.aborted && this.isConnected) { sync(); }
+				});
+			};
 			sync();
+			syncSoon();
 			document.addEventListener('scrollend', sync, { signal });
+			window.addEventListener('hashchange', syncSoon, { signal });
 			return;
 		}
 
@@ -778,6 +785,12 @@ export class RainbowHour extends HTMLElement {
 			.map((link) => { return this.querySelector(link.getAttribute('href') ?? ''); })
 			.filter((el) => { return el instanceof HTMLElement; });
 		if (!targets.length || !('IntersectionObserver' in window)) { return; }
+
+		const syncHash = () => {
+			if (!location.hash) { return; }
+			setActive(links.find((link) => { return link.getAttribute('href') === location.hash; }) ?? null);
+		};
+		window.addEventListener('hashchange', syncHash, { signal });
 
 		const observer = new IntersectionObserver((entries) => {
 			for (const entry of entries) {
