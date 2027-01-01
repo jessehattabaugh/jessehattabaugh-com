@@ -118,6 +118,43 @@ test('manual coordinates reveal hidden inputs and render a forecast with or with
 	if (javaScriptEnabled) {
 		await expect(notificationsLink).toHaveAttribute('aria-current', 'true');
 		await expect(forecastLink).toHaveAttribute('aria-current', 'false');
+
+		// Scrolling away while location.hash stays #notifications must update aria-current immediately.
+		const scrollAndCheckActive = async (/** @type {number} */ y, /** @type {string} */ expectedHref) => {
+			return page.evaluate(async ({ targetY, href }) => {
+				window.scrollTo(0, targetY);
+				await new Promise((resolve) => { requestAnimationFrame(() => { requestAnimationFrame(() => { setTimeout(resolve, 0); }); }); });
+				const active = document.querySelector('nav[data-section-nav] a[aria-current="true"]');
+				const target = document.querySelector(`nav[data-section-nav] a[href="${href}"]`);
+				return {
+					activeHref: active?.getAttribute('href') ?? null,
+					targetCurrent: target?.matches(':target-current') ?? false,
+				};
+			}, { targetY: y, href: expectedHref });
+		};
+
+		const maxScroll = await page.evaluate(() => { return document.documentElement.scrollHeight; });
+		expect(await scrollAndCheckActive(maxScroll, '#photos')).toMatchObject({ activeHref: '#photos' });
+
+		// Same-hash re-click must update aria-current on the very first click.
+		await notificationsLink.click();
+		await expect(notificationsLink).toHaveAttribute('aria-current', 'true');
+		await expect(sightingsLink).toHaveAttribute('aria-current', 'false');
+
+		// Rapid stepped scroll across sections updates aria-current without waiting for a pause.
+		await page.evaluate(async () => {
+			const max = document.documentElement.scrollHeight;
+			window.scrollTo(0, max);
+			await new Promise((resolve) => { requestAnimationFrame(resolve); });
+			window.scrollTo(0, Math.round(max / 2));
+			await new Promise((resolve) => { requestAnimationFrame(resolve); });
+			window.scrollTo(0, 0);
+			await new Promise((resolve) => { requestAnimationFrame(() => { requestAnimationFrame(() => { setTimeout(resolve, 0); }); }); });
+		});
+		const afterRapidScroll = await page.evaluate(() => {
+			return document.querySelector('nav[data-section-nav] a[aria-current="true"]')?.getAttribute('href') ?? null;
+		});
+		expect(afterRapidScroll).toBe('#forecast');
 	}
 
 	await sightingsLink.click();
