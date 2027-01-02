@@ -1,6 +1,7 @@
 /** Displays a reverse-geocoded place name for latitude/longitude coordinates with a coordinate fallback. */
 
 const MAX_CACHE_ENTRIES = 200;
+const ICONS_URL = new URL('./icons.svg', import.meta.url).href;
 
 /** @type {Map<string, { label: string | null, resolved: boolean }>} */
 const labelCache = new Map();
@@ -309,6 +310,9 @@ function valuesMatch(existing, latitude, longitude) {
  * @attr {boolean} [resolved] - Present when the displayed label has already been resolved by the server or a client lookup for the current coordinates.
  * @fires {CustomEvent<{ latitude: number, longitude: number, label: string | null, coordinates: string, resolved: boolean }>} geo-location-change - Bubbles and is composed. Dispatched after a client-side lookup completes.
  * @markup data - Semantic child `<data value="lat,lon" title="lat°, lon°">` element displaying the place name or coordinate fallback.
+ * @cssprop --geo-location-gap - Gap between the pin icon and location label. Defaults to `0.35em`.
+ * @cssprop --geo-location-icon-size - Width and height of the packaged pin icon. Defaults to `1em`.
+ * @cssprop --geo-location-icon-color - Color of the packaged pin icon. Defaults to `currentColor`.
  * @cssprop --geo-location-loading-opacity - Opacity applied while a client-side reverse-geocoding lookup is in flight (`:state(loading)`). Defaults to `0.7`.
  */
 export class GeoLocation extends HTMLElement {
@@ -447,12 +451,27 @@ export class GeoLocation extends HTMLElement {
 		}
 	}
 
+	#ensureIcon() {
+		if (this.querySelector('svg')) { return; }
+		const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+		svg.setAttribute('viewBox', '0 0 24 24');
+		svg.setAttribute('width', '16');
+		svg.setAttribute('height', '16');
+		svg.setAttribute('aria-hidden', 'true');
+		svg.setAttribute('focusable', 'false');
+		const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+		use.setAttribute('href', `${ICONS_URL}#pin`);
+		svg.append(use);
+		this.prepend(svg);
+	}
+
 	/** @returns {HTMLDataElement} */
 	#ensureDataElement() {
+		this.#ensureIcon();
 		const existing = this.querySelector('data');
 		if (existing instanceof HTMLDataElement) { return existing; }
 		const data = document.createElement('data');
-		this.replaceChildren(data);
+		this.append(data);
 		return data;
 	}
 

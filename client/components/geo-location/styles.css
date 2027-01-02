@@ -1,13 +1,31 @@
 /* Self-contained layout styling for <geo-location> before and after upgrade. */
 @layer geo-location {
 	geo-location {
-		display: inline;
+		display: inline-flex;
+		align-items: center;
+		gap: var(--geo-location-gap, 0.35em);
+		max-inline-size: 100%;
+		min-inline-size: 0;
 		font-variant-numeric: tabular-nums;
 		transition: opacity 0.15s ease;
 	}
 
 	geo-location[hidden] {
 		display: none;
+	}
+
+	geo-location > svg {
+		display: block;
+		flex: none;
+		inline-size: var(--geo-location-icon-size, 1em);
+		block-size: var(--geo-location-icon-size, 1em);
+		color: var(--geo-location-icon-color, currentColor);
+	}
+
+	geo-location > data {
+		min-inline-size: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 
 	geo-location:state(loading) {

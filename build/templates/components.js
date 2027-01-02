@@ -487,9 +487,10 @@ export function geoLocationPage() {
 <script type="module" src="./index.js"></script>
 
 <geo-location latitude="45.5152" longitude="-122.6784" endpoint="/geocode" resolved>
+	<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><use href="./icons.svg#pin" /></svg>
 	<data value="45.5152,-122.6784" title="45.5152°, -122.6784°">Portland, OR</data>
 </geo-location>`)}
-				<p>Keep <code>styles.css</code> next to <code>index.js</code>. Without JavaScript, visitors see the server-rendered place name (or formatted coordinates) inside the native <code>&lt;data&gt;</code> element, with exact coordinates in the <code>title</code> tooltip. With JavaScript, changing <code>latitude</code> or <code>longitude</code> coalesces updates into a single fetch against <code>endpoint</code> (accepting HTML fragments, <code>{ label }</code> JSON, Nominatim, or Photon responses) and falls back cleanly to formatted coordinates when unresolvable or offline. Attribute OpenStreetMap when displaying Nominatim-derived place names.</p>
+				<p>Keep <code>styles.css</code> and <code>icons.svg</code> next to <code>index.js</code>. Without JavaScript, visitors see the server-rendered place name (or formatted coordinates) inside the native <code>&lt;data&gt;</code> element, with exact coordinates in the <code>title</code> tooltip. With JavaScript, changing <code>latitude</code> or <code>longitude</code> coalesces updates into a single fetch against <code>endpoint</code> (accepting HTML fragments, <code>{ label }</code> JSON, Nominatim, or Photon responses) and falls back cleanly to formatted coordinates when unresolvable or offline. Attribute OpenStreetMap when displaying Nominatim-derived place names.</p>
 			</section>
 			${api && html`<section aria-labelledby="geo-location-api">
 				<h2 id="geo-location-api">API</h2>
@@ -499,7 +500,7 @@ export function geoLocationPage() {
 				${apiTable('Light-DOM hooks', api['x-markup'], 'geo-location')}
 				${apiTable('CSS custom properties', api.cssProperties, 'geo-location')}
 			</section>`}
-			<p><a href="${paths.geoLocation}index.js">ES module</a> &middot; <a href="${paths.geoLocation}styles.css">Stylesheet</a> &middot; <a href="${paths.geoLocation}custom-elements.json">Custom Elements Manifest</a> &middot; <a href="${paths.geoLocation}README.md">Component README</a> &middot; <a href="${paths.geoLocation}LICENSE">MIT License</a></p>
+			<p><a href="${paths.geoLocation}index.js">ES module</a> &middot; <a href="${paths.geoLocation}styles.css">Stylesheet</a> &middot; <a href="${paths.geoLocation}icons.svg">Icons sprite</a> &middot; <a href="${paths.geoLocation}custom-elements.json">Custom Elements Manifest</a> &middot; <a href="${paths.geoLocation}README.md">Component README</a> &middot; <a href="${paths.geoLocation}LICENSE">MIT License</a></p>
 		</article>` });
 }
 
