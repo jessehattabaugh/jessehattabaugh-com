@@ -1,5 +1,8 @@
 import { html, render } from '../html.js';
+import { paths } from '../routes.js';
 import { parseCoordinate, formatCoordinates } from '../geo-location.js';
+
+const pinIcon = html`<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><use href="${paths.geoLocation}icons.svg#pin" /></svg>`;
 
 /**
  * Render a server-side `<geo-location>` wrapping a semantic `<data>` coordinate fallback.
@@ -27,7 +30,7 @@ export function geoLocation({
 		: undefined;
 	const coords = formatCoordinates(lat, lon, validPrecision);
 	const value = `${lat},${lon}`;
-	return html`<geo-location latitude="${String(lat)}" longitude="${String(lon)}"${endpoint ? html` endpoint="${endpoint}"` : html``}${validPrecision !== undefined ? html` precision="${String(validPrecision)}"` : html``}${resolved ? html` resolved` : html``}><data value="${value}" title="${coords}">${label || coords}</data></geo-location>`;
+	return html`<geo-location latitude="${String(lat)}" longitude="${String(lon)}"${endpoint ? html` endpoint="${endpoint}"` : html``}${validPrecision !== undefined ? html` precision="${String(validPrecision)}"` : html``}${resolved ? html` resolved` : html``}>${pinIcon}<data value="${value}" title="${coords}">${label || coords}</data></geo-location>`;
 }
 
 /**

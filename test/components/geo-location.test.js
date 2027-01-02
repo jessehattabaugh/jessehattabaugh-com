@@ -6,6 +6,12 @@ test('Geo Location renders server-provided labels, ocean fallbacks, and upgrades
 	const region = page.getByRole('region', { name: 'Examples', exact: true });
 	const elements = region.locator('geo-location');
 	await expect(elements).toHaveCount(3);
+	for (let i = 0; i < 3; i += 1) {
+		// eslint-disable-next-line no-await-in-loop
+		await expect(elements.nth(i).locator('svg')).toBeVisible();
+		// eslint-disable-next-line no-await-in-loop
+		await expect(elements.nth(i).locator('svg use')).toHaveAttribute('href', `${paths.geoLocation}icons.svg#pin`);
+	}
 
 	const portland = elements.nth(0).locator('data');
 	await expect(portland).toHaveText('Portland, OR');
@@ -47,6 +53,7 @@ test('geocode endpoint serves HTML documents, fragments, and 422 validation erro
 	const fragHtml = await fragment.text();
 	expect(fragHtml.trim().startsWith('<geo-location')).toBe(true);
 	expect(fragHtml).not.toContain('<!DOCTYPE');
+	expect(fragHtml).toContain(`${paths.geoLocation}icons.svg#pin`);
 	expect(fragHtml).toContain('Portland');
 
 	const invalid = await request.get(`${paths.geocode}?lat=999&lon=0`);
@@ -98,6 +105,8 @@ test('geocode endpoint serves HTML documents, fragments, and 422 validation erro
 	});
 	const dynamicData = page.locator('#dynamic-geo data');
 	await expect(dynamicData).toHaveText(/New York/i, { timeout: 15000 });
+	await expect(page.locator('#dynamic-geo svg')).toBeVisible();
+	await expect(page.locator('#dynamic-geo svg use')).toHaveAttribute('href', new RegExp(`${paths.geoLocation}icons\\.svg#pin$`));
 	await expect(dynamicData).toHaveAttribute('value', '40.7128,-74.006');
 	await expect(dynamicData).toHaveAttribute('title', '40.7128°, -74.006°');
 	expect(geocodeRequests.length - countBefore).toBe(1);
@@ -218,6 +227,8 @@ test('geocode endpoint serves HTML documents, fragments, and 422 validation erro
 	const offlineData = page.locator('#offline-geo data');
 	await expect(offlineData).toHaveText('35.68°, 139.65°');
 	await expect(offlineData).toHaveAttribute('title', '35.68°, 139.65°');
+	await expect(page.locator('#offline-geo svg')).toBeVisible();
+	await expect(page.locator('#offline-geo svg use')).toHaveAttribute('href', new RegExp(`${paths.geoLocation}icons\\.svg#pin$`));
 	expect(geocodeRequests.length - offlineCountBefore).toBe(0);
 });
 

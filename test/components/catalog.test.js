@@ -151,7 +151,7 @@ test('published components and kits ship their manifests, modules, stylesheets, 
 		expect((await manifest.json()).modules.flatMap((/** @type {{ declarations?: unknown[] }} */ { declarations = [] }) => { return declarations; }))
 			.toContainEqual(expect.objectContaining({ tagName: tag }));
 		const files = [entry.module, entry.stylesheet, `${basePath}README.md`, `${basePath}LICENSE`];
-		if (['app-install', 'compose-dialog', 'image-carousel', 'image-thumbnail', 'post-composer', 'post-like', 'site-account'].includes(tag)) {
+		if (['app-install', 'compose-dialog', 'geo-location', 'image-carousel', 'image-thumbnail', 'post-composer', 'post-like', 'site-account'].includes(tag)) {
 			files.push(`${basePath}icons.svg`);
 		}
 		await expectPublished(request, files);

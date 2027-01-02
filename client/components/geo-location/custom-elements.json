@@ -12,6 +12,18 @@
 					"name": "GeoLocation",
 					"cssProperties": [
 						{
+							"description": "Gap between the pin icon and location label. Defaults to `0.35em`.",
+							"name": "--geo-location-gap"
+						},
+						{
+							"description": "Width and height of the packaged pin icon. Defaults to `1em`.",
+							"name": "--geo-location-icon-size"
+						},
+						{
+							"description": "Color of the packaged pin icon. Defaults to `currentColor`.",
+							"name": "--geo-location-icon-color"
+						},
+						{
 							"description": "Opacity applied while a client-side reverse-geocoding lookup is in flight (`:state(loading)`). Defaults to `0.7`.",
 							"name": "--geo-location-loading-opacity"
 						}
