@@ -195,12 +195,8 @@
 				flex: none;
 				--site-account-surface: transparent;
 				--site-account-border: transparent;
-				--site-account-surface-hover: var(--color-surface-elevated);
-				--site-account-menu-surface: light-dark(#fff, #16181c);
+				--site-account-menu-surface: var(--color-surface);
 				--site-account-menu-border: var(--color-border);
-				--site-account-avatar-bg: var(--color-accent-subtle);
-				--site-account-avatar-color: var(--color-accent-text);
-				--site-account-menu-shadow: 0 4px 24px light-dark(color-mix(in oklab, var(--color-text) 18%, transparent), color-mix(in oklab, var(--color-text) 15%, transparent));
 			}
 
 			a[data-compose-trigger] {

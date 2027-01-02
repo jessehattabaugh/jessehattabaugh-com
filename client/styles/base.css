@@ -68,8 +68,7 @@
 		&:focus { inset-block-start: var(--space-md); }
 	}
 
-	/* Keep account chrome on the site palette even when an app overrides :root. */
-	:root, body > footer site-account {
+	:root {
 		color-scheme: light dark;
 		--color-bg: light-dark(#f7f4ee, #0d0b14);
 		--color-surface: light-dark(#fffdf9, #161321);

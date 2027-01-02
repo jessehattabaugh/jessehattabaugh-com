@@ -1,10 +1,22 @@
 /* Self-contained styling for <site-account> avatar trigger, single-line identity, and popover menu. */
 @layer site-account {
 	site-account {
+		--_font: var(--site-account-font, var(--font-sans, system-ui, sans-serif));
+		--_surface: var(--site-account-surface, var(--color-surface, Canvas));
+		--_text: var(--site-account-text, var(--color-text, CanvasText));
+		--_text-muted: var(--site-account-text-muted, var(--color-text-muted, color-mix(in oklab, var(--_text) 74%, transparent)));
+		--_border: var(--site-account-border, var(--color-border, color-mix(in oklab, var(--_text) 18%, transparent)));
+		--_accent: var(--color-accent, LinkText);
+		--_avatar-color: var(--site-account-avatar-color, var(--_accent));
+		--_avatar-bg: var(--site-account-avatar-bg, var(--color-accent-soft, color-mix(in oklab, var(--_avatar-color) 12%, transparent)));
+		--_menu-surface: var(--site-account-menu-surface, var(--site-account-surface, var(--color-surface, Canvas)));
+		--_menu-border: var(--site-account-menu-border, var(--site-account-border, var(--color-border, color-mix(in oklab, var(--_text) 18%, transparent))));
+		--_menu-radius: var(--site-account-menu-radius, clamp(.5rem, calc(var(--radius, .75rem) * 1.33), 1rem));
+		--_menu-item-radius: clamp(0px, var(--radius, .75rem), .75rem);
 		display: block;
 		min-inline-size: 0;
-		font-family: var(--site-account-font, var(--font-sans, system-ui, sans-serif));
-		color: var(--site-account-text, var(--color-text, CanvasText));
+		font-family: var(--_font);
+		color: var(--_text);
 	}
 
 	site-account > nav {
@@ -21,10 +33,11 @@
 		min-block-size: 3rem;
 		max-inline-size: var(--site-account-max-inline-size, 100%);
 		padding: .25rem .75rem .25rem .25rem;
-		background: var(--site-account-surface, var(--color-surface, Canvas));
-		color: var(--site-account-text, var(--color-text, CanvasText));
-		border: 1px solid var(--site-account-border, var(--color-border, color-mix(in oklab, currentColor 18%, transparent)));
+		background: var(--_surface);
+		color: var(--_text);
+		border: 1px solid var(--_border);
 		border-radius: var(--site-account-radius, var(--radius-pill, 9999px));
+		backdrop-filter: blur(16px);
 		box-shadow: var(--site-account-trigger-shadow, none);
 		font: inherit;
 		font-size: .9375rem;
@@ -36,7 +49,7 @@
 		&:hover,
 		&[aria-expanded='true'],
 		&:has(+ :popover-open) {
-			background: var(--site-account-surface-hover, var(--color-surface-subtle, color-mix(in oklab, currentColor 8%, transparent)));
+			background: var(--site-account-surface-hover, color-mix(in oklab, var(--_text) 8%, var(--_surface)));
 		}
 
 		&:focus-visible {
@@ -53,8 +66,8 @@
 		block-size: var(--site-account-avatar-size, 2.5rem);
 		border-radius: 50%;
 		overflow: hidden;
-		background: var(--site-account-avatar-bg, var(--color-accent-soft, color-mix(in oklab, currentColor 10%, transparent)));
-		color: var(--site-account-avatar-color, var(--color-accent, LinkText));
+		background: var(--_avatar-bg);
+		color: var(--_avatar-color);
 
 		> img {
 			inline-size: 100%;
@@ -85,14 +98,14 @@
 
 		> span {
 			font-size: .8125rem;
-			color: var(--site-account-text-muted, var(--color-text-muted, GrayText));
+			color: var(--_text-muted);
 		}
 	}
 
 	site-account [data-menu-indicator] {
 		display: block;
 		flex: none;
-		color: var(--site-account-text-muted, var(--color-text-muted, GrayText));
+		color: var(--_text-muted);
 	}
 
 	site-account [popover] {
@@ -100,11 +113,12 @@
 		max-block-size: calc(100dvh - 5rem);
 		overflow-y: auto;
 		padding: .5rem;
-		border: 1px solid var(--site-account-menu-border, var(--site-account-border, var(--color-border, color-mix(in oklab, currentColor 18%, transparent))));
-		border-radius: var(--site-account-menu-radius, 1rem);
-		background: var(--site-account-menu-surface, var(--site-account-surface, var(--color-surface, Canvas)));
-		color: var(--site-account-text, var(--color-text, CanvasText));
-		box-shadow: var(--site-account-menu-shadow, 0 4px 24px rgb(0 0 0 / 0.18));
+		border: 1px solid var(--_menu-border);
+		border-radius: var(--_menu-radius);
+		background: var(--_menu-surface);
+		backdrop-filter: blur(16px);
+		color: var(--_text);
+		box-shadow: var(--site-account-menu-shadow, 0 4px 24px light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.45)));
 
 		&:popover-open {
 			display: grid;
@@ -125,9 +139,9 @@
 			padding-block: .5rem;
 			padding-inline: .75rem;
 			border: 0;
-			border-radius: var(--radius, .75rem);
+			border-radius: var(--_menu-item-radius);
 			background: transparent;
-			color: var(--site-account-text, var(--color-text, CanvasText));
+			color: var(--_text);
 			font: inherit;
 			font-size: .9375rem;
 			font-weight: 600;
@@ -140,8 +154,8 @@
 			overflow-wrap: anywhere;
 
 			&:hover {
-				background: var(--site-account-surface-hover, var(--color-surface-subtle, color-mix(in oklab, currentColor 8%, transparent)));
-				color: var(--site-account-text, var(--color-text, CanvasText));
+				background: var(--site-account-surface-hover, color-mix(in oklab, var(--_text) 8%, transparent));
+				color: var(--_text);
 			}
 
 			&:focus-visible {
@@ -233,6 +247,8 @@
 		site-account [popovertarget],
 		site-account [popover] {
 			border-color: ButtonText;
+			backdrop-filter: none;
+			box-shadow: none;
 		}
 	}
 
