@@ -54,6 +54,19 @@ test('manual coordinates reveal hidden inputs and render a forecast with or with
 	await expect(sectionNav.getByRole('link', { name: 'Sightings', exact: true })).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Notifications', exact: true })).toBeVisible();
 
+	await expect(page.locator('#forecast #location-controls')).toHaveCount(0);
+	const locationSection = page.getByRole('region', { name: 'Location', exact: true });
+	await expect(locationSection).toHaveAttribute('id', 'location-controls');
+	await expect(locationSection.getByRole('heading', { name: 'Location', level: 2, exact: true })).toBeVisible();
+	await expect(locationSection.locator('[data-location-summary] > geo-location svg use')).toHaveAttribute('href', '/components/geo-location/icons.svg#pin');
+
+	const coordsLink = page.locator('header[data-app-header] a[data-coords]');
+	await expect(coordsLink).toHaveAttribute('href', '#location-controls');
+	await expect(coordsLink.locator('> span')).toHaveCount(0);
+	await expect(coordsLink.locator('> svg')).toHaveCount(0);
+	await expect(coordsLink.locator('> geo-location svg')).toBeVisible();
+	await expect(coordsLink.locator('> geo-location svg use')).toHaveAttribute('href', '/components/geo-location/icons.svg#pin');
+
 	// Off-hours compact mode tucks the diagram, factor breakdown, and solar note inside a disclosure.
 	await openSkyDetails(page);
 	await expect(page.locator('[data-calculated-at]')).toContainText('sun height shifts daily with your latitude and the seasons');
@@ -120,6 +133,16 @@ test('manual coordinates reveal hidden inputs and render a forecast with or with
 	expect(baseline.gap).toBeGreaterThanOrEqual(16);
 	expect(baseline.gap).toBeLessThanOrEqual(24);
 	const forecastGap = baseline.gap;
+
+	await coordsLink.click();
+	await expect.poll(async () => {
+		const m = await measureSectionGap('#location-controls');
+		if (!m) { return null; }
+		const aligned = m.atBottom
+			? m.sectionTop >= m.headerBottom
+			: Math.abs(m.gap - forecastGap) <= 4 && m.sectionTop > m.headerBottom;
+		return { aligned, gap: m.gap, atBottom: m.atBottom };
+	}).toMatchObject({ aligned: true });
 
 	await notificationsLink.click();
 	await expect.poll(async () => {
