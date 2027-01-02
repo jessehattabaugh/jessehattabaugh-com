@@ -43,7 +43,7 @@ function code(label, language, source) {
  * @type {Map<string, () => import('../../shared/html.js').Raw>} */
 const showcases = new Map([
 	['app-install', () => {
-		return html`<app-install><button type="button" data-install hidden>Install app</button><a href="${paths.install}" data-install-instructions>Install app</a></app-install>`;
+		return appInstall({ native: false });
 	}],
 	['code-block', () => { return code('Sample markup', 'HTML', '<button type="button">Save</button>'); }],
 	['compose-dialog', () => {
@@ -233,7 +233,7 @@ export function appInstallPage() {
 			<p>${api?.description ?? 'Reveals and drives an app install control using native <install>, beforeinstallprompt, navigator.install(), or a fallback instructions link.'}</p>
 			<section aria-labelledby="app-install-button-example">
 				<h2 id="app-install-button-example">Prompt button with instructions fallback</h2>
-				<div data-live-example><app-install><button type="button" data-install hidden>Install app</button><a href="${paths.install}" data-install-instructions>Install app</a></app-install></div>
+				<div data-live-example>${appInstall({ native: false })}</div>
 			</section>
 			<section aria-labelledby="app-install-native-example">
 				<h2 id="app-install-native-example">Native install element with fallback</h2>
@@ -245,10 +245,18 @@ export function appInstallPage() {
 <script type="module" src="./index.js"></script>
 
 <app-install>
-	<install><a href="/apps/install/" data-install-instructions>Install app</a></install>
-	<button type="button" data-install hidden>Install app</button>
+	<install>
+		<a href="/apps/install/" data-install-instructions>
+			<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="./icons.svg#install" /></svg>
+			<span>Install app</span>
+		</a>
+	</install>
+	<button type="button" data-install hidden>
+		<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="./icons.svg#install" /></svg>
+		<span>Install app</span>
+	</button>
 </app-install>`)}
-				<p>Keep <code>styles.css</code> next to <code>index.js</code> so styling, standalone hiding, forced-colors outlines, and reduced-motion fallbacks stay packaged with the element. Without JavaScript, supporting browsers show the native <code>&lt;install&gt;</code> button and all other browsers show the fallback link.</p>
+				<p>Keep <code>styles.css</code> and <code>icons.svg</code> next to <code>index.js</code> so styling, icons, standalone hiding, forced-colors outlines, and reduced-motion fallbacks stay packaged with the element. Without JavaScript, supporting browsers show the native <code>&lt;install&gt;</code> button and all other browsers show the fallback link.</p>
 				<p>When JavaScript loads, the element appends a detected browser anchor (such as <code>#chrome</code> or <code>#ios</code>) to <code>[data-install-instructions]</code>, hides itself in standalone display modes, and swaps between the fallback link and <code>[data-install]</code> whenever <code>beforeinstallprompt</code> or <code>navigator.install()</code> is available.</p>
 			</section>
 			${api && html`<section aria-labelledby="app-install-api">
@@ -256,7 +264,7 @@ export function appInstallPage() {
 				${apiTable('Light-DOM hooks', api['x-markup'], 'app-install')}
 				${apiTable('CSS custom properties', api.cssProperties, 'app-install')}
 			</section>`}
-			<p><a href="${paths.appInstall}index.js">ES module</a> &middot; <a href="${paths.appInstall}styles.css">Stylesheet</a> &middot; <a href="${paths.appInstall}custom-elements.json">Custom Elements Manifest</a> &middot; <a href="${paths.appInstall}README.md">Component README</a> &middot; <a href="${paths.appInstall}LICENSE">MIT License</a></p>
+			<p><a href="${paths.appInstall}index.js">ES module</a> &middot; <a href="${paths.appInstall}styles.css">Stylesheet</a> &middot; <a href="${paths.appInstall}icons.svg">Icons sprite</a> &middot; <a href="${paths.appInstall}custom-elements.json">Custom Elements Manifest</a> &middot; <a href="${paths.appInstall}README.md">Component README</a> &middot; <a href="${paths.appInstall}LICENSE">MIT License</a></p>
 		</article>` });
 }
 
