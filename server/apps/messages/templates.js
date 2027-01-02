@@ -684,10 +684,7 @@ export function messagesFragment(data = {}) {
 						<a href="${paths.messagesDocs}">${icon('info')}<span>About Jessages</span></a>
 						${isOwner && html`<a href="${paths.analytics}">${icon('analytics')}<span>Visitor analytics</span></a>`}
 					</nav>
-					<app-install>
-						<button type="button" data-install hidden>${icon('install')}<span>Install app</span></button>
-						<a href="${paths.install}" data-install-instructions>${icon('install')}<span>Install app</span></a>
-					</app-install>
+					${appInstall({ native: false, iconSize: 22 })}
 					${data.vapidPublicKey && pushSubscription({
 						action: paths.messagePush,
 						returnTo: paths.messages,

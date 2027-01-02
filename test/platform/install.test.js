@@ -20,6 +20,8 @@ test('app install button stays hidden unless the browser can install it and trig
 		const fallbackLink = page.locator('footer install > a[data-install-instructions]');
 		await expect(fallbackLink).toHaveAttribute('href', paths.install);
 		await expect(fallbackLink).toHaveText('Install app');
+		// Native <install> hides its light-DOM fallback in supporting browsers, so verify the icon contract directly.
+		await expect(fallbackLink.locator('svg use')).toHaveAttribute('href', `${paths.appInstall}icons.svg#install`);
 		return;
 	}
 	const hasNative = await page.evaluate(() => { return 'HTMLInstallElement' in window; });
@@ -187,14 +189,17 @@ async function checkFallbackCornerInstall(fallbackPage, appPath) {
 		await expect(fallbackPage.locator('footer install')).toBeHidden();
 		const sidebarButton = fallbackPage.getByRole('complementary', { name: 'More', exact: true }).getByRole('button', { name: 'Install app', exact: true });
 		await expectMessagesSidebarInline(fallbackPage, sidebarButton);
+		await expect(sidebarButton.locator('svg')).toBeVisible();
 		const toolbarButton = fallbackPage.getByRole('complementary', { name: 'Jessages toolbar' }).getByRole('button', { name: 'Install app', exact: true });
 		await expect(toolbarButton).toBeVisible();
+		await expect(toolbarButton.locator('svg')).toBeVisible();
 		await expectReadableHover(toolbarButton);
 		return;
 	}
 	await expect(fallbackPage.locator('footer install')).toBeHidden();
 	const footerButton = fallbackPage.getByRole('contentinfo').getByRole('button', { name: 'Install app', exact: true });
 	await expectBottomRightAndReadableHover(footerButton);
+	await expect(footerButton.locator('svg')).toBeVisible();
 }
 
 test('all apps show a valid bottom-right install button with readable hover text', { tag: '@once' }, async ({ page, browser }, testInfo) => {
