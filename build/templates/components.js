@@ -346,6 +346,7 @@ export function siteAccountPage() {
 	</nav>
 </site-account>`)}
 				<p>Keep <code>styles.css</code> and <code>icons.svg</code> next to <code>index.js</code>. Without JavaScript, the native <code>popovertarget</code> attribute still opens and closes the account menu, and light-dismiss and <code>Escape</code> work natively. Adding <code>index.js</code> synchronizes <code>aria-expanded</code>, dispatches <code>site-account-toggle</code>, supports <code>ArrowDown</code>/<code>ArrowUp</code> focus into the menu, and provides a coordinate fallback for browsers without CSS Anchor Positioning.</p>
+				<p>The widget automatically inherits host <code>color-scheme</code>, <code>--color-surface</code>, <code>--color-text</code>, <code>--color-text-muted</code>, <code>--color-accent</code>, <code>--color-accent-soft</code>, <code>--color-border</code>, <code>--font-sans</code>, and <code>--radius</code> tokens (falling back to system colors and derived tints on standalone pages), and exposes <code>--site-account-*</code> custom properties for targeted overrides.</p>
 			</section>
 			${api && html`<section aria-labelledby="site-account-api">
 				<h2 id="site-account-api">API</h2>

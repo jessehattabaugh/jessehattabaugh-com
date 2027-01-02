@@ -143,15 +143,6 @@
 	}
 
 	body[data-app='rainbow-hour'] > footer site-account {
-		--site-account-surface: var(--chrome-dark);
-		--site-account-surface-hover: #1e293b;
-		--site-account-text: #f8fafc;
-		--site-account-text-muted: #cbd5e1;
-		--site-account-border: rgb(255 255 255 / 0.16);
-		--site-account-menu-surface: var(--chrome-dark);
-		--site-account-menu-border: rgb(255 255 255 / 0.16);
-		--site-account-avatar-bg: #1e293b;
-		--site-account-avatar-color: #f8fafc;
 		--site-account-max-inline-size: min(16rem, calc(50dvw - 1.375rem));
 	}
 

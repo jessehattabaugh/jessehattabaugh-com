@@ -88,3 +88,108 @@ test('Site Account displays avatar and menu without JS, collapses when narrow, a
 	await expect(signedOutRegion.getByRole('button', { name: 'Sign out', exact: true })).toHaveCount(0);
 	await page.keyboard.press('Escape');
 });
+
+test('Site Account adapts to host theme tokens without per-app overrides', { tag: '@once' }, async ({ page }) => {
+	await page.goto(paths.siteAccount);
+	const styles = await page.evaluate(async () => {
+		await customElements.whenDefined('site-account');
+		/** @param {Record<string, string>} tokens */
+		const measureTheme = async (tokens) => {
+			const host = document.createElement('div');
+			for (const [key, value] of Object.entries(tokens)) {
+				host.style.setProperty(key, value);
+			}
+			const widget = document.createElement('site-account');
+			const nav = document.createElement('nav');
+			const trigger = document.createElement('button');
+			trigger.type = 'button';
+			const avatar = document.createElement('span');
+			avatar.setAttribute('data-avatar', '');
+			const identity = document.createElement('span');
+			identity.setAttribute('data-identity', '');
+			const name = document.createElement('strong');
+			name.textContent = 'Test User';
+			const handle = document.createElement('span');
+			handle.textContent = '@test';
+			identity.append(name, handle);
+			trigger.append(avatar, identity);
+			const menu = document.createElement('div');
+			menu.setAttribute('popover', '');
+			const link = document.createElement('a');
+			link.href = '#';
+			link.textContent = 'Your account';
+			menu.append(link);
+			nav.append(trigger, menu);
+			widget.append(nav);
+			host.append(widget);
+			document.body.append(host);
+
+			const restingBg = getComputedStyle(trigger).backgroundColor;
+			const restingColor = getComputedStyle(trigger).color;
+			const handleColor = getComputedStyle(handle).color;
+			const avatarBg = getComputedStyle(avatar).backgroundColor;
+			const avatarColor = getComputedStyle(avatar).color;
+			const menuBg = getComputedStyle(menu).backgroundColor;
+			const menuBorder = getComputedStyle(menu).borderTopColor;
+			const itemColor = getComputedStyle(link).color;
+			const itemRadius = Number.parseFloat(getComputedStyle(link).borderTopLeftRadius);
+
+			menu.showPopover();
+			await new Promise((resolve) => { requestAnimationFrame(() => { requestAnimationFrame(resolve); }); });
+			await Promise.all(trigger.getAnimations().map((animation) => { return animation.finished; }));
+			const openBg = getComputedStyle(trigger).backgroundColor;
+			menu.hidePopover();
+
+			host.remove();
+			return {
+				restingBg,
+				openBg,
+				restingColor,
+				handleColor,
+				avatarBg,
+				avatarColor,
+				menuBg,
+				menuBorder,
+				itemColor,
+				itemRadius,
+			};
+		};
+		return {
+			warm: await measureTheme({
+				'color-scheme': 'light',
+				'--color-surface': 'rgb(255, 249, 238)',
+				'--color-text': 'rgb(61, 57, 48)',
+				'--color-accent': 'rgb(56, 95, 73)',
+				'--radius': '12px',
+			}),
+			dark: await measureTheme({
+				'color-scheme': 'dark',
+				'--color-surface': 'rgb(40, 34, 48)',
+				'--color-text': 'rgb(245, 237, 248)',
+				'--color-accent': 'rgb(213, 175, 245)',
+				'--radius': '100px',
+			}),
+		};
+	});
+
+	expect(styles.warm.restingBg).toBe('rgb(255, 249, 238)');
+	expect(styles.warm.restingColor).toBe('rgb(61, 57, 48)');
+	expect(styles.warm.avatarColor).toBe('rgb(56, 95, 73)');
+	expect(styles.warm.menuBg).toBe('rgb(255, 249, 238)');
+	expect(styles.warm.itemColor).toBe('rgb(61, 57, 48)');
+	expect(styles.warm.handleColor).not.toBe(styles.warm.restingColor);
+	expect(styles.warm.openBg).not.toBe(styles.warm.restingBg);
+
+	expect(styles.dark.restingBg).toBe('rgb(40, 34, 48)');
+	expect(styles.dark.restingColor).toBe('rgb(245, 237, 248)');
+	expect(styles.dark.avatarColor).toBe('rgb(213, 175, 245)');
+	expect(styles.dark.menuBg).toBe('rgb(40, 34, 48)');
+	expect(styles.dark.itemColor).toBe('rgb(245, 237, 248)');
+	expect(styles.dark.handleColor).not.toBe(styles.dark.restingColor);
+	expect(styles.dark.openBg).not.toBe(styles.dark.restingBg);
+
+	expect(styles.warm.handleColor).not.toBe(styles.dark.handleColor);
+	expect(styles.warm.avatarBg).not.toBe(styles.dark.avatarBg);
+	expect(styles.warm.menuBorder).not.toBe(styles.dark.menuBorder);
+	expect(styles.dark.itemRadius).toBeLessThanOrEqual(12);
+});

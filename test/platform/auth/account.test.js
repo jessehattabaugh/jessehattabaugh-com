@@ -161,3 +161,70 @@ test('signed-out app and About pages link to home and preserve the account retur
 	await account.getByRole('link', { name: 'Your account', exact: true }).click();
 	await expect(page).toHaveURL(`${paths.login}?returnTo=${encodeURIComponent(paths.rainbow)}`);
 });
+
+test('footer site-account adopts each app theme without per-app color overrides', { tag: '@once' }, async ({ page }) => {
+	const readAccountTheme = async () => {
+		return page.evaluate(() => {
+			const host = document.querySelector('body > footer site-account');
+			const trigger = host?.querySelector('[popovertarget]');
+			const avatar = host?.querySelector('[data-avatar]');
+			const probe = document.createElement('div');
+			probe.style.backgroundColor = 'var(--color-surface)';
+			document.documentElement.append(probe);
+			const rootSurface = getComputedStyle(probe).backgroundColor;
+			probe.remove();
+			if (!host || !trigger || !avatar) { return null; }
+			return {
+				colorScheme: getComputedStyle(host).colorScheme,
+				triggerBg: getComputedStyle(trigger).backgroundColor,
+				triggerColor: getComputedStyle(trigger).color,
+				avatarColor: getComputedStyle(avatar).color,
+				rootSurface,
+			};
+		});
+	};
+
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await page.goto(paths.crunch);
+	expect(await readAccountTheme()).toMatchObject({
+		colorScheme: 'light',
+		triggerBg: 'rgb(255, 249, 238)',
+		triggerColor: 'rgb(61, 57, 48)',
+		avatarColor: 'rgb(56, 95, 73)',
+	});
+
+	await page.emulateMedia({ colorScheme: 'light' });
+	await page.goto(paths.lightsfinder);
+	const lightsfinder = await readAccountTheme();
+	expect(lightsfinder).toMatchObject({
+		colorScheme: 'dark',
+		triggerColor: 'rgb(245, 237, 248)',
+		avatarColor: 'rgb(213, 175, 245)',
+	});
+	expect(lightsfinder?.triggerBg).toBe(lightsfinder?.rootSurface);
+
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await page.goto(paths.rainbow);
+	expect(await readAccountTheme()).toMatchObject({
+		colorScheme: 'light',
+		triggerBg: 'rgba(255, 255, 255, 0.88)',
+		triggerColor: 'rgb(15, 23, 42)',
+		avatarColor: 'rgb(91, 33, 182)',
+	});
+
+	await page.emulateMedia({ colorScheme: 'light' });
+	await page.goto(paths.messagesDocs);
+	expect(await readAccountTheme()).toMatchObject({
+		triggerBg: 'rgb(255, 255, 255)',
+		triggerColor: 'rgb(15, 20, 25)',
+		avatarColor: 'rgb(0, 110, 199)',
+	});
+
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await page.goto(paths.messagesDocs);
+	expect(await readAccountTheme()).toMatchObject({
+		triggerBg: 'rgb(0, 0, 0)',
+		triggerColor: 'rgb(231, 233, 234)',
+		avatarColor: 'rgb(56, 169, 245)',
+	});
+});
