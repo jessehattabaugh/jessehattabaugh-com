@@ -462,24 +462,32 @@ function tuningForm({ coords, values = {}, maxAngle, altitudeM, rainRadiusMi, ma
 	</form></search>`;
 }
 
-/** @param {RainbowData & { coords: { latitude: number, longitude: number } }} data */
-function locationControls(data) {
+/** @param {RainbowData} data */
+function locationSection(data) {
 	const { coords, locations, advancedError = false, assessment } = data;
-	return html`<div id="location-controls" data-location-controls>
-		<div data-location-row>
-			<p data-location-summary>${pinIcon} <span>${renderRainbowLocation(coords.latitude, coords.longitude, locations)}</span></p>
-			<div data-location-actions>
-				<button type="button" class="btn btn--outline" data-update-location>Update from my location</button>
-				<a href="#manual-location" data-manual-toggle>Manually input latitude/longitude</a>
+	if (!coords) {
+		return html``;
+	}
+	return html`<section id="location-controls" tabindex="-1" aria-labelledby="rainbow-location-heading" data-location-controls>
+		<div class="card" data-location-card>
+			<div data-location-row>
+				<div data-location-header>
+					<h2 id="rainbow-location-heading">Location</h2>
+					<p data-location-summary>${renderRainbowLocation(coords.latitude, coords.longitude, locations)}</p>
+				</div>
+				<div data-location-actions>
+					<button type="button" class="btn btn--outline" data-update-location>Update from my location</button>
+					<a href="#manual-location" data-manual-toggle>Manually input latitude/longitude</a>
+				</div>
 			</div>
+			<p role="status" aria-label="Location" data-location></p>
+			${manualLocationForm(data, 'Update location')}
+			<details data-advanced-tuning${advancedError || !assessment ? html` open` : html``}>
+				<summary>Advanced radar settings</summary>
+				${tuningForm({ ...data, coords })}
+			</details>
 		</div>
-		<p role="status" aria-label="Location" data-location></p>
-		${manualLocationForm(data, 'Update location')}
-		<details data-advanced-tuning${advancedError || !assessment ? html` open` : html``}>
-			<summary>Advanced radar settings</summary>
-			${tuningForm(data)}
-		</details>
-	</div>`;
+	</section>`;
 }
 
 /** @param {RainbowData} data */
@@ -548,10 +556,9 @@ function forecastSection(data) {
 				<h2 id="forecast-heading">Live Sky Forecast</h2>
 				<p data-hero-lead>Real-time alignment of sunlight and rain in your sky</p>
 			</div>
-			<div class="card" data-forecast-card>
-				${error && html`<p id="rainbow-error" role="alert">${error}</p>`}
-				${locationControls({ ...data, coords })}
-			</div>
+			${error && html`<div class="card" data-forecast-card>
+				<p id="rainbow-error" role="alert">${error}</p>
+			</div>`}
 		</section>`;
 	}
 
@@ -592,7 +599,6 @@ function forecastSection(data) {
 						</p>
 					</div>
 				</details>
-				${locationControls({ ...data, coords, assessment })}
 			</div>
 		</section>`;
 	}
@@ -631,7 +637,6 @@ function forecastSection(data) {
 					</p>
 				</div>
 			</details>
-			${locationControls({ ...data, coords, assessment })}
 		</div>
 	</section>`;
 }
@@ -1162,11 +1167,12 @@ export function rainbowHourFragment(data = {}) {
 				</a>
 				${sectionNav(data)}
 				${coords
-		? html`<a href="#location-controls" data-coords>${pinIcon} <span>${renderRainbowLocation(coords.latitude, coords.longitude, locations)}</span></a>`
+		? html`<a href="#location-controls" data-coords>${renderRainbowLocation(coords.latitude, coords.longitude, locations)}</a>`
 		: html`<a href="#forecast" data-header-compass aria-label="Check your sky">${compassIcon}</a>`}
 			</header>
 		</div>
 		${forecastSection(data)}
+		${locationSection(data)}
 		${notificationsSection({ ...data, maxAngle: maxAngle ?? RAINBOW_SUN_ALT_DEFAULT_MAX_DEG, scoreThreshold })}
 		${photosSection(data)}
 		<footer data-app-notes>
